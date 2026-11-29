@@ -14,6 +14,10 @@ REVIEWED_ALIASES = {
         'aliases': ('南京精智达清源投资基金',),
         'source': 'https://static.cninfo.com.cn/finalpage/2026-07-18/1225430330.PDF#page=2',
     },
+    '厦门联和三期集成电路产业股权投资基金合伙企业（有限合伙）': {
+        'aliases': ('联和三期基金',),
+        'source': 'https://lanhor.com/news/217.html',
+    },
     '深创投': {
         'aliases': ('深圳市创新投资集团有限公司', 'SCGC'),
         'source': 'https://www.szvc.com.cn/',
@@ -35,7 +39,7 @@ REVIEWED_ALIASES = {
         'source': 'https://www.crystalstreamcap.com/',
     },
 }
-REVIEWED_FUND_SHORT_NAMES = {'南京精智达清源投资基金'}
+REVIEWED_FUND_SHORT_NAMES = {'南京精智达清源投资基金', '联和三期基金'}
 ALIAS_TO_NAME = {alias.casefold(): name
                  for name, entry in REVIEWED_ALIASES.items() for alias in entry['aliases']}
 ROLES = r'独家领投|共同领投|联合领投|领投|跟投|参投|参与投资|追加投资|追加|追投|续投'
