@@ -234,3 +234,23 @@ class ReceiptTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class CompleteIndexTests(unittest.TestCase):
+    def test_full_index_keeps_all_disclosures_and_uses_inclusive_beijing_days(self):
+        index = [deal(key=f'{i:024x}', day='2026-11-26') for i in range(100)]
+        index += [deal(key='c'*24, day='2026-10-31'), deal(key='d'*24, day='2026-10-30')]
+        asset, basis = evidence_snapshot(index, now=STAMP)
+        self.assertEqual(asset['coverage']['from'], '2026-10-31')
+        keys = {item['id'] for item in basis['signals']}
+        self.assertEqual(len(keys),101)
+        self.assertIn('c'*24, keys)
+        self.assertNotIn('d'*24, keys)
+        self.assertLess(len(asset['items']),len(keys))
+
+    def test_a_source_addition_keeps_the_disclosure_signal_addressable(self):
+        prior, basis = build(deal())
+        signal = prior['items'][0]['signalId']
+        public, updated = build(deal(sources=[OLD, OTHER]), prior=prior,basis=basis)
+        self.assertEqual(public['items'][0]['kind'], 'source')
+        self.assertEqual({item['kind'] for item in updated['signals']}, {'disclosure','source'})
+        self.assertIn(signal, {item['signalId'] for item in updated['signals']})

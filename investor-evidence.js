@@ -66,7 +66,7 @@ const investorEvidence = (() => {
     const byCandidates = new Map();
 
     function add(type, id, reason) {
-      if (!id) return;
+      if (!id || !['company','institution','fund','sector'].includes(type)) return;
       const key = (type === 'fund' ? 'institution' : type) + ':' + id;
       if (!targets.has(key)) targets.set(key, []);
       const found = targets.get(key);
@@ -124,23 +124,67 @@ const investorEvidence = (() => {
     return targets;
   }
 
+  const changeCache=new Map();
+  function indexFile(name) {
+    if (!changeCache.has(name)) changeCache.set(name,fetch('records/'+name+'.json').then(async response=>{
+      if (response.status===404 && name==='investor-changes') return null;
+      if (!response.ok) throw Error('变更索引读取失败');
+      return response.json();
+    }).catch(error=>{changeCache.delete(name);throw error;}));
+    return changeCache.get(name);
+  }
+
+  function shardFor(key,count) {
+    let hash=2166136261;
+    for (const char of key) hash=Math.imul(hash ^ char.codePointAt(0),16777619)>>>0;
+    return hash % count;
+  }
+  async function recordsFor(keys) {
+    const index=await indexFile('investor-changes');
+    if (!index) return null;
+    if (index.version!==1 || !index.coverage || !Number.isInteger(index.shards) || index.shards<1) throw Error('变更索引格式无效');
+    const byShard=new Map();
+    for (const key of keys) {
+      const shard=shardFor(key,index.shards);
+      if (!byShard.has(shard)) byShard.set(shard,[]);
+      byShard.get(shard).push(key);
+    }
+    const matches=new Map();
+    for (const group of await Promise.all([...byShard].map(async ([shard,keys])=>{
+      const file=await indexFile('investor-changes-'+shard);
+      return keys.map(key=>[key,(file.index[key] || []).map(id=>file.signals[id])]);
+    }))) for (const [key,rows] of group) matches.set(key,rows);
+    return {index,matches};
+  }
   async function loadRelated(input = {}) {
-    const result = await loadPublic();
-    if (result.status !== 'ready') return result;
-    const targets = loadRelations(input);
-    const resolve = typeof faStore === 'undefined' ? (_,id) => id : faStore.resolveIdentity;
-    const related = await Promise.all(result.items.map(async item => {
-      const [companyId, ...institutions] = await Promise.all([
-        resolve('company',item.companyId),
-        ...(item.institutionIds || []).map(id => resolve('institution',id)),
-      ]);
-      const keys = ['company:'+companyId, ...institutions.map(id => 'institution:'+id),
-        ...(item.sectorIds || []).map(id => 'sector:'+id)];
-      const reasons = [...new Set(keys.flatMap(key => targets.get(key) || []))];
-      return reasons.length ? {...item, reason:reasons[0], reasons} : null;
-    }));
-    const items = related.filter(Boolean);
-    return {...result, status:items.length ? 'ready' : 'empty', items};
+    try {
+      const targets=loadRelations(input);
+      if (!targets.size) return {status:'unscoped',items:[]};
+      const resolve=typeof faStore==='undefined' ? (_,id)=>id : faStore.resolveIdentity;
+      const canonical=new Map();
+      for (const [key,reasons] of targets) {
+        const [type,id]=key.split(':');
+        const clean=type+':'+(type==='sector' ? id : await resolve(type,id));
+        canonical.set(clean,[...new Set([...(canonical.get(clean)||[]),...reasons])]);
+      }
+      const result=await recordsFor(canonical.keys());
+      if (!result) return {status:'unavailable',items:[]};
+      const signals=new Map();
+      for (const [key,rows] of result.matches) for (const item of rows) {
+        const reasons=[...new Set([...(signals.get(item.signalId)?.reasons||[]),...canonical.get(key)])];
+        signals.set(item.signalId,{...item,reason:reasons[0],reasons});
+      }
+      const items=[...signals.values()].sort((a,b)=>b.changeDate.localeCompare(a.changeDate) ||
+        (b.observedAt||'').localeCompare(a.observedAt||'') || a.signalId.localeCompare(b.signalId));
+      return {status:items.length ? 'ready' : 'empty',coverage:result.index.coverage,items};
+    } catch {return {status:'error',items:[]};}
+  }
+  const detailUrl = item => 'changes.html?signal='+encodeURIComponent(item.signalId);
+  const readKey = id => 'guanshi-change-read:'+id;
+  const isRead = id => {try{return localStorage.getItem(readKey(id))==='1';}catch{return false;}};
+  function markRead(id) {try{localStorage.setItem(readKey(id),'1');}catch{/* browsing is still available */}}
+  function differenceText(item) {
+    return (item.differences || []).map(({field,before,after})=>field+' '+(before || '未列明')+' → '+(after || '未列明')).join('；');
   }
 
   function coverageText(coverage) {
@@ -192,7 +236,7 @@ const investorEvidence = (() => {
     const verifiedAt = recorded && Number.isFinite(+recorded) ? localTime.format(recorded)+' 北京时间' : item.firstSeenAt;
     const fields = [
       ['事件日期', item.eventDate], ['披露日期', item.disclosureDate],
-      ['实际入库核验', verifiedAt], ['更正生效日期', asDay(item.correctedAt)],
+      ['首次入库（有回执）', verifiedAt], ['更正生效日期', asDay(item.correctedAt)],
     ];
     if (item.dateKind) fields.push(['融资档案日期口径', item.dateKind]);
     if (item.kind === 'historical' && item.changeDate) fields.push(['审核批次日期', item.changeDate]);
@@ -221,6 +265,7 @@ const investorEvidence = (() => {
     const top = el('div', '', 'investor-evidence-heading');
     top.append(heading, bar);
     article.append(top);
+    if (item.differences?.length) article.append(el('p',differenceText(item),'investor-evidence-diff'));
     if (item.reason) article.append(el('p', item.reason, 'investor-evidence-muted'));
     if (showImpact) article.append(el('p', item.impact));
     const sources = (item.sources || []).filter(source => publicUrl(source.url));
@@ -267,6 +312,27 @@ const investorEvidence = (() => {
     status.role = 'status';
     const body = el('div');
     root.replaceChildren(heading, status, body);
+    const id=new URLSearchParams(location.search).get('signal');
+    if (/^[a-f0-9]{24}$/.test(id || '')) {
+      try {
+        const matches=await recordsFor(['signal:'+id]);
+        const item=matches?.matches.get('signal:'+id)?.[0] ||
+          (await loadPublic()).items.find(candidate=>candidate.signalId===id);
+        if (item) {
+          markRead(id);
+          status.textContent='';
+          const detail=renderItem(item,{showImpact:false});
+          detail.querySelector('details').open=true;
+          body.append(detail,link('返回工作台的变化','index.html?changes=all#workbench-changes'));
+        } else status.textContent='当前索引中没有这条变化，可能已超出展示范围。';
+      } catch {
+        status.textContent='读取变化失败。';
+        const retry=el('button','重试');
+        retry.onclick=()=>publicView(root);
+        body.append(retry);
+      }
+      return;
+    }
     const result = await loadPublic();
     const coverage = coverageText(result.coverage);
     status.textContent = statusText(result.status) || coverage;
@@ -316,7 +382,7 @@ const investorEvidence = (() => {
     render();
   }
 
-  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing};
+  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, isRead};
 })();
 
 const investorEvidenceRoot = typeof document !== 'undefined' && document.getElementById('investor-evidence');

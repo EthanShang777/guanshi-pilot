@@ -3,7 +3,7 @@ import json
 import shutil
 
 from fa_publication import write_search_indexes
-from investor_evidence import copy_assets as copy_evidence, publish as publish_evidence
+from investor_evidence import copy_assets as copy_evidence, publish as publish_evidence, write_personal_index
 from investor_publication import publish_workspace, restore_timeline
 from publish_master import DECKS, OUT, dump, filename, link, page, research_pages, search_page
 from reader import refresh_library
@@ -44,4 +44,10 @@ if bootstrap_evidence:
     publish_evidence(OUT,evidence_deals)
 else:
     copy_evidence(OUT)
+    basis_file = data / 'investor-evidence-basis.json'
+    if basis_file.exists() and not (data / 'investor-changes.json').exists():
+        basis = json.loads(basis_file.read_text())
+        if basis.get('signals') is not None:
+            coverage = json.loads((data / 'investor-evidence.json').read_text())['coverage']
+            write_personal_index(data,coverage,basis['signals'])
 publish_workspace(OUT,page)
