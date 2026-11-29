@@ -337,9 +337,26 @@ def build(rows, fund_facts=()):
     for sector,items in groups.items():list_pages(filename('sector',sector),sector,'融资事件',items,event_row)
     lp_disclosures = defaultdict(list)
     lp_fund_relations = defaultdict(list)
+    gp_fund_relations = defaultdict(list)
     for fund in funds:
         entity(institutions, 'institution', fund['fundName'], fund['fundName'])
         entity(institutions, 'institution', fund['managerName'], fund['managerName'])
+        source = fund['source']
+        for partner in source.get('generalPartners') or source.get('gpList', ()):
+            name = partner.get('name', '')
+            partner_id = partner.get('existingInstitution')
+            citation = partner.get('source')
+            if not (isinstance(name, str) and name and partner_id == token('institution' + name)
+                    and isinstance(citation, str) and https(citation)):
+                continue
+            entity(institutions, 'institution', name, name)
+            relation = {field: partner.get(field) for field in
+                        ('name', 'existingInstitution', 'role', 'source', 'disclosedContributionCny', 'disclosedPercent')}
+            fund.setdefault('gpPartners', []).append(relation)
+            gp_fund_relations[partner_id].append(relation | {
+                'fundId': fund['fundId'], 'fundName': fund['fundName'], 'date': source['date'],
+                'capitalBasis': fund['capitalBasis'],
+            })
         for partner in fund['partners']:
             name = partner['name']
             if partner.get('existingInstitution') == token('institution' + name):
@@ -402,6 +419,8 @@ def build(rows, fund_facts=()):
                                                         if field != 'missingEventIds'}
                 if k in lp_fund_relations:
                     parts[k[:2]][k]['lpFundRelations'] = lp_fund_relations[k]
+                if k in gp_fund_relations:
+                    parts[k[:2]][k]['gpFundRelations'] = gp_fund_relations[k]
             old=filename(kind,entity_row['name'])
             if Path(old).exists() and (kind=='institution' or len(names[entity_row['name']])==1):legacy[old]=entity_row['href']
             if kind == 'company' and (label := reviewed_names.get(k)):

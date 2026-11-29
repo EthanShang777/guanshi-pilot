@@ -154,6 +154,17 @@
       const basis=el('p',fund.capitalBasis+' '+yuan(fund.sizeCny*100)+' · '+fund.source.date);
       basis.append(el('span','　'),hrefLink(fund.source.url,'来源 ↗'));
       section.append(basis,el('p','已收录 '+coverage.totalEvents+' 笔投资，'+coverage.disclosedEvents+' 笔有本基金出资金额'));
+      const evidence=fund.source;
+      if(/^https:\/\//.test(evidence.fundAssociationUrl||'')){
+        const registry=el('p','');
+        const fields=[evidence.fundRegistration,
+          evidence.establishedDate&&evidence.establishedDate!==evidence.fundFormationDate&&'工商成立 '+evidence.establishedDate,
+          evidence.fundFormationDate&&'基金成立 '+evidence.fundFormationDate,
+          evidence.fundFilingDate&&'备案 '+evidence.fundFilingDate,
+          evidence.fundCustodian&&'托管 '+evidence.fundCustodian];
+        registry.append(fields.filter(Boolean).join(' · '),' ',hrefLink(evidence.fundAssociationUrl,'中基协公示 ↗'));
+        section.append(registry);
+      }
       for(const [label,total] of Object.entries(coverage.totalsFen)){
         if(total) section.append(el('p','已核实'+label+' '+yuan(total)));
       }
@@ -197,6 +208,17 @@
         details.append(p);
       }
       section.append(details);
+      root.append(section);
+    }
+    if(row.gpFundRelations?.length){
+      const section=el('section','');section.className='profile-records';
+      section.append(el('h2','担任普通合伙人的基金'));
+      for(const gp of row.gpFundRelations){
+        const line=el('p','');
+        line.append(link(gp.fundName+' →',profileUrl(gp.fundId)),' · '+(gp.role||'普通合伙人')+' · ',
+                    link('来源 ↗',gp.source));
+        section.append(line);
+      }
       root.append(section);
     }
     if(row.saleEvents?.length){
@@ -287,6 +309,17 @@
           }
           if(fund.fundId===id && fund.managerId!==id){
             details.append(link('管理人 · '+fund.managerName+' →',profileUrl(fund.managerId)));
+          }
+          if(fund.fundId===id){
+            for(const gp of fund.gpPartners||[]){
+              const line=el('p','');
+              const amount=Number.isFinite(gp.disclosedContributionCny)
+                ? fund.capitalBasis+' '+yuan(gp.disclosedContributionCny*100) : '';
+              line.append(link((gp.role||'普通合伙人')+' · '+gp.name+' →',profileUrl(gp.existingInstitution)),
+                          ' · '+[amount,gp.disclosedPercent==null?'':gp.disclosedPercent+'%'].filter(Boolean).join(' · ')+' ',
+                          link('来源 ↗',gp.source));
+              details.append(line);
+            }
           }
           const list=el('ul','');
           for(const partner of fund.partners){
