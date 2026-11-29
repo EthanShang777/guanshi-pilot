@@ -287,12 +287,18 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
         sources = source_details(current['urls'], evidence_urls=selected, prior_sources=old_urls,
                                  conflict=kind == 'conflict', dated=dated)
         signal_key = json.dumps([key,kind,change_date,changed,[s['url'] for s in sources]], ensure_ascii=False)
+        signal_id = identity('evidence', signal_key)
+        observed_at = now
+        if old_item.get('signalId') == signal_id:
+            observed_at = old_item.get('observedAt')
+            for source, old_source in zip(sources, old_item.get('sources', [])):
+                source['relation'] = old_source.get('relation') or source['relation']
         items.append({
-            'id':key, 'signalId':identity('evidence', signal_key), 'kind':kind, 'label':label, 'title':deal['company']+' · '+label+detail,
+            'id':key, 'signalId':signal_id, 'kind':kind, 'label':label, 'title':deal['company']+' · '+label+detail,
             'href':deal['href'], 'companyId':public_id(deal['companyHref']), 'companyName':deal['company'],
             'institutionIds':sorted(ids - {''}), 'sectorIds':list(filter(None, [deal.get('sectorId'),deal.get('subId'),*deal.get('sectorBranches',[])])),
             'eventDate':event_date, 'disclosureDate':disclosure_date, 'dateKind':deal.get('dateKind'),
-            'firstSeenAt':first_seen, 'correctedAt':None, 'changeDate':change_date, 'observedAt':now, 'sources':sources,
+            'firstSeenAt':first_seen, 'correctedAt':None, 'changeDate':change_date, 'observedAt':observed_at, 'sources':sources,
             'differences':changed, 'impact':impact, 'nextAction':action,
         })
     coverage['historicalBatchThrough'] = historical_through

@@ -58,6 +58,20 @@ class EvidenceTests(unittest.TestCase):
                          ['同站补充', '补充出处，独立性待核', '原有出处'])
         self.assertEqual(row['sources'][0]['publishedOn'], '2026-11-28')
 
+    def test_replayed_source_receipt_keeps_first_observation(self):
+        receipt = {KEY: {'kind':'source', 'recordedAt':STAMP, 'sources':[{'url':OTHER}]}}
+        previous, basis = build(deal())
+        current, updated = build(deal(sources=[OLD, OTHER]), prior=previous, basis=basis, receipts=receipt)
+        row, = current['items']
+        for observed in (STAMP, None):
+            row['observedAt'] = observed
+            replay, _ = evidence_snapshot([deal(sources=[OLD, OTHER])], now='2026-11-29T02:00:00Z',
+                                          prior=current, basis=updated, receipts=receipt)
+            result, = replay['items']
+            self.assertEqual(result['signalId'], row['signalId'])
+            self.assertEqual(result['observedAt'], observed)
+            self.assertEqual(result['sources'], row['sources'])
+
     def test_original_urls_remain_available_after_duplicate_tracking_links(self):
         asset, _ = build(deal(sources=[OLD, OTHER+'?item=1&utm_source=example']))
         self.assertEqual(asset['items'][0]['sources'][1]['url'], OTHER+'?item=1&utm_source=example')
