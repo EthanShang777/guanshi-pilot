@@ -119,7 +119,8 @@ const known=[
       await b.getByRole('heading',{name:item.title,exact:true}).waitFor();
       assert.equal(await b.evaluate(id=>investorEvidence.isRead(id),item.signalId),true);
     }
-    await b.goto(origin+'index.html');
+    // The public archive does not prefetch any of the private watch shards.
+    await b.goto(origin+'changes.html');
     failNext=true;
     const status=await b.evaluate(async ([id,name])=>{
       const get=()=>investorEvidence.loadRelated({watches:[{type:'company',id,name}]});
