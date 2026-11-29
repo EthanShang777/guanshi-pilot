@@ -47,7 +47,8 @@ def round_key(value):
 
 def investor_names(row):
     return {normalize(i.get('name') if isinstance(i, dict) else i)
-            for i in json.loads(row['investors_json'] or '[]') if isinstance(i, (str, dict))} - {''}
+            for i in json.loads(row['investors_json'] or '[]')
+            if isinstance(i, str) or (isinstance(i, dict) and i.get('side') != 'seller')} - {''}
 
 def event_identity(row):
     return row['event_id'], row['company_id']

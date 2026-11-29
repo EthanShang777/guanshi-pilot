@@ -10,7 +10,7 @@ import re
 import shutil
 
 from fa_publication import SCRIPTS as FA_SCRIPTS, publish_assets as publish_fa_assets, write_fund_index, write_search_indexes
-from fund_master import contribution, coverage_facts, prepare_cloud, register_coverage, replace_derived, snapshot
+from fund_master import contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, participant
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
@@ -219,6 +219,17 @@ def build(rows, fund_facts=()):
         for item in json.loads(row['investors_json'] or '[]'):
             identity = participant(item, protected_names)
             n, raw = identity.name, identity.raw_name
+            if isinstance(item, dict) and item.get('side') == 'seller':
+                source = item.get('source', '')
+                if not (row['round'] == '股权转让' and row['event_id'].startswith('public:historical-disclosure:')
+                        and n and identity.roles and source in urls and https(source)):
+                    raise ValueError(f'Reviewed seller lacks verified transfer context: {key}')
+                institution = entity(institutions, 'institution', n, n)
+                seller = {'name': n, 'roles': identity.roles, 'source': source,
+                          'href': institution['href'], 'amount': item.get('amount')}
+                d.setdefault('sellers', []).append(seller)
+                institution.setdefault('sales', []).append((d, seller))
+                continue
             detail = item.get('contribution') if isinstance(item, dict) else None
             if raw:
                 legacy_parties.add(raw)
@@ -373,6 +384,11 @@ def build(rows, fund_facts=()):
                     sector=preferred['sub'] or preferred['sector'],
                     events=[[d['href'],d['day'],d['stage'],d['amount'],d['parties'],d['sources'],d['sector'],d['sub']] for d in items])
             else:
+                if sales := entity_row.get('sales'):
+                    parts[k[:2]][k]['saleEvents'] = [
+                        {field: deal[field] for field in ('href', 'day', 'company', 'companyHref')}
+                        | {field: seller[field] for field in ('amount', 'roles', 'source')}
+                        for deal, seller in sales]
                 if entity_row.get('evidenceOnly'):
                     parts[k[:2]][k]['evidenceOnly'] = entity_row['evidenceOnly']
                 if relations := entity_row.get('relatedInstitutions'):

@@ -172,6 +172,17 @@
       }
       if(!row.parties.length)parties.append(el('p','未列明具名参与方'));
       root.append(parties);
+      if(row.sellers?.length){
+        const sellers=el('section','');sellers.className='counterparties';sellers.append(el('h2','转让方'));
+        for(const seller of row.sellers){
+          const line=el('p','');
+          line.append(link(seller.href,seller.name+' →'),' · '+seller.roles.join('、'));
+          if(seller.amount)line.append(' · '+seller.amount);
+          line.append(' ',link(seller.source,'转让依据 ↗'));
+          sellers.append(line);
+        }
+        root.append(sellers);
+      }
       if(observations.length || row.sectorEvidence){
         const evidence=el('details','');evidence.append(el('summary','原始分类与交易参与披露'));
         const taxonomy=row.sectorEvidence;

@@ -199,6 +199,17 @@
       section.append(details);
       root.append(section);
     }
+    if(row.saleEvents?.length){
+      const section=el('section','');section.className='profile-records';
+      section.append(el('h2','出让记录'));
+      for(const sale of row.saleEvents){
+        const line=el('p','');
+        line.append(hrefLink(sale.href,sale.company+' · '+sale.day+' →'),
+                    ' · '+[...sale.roles,sale.amount].filter(Boolean).join(' · '),' ',hrefLink(sale.source,'来源 ↗'));
+        section.append(line);
+      }
+      root.append(section);
+    }
     const filters=el('div',null,'inst-filters'), layout=el('section'), cases=el('section');
     function select(title,values,initial=''){
       const control=el('select');control.setAttribute('aria-label',title);
