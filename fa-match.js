@@ -709,13 +709,19 @@ const faMatching = (() => {
         for(const check of group.checks)match.append(tag(check));
         if(!group.checks.length)match.append(node('span','匹配条件待核','fa-check unknown'));
         const proofs=node('td','','latest-case');
-        const r=group.recent?.row;
+        const example=group.relevantCases[0];
+        const r=example?.row;
         if(r){
           const meta=node('small','','fa-case-meta');
           const time=node('time',r[3]||'日期未列明');
           if(/^\d{4}(?:-\d{2}){0,2}$/.test(r[3])) time.dateTime=r[3];
           meta.append(time);
           if(r[5])meta.append(' · '+r[5]);
+          const support=[];
+          if ((applied.sector || applied.sub) && example.withinScope) support.push('方向相关');
+          if (roundMatch(r[5],applied.stage,applied.mode)) support.push('轮次相关');
+          if (example.wordsMatch) support.push('关键词相关');
+          if (support.length) meta.append(' · '+support.join('、'));
           proofs.append(contextLink(r[1],casesUrl(r[0]),group.id),meta);
         }
         proofs.append(evidenceDetails(group));
@@ -768,7 +774,7 @@ const faMatching = (() => {
       }
 
       const headRow=table.tHead.rows[0];
-      headRow.replaceChildren(...['机构','匹配条件','最近相关案例','清单'].map(title=>{
+      headRow.replaceChildren(...['机构','匹配条件','代表案例','清单'].map(title=>{
         const th=node('th',title);th.scope='col';return th;
       }));
       const cols=node('colgroup');

@@ -23,7 +23,9 @@ def study_fields(sample, profile):
             tech['facts'][1] | dated | {'kind': '公开案例所载自述', 'limits': [tech['gap']]},
         ],
         'commercial': [{'kind': '待验证', 'status': '待核实', 'text': tech['gap'],
-                        'sources': tech['facts'][1]['sources']} | dated],
+                        'sources': tech['facts'][1]['sources']} | dated,
+                       {'kind': '未披露 · 公开产品说明', 'status':'未披露', 'text':profile['claims'][0]['limits'][0],
+                        'sources':profile['claims'][0]['sources'], 'date':profile['asof']}],
         'difference': [
             peer['facts'][0] | dated | {'kind': '资料对照', 'limits': [peer['gap']]},
             {'text': peer['assessment'], 'kind': '研究分析', 'sources': peer['facts'][0]['sources'],
@@ -104,7 +106,8 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
         audit['items'].append(record)
 
     for key, coverage in mapped.items():
-        coverage['asOf'] = max((doc['date'] for doc in coverage['documents']), default='')
+        coverage['asOf'] = max([doc['date'] for doc in coverage['documents']] +
+                               [entry.get('date','') for claims in coverage['fields'].values() for entry in claims], default='')
         coverage['coverage'] = '已整理结构化研究' if {'business','technology','commercial','difference'} <= coverage['fields'].keys() else '部分研究资料'
         if companies[key].get('researchOnly'):
             coverage['researchOnly'] = True

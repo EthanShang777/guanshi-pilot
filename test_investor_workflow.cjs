@@ -28,7 +28,7 @@ const known=[
     await a.goto(origin+'companies.html?q=硅心科技');
     await a.locator('.company-entry h2').getByRole('link',{name:'硅心科技',exact:true}).click();
     await a.getByText(/已整理结构化研究/).first().waitFor();
-    await a.getByRole('button',{name:'加入比较',exact:true}).click();
+    await a.getByRole('button',{name:'比较 · 硅心科技',exact:true}).click();
     await a.getByRole('link',{name:'打开比较',exact:true}).click();
     const picker=a.getByLabel('查找公司加入比较');
     await picker.fill('Alluxio');

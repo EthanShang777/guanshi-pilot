@@ -84,7 +84,7 @@ const mime = {'.js':'text/javascript','.html':'text/html','.json':'application/j
     assert.equal(await candidate.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
     // Open the already-saved project again through matching and capture a real case.
     await b.goto(server+match);
-    const pick=b.getByRole('button',{name:'加入清单',exact:true}).first();
+    const pick=b.getByRole('button',{name:/^加入清单 /}).first();
     await pick.waitFor();
     const picked=await pick.getAttribute('data-candidate-name');
     await pick.click();
