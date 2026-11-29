@@ -20,11 +20,13 @@ const faMatching = (() => {
   function parseQuery(question, meta, current) {
     const filters = {...current};
     const found = [];
+    const touched = new Set();
     const remaining = question.normalize('NFKC');
     const options = Object.entries(meta.subs).flatMap(([sector, directions]) => directions.map(sub => ({sector, sub})));
     let unresolved = remaining;
     const recognize = (text, key, value) => {
       filters[key] = value;
+      touched.add(key);
       found.push(key==='cohort'?cohorts[value]:value);
       unresolved = unresolved.replace(text, ' ');
     };
@@ -34,11 +36,13 @@ const faMatching = (() => {
       .sort((a,b) => b.sub.length - a.sub.length)[0];
     if (direction) {
       filters.sector = direction.sector;
+      touched.add('sector');
       recognize(direction.sub, 'sub', direction.sub);
       if (direction.sector === statedSector) unresolved = unresolved.replace(statedSector,' ');
     } else if (statedSector) {
       recognize(statedSector, 'sector', statedSector);
       filters.sub = '';
+      touched.add('sub');
     }
     const year = remaining.match(/20\d\d(?:年)?/)?.[0] || (remaining.includes('今年') ? '今年' : '');
     const number = year === '今年' ? String(new Date().getFullYear()) : year.slice(0,4);
@@ -47,12 +51,15 @@ const faMatching = (() => {
     if (round) {
       recognize(round, 'stage', round.trim());
       filters.mode = 'exact';
+      touched.add('mode');
     }
+    const ticket = remaining.match(/(?:期望)?单家(?:投资|票面|出资)?\s*([\d,]+(?:\.\d+)?\s*(?:万|亿)?(?:元|人民币|美元))/);
+    if (ticket) recognize(ticket[0], 'ticket', ticket[1]);
     const role = remaining.match(/历史资方追加|老股东追加|新增机构|新增资方|全部机构/)?.[0];
     if (role) recognize(role, 'cohort', /追加/.test(role) ? 'follow' : role === '全部机构' ? 'all' : 'new');
     unresolved = unresolved.replace(/查找|搜索|筛选|找|投过|相关|机构|投资方|资方|公司|赛道|方向|的/g,'')
       .replace(/^[\s,，、;；。]+|[\s,，、;；。]+$/g,'').replace(/\s+/g,' ');
-    return {filters, found, unresolved};
+    return {filters, found, unresolved, touched:[...touched]};
   }
 
   function analyze({rows, historyRows, filters, project, fundIndex={}, aliases={}, historicalAffiliations={}, sectorFilter}) {
@@ -115,6 +122,7 @@ const faMatching = (() => {
     }
 
     let unknownExcluded = 0;
+    const unknownByCondition = {};
     let unknownKept = 0;
     const ranks = {fit:2, different:1, unknown:0};
     const processed = [];
@@ -146,8 +154,11 @@ const faMatching = (() => {
         const isFit = scopeEvidence.some(entry => entry.wordsMatch);
         checks.push({label:'业务关键词',state:isFit?'fit':'unknown',text:isFit?'案例名称或分类命中':'需核案例业务'});
       }
-      if (project.ticket) checks.push({label:'单家票面',state:'unknown',text:'待核当前单家票面'});
-      if (project.region) checks.push({label:'地域与落地',state:'unknown',text:'待核当前落地要求'});
+      if (filters.ticket ?? project.ticket) checks.push({label:'单家票面',state:'unknown',text:'公开的交易总额无法确认单家出资额或当前票面'});
+      if (filters.region ?? project.region) checks.push({label:'地域与落地',state:'unknown',text:'历史案例所在地无法确认机构当前落地要求'});
+      for (const check of checks) {
+        if (check.state === 'unknown') unknownByCondition[check.label] = (unknownByCondition[check.label] || 0) + 1;
+      }
       const unknown = !checks.length || checks.some(check => check.state === 'unknown');
       if (unknown && filters.excludeUnknown) {
         unknownExcluded++;
@@ -172,7 +183,7 @@ const faMatching = (() => {
       const first=filters.sort==='recent'?byDate(a,b):filters.sort==='cases'?byCount(a,b):byEvidence(a,b);
       return first || byEvidence(a,b) || byDate(a,b) || byCount(a,b) || collator.compare(a.name,b.name);
     });
-    return {groups:processed, scopedCases, unknownExcluded, unknownKept, historicalCount:historicalNames.size};
+    return {groups:processed, scopedCases, unknownExcluded, unknownKept, unknownByCondition, historicalCount:historicalNames.size};
   }
 
   function node(tag, text='', className='') {
@@ -192,13 +203,24 @@ const faMatching = (() => {
   const casesUrl = id => recordUrl('deal',id);
   const caseTitle = row => [row[1],row[3],row[5]].filter(Boolean).join(' · ');
   const caseCompany = href => /^company\.html\?id=([a-f0-9]{24})$/.exec(href)?.[1] || '';
-  const conditionLabel = {sector:'赛道',sub:'细分',stage:'可比轮次',year:'案例年份',keyword:'关键词',investor:'机构名',sort:'排序'};
-  const filterKeys = ['sector','sub','stage','mode','year','keyword','investor','cohort','sort','excludeUnknown'];
+  const conditionLabel = {sector:'赛道',sub:'细分',stage:'可比轮次',year:'案例年份',keyword:'关键词',investor:'机构名',ticket:'期望单家票面',region:'期望地域与落地',sort:'排序'};
+  const projectKeys = {sector:'赛道',sub:'细分',stage:'目标轮次',keyword:'业务关键词',ticket:'单家票面',region:'地域与落地'};
 
   function initialFilters(project) {
     const sector = project.sector === '待归类' ? '' : project.sector;
     return {sector:sector || '',sub:sector ? project.sub || '' : '',stage:project.stage || '',
-      mode:'exact',year:'',keyword:project.keywords || '',investor:'',cohort:'new',sort:'evidence',excludeUnknown:false,adjacent:false};
+      mode:'exact',year:'',keyword:project.keywords || '',ticket:project.ticket || '',region:project.region || '',investor:'',cohort:'new',sort:'evidence',excludeUnknown:false,adjacent:false};
+  }
+
+  function effectiveFilters(project, view = {}) {
+    const filters = initialFilters(project);
+    for (const key of Object.keys(filters)) {
+      const source = Object.hasOwn(projectKeys,key) ? view.overrides : view.filters;
+      if (source && Object.hasOwn(source,key)) filters[key] = source[key];
+    }
+    if (view.overrides && Object.hasOwn(view.overrides,'sector') && !Object.hasOwn(view.overrides,'sub') &&
+        filters.sector !== initialFilters(project).sector) filters.sub = '';
+    return filters;
   }
 
   function directionBucket(direction, count) {
@@ -306,18 +328,20 @@ const faMatching = (() => {
       const past=historyRows(company,companyId);
       const searchCache=new Map();
       const savedView=project.view || {};
-      const restored={...initialFilters(project), ...savedView.filters};
+      let overrides={...savedView.overrides};
       function canUseAdjacent(){
         return Boolean(project.sector&&project.sub&&
           !(company?.sub===project.sub&&company.hasFineDirection===false));
       }
+      const restored=effectiveFilters(project,savedView);
       if(adjacentIntent && canUseAdjacent()){
+        Object.assign(overrides,{sub:''});
         Object.assign(restored,{adjacent:true,sector:project.sector,sub:''});
       }
       let page=adjacentIntent?1:Math.max(1,Number(savedView.page)||1);
       let restoreOnce=!adjacentIntent, version=0, timer, scrollTimer;
       let saveChain=Promise.resolve();
-      let applied={};
+      let applied=null;
       let saved=new Map();
       let disposed=false;
       const status=node('p','','fa-save-status');
@@ -358,9 +382,11 @@ const faMatching = (() => {
       ask.append(question,parseButton);language.append(ask,parsed);
       const links=node('div','','fa-project-links');
       const goals=node('p','','fa-goal-summary');
+      const delta=node('p','','fa-condition-delta');
+      delta.hidden=true;
       const navRow=node('div','','fa-match-shell');
       navRow.append(links,goals);
-      head.replaceChildren(navRow,language);
+      head.replaceChildren(navRow,delta,language);
       form.after(controls);
       context.after(status);
       scroll.before(help);
@@ -400,7 +426,7 @@ const faMatching = (() => {
         if (!goals.children.length) goals.append(node('span','项目融资目标可在项目条件补充'));
       }
 
-      const localFields=['sector','sub','stage','mode','year','keyword','investor'];
+      const localFields=['sector','sub','stage','mode','year','keyword','investor','ticket','region'];
       form.elements.company.closest('label').hidden=true;
       form.elements.view.closest('label').hidden=true;
       form.elements.stage.closest('label').firstChild.textContent='对照轮次';
@@ -417,6 +443,11 @@ const faMatching = (() => {
       advanced.append(node('summary','更多检索条件'));
       const advancedBody=node('div','','fa-match-more-fields');
       advancedBody.append(keywordLabel,form.elements.year.closest('label'),rounds.closest('label'),adjacentLabel);
+      for (const name of ['ticket','region']) {
+        const label=node('label',conditionLabel[name]);
+        const field=node('input');field.name=name;field.maxLength=120;
+        label.append(field);advancedBody.append(label);
+      }
       adjacentLabel.hidden=!canUseAdjacent();
       advanced.append(advancedBody);
       actionHost.before(advanced);
@@ -439,7 +470,7 @@ const faMatching = (() => {
         sectorFilter.setValue(form.elements.sector,clean.sector);
         directionOptions(clean.sector);
         sectorFilter.setValue(form.elements.sub,clean.sub);
-        for(const key of ['stage','keyword','investor','year','mode']){
+        for(const key of ['stage','keyword','investor','year','mode','ticket','region']){
           const field=form.elements[key];
           field.value=values[key]||(key==='mode'?'exact':'');
         }
@@ -463,7 +494,7 @@ const faMatching = (() => {
         language.open=true;
       }
       function persist(extra={}) {
-        const payload={filters:readFilters(),page,query:queryNote,...extra};
+        const payload={filters:readFilters(),overrides:{...overrides},page,query:queryNote,...extra};
         const nextSave=saveChain.catch(()=>{}).then(()=>faStore.saveView(project.id,payload));
         saveChain=nextSave;
         return nextSave;
@@ -473,18 +504,21 @@ const faMatching = (() => {
         saveConditions.disabled=true;
         status.textContent='正在保存项目条件…';
         const current=readFilters();
-        const {sector,stage,keyword:keywords}=current;
+        const {sector,stage,keyword:keywords,ticket,region}=current;
+        const previousOverrides=overrides;
         const sub=current.adjacent?project.sub:current.sub;
         try {
-          project=await faStore.updateProject(project.id,{sector,sub,stage,keywords},project.revision);
+          project=await faStore.updateProject(project.id,{sector,sub,stage,keywords,ticket,region},project.revision);
           adjacentLabel.hidden=!canUseAdjacent();
           if(!canUseAdjacent())adjacent.checked=false;
+          if (overrides===previousOverrides) overrides=current.adjacent ? {sub:''} : {};
           drawProject();
-          status.textContent='赛道、细分、轮次和业务关键词已保存为项目条件。';
+          change();
+          status.textContent='已保存为项目条件。';
         } catch {
           const latest=await faStore.getProject(project.id).catch(()=>null);
           if(latest && latest.revision!==project.revision){
-            project=latest;drawProject();
+            updateProjectView(latest);
             status.textContent='项目已在别处更新。当前条件已保留，请确认后再次保存。';
           } else status.textContent='保存项目条件失败。当前条件已保留，可再次保存。';
         } finally{saveConditions.disabled=false;}
@@ -610,7 +644,11 @@ const faMatching = (() => {
       }
 
       async function choose(group, control) {
+        if (!applied || scroll.hidden) return;
         const id=group.id, type=group.type, atClick={...applied};
+        const orderedVersion=version, revision=project.revision;
+        const {sort,...selection}=atClick;
+        Object.assign(selection,{projectRevision:revision,projectStage:project.stage,projectConditionFields:Object.keys(projectKeys).filter(key=>!Object.hasOwn(overrides,key))});
         const existing=saved.get(keyOf(type,id));
         if(existing&&!existing.removedAt){
           try{
@@ -626,12 +664,21 @@ const faMatching = (() => {
           if(existing?.removedAt)await faStore.restoreCandidate(project.id,type,id);
           else {
             const evidence=await Promise.all(group.relevantCases.slice(0,3).map(snapshot));
-            await faStore.saveCandidate(project.id,{
+            if (orderedVersion!==version || disposed) {
+              status.textContent='检索条件已变化，请从当前结果加入。';
+              return;
+            }
+            const added=await faStore.saveCandidate(project.id,{
               entityType:type,entityId:id,name:group.name,systemReason:explain(group),userReason:'',
               evidence,funds:group.funds.map(fund=>({id:fund.id,name:fund.name,href:recordUrl('institution',fund.id),source:fund.source})),
               concerns:group.peerCount?'核实项目与相关被投企业的业务重叠及信息隔离要求。':'',
-              nextAction:followUp(group),status:'待联系',selection:atClick,
-            });
+              nextAction:followUp(group),status:'待联系',selection,
+            },revision);
+            if (added.removedAt) {
+              await readSaved();
+              status.textContent='候选已在另一处移出。可在清单中明确恢复。';
+              return;
+            }
           }
           await readSaved();
           status.textContent=existing?.removedAt?'已恢复到项目清单。':'已保存候选及入选依据。';
@@ -679,6 +726,10 @@ const faMatching = (() => {
       }
 
       function explainScope(values, result){
+        const inherited=initialFilters(project);
+        const differences=Object.entries(projectKeys).filter(([key])=>values[key]!==inherited[key]);
+        delta.hidden=!differences.length;
+        delta.textContent=differences.map(([key,label])=>label+' · 项目 '+(inherited[key]||'未设置')+'，当前探索 '+(values[key]||'不限')).join('；');
         const applied=Object.keys(conditionLabel).filter(key=>key!=='sort'&&values[key])
           .map(key=>conditionLabel[key]+' '+values[key]);
         const role={new:'排除本站已披露的本公司历史资方',follow:'仅看已披露历史资方，包含其原参投记录',all:'同时查看新增机构与历史资方'}[values.cohort];
@@ -687,12 +738,21 @@ const faMatching = (() => {
         if(!result) return;
         const labels=[result.unknownKept?'保留 '+result.unknownKept.toLocaleString()+' 家含待核条件': '',
           result.unknownExcluded?'已排除 '+result.unknownExcluded.toLocaleString()+' 家含待核条件':''];
+        const missing=Object.entries(result.unknownByCondition).map(([label,total])=>label+'待核 '+total.toLocaleString()+' 家');
+        if (missing.length) labels.push(missing.join('、'));
+        if (values.ticket && result.unknownByCondition['单家票面']) labels.push('交易总额无法确认单家出资额或当前票面');
+        if (values.region && result.unknownByCondition['地域与落地']) labels.push('历史案例地点无法确认当前落地要求');
         const details=labels.some(Boolean)?node('p',labels.filter(Boolean).join(' · '),'fa-result-notes'):null;
         const actions=node('div','','fa-widen-actions');
         help.replaceChildren(...[details,actions].filter(Boolean));
         if(result.groups.length>=8) return;
+        if (!result.groups.length && values.excludeUnknown) {
+          for (const [key,label] of [['ticket','单家票面'],['region','地域与落地']]) {
+            if (values[key] && result.unknownByCondition[label]) actions.append(button('本次不限'+label,()=>overrideField(key,'')));
+          }
+        }
         if(values.excludeUnknown) actions.append(button('保留信息不足',()=>{unknown.checked=false;change();}));
-        if(values.sub||values.adjacent) actions.append(button('扩大到同赛道',()=>{form.elements.sub.value='';adjacent.checked=false;change();}));
+        if(values.sub||values.adjacent) actions.append(button('扩大到同赛道',()=>{adjacent.checked=false;overrideField('sub','');}));
         if(values.year) actions.append(button('不限案例年份',()=>{form.elements.year.value='';change();}));
         if(values.investor) actions.append(button('清除机构名',()=>{form.elements.investor.value='';change();}));
         if(!result.groups.length && values.cohort==='follow' && !result.historicalCount){
@@ -723,6 +783,8 @@ const faMatching = (() => {
       }
 
       function loading(filters){
+        applied=null;
+        delete count.dataset.count;
         scroll.hidden=true;
         scroll.setAttribute('aria-busy','true');
         prev.disabled=next.disabled=true;
@@ -772,17 +834,49 @@ const faMatching = (() => {
         persist({scrollY:0,anchorEntity:''}).catch(()=>{status.textContent='保存筛选失败，当前条件已保留。';});
       }
 
+      function overrideField(key,value) {
+        overrides={...overrides,[key]:value};
+        form.elements[key].value=value;
+        change();
+      }
+
+      function updateProjectView(latest) {
+        if (!latest || latest.revision<=project.revision) return;
+        const input = readFilters();
+        project = latest;
+        adjacentLabel.hidden=!canUseAdjacent();
+        apply(effectiveFilters(project,{filters:input,overrides}));
+        drawProject();
+        change();
+      }
+
       form.elements.sector.addEventListener('input',()=>{
         directionOptions(form.elements.sector.value);
         if(form.elements.sector.value!==project.sector)adjacent.checked=false;
       });
       form.elements.sub.addEventListener('input',()=>{if(form.elements.sub.value)adjacent.checked=false;});
-      form.oninput=change;
+      form.oninput=event=>{
+        const {name,value}=event.target;
+        if (Object.hasOwn(projectKeys,name)) {
+          const dependent = name==='sector' ? {sub:form.elements.sub.value} : {};
+          overrides={...overrides,...dependent,[name]:value.trim()};
+        }
+        change();
+      };
       form.onsubmit=e=>{e.preventDefault();change();};
-      form.onreset=e=>{
+      form.onreset=async e=>{
         e.preventDefault();queryNote=null;question.value='';parsed.textContent='';
         language.open=false;advanced.open=false;status.textContent='';
-        apply(initialFilters(project));change();
+        try {
+          const latest=await faStore.getProject(project.id);
+          if (latest && latest.revision>=project.revision) project=latest;
+          overrides={};
+          adjacentLabel.hidden=!canUseAdjacent();
+          drawProject();
+          apply(initialFilters(project));change();
+        } catch {
+          status.textContent='读取最新项目条件失败，可再次恢复。';
+        }
       };
       sortSelect.onchange=change;
       unknown.onchange=change;
@@ -790,6 +884,7 @@ const faMatching = (() => {
         if(adjacent.checked){
           sectorFilter.setValue(form.elements.sector,project.sector);
           directionOptions(project.sector);
+          overrides={...overrides,sector:project.sector,sub:''};
         }
         change();
       };
@@ -800,7 +895,10 @@ const faMatching = (() => {
           result.unresolved?'待核实或未识别 · '+result.unresolved:''].filter(Boolean).join('。');
         parsed.textContent=message;
         queryNote={text:question.value,message};
-        if(result.found.length){apply(result.filters);change();}
+        if(result.found.length){
+          overrides={...overrides,...Object.fromEntries(result.touched.filter(key=>Object.hasOwn(projectKeys,key)).map(key=>[key,result.filters[key]]))};
+          apply(result.filters);change();
+        }
         else persist().catch(()=>{status.textContent='保存检索说明失败，当前输入仍保留。';});
       };
       prev.onclick=()=>{page--;goPage();};
@@ -824,10 +922,26 @@ const faMatching = (() => {
         scrollTimer=setTimeout(()=>persist({scrollY:window.scrollY}).catch(()=>{}),180);
       },{passive:true});
       let savedTimer;
-      const unsubscribe=faStore.subscribe(()=>{
+      async function syncProject() {
+        try {
+          const {project:latest,candidates}=await faStore.projectSnapshot(project.id);
+          if (disposed) return;
+          updateProjectView(latest);
+          saved=new Map(candidates.map(item=>[keyOf(item.entityType,item.entityId),item]));
+          syncButtons();
+        } catch {
+          status.textContent='同步项目失败，重新打开页面可重试。';
+        }
+      }
+      const scheduleSync=()=>{
         clearTimeout(savedTimer);
-        savedTimer=setTimeout(()=>readSaved().catch(()=>{}),120);
+        savedTimer=setTimeout(syncProject,40);
+      };
+      const unsubscribe=faStore.subscribe(event=>{
+        if (!event?.projectId || event.projectId===project.id) scheduleSync();
       });
+      window.addEventListener('focus',scheduleSync);
+      window.addEventListener('pageshow',event=>{if(event.persisted)scheduleSync();});
       window.addEventListener('pagehide',event=>{
         if(event.persisted)return;
         disposed=true;
@@ -847,5 +961,5 @@ const faMatching = (() => {
     }
   }
 
-  return {analyze, loadMatchingRows, parseQuery, start};
+  return {analyze, effectiveFilters, loadMatchingRows, parseQuery, start};
 })();

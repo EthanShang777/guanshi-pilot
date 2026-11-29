@@ -116,3 +116,21 @@ test('Dify direction requests one smaller shard and failed reads fall back to it
   await loadMatchingRows({...filters,sub:'',adjacent:true},indexed,load,cache,()=>true);
   assert.deepEqual(calls,[directionPath,directionPath,sectorPath,sectorPath]);
 });
+
+test('saved exploration follows revised goals unless a field was explicitly overridden',()=>{
+  const {effectiveFilters}=runInNewContext(code+'\nfaMatching');
+  const old={filters:{stage:'A轮',sector:robot,year:'2026'}};
+  assert.equal(effectiveFilters({stage:'B轮',sector:robot},old).stage,'B轮');
+  assert.equal(effectiveFilters({stage:'B轮',sector:robot},old).year,'2026');
+  assert.equal(effectiveFilters({stage:'B轮',sector:robot},{...old,overrides:{stage:'A轮'}}).stage,'A轮');
+  assert.equal(effectiveFilters({stage:'B轮',sector:robot},{...old,overrides:{stage:''}}).stage,'');
+});
+
+test('a single-investor ticket is never inferred from a financing total',()=>{
+  const {groups,unknownByCondition}=analyze(input({ticket:'1,000万元'}));
+  assert.equal(groups.find(g=>g.name==='机构一').checks.find(c=>c.label==='单家票面').state,'unknown');
+  const strict=analyze(input({ticket:'1,000万元',excludeUnknown:true}));
+  assert.equal(strict.groups.length,0);
+  assert.equal(strict.unknownByCondition['单家票面'],groups.length);
+  assert.equal(unknownByCondition['单家票面'],groups.length);
+});

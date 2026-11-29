@@ -169,60 +169,75 @@
     form.append(rail, notice);
     let current = record;
     const inputField = key => form.elements.namedItem(key);
-    const draftPatch = () => Object.fromEntries(fields
-      .map(([key]) => [key, inputField(key).value.trim()])
-      .filter(([key, v]) => v !== (current[key] || '')));
+    let removed = false;
+    let saving = false;
+    let conflicts = new Map();
+    const fieldValue = key => inputField(key).value;
+    const draftPatch = () => Object.fromEntries(fields.map(([key]) => [key, fieldValue(key)])
+      .filter(([key, value]) => value !== (current[key] || '')));
+    function paintConflicts() {
+      const rows = [];
+      for (const [key, published] of conflicts) {
+        const label=fields.find(([name])=>name===key)[1];
+        const line=el('div');
+        line.append(el('p',label+' · 另一处已存 '+(published||'空白')+' / 你的输入 '+(fieldValue(key)||'空白')));
+        line.append(button('采用已存内容',()=>{
+          inputField(key).value=published;
+          conflicts.delete(key);paintConflicts();
+        }),button('保留我的输入',()=>{conflicts.delete(key);paintConflicts();}));
+        rows.push(line);
+      }
+      if (removed) rows.unshift(el('p','候选已在另一处移出。草稿仍在此处，可复制。明确恢复候选后可保存。'));
+      notice.replaceChildren(...rows);
+      saveButton.disabled=saving || removed || conflicts.size>0;
+    }
+    function receive(latest, submitted) {
+      if (!latest || latest.revision < current.revision) return;
+      const draft=draftPatch();
+      for (const [key] of fields) {
+        const last=current[key] || '', value=latest[key] || '';
+        if (!Object.hasOwn(draft,key) || (submitted && submitted[key]===draft[key])) {
+          inputField(key).value=value;
+          conflicts.delete(key);
+        } else if (draft[key]===value) {
+          conflicts.delete(key);
+        } else if (!submitted && last!==value) {
+          conflicts.set(key,value);
+        }
+      }
+      current=latest;
+      removed=Boolean(latest.removedAt);
+      paintConflicts();
+    }
+    form.addEventListener('input',()=>{
+      for (const [key,value] of conflicts) if (fieldValue(key)===value) conflicts.delete(key);
+      if (conflicts.size || notice.children.length) paintConflicts();
+      if (result.dataset.state !== 'error') message(result,'有未保存的修改');
+    });
     form.onsubmit = async event => {
       event.preventDefault();
-      const patch = draftPatch();
-      if (!Object.keys(patch).length) {
-        message(result, '已保存');
-        notice.replaceChildren();
-        return;
-      }
-      saveButton.disabled = true;
-      message(result, '正在保存…');
+      if (saving || removed || conflicts.size) return;
+      const patch=draftPatch();
+      if (!Object.keys(patch).length) { message(result,'已保存');return; }
+      saving=true;paintConflicts();
+      message(result,'正在保存…');
       try {
-        const saved = await save(patch, current.revision);
-        current = saved;
-        message(result, '已保存 · ' + date(saved.updatedAt));
-        notice.replaceChildren();
+        const saved=await save(patch,current.revision,current);
+        receive(saved,patch);
         onSaved?.(saved);
+        message(result,Object.keys(draftPatch()).length ? '有未保存的修改' : '已保存 · '+date(saved.updatedAt));
       } catch (error) {
-        if (error.code !== 'conflict') {
-          message(result, '保存失败。输入已保留，可再次保存。', 'error');
-        } else {
-          message(result, '另一处已更新，当前输入已保留。', 'error');
-          const note = el('p', '读取新版后会保留你修改过的字段，可以核对两处输入后再次保存。');
-          const reload = button('读取新版并保留输入', async () => {
-            reload.disabled = true;
-            try {
-              const draft = draftPatch();
-              const latest = await refresh();
-              if (!latest || latest.removedAt) throw Error('条目已移出或不可用');
-              const changes = el('ul');
-              for (const [key, label] of fields) {
-                if (!Object.hasOwn(draft, key)) inputField(key).value = latest[key] || '';
-                else if ((latest[key] || '') !== (current[key] || '') && (latest[key] || '') !== draft[key]) {
-                  changes.append(el('li', label + ' · 当前已存 ' + (latest[key] || '空白') + ' / 你的输入 ' + (draft[key] || '空白')));
-                }
-              }
-              current = latest;
-              onSaved?.(latest);
-              message(result, '已读取新版，请核对后保存。');
-              notice.replaceChildren(...(changes.children.length ? [changes] : []));
-            } catch {
-              message(result, '暂时无法读取新版。输入已保留，可重试读取。', 'error');
-              reload.disabled = false;
-            }
-          });
-          notice.replaceChildren(note, reload);
+        if (error.code==='conflict' || error.code==='removed') {
+          const latest=await refresh().catch(()=>null);
+          receive(latest);
+          if (latest) onSaved?.(latest);
         }
+        message(result,'保存失败。输入已保留，可核对后重试。','error');
       } finally {
-        saveButton.disabled = false;
+        saving=false;paintConflicts();
       }
     };
-    return latest => { current = latest; };
+    return {receive, dirty:()=>Boolean(Object.keys(draftPatch()).length || saving)};
   }
 
   function createForm(company, id) {
@@ -515,7 +530,7 @@
   function selectionText(item) {
     const selection = item.selection?.filters || item.selection || {};
     const keys = [['sector', '赛道'], ['sub', '细分'], ['stage', '轮次'], ['year', '年份'],
-      ['investor', '资方搜索'], ['company', '公司搜索']];
+      ['investor', '资方搜索'], ['company', '公司搜索'], ['ticket','单家票面'], ['region','地域与落地'], ['projectStage','入选时项目目标']];
     return keys.filter(([key]) => !!selection[key]).map(([key, label]) => label + ' ' + selection[key]).join(' · ');
   }
   async function compareEvidence(items) {
@@ -561,9 +576,10 @@
     return a.length === b.length && a.every(item => b.includes(item));
   }
 
-  function outputTools(project, notify) {
+  function outputTools(readSnapshot, notify) {
     const details = el('details', null, 'fa-shelf');
-    details.append(el('summary', '复制或导出清单'));
+    const scope=el('summary','复制或导出项目全部候选');
+    details.append(scope);
     details.append(el('p', '包含项目、机构、入选理由、案例及来源、需核实的问题、状态和下一步。私有反馈可另外包含。', 'fa-muted'));
     const rail = el('div', null, 'fa-toolbar');
     const label = el('label', null, 'fa-check');
@@ -578,9 +594,8 @@
     const copy = button('复制名单', async () => {
       copy.disabled = true;
       try {
-        const items = await faStore.listCandidates(project.id);
+        const {project:latest,items}=await readSnapshot();
         if (!items.length) { message(notify, '项目清单为空。'); return; }
-        const latest = await faStore.getProject(project.id);
         const text = faStore.clipboard(latest, items, {includePrivate:privateInput.checked});
         try {
           await navigator.clipboard.writeText(text);
@@ -591,7 +606,7 @@
           fallback.value = text;
           fallback.focus();
           fallback.select();
-          message(notify, '可在下方手动复制。');
+          message(notify, '可在下方手动复制 '+items.length+' 家候选。');
         }
       } catch {
         message(notify, '读取清单失败，可重试。', 'error');
@@ -600,9 +615,8 @@
     const exportButton = button('导出 CSV', async () => {
       exportButton.disabled = true;
       try {
-        const items = await faStore.listCandidates(project.id);
+        const {project:latest,items}=await readSnapshot();
         if (!items.length) { message(notify, '项目清单为空。'); return; }
-        const latest = await faStore.getProject(project.id);
         const data = faStore.csv(latest, items, {includePrivate:privateInput.checked});
         download(data.startsWith('\uFEFF') ? data : '\uFEFF' + data, safeFile(latest.title) + '-候选清单.csv', 'text/csv;charset=utf-8');
         message(notify, '已准备 ' + items.length + ' 条候选的 CSV。');
@@ -612,7 +626,7 @@
     });
     rail.append(label, copy, exportButton);
     details.append(rail, fallback);
-    return details;
+    return {details, setCount:n=>{scope.textContent='复制或导出项目全部候选 · '+n+' 家';}};
   }
 
   function candidateBlock(project, entry, move) {
@@ -658,7 +672,7 @@
     }
     const acceptRecord = attachEditor({
       form:edit, fields:candidateFields, record:entry,
-      save:(patch, revision) => faStore.updateCandidate(project.id, entry.entityType, entry.entityId, patch, revision),
+      save:(patch, revision, base) => faStore.updateCandidate(project.id, entry.entityType, entry.entityId, patch, revision, base),
       refresh:async () => (await faStore.listCandidates(project.id,{includeRemoved:true})).find(item => item.entityType===entry.entityType && item.entityId===entry.entityId),
       onSaved:record => {
         current = record;
@@ -759,7 +773,7 @@
         message(updateStatus, '正在保存…');
         try {
           current = await faStore.updateCandidate(project.id, entry.entityType, entry.entityId, {evidence:observed.evidence}, current.revision);
-          acceptRecord(current);
+          acceptRecord.receive(current);
           move(current, false);
           changeLabel.textContent = '';
           meta();
@@ -774,14 +788,24 @@
     }
     meta();
     paintEvidence();
-    return {row, checkPublic};
+    function receive(latest) {
+      const evidenceChanged=latest.evidenceUpdatedAt!==current.evidenceUpdatedAt;
+      current=latest;
+      remove.hidden=Boolean(latest.removedAt);
+      acceptRecord.receive(latest);
+      meta();
+      if (evidenceChanged) {paintEvidence();checkPublic();}
+    }
+    return {row, checkPublic, receive, dirty:acceptRecord.dirty};
   }
 
   async function projectPage(project) {
     setTitle(project.title);
-    const records = await faStore.listCandidates(project.id, {includeRemoved:true});
+    const {project:initial,candidates:records}=await faStore.projectSnapshot(project.id);
+    project=initial;
     const current = new Map(records.map(item => [item.entityType + ':' + item.entityId, item]));
     const parts = new Map();
+    const draftArea=el('div',null,'fa-candidates');
     const batches = [];
     let initializing = true;
     const intro = el('div', null, 'fa-project-intro');
@@ -803,9 +827,9 @@
     const fields = el('div', null, 'fa-grid-form');
     for (const [key, label] of projectFields) fields.append(projectControl(key, label, project[key]));
     form.append(fields);
-    attachEditor({
+    const projectEditor=attachEditor({
       form,fields:projectFields,record:project,
-      save:(patch, revision)=>faStore.updateProject(project.id,patch,revision),
+      save:(patch, revision, base)=>faStore.updateProject(project.id,patch,revision,base),
       refresh:()=>faStore.getProject(project.id),
       onSaved:saved=>{
         setTitle(saved.title);
@@ -828,8 +852,8 @@
     const archiveList = el('ul', null, 'fa-archived');
     const archiveSummary = el('summary', '已移出');
     archived.append(archiveSummary, archiveList);
-    const tools = outputTools(project, notify);
-    shelf.append(label, notify, list, empty, tools, archived);
+    const tools = outputTools(sync, notify);
+    shelf.append(label, notify, list, empty, tools.details, draftArea, archived);
     panel.append(shelf);
 
     function counts() {
@@ -837,7 +861,8 @@
       selected.textContent = '已选 ' + active.length + ' 家';
       empty.hidden = active.length > 0;
       list.hidden = active.length === 0;
-      tools.hidden = active.length === 0;
+      tools.details.hidden = active.length === 0;
+      tools.setCount(active.length);
       archiveSummary.textContent = '已移出 · ' + archiveList.children.length + ' 家';
       archived.hidden = !archiveList.children.length;
     }
@@ -848,7 +873,7 @@
         const updated = await faStore.restoreCandidate(project.id, item.entityType, item.entityId);
         move(updated, true);
         message(notify, item.name + '已恢复');
-        const restored = parts.get(updated.entityType + ':' + updated.entityId);
+        const restored = parts.get(updated.entityType + ':' + updated.entityId).editor.row;
         if (location.hash === '#' + restored.id) restored.open = true;
         restored.querySelector('summary')?.focus();
       } catch {
@@ -857,33 +882,80 @@
       }
     }
     function move(record, redraw, announce = false) {
-      const id = record.entityType + ':' + record.entityId;
-      current.set(id, record);
+      const id=record.entityType+':'+record.entityId;
+      const previous=current.get(id);
+      if (previous && record.revision<previous.revision) return;
+      current.set(id,record);
+      const part=parts.get(id) || {};
       if (redraw) {
-        parts.get(id)?.remove();
         if (record.removedAt) {
-          const item = el('li');
-          const name = el('span', record.name);
-          name.append(el('small', ' · ' + date(record.removedAt)));
-          const resume = button('恢复', () => restore(record, resume));
-          item.append(name, resume);
-          parts.set(id, item);
-          archiveList.append(item);
+          if (part.editor?.dirty()) {
+            part.editor.receive(record);
+            draftArea.append(part.editor.row);
+          } else {
+            part.editor?.row.remove();
+            delete part.editor;
+          }
+          if (!part.archive) {
+            const item=el('li');
+            const name=el('span',record.name);
+            name.append(el('small',' · '+date(record.removedAt)));
+            const resume=button('恢复',()=>restore(record,resume));
+            item.append(name,resume);
+            part.archive=item;
+            archiveList.append(item);
+          }
           if (announce) {
-            const undo = button('撤销移出', () => restore(record, undo));
-            notify.replaceChildren(document.createTextNode('已移出 ' + record.name + '　'), undo);
+            const undo=button('撤销移出',()=>restore(record,undo));
+            notify.replaceChildren(document.createTextNode('已移出 '+record.name+'　'),undo);
             undo.focus();
           }
         } else {
-          const candidate = candidateBlock(project, record, move);
-          parts.set(id, candidate.row);
-          list.append(candidate.row);
-          if (initializing) batches.push(candidate.checkPublic);
-          else candidate.checkPublic();
+          part.archive?.remove();
+          delete part.archive;
+          if (part.editor) {
+            part.editor.receive(record);
+            if (part.editor.row.parentNode!==list) list.append(part.editor.row);
+          } else {
+            part.editor=candidateBlock(project,record,move);
+            list.append(part.editor.row);
+            if (initializing) batches.push(part.editor.checkPublic);
+            else part.editor.checkPublic();
+          }
         }
       }
+      parts.set(id,part);
       if (!initializing) counts();
     }
+
+    let readChain=Promise.resolve();
+    function sync() {
+      const reading=readChain.catch(()=>{}).then(async()=>{
+        const latest=await faStore.projectSnapshot(project.id);
+        if (latest.project.revision>=project.revision) {
+          project=latest.project;
+          projectEditor.receive(project);
+          setTitle(project.title);
+          goals.replaceChildren(...goalSummary(project).childNodes);
+          notes.textContent=project.notes;
+          notes.hidden=!project.notes;
+        }
+        for (const row of latest.candidates) {
+          if (current.get(row.entityType+':'+row.entityId)?.revision!==row.revision) move(row,true);
+        }
+        counts();
+        return {project:latest.project,items:latest.candidates.filter(row=>!row.removedAt)};
+      });
+      readChain=reading;
+      return reading;
+    }
+    const refresh=()=>sync().catch(()=>message(notify,'项目同步失败，可重新打开或重试导出。','error'));
+    const unsubscribe=faStore.subscribe(change=>{
+      if (!change?.projectId || change.projectId===project.id) refresh();
+    });
+    window.addEventListener('focus',refresh);
+    window.addEventListener('pageshow',event=>{if(event.persisted)refresh();});
+    window.addEventListener('pagehide',event=>{if(!event.persisted)unsubscribe();});
     for (const record of records) move(record, true);
     counts();
     initializing = false;
