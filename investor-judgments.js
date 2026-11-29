@@ -87,7 +87,7 @@
                       ...(item.snapshot ? {snapshot:{
                         excerpt:safeText(item.snapshot.excerpt).slice(0,12000), date:safeText(item.snapshot.date).slice(0,40),
                         period:safeText(item.snapshot.period).slice(0,80), dateSource:citationHref(item.snapshot.dateSource), attribute:safeText(item.snapshot.attribute).slice(0,120),
-                        report:safeText(item.snapshot.report).slice(0,300),
+                        report:safeText(item.snapshot.report).slice(0,300), topic:safeText(item.snapshot.topic).slice(0,80),
                         candidateNames:Array.isArray(item.snapshot.candidateNames) ? item.snapshot.candidateNames.map(safeText).slice(0,12) : [],
                         sources:Array.isArray(item.snapshot.sources) ? item.snapshot.sources.flatMap(source=>{
                           const url=citationHref(source?.url);
@@ -129,7 +129,7 @@
     const snap=entry.snapshot;
     if (snap.excerpt) content.append(el('p',snap.excerpt));
     content.append(el('small',[snap.attribute,snap.date?'资料日期 '+snap.date:'资料日期未单列',snap.period?'周报覆盖 '+snap.period:'',
-      snap.report].filter(Boolean).join(' · ')));
+      snap.topic,snap.report].filter(Boolean).join(' · ')));
     if (snap.dateSource) content.append(action('发布日期依据',snap.dateSource));
     if (snap.candidateNames?.length) content.append(el('p','主体待核 '+snap.candidateNames.join('、')));
     for (const source of snap.sources || []) content.append(action(source.title || '原始出处',source.url));
@@ -406,6 +406,7 @@
       busy = true;
       submit.disabled = true;
       copy.disabled = true;
+      for (const input of Object.values(inputs)) input.readOnly=true;
       result.textContent = '正在保存…';
       try {
         const prior = asCopy ? null : active;
@@ -430,6 +431,7 @@
         busy = false;
         submit.disabled = false;
         copy.disabled = false;
+        for (const input of Object.values(inputs)) input.readOnly=false;
       }
     }
 
@@ -484,8 +486,9 @@
       sourceContext = await incomingEvidence();
       if (!sourceContext && context?.type==='comparison') {
         const comparison=comparisons.find(item=>item.id===context.id);
-        if (comparison?.evidenceSnapshot) sourceContext={href:context.href,title:context.name,
-          excerpt:comparison.evidenceSnapshot.text,date:comparison.evidenceSnapshot.date,attribute:'已保存的比较证据快照'};
+        sourceContext=comparison?.evidenceSnapshot ? {href:context.href,title:context.name,
+          excerpt:comparison.evidenceSnapshot.text,date:comparison.evidenceSnapshot.date,attribute:'已保存的比较证据快照'} :
+          {href:context.href,title:context.name,attribute:'此比较保存时未保留历史证据快照'};
       }
     } catch (error) {
       notice.textContent = error.message;

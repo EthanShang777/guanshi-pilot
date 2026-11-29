@@ -155,6 +155,7 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
             'sources': evidence['sources'], 'date': '2026-11-03' if reviewed else (evidence.get('date') or ''),
             'dateSource': 'https://www.psibot.ai/category/news_zh/' if reviewed else '',
             'period': ' 至 '.join([report['start'],report['end']]), 'report': report['title'],
+            'topic': TOPICS.get(report['topic'], ''),
             'attribute': '企业自述（周报摘录）' if reviewed else evidence.get('attribute','周报摘录 · 证据属性依原件'),
             'targets': confirmed, 'candidateNames': candidates,
         }
