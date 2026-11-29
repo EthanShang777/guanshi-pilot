@@ -116,7 +116,7 @@
       return;
     }
     activeProject = typeof faNavigation==='undefined'?null:await faNavigation.currentProject();
-    const projectFilters=activeProject?.view?.filters;
+    const projectFilters=activeProject?.view?.overrides;
     const hasRouteScope=params.has('sector')||params.has('sub');
     const position=hasRouteScope
       ? sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'')
@@ -129,6 +129,17 @@
     document.title=name+' · 机构档案 · 观势';
     root.replaceChildren(activeProject?faNavigation.projectBar(activeProject):link('← 机构总览','institutions.html'),el('h1',name));
     if(activeProject)root.append(faNavigation.institutionSelection(activeProject,id,row,position));
+    if (activeProject) {
+      const scope=el('section','', 'inst-project-cases');
+      scope.append(el('h2','项目相关历史案例'));
+      const matches=(position.sector || position.sub) ? events.filter(row=>sectorFilter.matches(position,row[5],row[6],row[8])) : [];
+      for (const [url,company,day,stage] of matches.slice(0,4)) {
+        const line=el('p');line.append(link([company,day,stage].filter(Boolean).join(' · '),url));scope.append(line);
+      }
+      if (!matches.length) scope.append(el('p','当前项目范围内暂无可引用的同方向案例。'));
+      scope.append(el('p','当前意向、单家票面与落地要求待核。','inst-meta'));
+      root.append(scope);
+    }
     root.append(el('p',[row.evidenceOnly?'原始交易参与描述 · '+row.evidenceOnly:row.directoryType,companyCount(events)+' 家公司',events.length+' 笔收录交易','最近收录 '+(events[0]?.[2]||'日期未列明')].filter(Boolean).join('　·　'),'inst-meta'));
     if(row.aliases?.length){
       const info=el('details');info.append(el('summary','原始名称与别名'),el('p',row.aliases.join('、')));

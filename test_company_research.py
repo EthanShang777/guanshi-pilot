@@ -13,7 +13,7 @@ class CompanyResearchTest(unittest.TestCase):
         self.assertIn('https://cg.cib.com.cn/', html)
         self.assertIn('Augment Code', html)
         self.assertIn('https://www.augmentcode.com/', html)
-        before_candidates, after_candidates = html.split('<h3>新增潜在机构</h3>')
+        before_candidates, after_candidates = html.split('<summary>新增潜在机构</summary>')
         self.assertIn('高瓴创投', before_candidates)
         self.assertNotIn('高瓴创投', after_candidates)
         self.assertIn('竞品冲突', after_candidates)

@@ -218,6 +218,7 @@ const faMatching = (() => {
       const source = Object.hasOwn(projectKeys,key) ? view.overrides : view.filters;
       if (source && Object.hasOwn(source,key)) filters[key] = source[key];
     }
+    if (view.sort) filters.sort=view.sort;
     if (view.overrides && Object.hasOwn(view.overrides,'sector') && !Object.hasOwn(view.overrides,'sub') &&
         filters.sector !== initialFilters(project).sector) filters.sub = '';
     return filters;
@@ -494,7 +495,9 @@ const faMatching = (() => {
         language.open=true;
       }
       function persist(extra={}) {
-        const payload={filters:readFilters(),overrides:{...overrides},page,query:queryNote,...extra};
+        const {sort,...current}=readFilters();
+        const filters=Object.fromEntries(Object.entries(current).filter(([key])=>!Object.hasOwn(projectKeys,key)));
+        const payload={filters,sort,overrides:{...overrides},page,query:queryNote,...extra};
         const nextSave=saveChain.catch(()=>{}).then(()=>faStore.saveView(project.id,payload));
         saveChain=nextSave;
         return nextSave;

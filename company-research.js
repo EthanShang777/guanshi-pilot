@@ -46,6 +46,7 @@
   let version=0;
   async function show(id){
     const seq=++version;
+    byId('desk-research-lead').hidden=true;
     byId('company-board').hidden=true;byId('choices').replaceChildren();status.textContent='正在读取公司档案…';
     try{
       if(!/^[0-9a-f]{24}$/.test(id))throw Error();
@@ -62,7 +63,20 @@
       }
       if(seq!==version)return;
       input.value='';input.placeholder='查找其他公司';byId('subject').textContent=row.name;document.title=row.name+' · 公司研究台 · 观势';
-      byId('classification').textContent=[row.location,row.primary,row.sub].filter(Boolean).join(' / ');
+      const coverage=row.research?.coverage || (row.events.length?'目前主要覆盖融资':'研究资料待补');
+      byId('classification').textContent=[coverage,row.research?.asOf,row.location,row.primary,row.sub].filter(Boolean).join(' · ');
+      const lead=byId('desk-research-lead');
+      const [doc]=row.research?.documents || [];
+      const position=row.research?.fields?.business?.[0];
+      const gap=row.research?.fields?.commercial?.[0];
+      lead.replaceChildren(node('h2',row.name),node('small',[coverage,row.research?.asOf].filter(Boolean).join(' · ')));
+      if (position) line(lead,node('strong',position.kind), ' · '+position.text);
+      if (gap) showGap(lead,gap.text);
+      if (doc?.question) line(lead,node('strong','下一步问题'), ' · '+doc.question);
+      if (doc) line(lead,link('查看研究原文与来源',doc.href),' · ',
+        link('记录研究判断','judgments.html?'+new URLSearchParams({type:'company',id})));
+      lead.hidden=!doc;
+      byId('subject').hidden=Boolean(doc);
       const study=byId('api-study');
       if(study?.dataset.company===id){
         study.hidden=false;
@@ -78,7 +92,7 @@
       showGap(marketSize,gaps['市场规模']);
       showGap(marketPain,gaps['市场痛点']);
       showGap(buyers,gaps['新增潜在机构']);
-      const claim=row.profile?.claims?.find(c=>c.sources?.length);
+      const claim=position || row.profile?.claims?.find(c=>c.sources?.length);
       line(product,claim?.text||('主营方向'+(row.sub||row.primary?'为'+(row.sub||row.primary):'待核实')+'。产品和客户进展尚待补证。'));
       const latest=byId('latest');latest.replaceChildren();
       const event=row.events[0];
@@ -113,8 +127,9 @@
         if(row.sub)args.set('adjacent',row.sub);
         line(buyers,link(row.sub?'查找相邻方向投资方 →':'查看同一大类的投资方 →','workspace.html?'+args));
       }
-      line(questions,row.profile?.question||'哪些客户已付费或完成验收？能否取得合同、复购或交付证据？');
-      if(!row.profile?.question)questions.prepend(node('small','通用访谈问题'));
+      if (doc?.question || row.profile?.question) line(questions,doc?.question || row.profile.question);
+      else byId('probe').hidden=true;
+      if (doc?.question || row.profile?.question) byId('probe').hidden=false;
       byId('company-board').hidden=false;status.textContent='';
       try{
         const topics=await load('research-topics'),key=topics[row.primary]?.[row.sub];

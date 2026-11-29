@@ -32,3 +32,15 @@ main:has(.report-reader) > :is(.hero, #local-find, .page-find) { max-width: 50re
 .report-reader .research-node summary { color: inherit; }
 .report-reader .research-node p, .report-reader .research-node dl { margin: 6px 0 10px; }
 .report-reader .research-node dd + dt { margin-top: 6px; }
+
+body main:has(.report-reader) > :is(.hero, #local-find, .page-find),
+.report-reader { margin-inline: auto; }
+.report-section { scroll-margin-top: 4rem; }
+.report-toc { border-block: 1px solid var(--line); padding: .45rem 0; }
+.report-toc summary { font-weight: 650; cursor: pointer; }
+.report-toc li { border: 0; padding: .15rem 0; font-size: .87rem; }
+@media (min-width: 1000px) {
+  .report-reader:has(.report-columns) { width: min(100%,58rem); }
+  .report-columns { display: grid; grid-template-columns: minmax(9rem,1fr) minmax(0,3fr); gap: 1.5rem; }
+  .report-toc { position: sticky; top: 1rem; align-self: start; }
+}

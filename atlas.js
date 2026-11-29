@@ -142,6 +142,7 @@
       const row = element('tr');
       const title = element('th', name);
       title.scope = 'row';
+      row.dataset.node=id;
       if (allScopes) title.append(element('small', scopes.find(item => item.value === file).textContent, 'atlas-result-scope'));
       const actions = element('td', '', 'atlas-row-actions');
       const graphLink = button('图中打开', () => openNode(id, file));
@@ -288,6 +289,9 @@
         if (current !== version) return;
         directory.hidden = false;
         renderDirectory(entries,total,pages,allScopes);
+        for (const row of directory.querySelectorAll('tbody tr')) {
+          if (row.dataset.node===state.focus) row.setAttribute('aria-current','true');
+        }
       } else if (total) {
         const first = (allScopes || state.role || state.query) ? (await listSlice(ranges,0,1))[0] : null;
         if (current !== version) return;
@@ -318,7 +322,8 @@
         graph.hidden = true;
       }
       status.textContent = total ? `${option.textContent} · ${total.toLocaleString('zh-CN')} 个${allScopes ? '范围内节点' : '对象'}`+
-        (state.mode === 'graph' ? ' · 图中展示焦点及其直接关系' : '') : '当前范围没有匹配对象。';
+        (state.mode === 'graph' ? ' · 图中展示焦点及其直接关系' :
+          (!state.role && !state.query ? ' · 可先选对象类型或按名称收窄' : '')) : '当前范围没有匹配对象。';
       writeLocation();
     } catch (error) {
       if (current !== version) return;

@@ -51,8 +51,14 @@ const investorTasks = (() => {
     actions.append(submit,close);
     form.append(heading,content.host,due.host,result.host,actions,error);
     modal.append(form);
-    modal.addEventListener('close',()=>{editing=null;});
+    let opener;
+    modal.addEventListener('close',()=>{
+      editing=null;
+      if (opener?.isConnected) opener.focus();
+      else stateButtons.find(button=>button.getAttribute('aria-pressed')==='true')?.focus();
+    });
     function edit(task,transition,initial='') {
+      opener=document.activeElement;
       editing={task,transition};
       error.textContent='';
       heading.textContent=task ? transition+' · '+task.content : '创建下一步';
