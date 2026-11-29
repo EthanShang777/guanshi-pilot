@@ -163,11 +163,11 @@
         if (result.status === 'empty') related.append(el('p', investorEvidence.coverageText(result.coverage), 'investor-evidence-muted'));
         if (result.status !== 'ready') return;
         const alreadySaved = new Set(citations.map(item => item.evidenceId));
-        const asOf = investorEvidence.asDay(note?.createdAt);
         const items = result.items.filter(item => !alreadySaved.has(item.signalId || item.id));
-        const newItems = asOf ? items.filter(item => item.changeDate > asOf) : items;
-        const otherItems = asOf ? items.filter(item => item.changeDate <= asOf) : [];
-        if (!newItems.length) related.append(el('p', '当前公开范围内，暂无保存日期之后的其他匹配证据。'));
+        const grouped = {'new':[], 'same-day':[], 'earlier':[]};
+        for (const item of items) grouped[investorEvidence.timing(item,note?.createdAt)].push(item);
+        const newItems = grouped.new, sameDay = grouped['same-day'], otherItems = grouped.earlier;
+        if (!newItems.length && !sameDay.length) related.append(el('p', '当前公开范围内，暂无保存之后的其他匹配证据。'));
         function cite(item) {
           const evidenceId = item.signalId || item.id;
           if (citations.some(entry => entry.evidenceId === evidenceId)) return;
@@ -178,6 +178,10 @@
           message.textContent = '证据已加入编辑表单，保存判断后保留。';
         }
         for (const item of newItems.slice(0,4)) related.append(investorEvidence.renderItem(item, {addEvidence:cite}));
+        if (sameDay.length) {
+          related.append(el('h3', '同日证据 · 先后待核'));
+          for (const item of sameDay.slice(0,4)) related.append(investorEvidence.renderItem(item, {addEvidence:cite}));
+        }
         if (otherItems.length) {
           const earlier = el('details', '', 'investor-evidence-detail');
           earlier.append(el('summary', '较早的相关出处'));
