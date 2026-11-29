@@ -89,11 +89,15 @@ def archive_lookup(index_rows, live, profiles, filename, fund_ids):
     return resolve
 
 
-def build_library(page,link,filename,reports,companies,index_rows,live):
+def build_library(page,link,filename,reports,companies,index_rows,live,*,research_mapping=None):
     library = json.loads(Path('research-library.json').read_text())
     profiles = {p['name']: p for p in library['profiles']}
     fund_ids = {f['fundId'] for f in json.loads(Path('institution-fund-lps.json').read_text())}
-    archives = archive_lookup(index_rows, live, profiles, filename, fund_ids)
+    all_routes = list(index_rows)
+    if research_mapping:
+        all_routes.extend({'companyHref':'company.html?id='+item['companyId'], 'company':item['name']}
+                          for item in research_mapping['items'] if item.get('companyId'))
+    archives = archive_lookup(all_routes, live, profiles, filename, fund_ids)
     sheet = '<link rel="stylesheet" href="report-reader.css?v=workbench1">'
 
     def sources(refs):
@@ -233,4 +237,6 @@ def refresh_library(out, page, link, filename, deals):
     for name in ('atlas.js', 'atlas.css', 'report-reader.css'):
         shutil.copyfile(name, out/name)
     reports = json.loads(Path('research-index.json').read_text())
-    build_library(page, link, filename, reports, {}, list(deals), [])
+    saved_mapping = out / 'records' / 'research-company-mapping.json'
+    mapping = json.loads(saved_mapping.read_text()) if saved_mapping.exists() else None
+    build_library(page, link, filename, reports, {}, list(deals), [], research_mapping=mapping)

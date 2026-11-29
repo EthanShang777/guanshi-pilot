@@ -382,7 +382,10 @@ def build(rows, fund_facts=(), *, identity_rules=None):
     for old, current in deal_redirects.items():
         if old not in buckets.get('deal-'+old[:2], {}) or current not in buckets.get('deal-'+current[:2], {}):
             raise ValueError(f'Reviewed deal redirect references a missing record: {old}')
-    company_redirects = flatten(company_redirects, companies.keys())
+    from research_projection import load_projection
+    research_coverage, research_mapping = load_projection(companies, reviewed_names, filename, stable_id)
+    company_redirects = flatten(research_mapping.pop('redirects') | company_redirects, companies.keys())
+    dump(data/'research-company-mapping.json', research_mapping)
     # A verified legal/fund name that is still active takes precedence over role decoration.
     institution_redirects = flatten({old: current for old, current in institution_redirects.items()
                                      if old not in institutions}, institutions.keys())
@@ -468,13 +471,18 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                 for d in items]}
 
             if kind=='company':
+                research = research_coverage.get(k)
+                if research:
+                    entity_row['researchCoverage'] = research['coverage']
                 profile = profiles.get(entity_row['name']) if len(names[entity_row['name']]) == 1 else None
-                latest = (visible or items)[0]
+                latest = (visible or items or [None])[0]
                 preferred = next((d for d in visible if d['sectorId'] != 'unknown'), latest)
-                parts[k[:2]][k].update(profile=profile, primary=preferred['sector'], sub=preferred['sub'],
-                    primaryId=preferred['sectorId'], subId=preferred['subId'], location=latest['location'],
-                    hasFineDirection=has_fine_direction(preferred['sector'], preferred['sub']),
-                    sector=preferred['sub'] or preferred['sector'],
+                parts[k[:2]][k].update(profile=profile, research=research, researchOnly=entity_row.get('researchOnly',False),
+                    primary=preferred['sector'] if preferred else '', sub=preferred['sub'] if preferred else '',
+                    primaryId=preferred['sectorId'] if preferred else 'unknown', subId=preferred['subId'] if preferred else '',
+                    location=latest['location'] if latest else '',
+                    hasFineDirection=has_fine_direction(preferred['sector'], preferred['sub']) if preferred else False,
+                    sector=(preferred['sub'] or preferred['sector']) if preferred else '',
                     events=[[d['href'],d['day'],d['stage'],d['amount'],d['parties'],d['sources'],d['sector'],d['sub']] for d in items])
             else:
                 if sales := entity_row.get('sales'):
@@ -567,7 +575,7 @@ def build(rows, fund_facts=(), *, identity_rules=None):
     # The research library and atlas share the same publication directory.
     import atlas
     atlas.OUTPUT=OUT/'atlas'
-    build_library(page,link,filename,research,refs,deals,[])
+    build_library(page,link,filename,research,refs,deals,[], research_mapping=research_mapping)
     by_year=defaultdict(list)
     for d in deals:by_year[d['day'][:4] or '未列明'].append([d[k] for k in ('key','company','aliases','day','sector','stage','amount','investors','valuation','sub','location')]+[d['companyHref'], d['sectorBranches']])
     for year,items in by_year.items():dump(data/('search-'+year+'.json'),items)

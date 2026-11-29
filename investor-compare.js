@@ -15,6 +15,7 @@ const investorCompare = (() => {
     ['financing', '最近融资', '按已收录融资档案排序。币种、日期类型和金额口径可能不同，须分别核对。'],
     ['investors', '历史资方', '已收录融资中的具名资方，按档案身份去重'],
     ['questions', '主要研究疑问', '研究档案已有的问题和证据缺口'],
+    ['archives','研究原文','已关联原始档案，保留资料日期和来源'],
     ['coverage', '资料时间与来源', '研究档案标注日期与最近融资档案日期分列'],
   ];
   const defaultFields = fields.map(([id]) => id);
@@ -250,71 +251,38 @@ const investorCompare = (() => {
     return [...unique.values()];
   }
 
-  // Only passages with explicit attribution are used as evidence of business progress.
-  // Keep the complete archive claim and every limitation available in the evidence drawer.
-  const position = /^(?:公司(?:开发|定位|提供|主营|聚焦|面向)|官方企业页(?:区分|列出|介绍)|[^。；]{0,28}(?:官网|官方文档)(?:将|列|展示|描述|介绍|定位)|[^。；]{1,24}(?:为[^。；]{2,36}提供|面向[^。；]{2,30}(?:提供|打造)))/u;
-  const technical = /(?:技术论文|技术发布|模型卡|技术预览|产品文档|技术白皮书|发布说明|部署框架|官方仓库|技术报告|产品规格|官方产品页|论文v\d)/u;
-  const commercial = /(?:公告|报道|新闻稿|财报|披露|原稿)[^。；]{0,45}(?:签署|达成|中标|已用于|已交付|已上线|已在|已部署|完成试点|实现收入|营业收入|业务收入|付费客户|实际回款)|(?:已用于|已部署|已交付)[^。；]{1,30}(?:客户|产线|项目)|官方[^。；]{0,35}(?:仍为预订|正式交付|公开试用)/u;
-  const judgment = /^(?:投资判断|投资核验|核心尽调|下一步应|应把|应分开)|^(?=.{0,175}(?:对标|形成分层对照|的价值命题|的投资价值应|更可能来自|壁垒|差异化))(?!(?:官网|官方|公告|报道))/u;
-  const publishedVerbs = /^(?:公司|官网|官方|作者|厂商|第三方|合作方)|(?:官方|产品手册|论文|研究团队|技术团队|项目团队|发布说明|技术报告|技术预览)/u;
-
-  function claimCell(claim, text, label) {
-    return {
-      lines:[{text, label}],
-      sources:claim.sources,
-      detail:[...(text === claim.text ? [] : [claim.text]), ...(claim.limits || [])],
-    };
-  }
-
   const unknown = (status = '未收录', detail = []) => ({status, lines:[], sources:[], detail});
-  const sentenceParts = text => text.match(/[^。！？]+[。！？]?/gu) || [];
-  const firstSentence = text => sentenceParts(text)[0] || text;
   const internal = (href, title) => ({url:href, title});
   const archiveSource = company => internal(hrefFor(company.id), '观势 · ' + company.name + ' 公司档案');
+  const coverageOf = row => row?.research?.coverage || (row?.events?.length ? '目前主要覆盖融资' : '研究资料待补');
 
   function profileCells(company) {
-    const row = company.row;
-    const profile = row.profile;
-    const claims = (profile?.claims || []).filter(claim => claim.text && uniqueSources(claim.sources || []).length);
-    const unclassified = claims.filter(claim => !judgment.test(claim.text));
-    const business = unclassified.find(claim => position.test(claim.text));
-    const route = unclassified.find(claim => technical.test(claim.sources.map(source => source.title).join(' '))
-        && !/^(?:应|需|优先|还需|能力上限|当前仅)/u.test(claim.text)) ||
-      unclassified.find(claim => /(?:技术路线|支持.*(?:部署|训练)|部署框架|部署方式|自托管|研发平台|产品架构|模型用于|模型推理|视触觉传感器)/u.test(claim.text)
-        && (publishedVerbs.test(claim.text) || position.test(claim.text)));
-    const progress = unclassified.map(claim => {
-      const qualifying = sentenceParts(claim.text).find(line => commercial.test(line) &&
-        !/^(?:应|需|下一步|不能|优先|待|未|缺少|已核公告存在)/u.test(line.trim()));
-      return {claim, qualifying};
-    }).find(entry => entry.qualifying);
-    const compare = claims.find(claim => judgment.test(claim.text));
-    const limits = [...new Set(claims.flatMap(claim => claim.limits || []))];
-    let questions = unknown();
-    if (profile?.question || limits.length) {
-      questions = {
-        status:'待核实',
-        lines:profile.question ? [{text:profile.question}] : [],
-        sources:[archiveSource(company), ...claims.flatMap(claim => claim.sources)],
-        detail:limits,
-      };
+    const {row}=company;
+    const research=row.research;
+    const documents=research?.documents || [];
+    const sources=documents.map(doc=>({url:doc.href,title:doc.name,date:doc.date}));
+    const cells={};
+    for (const key of ['business','technology','commercial','difference']) {
+      const claims=research?.fields?.[key] || [];
+      cells[key]=claims.length ? {
+        status:claims.find(claim=>claim.status)?.status,
+        lines:claims.map(claim=>({text:claim.text,label:[claim.kind,claim.date].filter(Boolean).join(' · ')})),
+        sources:claims.flatMap(claim=>claim.sources || []),
+        detail:[...new Set(claims.flatMap(claim=>claim.limits || []))],
+      } : unknown();
     }
-    const businessText = business && firstSentence(business.text).split(/[，；](?:支持|列出)/u)[0];
-    const routeSentence = route && firstSentence(route.text);
-    const routeText = routeSentence && (
-      routeSentence.match(/(?:[，；](?:支持|列出)|产品页描述)([^。；]+?)(?=，同时|[。；]|$)/u)?.[1] ||
-      routeSentence.match(/^公司开发用于[^。；]+?的([^。；]+)[。；]$/u)?.[1] ||
-      routeSentence);
-    const progressText = progress?.qualifying.match(/仍为预订[^。；]*[。；]?/u)?.[0] || progress?.qualifying;
-    return {
-      business:business ? claimCell(business, businessText) :
-        unknown('未收录', row.sub ? ['已归入「' + row.sub + '」。业务和客户仍须查证。'] : []),
-      technology:route ? claimCell(route, routeText) : unknown(),
-      commercial:progress ? claimCell(progress.claim, progressText) :
-        unknown(limits.some(limit => /收入|转化|付费|合同|续费|回款|商业|验收/u.test(limit)) ? '待核实' : '未收录',
-          limits.filter(limit => /收入|转化|付费|合同|续费|回款|商业|验收/u.test(limit))),
-      difference:compare ? claimCell(compare, firstSentence(compare.text), '档案研究判断') : unknown(),
-      questions,
-    };
+    cells.questions=documents.some(doc=>doc.question) ? {
+      status:'待核实',
+      lines:documents.filter(doc=>doc.question).map(doc=>({text:doc.question,label:doc.date})),
+      sources,detail:[...new Set(documents.flatMap(doc=>doc.claims.flatMap(claim=>claim.limits || [])))],
+    } : unknown();
+    cells.archives=documents.length ? {
+      status:coverageOf(row),
+      lines:documents.map(doc=>({text:doc.name,label:doc.date})),
+      sources,
+      detail:research.coverage==='部分研究资料' ? ['原文陈述尚未逐项按依据和口径复核。'] : [],
+    } : unknown();
+    return cells;
   }
 
   function investorHistory(events) {
@@ -375,7 +343,7 @@ const investorCompare = (() => {
     const profile = row.profile;
     const coverage = {
       lines:[
-        {text:profile?.asof || '未收录', label:'研究档案日期', numeric:true},
+        {text:row.research?.asOf || profile?.asof || '未收录', label:'研究资料整理日期', numeric:true},
         {text:first ? dateLabel : '未收录', label:'最近融资日期', numeric:true},
       ],
       sources:[archiveSource(company), ...latestLinks, ...(profile?.claims || []).flatMap(claim => claim.sources || [])],
@@ -585,7 +553,7 @@ const investorCompare = (() => {
         }));
         if (request !== serial) return;
         description.textContent = hits.length ? '选择公司' : '没有匹配的公司';
-        for (const [id, name, area, sector] of hits) {
+        for (const [id, name, area, sector, , , , , count, , researchCoverage] of hits) {
           const item = make('li');
           const pick = command(name, async () => {
             const added = await add({id,name});
@@ -595,7 +563,7 @@ const investorCompare = (() => {
               input.focus();
             }
           }, 'cmp-picker-option');
-          const info = make('small', 'cmp-muted', [area, sector].filter(Boolean).join(' · '));
+          const info = make('small', 'cmp-muted', [researchCoverage || (count ? '目前主要覆盖融资' : '研究资料待补'), area, sector].filter(Boolean).join(' · '));
           pick.append(info);
           item.append(pick);
           list.append(item);
@@ -699,14 +667,24 @@ const investorCompare = (() => {
     }
     fieldChooser.append(make('summary', 'cmp-button', '显示字段'), fieldMenu);
 
+    const coverageSummary=make('p','cmp-coverage cmp-muted');
+    const missing=make('details','cmp-missing');
+    const missingSummary=make('summary');
+    missing.append(missingSummary);
+    missing.addEventListener('toggle',drawTable);
+    function visibleField(id) {
+      return missing.open || display.some(company=>company.state!=='ready' || companyCell(company,id).status!=='未收录');
+    }
+    const shownFields = () => selectedFields.filter(visibleField);
+
     const copy = command('复制结果', async () => {
       try {
-        await copyRows(exportRows(display, selectedFields));
+        await copyRows(exportRows(display, shownFields()));
         feedback('已复制比较结果。');
       } catch (error) { feedback(message(error, '复制失败，请使用导出 CSV。')); }
     });
     const exportButton = command('导出 CSV', () => {
-      downloadRows(exportRows(display, selectedFields));
+      downloadRows(exportRows(display, shownFields()));
       feedback('已下载比较结果。');
     });
     const library = make('select', 'cmp-input cmp-saved-select');
@@ -764,7 +742,7 @@ const investorCompare = (() => {
     saveStatus.setAttribute('role', 'status');
     form.append(header, editor, saveActions, saveStatus);
     const blank = make('div', 'cmp-empty');
-    root.replaceChildren(mainBar, toolbar, status, scroll, blank, form, evidence.drawer);
+    root.replaceChildren(mainBar, toolbar, coverageSummary, status, scroll, missing, blank, form, evidence.drawer);
 
     function drawProjects(selected) {
       projectInput.replaceChildren(new Option('独立比较', ''));
@@ -848,6 +826,13 @@ const investorCompare = (() => {
     function drawTable() {
       const focused = document.activeElement.dataset?.cmpFocus;
       const horizontal = scroll.scrollLeft;
+      const depths=display.filter(company=>company.state==='ready');
+      coverageSummary.textContent=depths.map(company=>[company.name,coverageOf(company.row),company.row.research?.asOf].filter(Boolean).join(' · ')).join(' ｜ ');
+      coverageSummary.hidden=!depths.length;
+      const emptyFields=fields.filter(([id])=>selectedFields.includes(id) && display.length &&
+        display.every(company=>company.state==='ready' && companyCell(company,id).status==='未收录'));
+      missing.hidden=!emptyFields.length;
+      missingSummary.textContent=(missing.open?'收起':'展开')+'共同待补的 '+emptyFields.length+' 个字段';
       counts.textContent = companies.length ? '已选 ' + companies.length + ' 家' : '';
       const exportable = display.length >= 2 && display.every(item => item.state !== 'loading');
       copy.disabled = !exportable;
@@ -901,7 +886,7 @@ const investorCompare = (() => {
         headings.append(th);
       });
       const body = table.createTBody();
-      for (const field of fields.filter(([id]) => selectedFields.includes(id))) {
+      for (const field of fields.filter(([id]) => shownFields().includes(id))) {
         const row = body.insertRow();
         const name = make('th', 'cmp-axis', field[1]);
         name.scope = 'row';
