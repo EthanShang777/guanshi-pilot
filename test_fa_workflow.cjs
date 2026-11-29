@@ -82,6 +82,43 @@ const mime = {'.js':'text/javascript','.html':'text/html','.json':'application/j
     await a.getByText('已选 1 家',{exact:true}).waitFor();
     assert.match(await field.inputValue(),/本标签尚未保存/);
     assert.equal(await candidate.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
+    // Open the already-saved project again through matching and capture a real case.
+    await b.goto(server+match);
+    const pick=b.getByRole('button',{name:'加入清单',exact:true}).first();
+    await pick.waitFor();
+    const picked=await pick.getAttribute('data-candidate-name');
+    await pick.click();
+    await b.getByText('已保存候选及入选依据。',{exact:true}).waitFor();
+    const saved=await b.evaluate(async ({id,picked})=>{
+      const row=(await faStore.listCandidates(id)).find(item=>item.name===picked);
+      return [row.entityId,row.selection.stage,row.evidence.length];
+    },{id,picked});
+    assert.equal(saved[1],'B轮');
+    assert.ok(saved[2]>0);
+    await a.getByText('已选 2 家',{exact:true}).waitFor();
+    const real=a.locator('#candidate-'+saved[0]);
+    await real.locator('summary').first().click();
+    await real.locator('[name=feedback]').fill('候选反馈已保存');
+    await real.getByRole('button',{name:'保存',exact:true}).click();
+    await real.getByText(/已保存 ·/).waitFor();
+    if (process.env.GUANSHI_TASKS==='1') {
+      await real.getByText('候选的下一步与处理历史',{exact:true}).click();
+      await real.getByRole('button',{name:'创建下一步'}).click();
+      let dialog=a.getByRole('dialog');
+      await dialog.getByLabel('任务内容').fill('核实 FA 单家可投额度');
+      await dialog.getByRole('button',{name:'保存',exact:true}).click();
+      await dialog.waitFor({state:'hidden'});
+      await b.goto(server+'index.html');
+      const task=b.locator('#workbench-next article').filter({hasText:'核实 FA 单家可投额度'});
+      await task.getByRole('button',{name:'标记已处理'}).click();
+      dialog=b.getByRole('dialog');
+      await dialog.getByLabel('处理结果').fill('票面仍待资方确认');
+      await dialog.getByRole('button',{name:'保存',exact:true}).click();
+      await task.waitFor({state:'hidden'});
+      await real.getByRole('button',{name:'已处理',exact:true}).click();
+      await real.getByText('票面仍待资方确认',{exact:true}).waitFor();
+      assert.equal(await real.locator('[name=status]').inputValue(),'待联系');
+    }
     assert.deepEqual(errors,[]);
     console.log('FA goal inheritance, explicit exploration, ticket evidence, draft conflicts, removal and consistent two-candidate CSV passed.');
   } finally {await browser.close();}
