@@ -179,6 +179,10 @@ const investorEvidence = (() => {
       return {status:items.length ? 'ready' : 'empty',coverage:result.index.coverage,items};
     } catch {return {status:'error',items:[]};}
   }
+  async function getChange(id) {
+    const key='signal:'+id;
+    return (await recordsFor([key]))?.matches.get(key)?.[0] || (await loadPublic()).items.find(item=>item.signalId===id);
+  }
   const detailUrl = item => 'changes.html?signal='+encodeURIComponent(item.signalId);
   const readKey = id => 'guanshi-change-read:'+id;
   const isRead = id => {try{return localStorage.getItem(readKey(id))==='1';}catch{return false;}};
@@ -315,15 +319,13 @@ const investorEvidence = (() => {
     const id=new URLSearchParams(location.search).get('signal');
     if (/^[a-f0-9]{24}$/.test(id || '')) {
       try {
-        const matches=await recordsFor(['signal:'+id]);
-        const item=matches?.matches.get('signal:'+id)?.[0] ||
-          (await loadPublic()).items.find(candidate=>candidate.signalId===id);
+        const item=await getChange(id);
         if (item) {
           markRead(id);
           status.textContent='';
           const detail=renderItem(item,{showImpact:false});
           detail.querySelector('details').open=true;
-          body.append(detail,link('返回工作台的变化','index.html?changes=all#workbench-changes'));
+          body.append(detail,link('保存到我的判断','judgments.html?signal=1&evidence='+id),link('返回工作台的变化','index.html?changes=all#workbench-changes'));
         } else status.textContent='当前索引中没有这条变化，可能已超出展示范围。';
       } catch {
         status.textContent='读取变化失败。';
@@ -382,7 +384,7 @@ const investorEvidence = (() => {
     render();
   }
 
-  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, isRead};
+  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, isRead, getChange};
 })();
 
 const investorEvidenceRoot = typeof document !== 'undefined' && document.getElementById('investor-evidence');

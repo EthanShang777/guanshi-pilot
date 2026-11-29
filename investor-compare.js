@@ -941,7 +941,12 @@ const investorCompare = (() => {
       saveStatus.textContent = '正在保存…';
       try {
         const details = formData();
-        const pending = {...details, companies, name:details.name.trim() || companies.map(company => company.name).join(' / ').slice(0, nameLimit)};
+        const evidenceSnapshot=display.length && display.every(company=>company.state==='ready') ? {
+          date:new Date().toISOString(),
+          text:exportRows(display,shownFields()).slice(1).map(([name,,field,,status,text,limits,sources])=>
+            [name+' · '+field,status,text,limits,sources].filter(Boolean).join(' · ')).join('\n').slice(0,12000),
+        } : saved?.evidenceSnapshot;
+        const pending = {...details, companies, ...(evidenceSnapshot?{evidenceSnapshot}:{}), name:details.name.trim() || companies.map(company => company.name).join(' / ').slice(0, nameLimit)};
         const id = !asCopy && saved?.id ? saved.id : crypto.randomUUID();
         saved = await store().saveResearch('comparison', {...pending, id}, asCopy ? undefined : saved?.revision);
         if (metaTimer) clearTimeout(metaTimer);

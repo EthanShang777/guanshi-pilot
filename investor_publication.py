@@ -14,7 +14,7 @@ THEME = '<link rel="stylesheet" href="investor-theme.css?v=1">'
 HEADER = re.compile(r'<header class="top"[^>]*>.*?</header>', re.S)
 WORKBENCH = '<section id="investor-workbench"'
 ASSETS = ('investor-theme.css', 'investor-workbench.js', 'investor-lookup.js', 'investor-actions.js',
-          'investor-compare.js', 'investor-compare.css', 'report-reader.css')
+          'investor-compare.js', 'investor-compare.css', 'report-reader.css', 'investor-tasks.js')
 
 
 def area_for(path):
@@ -62,6 +62,8 @@ def route_assets(path, html):
         assets += '<link rel="stylesheet" href="investor-compare.css?v=1">' + script('investor-compare.js')
     if path in ('index.html','judgments.html','changes.html'):
         assets += '<link rel="stylesheet" href="investor-evidence.css?v=1">' + script('investor-evidence.js')
+    if path in ('index.html','judgments.html','projects.html'):
+        assets += script('investor-tasks.js')
     if path in ('index.html','company.html','institution.html','projects.html'):
         assets += script('investor-actions.js')
     leaf = {'index.html':'investor-workbench.js','lookup.html':'investor-lookup.js','judgments.html':'investor-judgments.js'}.get(path)

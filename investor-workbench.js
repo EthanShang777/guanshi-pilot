@@ -79,18 +79,15 @@
       return row;
     }));
   }
+  let taskPanel, names=new Map();
   function renderNext(projects,candidates,judgments){
-    const host=$('workbench-next'), byProject=new Map(projects.map(p=>[p.id,p]));
-    const actions=sorted([
-      ...candidates.filter(c=>byProject.has(c.projectId)&&c.nextAction&&!c.removedAt&&c.status!=='不适配'&&
-        (c.nextActionUpdatedAt||c.feedbackUpdatedAt)).map(c=>({
-        title:c.nextAction,href:'projects.html?'+new URLSearchParams({project:c.projectId,tab:'saved'})+'#candidate-'+c.entityId,
-        summary:byProject.get(c.projectId).title+' · '+c.name+' · '+c.status,date:c.nextActionUpdatedAt||c.updatedAt,
-      })),
-      ...judgments.filter(j=>oid.test(j.id)&&j.nextAction).map(j=>({title:j.nextAction,href:'judgments.html?judgment='+j.id,summary:j.title||'研究判断',date:j.updatedAt})),
-    ]);
-    if(!actions.length){message(host,'暂无已记录的下一步。可以从研究判断或项目清单添加。','judgments.html','打开研究判断');return;}
-    list(host,actions.map(a=>task(a.title,a.href,a.summary,when(a.date))));
+    names=new Map([...projects.map(row=>['project:'+row.id,row.title]),
+      ...judgments.map(row=>['judgment:'+row.id,row.title]),
+      ...candidates.map(row=>['candidate:'+row.projectId+':'+row.entityId,row.name])]);
+    if (!taskPanel) taskPanel=investorTasks.mount($('workbench-next'),{
+      parentName:owner=>names.get(owner.type+':'+owner.id+(owner.entityId?':'+owner.entityId:'')),
+    });
+    taskPanel.refresh();
   }
   function safeSource(url){
     try{const value=new URL(url);return /^https?:$/.test(value.protocol)&&!value.username&&!value.password ? value : null;}catch{return null;}

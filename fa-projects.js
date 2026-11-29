@@ -695,6 +695,18 @@
     });
     remove.classList.add('fa-remove');
     second.append(el('h3', '推进记录'), edit, stamps, remove, removalStatus);
+    const taskDetails=el('details');
+    taskDetails.append(el('summary','候选的下一步与处理历史'));
+    const taskHost=el('div');
+    taskDetails.append(taskHost);
+    second.append(taskDetails);
+    let tasks;
+    taskDetails.addEventListener('toggle',()=>{
+      if (!taskDetails.open || typeof investorTasks==='undefined') return;
+      tasks ??= investorTasks.mount(taskHost,{owner:{type:'candidate',id:project.id,entityId:entry.entityId,entityType:entry.entityType},
+        suggestion:current.nextAction});
+      tasks.refresh();
+    });
     const feedback = button('记录反馈', () => edit.elements.namedItem('feedback').focus());
     feedback.classList.add('fa-feedback-jump');
     body.append(feedback, first, second);
@@ -796,7 +808,7 @@
       meta();
       if (evidenceChanged) {paintEvidence();checkPublic();}
     }
-    return {row, checkPublic, receive, dirty:acceptRecord.dirty};
+    return {row, checkPublic, receive, dirty:acceptRecord.dirty, refreshTasks:()=>tasks?.refresh()};
   }
 
   async function projectPage(project) {
@@ -840,6 +852,16 @@
     });
     editor.append(form);
     panel.append(editor);
+    const taskDetails=el('details');
+    const taskHost=el('div');
+    taskDetails.append(el('summary','项目的下一步与处理历史'),taskHost);
+    panel.append(taskDetails);
+    let projectTasks;
+    taskDetails.addEventListener('toggle',()=>{
+      if (!taskDetails.open || typeof investorTasks==='undefined') return;
+      projectTasks ??= investorTasks.mount(taskHost,{owner:{type:'project',id:project.id}});
+      projectTasks.refresh();
+    });
     const notify = status();
     const label = el('h2', '项目清单');
     label.id = 'fa-candidates-title';
@@ -951,6 +973,10 @@
     }
     const refresh=()=>sync().catch(()=>message(notify,'项目同步失败，可重新打开或重试导出。','error'));
     const unsubscribe=faStore.subscribe(change=>{
+      if (change?.recordKind==='task' || change?.kind==='import') {
+        projectTasks?.refresh();
+        for (const part of parts.values()) part.editor?.refreshTasks();
+      }
       if (!change?.projectId || change.projectId===project.id) refresh();
     });
     window.addEventListener('focus',refresh);
