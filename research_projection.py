@@ -1,5 +1,6 @@
 """Attach existing, sourced research archives to the company directory."""
 from collections import Counter, defaultdict
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -31,7 +32,19 @@ def study_fields(sample, profile):
     }
 
 
-def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id, sample=None):
+def typed_claims(profile, selections):
+    claims = {sha256(claim['text'].encode()).hexdigest(): claim for claim in profile['claims'] if claim['sources']}
+    fields = {}
+    for key, classifications in selections.items():
+        entries = [claims[item['claim']] | {'date': profile['asof'], 'kind':item['kind']}
+                   for item in classifications if item['claim'] in claims]
+        if entries:
+            fields[key] = entries
+    return fields
+
+
+def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id, sample=None, review=None):
+    review = review or {}
     by_name = defaultdict(set)
     for key, company in companies.items():
         label = reviewed_names.get(key, {})
@@ -57,6 +70,11 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
                 if any((len(key) >= 3 if re.search(r'[\u4e00-\u9fff]', key) else len(key) >= 5) and
                        (key in alias or (len(alias) >= len(key) - 2 and alias in key)) for key in keys):
                     possible.update(ids)
+        if confirmed := review.get('confirmed',{}).get(name):
+            if confirmed in companies:
+                choices = {confirmed}
+        if pending := review.get('pending',{}).get(name):
+            choices.update(key for key in pending if key in companies)
         if sample and sample['company'] in companies and name == sample['profileName']:
             choices = {sample['company']}
         document = {'name': name, 'href': href, 'date': profile['asof'], 'question': profile['question'],
@@ -77,6 +95,9 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
                           reason='原文陈述尚未逐项按依据和口径复核')
             target = mapped.setdefault(key, {'documents': [], 'fields': {}})
             target['documents'].append(document)
+            for field, claims in typed_claims(profile,review.get('profiles',{}).get(name,{})).items():
+                target['fields'].setdefault(field,[]).extend(claims)
+                record['reason'] = '已整理部分可追溯维度，原文其余内容仍可查看'
             if sample and key == sample['company'] and name == sample['profileName']:
                 target['fields'].update(study_fields(sample, profile))
                 record['reason'] = ''
@@ -84,7 +105,7 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
 
     for key, coverage in mapped.items():
         coverage['asOf'] = max((doc['date'] for doc in coverage['documents']), default='')
-        coverage['coverage'] = '已整理结构化研究' if coverage['fields'] else '部分研究资料'
+        coverage['coverage'] = '已整理结构化研究' if {'business','technology','commercial','difference'} <= coverage['fields'].keys() else '部分研究资料'
         if companies[key].get('researchOnly'):
             coverage['researchOnly'] = True
     audit['counts'] = dict(Counter(record['mapping'] for record in audit['items']))
@@ -96,4 +117,5 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
 def load_projection(companies, labels, filename, stable_id):
     profiles = json.loads(Path('research-library.json').read_text())['profiles']
     sample = json.loads(Path('research-api-sample.json').read_text())
-    return project_profiles(companies, profiles, labels, lambda name: filename('research-profile', name), stable_id, sample)
+    review = json.loads(Path('research-projection-review.json').read_text())
+    return project_profiles(companies, profiles, labels, lambda name: filename('research-profile', name), stable_id, sample, review)

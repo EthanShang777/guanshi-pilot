@@ -86,7 +86,7 @@
                       ...(Array.isArray(item.sources) ? {sources:item.sources.map(citationHref).filter(Boolean)} : {}),
                       ...(item.snapshot ? {snapshot:{
                         excerpt:safeText(item.snapshot.excerpt).slice(0,12000), date:safeText(item.snapshot.date).slice(0,40),
-                        period:safeText(item.snapshot.period).slice(0,80), attribute:safeText(item.snapshot.attribute).slice(0,120),
+                        period:safeText(item.snapshot.period).slice(0,80), dateSource:citationHref(item.snapshot.dateSource), attribute:safeText(item.snapshot.attribute).slice(0,120),
                         report:safeText(item.snapshot.report).slice(0,300),
                         candidateNames:Array.isArray(item.snapshot.candidateNames) ? item.snapshot.candidateNames.map(safeText).slice(0,12) : [],
                         sources:Array.isArray(item.snapshot.sources) ? item.snapshot.sources.flatMap(source=>{
@@ -130,6 +130,7 @@
     if (snap.excerpt) content.append(el('p',snap.excerpt));
     content.append(el('small',[snap.attribute,snap.date?'资料日期 '+snap.date:'资料日期未单列',snap.period?'周报覆盖 '+snap.period:'',
       snap.report].filter(Boolean).join(' · ')));
+    if (snap.dateSource) content.append(action('发布日期依据',snap.dateSource));
     if (snap.candidateNames?.length) content.append(el('p','主体待核 '+snap.candidateNames.join('、')));
     for (const source of snap.sources || []) content.append(action(source.title || '原始出处',source.url));
     return content;
