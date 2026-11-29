@@ -90,6 +90,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNone(row['correctedAt'])
         self.assertEqual(row['differences'], corrected['differences'])
 
+    def test_later_same_day_correction_is_retained_ahead_of_older_higher_ids(self):
+        reviewed = {'differences':[{'field':'金额','before':'1000万元','after':'900万元'}],
+                    'sources':[OLD], 'extraInstitutions':[]}
+        earlier = '2026-11-29T00:08:13+00:00'
+        older = [deal(key=f'{(1 << 96) - i - 1:024x}', amount='900万元') for i in range(28)]
+        old_reviews = {row['key']:reviewed for row in older}
+        prior, basis = evidence_snapshot([*older,deal()],now=earlier,corrections=old_reviews)
+        # Existing production signals do not yet include an observation time.
+        for item in prior['items']:
+            item.pop('observedAt',None)
+        current, updated_basis = evidence_snapshot([*older,deal(amount='900万元')],now=STAMP,
+                                                   prior=prior,basis=basis,corrections={**old_reviews,KEY:reviewed})
+        result = [item for item in current['items'] if item['kind']=='correction']
+        self.assertEqual(len(result),28)
+        self.assertEqual(result[0]['id'],KEY)
+        self.assertEqual(result[0]['observedAt'],STAMP)
+        self.assertIsNone(result[0]['correctedAt'])
+        replay, _ = evidence_snapshot([*older,deal(amount='900万元')],now='2026-11-29T02:00:00Z',
+                                      prior=current,basis=updated_basis,corrections={**old_reviews,KEY:reviewed})
+        self.assertEqual(replay['items'][0]['observedAt'],STAMP)
+
     def test_whitespace_does_not_become_financing_evidence(self):
         previous, basis = build(deal())
         asset, _ = build(deal(amount='1000 万元'), prior=previous, basis=basis)

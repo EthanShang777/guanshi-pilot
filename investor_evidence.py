@@ -292,14 +292,14 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
             'href':deal['href'], 'companyId':public_id(deal['companyHref']), 'companyName':deal['company'],
             'institutionIds':sorted(ids - {''}), 'sectorIds':list(filter(None, [deal.get('sectorId'),deal.get('subId'),*deal.get('sectorBranches',[])])),
             'eventDate':event_date, 'disclosureDate':disclosure_date, 'dateKind':deal.get('dateKind'),
-            'firstSeenAt':first_seen, 'correctedAt':None, 'changeDate':change_date, 'sources':sources,
+            'firstSeenAt':first_seen, 'correctedAt':None, 'changeDate':change_date, 'observedAt':now, 'sources':sources,
             'differences':changed, 'impact':impact, 'nextAction':action,
         })
     coverage['historicalBatchThrough'] = historical_through
     # Preserve distinct correction and source findings when a busy backfill fills the buffer.
     limit = dict(disclosure=65, historical=32, source=25, correction=28, conflict=10, review=15, text=5)
     retained = []
-    for item in sorted(items, key=lambda item: (item['changeDate'], item['id']), reverse=True):
+    for item in sorted(items, key=lambda item: (item['changeDate'], item.get('observedAt') or '', item['id']), reverse=True):
         kind = item['kind']
         if limit[kind]:
             retained.append(item)

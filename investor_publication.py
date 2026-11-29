@@ -44,7 +44,8 @@ def header(area):
 
 
 def script(name):
-    return f'<script defer src="{name}?v=1"></script>'
+    revision = '2' if name in ('investor-evidence.js','investor-judgments.js') else '1'
+    return f'<script defer src="{name}?v={revision}"></script>'
 
 
 def route_assets(path, html):

@@ -173,6 +173,16 @@ const investorEvidence = (() => {
     return '';
   }
 
+  function timing(item, savedAt) {
+    const saved = Date.parse(savedAt);
+    if (!Number.isFinite(saved)) return 'new';
+    const observed = Date.parse(item.observedAt);
+    if (Number.isFinite(observed)) return observed > saved ? 'new' : 'earlier';
+    const day = asDay(savedAt);
+    if (item.changeDate === day) return 'same-day';
+    return item.changeDate > day ? 'new' : 'earlier';
+  }
+
   function fourDates(item) {
     const card = el('dl', '', 'investor-evidence-dates');
     const recorded = item.firstSeenAt?.includes('T') ? new Date(item.firstSeenAt) : null;
@@ -182,9 +192,10 @@ const investorEvidence = (() => {
       ['实际入库核验', verifiedAt], ['更正生效日期', asDay(item.correctedAt)],
     ];
     if (item.dateKind) fields.push(['融资档案日期口径', item.dateKind]);
-    if (item.changeDate && !['disclosure'].includes(item.kind)) {
-      fields.push([item.kind === 'historical' ? '审核批次日期' : '档案观察日期', item.changeDate]);
-    }
+    if (item.kind === 'historical' && item.changeDate) fields.push(['审核批次日期', item.changeDate]);
+    const observed = new Date(item.observedAt);
+    if (Number.isFinite(+observed)) fields.push(['档案观察时间', localTime.format(observed)+' 北京时间']);
+    else if (item.changeDate && !['disclosure','historical'].includes(item.kind)) fields.push(['档案观察日期', item.changeDate]);
     for (const [label, value] of fields) {
       const row = el('div');
       row.append(el('dt', label), el('dd', value || '未知'));
@@ -302,7 +313,7 @@ const investorEvidence = (() => {
     render();
   }
 
-  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay};
+  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing};
 })();
 
 const investorEvidenceRoot = typeof document !== 'undefined' && document.getElementById('investor-evidence');
