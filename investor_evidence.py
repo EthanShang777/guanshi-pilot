@@ -286,7 +286,12 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
         detail = (' · '+current['round']+amount) if kind in {'disclosure', 'historical'} and current['round'] else ''
         sources = source_details(current['urls'], evidence_urls=selected, prior_sources=old_urls,
                                  conflict=kind == 'conflict', dated=dated)
-        signal_key = json.dumps([key,kind,change_date,changed,[s['url'] for s in sources]], ensure_ascii=False)
+        source_urls = [source['url'] for source in sources]
+        if (receipt and not stamp and kind in {'source', 'conflict'} and old_item.get('kind') == kind
+                and changed == old_item.get('differences')
+                and source_urls == [source['url'] for source in old_item.get('sources', [])]):
+            change_date = old_item.get('changeDate') or change_date
+        signal_key = json.dumps([key,kind,change_date,changed,source_urls], ensure_ascii=False)
         signal_id = identity('evidence', signal_key)
         observed_at = now
         if old_item.get('signalId') == signal_id:
