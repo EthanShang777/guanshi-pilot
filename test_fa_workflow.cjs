@@ -20,14 +20,24 @@ const mime = {'.js':'text/javascript','.html':'text/html','.json':'application/j
     const a=await context.newPage(), b=await context.newPage();
     const errors=[];
     for (const page of [a,b]) page.on('pageerror',error=>errors.push(error.message));
-    await a.goto(server+'projects.html');
-    const id=await a.evaluate(async companyId=>{
-      const current=await faStore.createProject({companyId,companyName:'博登智能',title:'跨标签验收',stage:'A轮',sector:'机器人与自动化',ticket:'1,000万元'});
-      await faStore.saveView(current.id,{filters:{stage:'A轮'}});
-      await faStore.updateProject(current.id,{stage:'B轮'},current.revision);
-      return current.id;
-    },sample);
+    await a.goto(server+'projects.html?company='+sample+'&new=1');
+    await a.getByLabel('项目名称或融资目标').fill('跨标签验收');
+    await a.getByText('补充本轮条件',{exact:true}).click();
+    await a.getByLabel('目标轮次').fill('A轮');
+    await a.locator('[name=ticket]').fill('1,000万元');
+    await a.getByRole('button',{name:'建立项目并找投资方'}).click();
+    await a.waitForURL(/workspace\.html\?project=/);
+    const id=new URL(a.url()).searchParams.get('project');
+    assert.ok(id);
     const project='projects.html?project='+id;
+    await a.locator('[name=stage]').waitFor();
+    // Emulate a pre-upgrade saved filter without a provenance field.
+    await a.evaluate(id=>faStore.saveView(id,{filters:{stage:'A轮'}}),id);
+    await a.goto(server+project);
+    await a.getByText('编辑项目目标',{exact:true}).click();
+    await a.getByLabel('目标轮次').fill('B轮');
+    await a.getByRole('button',{name:'保存',exact:true}).click();
+    await a.getByText(/已保存 ·/).waitFor();
     const match='workspace.html?project='+id;
     await b.goto(server+match);
     await b.locator('[name=stage]').waitFor();
