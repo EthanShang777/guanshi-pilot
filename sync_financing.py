@@ -9,6 +9,8 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 from d1 import FIELDS, database, query
+from institution_identity import participant
+from record_identity import event_decision, reviewed_company_id
 
 GENERIC_ROUNDS = {'', '未知', '未披露', '未公布', '未公开', '融资', '新一轮',
                   '新一轮融资', '股权融资', '首轮融资'}
@@ -27,7 +29,7 @@ def names(row):
 def company_relation(incoming, existing):
     incoming_names, existing_names = names(incoming), names(existing)
     same_name = bool(incoming_names & existing_names)
-    left_id, right_id = incoming['company_id'], existing['company_id']
+    left_id, right_id = reviewed_company_id(incoming), reviewed_company_id(existing)
     if left_id and left_id == right_id:
         return 'same'
     if same_name:
@@ -46,9 +48,10 @@ def round_key(value):
     return '' if key in GENERIC_ROUNDS else key
 
 def investor_names(row):
-    return {normalize(i.get('name') if isinstance(i, dict) else i)
-            for i in json.loads(row['investors_json'] or '[]')
-            if isinstance(i, str) or (isinstance(i, dict) and i.get('side') != 'seller')} - {''}
+    return {normalize(actor.name) for item in json.loads(row['investors_json'] or '[]')
+            if not isinstance(item, dict) or item.get('side') != 'seller'
+            if (actor := participant(item)).status == '具名'}
+
 
 def event_identity(row):
     return row['event_id'], row['company_id']
@@ -78,8 +81,15 @@ def match_status(incoming, existing, reviewed_ids, distinct_events=frozenset()):
         if not shared_source and not shared_investor:
             return 'different'
         return 'uncertain'
-    if stage and stage == old_stage and relation != 'conflict':
-        if shared_investor or (relation == 'same' and shared_source and incoming['date_key'] == existing['date_key']):
+    if stage and stage == old_stage and relation == 'same':
+        # A publisher URL can cover several closings. A spelling change in a round label
+        # can be replayed when issuer, date, scope, terms and named investors all agree.
+        fields = ('date_key', 'date_kind', 'amount')
+        if (shared_investor and reviewed_company_id(incoming) and
+                reviewed_company_id(incoming) == reviewed_company_id(existing) and
+                normalize(incoming['round']) != normalize(existing['round']) and
+                all(incoming[field] == existing[field] for field in fields) and
+                investor_names(incoming) == investor_names(existing)):
             return 'match'
     return 'uncertain'
 
@@ -98,6 +108,23 @@ def append_sources(db, event_id, urls):
             ) RETURNING event_id''', [urls, event_id, urls])
     return len(updated)
 
+def sync_reviewed_observation(db, row, decision, insert=None):
+    """Persist the original report. Publication attaches it to the existing economic event."""
+    target = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [decision['id']])
+    if not target or target[0]['round'] != decision.get('disclosure', {}).get('round', row['round']):
+        return None
+    if insert is None:
+        insert = (f'INSERT INTO financing_events ({",".join(FIELDS)}) VALUES (' +
+                  ','.join('?' for _ in FIELDS) + ') ON CONFLICT(event_id) DO NOTHING RETURNING event_id')
+    if query(db, insert, [row[field] for field in FIELDS]):
+        return 1
+    previous = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [row['event_id']])
+    if (not previous or event_decision(previous[0]) != decision or
+            round_key(previous[0]['round']) != round_key(row['round'])):
+        return None
+    return append_sources(db, row['event_id'], row['sources_json'])
+
+
 def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
     reviewed_ids = {row['event_id'] for row in rows} if reviewed else set()
     columns = ','.join(FIELDS)
@@ -106,10 +133,18 @@ def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
     additions = linked = held = 0
     for row in rows:
         event_id = row['event_id']
+        decision = event_decision(row)
+        if decision and event_id != decision['id']:
+            change = sync_reviewed_observation(db, row, decision, insert)
+            if change is None:
+                held += 1
+            else:
+                linked += change
+            continue
         existing = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [event_id])
         if not existing:
             candidates = query(db, '''SELECT event_id, company_id, company_name, raw_company_key,
-                    date_key, round, investors_json, sources_json FROM financing_events
+                    date_key, date_kind, amount, round, investors_json, sources_json FROM financing_events
                     WHERE date_key BETWEEN date(?,'-14 days') AND date(?,'+14 days')
                     AND round NOT IN ('拟增资', '已合并披露')''',
                                [row['date_key'], row['date_key']])

@@ -115,8 +115,9 @@ def amount_key(value):
 
 
 def reconcile_candidate(db, candidate, company_ids):
-    from sync_financing import (append_sources, company_relation, normalize, packed, query,
-                                round_key, sync_rows)
+    from record_identity import event_decision
+    from sync_financing import (append_sources, company_relation, match_status, normalize, packed, query,
+                                round_key, sync_reviewed_observation, sync_rows)
 
     ident, digest = parse_candidate(candidate)
     result = {"candidate_id": ident, "payload_sha256": digest}
@@ -133,8 +134,7 @@ def reconcile_candidate(db, candidate, company_ids):
     evidence = {s["url"]:s for s in candidate["sources"]}
     cv_id = canonical_cv(urls)
     incoming_id = cv_id or "dots:daily:"+sha256(ident.encode()).hexdigest()[:24]
-    investors = [party | {"amount": None} for party in candidate["investors"]
-                 if not re.search(r"FA|财务顾问|融资顾问|财顾", party["role"] or "", re.I)]
+    investors = [party | {"amount": None} for party in candidate["investors"]]
     sector = candidate.get("sector") or "待归类"
     row = dict(date=day, company_name=name, primary_sector=sector, secondary_sector="", round=stage,
                investors_json=packed(investors), amount=candidate["amount_text"] or "未披露", valuation="",
@@ -151,13 +151,24 @@ def reconcile_candidate(db, candidate, company_ids):
         return result | {"status": "held", "reason": "existing_event_id_not_found"}
     if len(fixed) > 1:
         return result | {"status": "held", "reason": "multiple_stable_event_ids"}
+    decision = event_decision(row)
+    if decision and (not fixed or all(event_decision(old) == decision for old in fixed.values())):
+        if recorded:
+            event_id = recorded[0]['event_id']
+            change = append_sources(db,event_id,row['sources_json'])
+        else:
+            event_id = incoming_id
+            change = sync_reviewed_observation(db,row,decision)
+        if change is None:
+            return result | {"status":"held", "reason":"reviewed_event_target_unavailable"}
+        return record_receipt(db, ident, event_id, 'source_added' if change else 'covered', result,
+                              recorded, urls, day, evidence, urls if change else [])
     nearby = query(db, '''SELECT * FROM financing_events
           WHERE date_key BETWEEN date(?,'-14 days') AND date(?,'+14 days')
           AND round NOT IN ('拟增资','已合并披露')''', [day,day])
     related = [old for old in nearby if company_relation(row,old) != "different"]
     exact = [old for old in related if company_relation(row,old) == "same"]
-    matches = [old for old in exact if round_key(old["round"]) == round_key(stage)
-               and (set(urls) & set(json.loads(old["sources_json"] or "[]")) or old["date_key"] == day)]
+    matches = [old for old in exact if match_status(row, old, set()) == 'match']
     chosen = next(iter(fixed.values()),None)
     if not chosen and len(matches) == 1:
         chosen = matches[0]
@@ -193,6 +204,11 @@ def reconcile_candidate(db, candidate, company_ids):
         require((added,linked,held) == (1,0,0), "unexpected result during serial D1 write")
         event_id, status = incoming_id,"added"
         changed_urls = urls
+    return record_receipt(db, ident, event_id, status, result, recorded, urls, day, evidence, changed_urls)
+
+
+def record_receipt(db, ident, event_id, status, result, recorded, urls, day, evidence, changed_urls):
+    from sync_financing import query
     inserted = query(db,'''INSERT INTO dots_financing_candidates (candidate_id, event_id)
                       VALUES (?,?) ON CONFLICT(candidate_id) DO NOTHING RETURNING event_id''', [ident,event_id])
     if not inserted:
@@ -247,7 +263,11 @@ def verify_pages(result):
                 continue
             event_key=sha256(("event"+row["event_id"]).encode()).hexdigest()[:24]
             deal=record("deal",event_key)
-            require(set(row["sources"]).issubset(deal["sources"]), "published sources missing")
+            if deal.get("redirect"):
+                deal=record("deal",deal["redirect"])
+            observations = {source for item in deal.get("observations", ())
+                            for source in json.loads(item["raw"]["sources_json"])}
+            require(set(row["sources"]).issubset(set(deal["sources"]) | observations), "published sources missing")
             company=record("company",deal["companyHref"].split("=")[-1])
             require(sum(e[0]==deal["href"] for e in company["events"])==1, "company back-link missing")
             for name,href in deal["parties"]:

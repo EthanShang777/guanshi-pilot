@@ -176,7 +176,7 @@ def source_details(urls, *, evidence_urls=(), prior_sources=(), conflict=False, 
 
 def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corrections=None,
                       receipts=None, dots_through=None, cv_checked_at=None, dots_scan_at=None,
-                      prior=None, basis=None):
+                      prior=None, basis=None, identity_version=0):
     today = date.fromisoformat(local_day(now))
     since = (today - timedelta(days=SCOPE_DAYS)).isoformat()
     historical, corrections, receipts = historical or {}, corrections or {}, receipts or {}
@@ -232,6 +232,12 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
         old_urls = old['urls'] if old else []
         old_source_ids = {reference_id(url) for url in old_urls}
         new_urls = [url for url in current['urls'] if reference_id(url) not in old_source_ids]
+        if deal.get('identityAdjusted') and basis.get('identityVersion', 0) != identity_version:
+            # This build has changed the identity projection. Only editorial decisions and intake receipts
+            # may create a signal for an affected record during the transition.
+            changed, new_urls = [], []
+            if not receipt and not reviewed and not old_item:
+                continue
         latest_history = historical_day and historical_day >= since
         current_known_disclosure = disclosure_date and disclosure_date >= since
         stamp = receipt.get('recordedAt') if receipt else None
@@ -320,7 +326,7 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
     # The file is public-only. Never pass store exports or browser input to the builder.
     return {'version':1, 'coverage':coverage, 'items':retained[:MAX_ITEMS]}, {
         'version':1, 'from':since, 'observedAt':now, 'states':states, 'dotsThrough':dots_through,
-        'corrections':verified, 'cvCheckedAt':coverage['ledgerCheck']['at'], 'dotsScanAt':coverage['dotsCheck']['at'],
+        'corrections':verified, 'identityVersion':identity_version, 'cvCheckedAt':coverage['ledgerCheck']['at'], 'dotsScanAt':coverage['dotsCheck']['at'],
     }
 
 
@@ -407,8 +413,9 @@ def verified_corrections(directory, rows):
     return applied
 
 
-def dots_receipts(batches):
+def dots_receipts(batches, redirects=None):
     events = {}
+    redirects = redirects or {}
     scanned_at = None
     for batch in batches:
         scan = batch.get('scanned_at', '')
@@ -424,6 +431,10 @@ def dots_receipts(batches):
                 continue
             evidence = row.get('evidence_sources') or [{'url':url} for url in row.get('sources', [])]
             key = identity('event', event_id)
+            if key in redirects:
+                key = redirects[key]
+                if kind == 'disclosure':
+                    kind = 'source'
             metadata = {'kind':kind, 'recordedAt':row.get('recorded_at'), 'announcedOn':row.get('announced_on'),
                         'sources':evidence, 'reportedAmount':row.get('reported_amount')}
             if key in events:
@@ -442,7 +453,7 @@ def copy_assets(out):
         shutil.copyfile(asset, out / asset)
 
 
-def publish(out, deals, *, rows=()):
+def publish(out, deals, *, rows=(), identity_version=0, deal_redirects=None):
     copy_assets(out)
     records = out / 'records'
     records.mkdir(exist_ok=True)
@@ -460,12 +471,12 @@ def publish(out, deals, *, rows=()):
             or not all(isinstance(state, dict) and isinstance(state.get('urls'), list) for state in basis['states'].values())
             or (prior and prior['coverage'].get('snapshotAt') != basis.get('observedAt'))):
         basis = {}
-    receipts, dots_scan_at = dots_receipts(safe_json(os.environ.get('INVESTOR_DOTS_RECEIPT'), []))
+    receipts, dots_scan_at = dots_receipts(safe_json(os.environ.get('INVESTOR_DOTS_RECEIPT'), []), deal_redirects)
     dots_day = max(filter(None, [(dots_scan_at or '')[:10], basis.get('dotsThrough')]), default=None)
     asset, next_basis = evidence_snapshot(deals, now=now, ledger_through=parse_day(ledger.get('through')),
                                           historical=historical_batches(directory, since),
                                           corrections=verified_corrections(directory, rows), receipts=receipts,
                                           dots_through=dots_day, cv_checked_at=os.environ.get('INVESTOR_CV_CHECKED_AT'),
-                                          dots_scan_at=dots_scan_at, prior=prior, basis=basis)
+                                          dots_scan_at=dots_scan_at, prior=prior, basis=basis, identity_version=identity_version)
     for name, payload in ((PUBLIC_FILE, asset), (BASIS_FILE, next_basis)):
         (records / name).write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')))

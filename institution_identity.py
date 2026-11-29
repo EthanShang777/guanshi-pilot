@@ -34,6 +34,14 @@ REVIEWED_ALIASES = {
         'aliases': ('HongShan',),
         'source': 'https://www.hongshan.com/',
     },
+    '道禾元启': {
+        'aliases': ('道禾长期旗下道禾元启',),
+        'source': 'https://news.pedaily.cn/202610/569884.shtml',
+    },
+    'Prosperity7Ventures': {
+        'aliases': ('Prosperity7', 'Prosperity7 Ventures'),
+        'source': 'https://www.aramco.com/en/news-media/news/2022/aramco-announces-prosperity7-ventures',
+    },
     '清流资本': {
         'aliases': ('Crystal Stream Capital',),
         'source': 'https://www.crystalstreamcap.com/',
@@ -42,7 +50,7 @@ REVIEWED_ALIASES = {
 REVIEWED_FUND_SHORT_NAMES = {'南京精智达清源投资基金', '联和三期基金'}
 ALIAS_TO_NAME = {alias.casefold(): name
                  for name, entry in REVIEWED_ALIASES.items() for alias in entry['aliases']}
-ROLES = r'独家领投|共同领投|联合领投|领投|跟投|参投|参与投资|追加投资|追加|追投|续投'
+ROLES = r'老股东(?:继续|持续)?(?:跟投|追投|追加投资)?|投资方|财务顾问|独家财务顾问|出让方|卖方|独家领投|共同领投|联合领投|领投|跟投|参投|参与投资|追加投资|追加|追投|续投'
 ROLE_SUFFIX = re.compile(r'\s*[（(]\s*(' + ROLES + r')\s*[）)]$')
 ROLE_PREFIX = re.compile(r'^(' + ROLES + r')\s*[:：]\s*')
 UNNAMED = re.compile(
@@ -67,7 +75,7 @@ def participant(item, protected_names=()):
     name = raw.strip()
     explicit_role = item.get('role') if isinstance(item, dict) else None
     roles = [explicit_role.strip()] if isinstance(explicit_role, str) and explicit_role.strip() else []
-    for pattern in (ROLE_PREFIX, ROLE_SUFFIX):
+    for pattern in ((ROLE_PREFIX, ROLE_SUFFIX) if name not in protected_names else ()):
         if match := pattern.search(name):
             roles.append(match.group(1))
             name = pattern.sub('', name).strip()
@@ -78,10 +86,11 @@ def participant(item, protected_names=()):
         if not roles and (match := re.search(r'(' + ROLES + r')$', name)):
             roles.append(match.group())
         return Participant(None, raw, tuple(dict.fromkeys(roles)), '未具名')
-    if re.match(r'^(?:老股东|原股东|现有股东|未具名|某(?:头部|知名|产业|战略|财务|大型|国内|海外))', name):
+    if re.match(r'^(?:老股东|原股东|现有股东|未具名|某(?:具身智能领域|头部|知名|产业|战略|财务|大型|国内|海外))', name):
         return Participant(None, raw, tuple(dict.fromkeys(roles)), '身份待核')
     if re.search(r'[；;]', name):
         return Participant(None, raw, tuple(dict.fromkeys(roles)), '身份待核')
     if name not in protected_names or name in REVIEWED_FUND_SHORT_NAMES:
         name = ALIAS_TO_NAME.get(name.casefold(), name)
-    return Participant(name, raw, tuple(dict.fromkeys(roles)), '具名')
+    non_investor = any(re.search(r'财务顾问|融资顾问|财顾|出让方|卖方|^FA$', role, re.I) for role in roles)
+    return Participant(name, raw, tuple(dict.fromkeys(roles)), '非投资参与方' if non_investor else '具名')

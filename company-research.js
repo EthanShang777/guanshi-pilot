@@ -49,7 +49,17 @@
     byId('company-board').hidden=true;byId('choices').replaceChildren();status.textContent='正在读取公司档案…';
     try{
       if(!/^[0-9a-f]{24}$/.test(id))throw Error();
-      const row=(await load('company-'+id.slice(0,2)))[id];if(!row)throw Error();
+      let row=(await load('company-'+id.slice(0,2)))[id];
+      if(!row)throw Error();
+      if(row.redirect){
+        if(!/^[a-f0-9]{24}$/.test(row.redirect) || row.redirect===id)throw Error();
+        id=row.redirect;
+        row=(await load('company-'+id.slice(0,2)))[id];
+        if(!row || row.redirect)throw Error();
+        const url=new URL(location.href);
+        url.searchParams.set('id',id);
+        if(seq===version && url.href!==location.href)history.replaceState(history.state,'',url);
+      }
       if(seq!==version)return;
       input.value='';input.placeholder='查找其他公司';byId('subject').textContent=row.name;document.title=row.name+' · 公司研究台 · 观势';
       byId('classification').textContent=[row.location,row.primary,row.sub].filter(Boolean).join(' / ');

@@ -137,6 +137,7 @@
       if(!/^[a-f0-9]{24}$/.test(row.redirect)||row.redirect===id)throw Error();
       const destination=new URL(location.href);
       destination.searchParams.set('id',row.redirect);
+      if (row.observation && !destination.hash) destination.hash='disclosure-'+id;
       location.replace(destination.href);
       return;
     }
@@ -200,9 +201,30 @@
             line.append(' · 原始出资披露 '+[value.basis,yuan(value.amountFen)].filter(Boolean).join(' '));
             if(row.sources.includes(value.source))line.append(' ',link(value.source,'披露来源 ↗'));
           }
+          const source = item.source || (item.sources?.length === 1 ? item.sources[0] : '');
+          if (/^https?:[/][/]/.test(source)) line.append(' ',link(source,'参与披露来源 ↗'));
           evidence.append(line);
         }
         root.append(evidence);
+      }
+      if (row.observations?.length) {
+        const history=el('details','');
+        history.id='disclosures';
+        history.open=Boolean(location.hash);
+        history.append(el('summary','原始融资披露 · '+row.observations.length+' 条'),
+          el('p',row.identityDecision.reason));
+        for (const entry of row.observations) {
+          const raw=entry.raw, disclosure=el('article','');
+          disclosure.id='disclosure-'+entry.id;
+          disclosure.append(el('p',[raw.company_name,raw.round,raw.date,raw.date_kind,raw.amount].filter(Boolean).join(' · ')),
+            el('small',entry.id));
+          for (const href of JSON.parse(raw.sources_json || '[]')) {
+            if (/^https?:[/][/]/.test(href)) disclosure.append(' ',link(href,'原始来源 ↗'));
+          }
+          history.append(disclosure);
+        }
+        root.append(history);
+        if (location.hash.startsWith('#disclosure-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
       }
       for(const rid of row.reports)root.append(link('report-'+rid+'.html','相关研究 →'));
 

@@ -44,7 +44,7 @@ def header(area):
 
 
 def script(name):
-    revision = '2' if name in ('investor-evidence.js','investor-judgments.js') else '1'
+    revision = {'investor-evidence.js':'identity1', 'investor-judgments.js':'2'}.get(name,'1')
     return f'<script defer src="{name}?v={revision}"></script>'
 
 
@@ -57,7 +57,7 @@ def route_assets(path, html):
         return ''
     assets = ''
     if path != 'changes.html' and 'src="fa-store.js' not in html:
-        assets += '<script defer src="fa-store.js?v=2"></script>'
+        assets += '<script defer src="fa-store.js?v=identity1"></script>'
     if path in ('companies.html','company.html','search.html','workspace.html','compare.html','lookup.html'):
         assets += '<link rel="stylesheet" href="investor-compare.css?v=1">' + script('investor-compare.js')
     if path in ('index.html','judgments.html','changes.html'):
@@ -113,10 +113,10 @@ def publish_workspace(out, page):
         area = area_for(path.name)
         html = re.sub(r'<div data-investor-assets="1" hidden>.*?</div>', '', html, count=1, flags=re.S)
         html = html.replace(THEME,'')
-        html = re.sub(r'fa-store\.js\?v=\w+', 'fa-store.js?v=2', html)
+        html = re.sub(r'fa-store\.js\?v=\w+', 'fa-store.js?v=identity1', html)
         html = re.sub(r'src="(master-search|company-browser)\.js(?:\?v=[^"]+)?"',
                       r'src="\1.js?v=investor1"', html)
-        html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', 'src="master-detail.js?v=investor2"', html)
+        html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', 'src="master-detail.js?v=identity1"', html)
         html = re.sub(r'href="palette\.css(?:\?v=[^"]+)?"', 'href="palette.css?v=investor1"', html)
         assets = route_assets(path.name,html)
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)

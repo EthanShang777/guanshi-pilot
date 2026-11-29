@@ -60,6 +60,112 @@ const faStore = (() => {
     return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]));
   }
 
+  let identityFlight;
+  function identityMap() {
+    if (!identityFlight) {
+      identityFlight = fetch('records/identity.json?v=1', {cache:'no-cache'}).then(async response => {
+        if (response.status === 404 || response.ok && response.headers.get('content-type')?.startsWith('text/html')) return {version:0};
+        if (!response.ok) throw fault('storage', '暂时无法核对档案身份，请重试。');
+        const map = await response.json();
+        if (!Number.isInteger(map.version) || !['company', 'institution', 'deal'].every(kind => object(map[kind]))) {
+          throw fault('storage', '档案身份表格式无效。');
+        }
+        return map;
+      }).catch(error => {
+        identityFlight = undefined;
+        throw error;
+      });
+    }
+    return identityFlight;
+  }
+
+  function currentId(map, kind, id) {
+    const table = map[kind === 'fund' ? 'institution' : kind];
+    return table && Object.hasOwn(table,id) ? table[id] : id;
+  }
+
+  async function resolveIdentity(kind, id) {
+    return currentId(await identityMap(),kind,id);
+  }
+
+  function currentProject(row, map) {
+    if (!row) return null;
+    const companyId = currentId(map,'company',row.companyId);
+    const companyName = map.names?.company?.[companyId] || row.companyName;
+    return companyId === row.companyId && companyName === row.companyName ? row : {...row, companyId, companyName};
+  }
+
+  function currentTarget(target, map) {
+    if (!target) return target;
+    const id = currentId(map,target.type,target.id);
+    if (id === target.id) return target;
+    const url = new URL(target.type+'.html',location.href);
+    try {
+      const original = new URL(target.href,location.href);
+      if (original.origin === url.origin && original.pathname === url.pathname) {
+        url.search=original.search;
+        url.hash=original.hash;
+      }
+    } catch { /* The original reference is still kept in the saved record. */ }
+    url.searchParams.set('id',id);
+    return {...target,id,name:map.names?.[target.type]?.[id] || target.name,href:url.href};
+  }
+
+  function currentResearch(row, map) {
+    if (!row) return null;
+    const next = {...row};
+    if (row.kind === 'watch' && row.target) {
+      next.target = currentTarget(row.target,map);
+      if (next.target.id !== row.target.id) next.id = next.target.type+':'+next.target.id;
+    }
+    if (Array.isArray(row.companies)) {
+      const companies = new Map();
+      for (const item of row.companies) {
+        const id = currentId(map,'company',item.id);
+        const name = map.names?.company?.[id] || item.name;
+        if (!companies.has(id) || item.id === id) companies.set(id,{...item,id,name});
+      }
+      next.companies = [...companies.values()];
+    }
+    if (Array.isArray(row.companyIds)) next.companyIds = unique(row.companyIds.map(id=>currentId(map,'company',id)));
+    if (Array.isArray(row.targets)) next.targets = row.targets.map(target=>currentTarget(target,map));
+    return next;
+  }
+
+  const newest = (a,b,field='updatedAt') => (b[field] || '').localeCompare(a[field] || '');
+  const variants = (rows, map, type, id) => rows.filter(row => row.entityType === type && currentId(map,type,row.entityId) === id);
+  function candidateSnapshot({identityHistory, ...row}) { return row; }
+
+  function currentCandidate(rows, map) {
+    const [first] = rows;
+    if (!first) return null;
+    const entityId = currentId(map,first.entityType,first.entityId);
+    const canonicalFirst = (a,b) => Number(b.entityId === entityId)-Number(a.entityId === entityId) ||
+      a.entityId.localeCompare(b.entityId);
+    const order = (a,b) => newest(a,b) || canonicalFirst(a,b);
+    const preferred = [...rows].sort(order)[0];
+    if (rows.length === 1 && preferred.entityId === entityId) return preferred;
+    const latest = field => [...rows].sort((a,b)=>newest(a,b,field) || order(a,b))[0];
+    const status = latest('statusUpdatedAt');
+    const feedback = latest('feedbackUpdatedAt');
+    const action = latest('nextActionUpdatedAt');
+    const rawHistory = rows.flatMap(row=>[...(row.identityHistory || []),candidateSnapshot(row)]);
+    const identityHistory = rawHistory.filter((row,index)=>!rawHistory.slice(0,index).some(other=>same(row,other))).sort(order);
+    const canonical = rows.find(row=>row.entityId===entityId);
+    const savedEvidence = canonical?.identityEvidenceEdited ? canonical : null;
+    const collected = (field) => rows.flatMap(row => row[field] || [])
+      .filter((entry,i,all)=>all.findIndex(other=>same(entry,other))===i);
+    const merged = {...preferred,entityId,name:map.names?.institution?.[entityId] || preferred.name,
+      href:'institution.html?id='+entityId,status:status.status,statusUpdatedAt:status.statusUpdatedAt,
+      feedback:feedback.feedback,feedbackUpdatedAt:feedback.feedbackUpdatedAt,
+      nextAction:action.nextAction,
+      ...(action.nextActionUpdatedAt ? {nextActionUpdatedAt:action.nextActionUpdatedAt} : {}),
+      revision:rows.reduce((total,row)=>total+row.revision,0),
+      evidence:savedEvidence?.evidence || collected('evidence'),funds:savedEvidence?.funds || collected('funds'),
+      priorEvidence:collected('priorEvidence'),identityHistory};
+    return merged;
+  }
+
   function publishedRecord(href) {
     try {
       const url = new URL(href, location.href);
@@ -218,12 +324,18 @@ const faStore = (() => {
     return () => listeners.delete(listener);
   }
 
-  const listProjects = () => transaction(['projects'], 'readonly', async ({projects}) =>
-    (await value(projects.getAll())).sort((a, b) => (b.activityAt || b.updatedAt).localeCompare(a.activityAt || a.updatedAt)));
+  const listProjects = async () => {
+    const map = await identityMap();
+    return transaction(['projects'], 'readonly', async ({projects}) =>
+      (await value(projects.getAll())).map(row=>currentProject(row,map))
+        .sort((a,b)=>(b.activityAt || b.updatedAt).localeCompare(a.activityAt || a.updatedAt)));
+  };
 
-  const getProject = id => projectId(id)
-    ? transaction(['projects'], 'readonly', async ({projects}) => (await value(projects.get(id))) ?? null)
-    : Promise.resolve(null);
+  async function getProject(id) {
+    if (!projectId(id)) return null;
+    const map = await identityMap();
+    return transaction(['projects'], 'readonly', async ({projects})=>currentProject(await value(projects.get(id)),map));
+  }
 
   async function requiredProject(projects, id) {
     if (!projectId(id)) throw invalid('项目编号无效。');
@@ -234,12 +346,13 @@ const faStore = (() => {
 
   async function createProject(input) {
     const info = projectInfo(input);
+    const map = await identityMap();
     const time = now();
     const row = {id:crypto.randomUUID(), ...info, revision:1, createdAt:time, updatedAt:time,
       activityAt:time, view:{}, viewUpdatedAt:''};
     await transaction(['projects'], 'readwrite', ({projects}) => value(projects.add(row)));
     notify({kind:'project', projectId:row.id});
-    return row;
+    return currentProject(row,map);
   }
 
   function checkRevision(current, expected) {
@@ -262,20 +375,51 @@ const faStore = (() => {
     return {...record,kind:type,id};
   }
 
-  const listResearch = kind => transaction(['research'],'readonly',async ({research}) => {
-    if (!researchKinds.has(kind)) throw invalid('研究记录类型无效。');
-    const records = await value(research.index('kind').getAll(kind));
-    return records.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
-  });
+  function watchVariants(rows, map, id) {
+    return rows.filter(row => currentResearch(row,map).id === id)
+      .sort((a,b)=>newest(a,b) || a.id.localeCompare(b.id));
+  }
 
-  const getResearch = (kind,id) => transaction(['research'],'readonly',async ({research}) =>
-    (await value(research.get(researchKey(kind,id)))) ?? null);
+  async function listResearch(kind) {
+    if (!researchKinds.has(kind)) throw invalid('研究记录类型无效。');
+    const map = await identityMap();
+    return transaction(['research'],'readonly',async ({research}) => {
+      const records = (await value(research.index('kind').getAll(kind))).sort((a,b)=>newest(a,b) || a.id.localeCompare(b.id));
+      const projected = records.map(row=>currentResearch(row,map));
+      if (kind !== 'watch') return projected;
+      return projected.filter((row,i)=>projected.findIndex(other=>other.id===row.id)===i);
+    });
+  }
+
+  async function getResearch(kind,id) {
+    const map = await identityMap();
+    researchKey(kind,id);
+    return transaction(['research'],'readonly',async ({research}) => {
+      if (kind !== 'watch') return currentResearch(await value(research.get([kind,id])),map);
+      const [type, entityId] = id.split(':');
+      const canonical = type+':'+currentId(map,type,entityId);
+      const records = await value(research.index('kind').getAll(kind));
+      return currentResearch(watchVariants(records,map,canonical)[0],map);
+    });
+  }
 
   async function saveResearch(kind,input,expectedRevision=null) {
     const info = researchInfo(kind,input);
+    const map = await identityMap();
     const key = researchKey(kind,info.id);
     const row = await transaction(['research'],'readwrite',async ({research}) => {
+      const normalized = currentResearch(info,map);
+      if (kind === 'watch') {
+        const matches = watchVariants(await value(research.index('kind').getAll(kind)),map,normalized.id);
+        if (matches.length && expectedRevision === null) return matches[0];
+      }
       const previous = await value(research.get(key));
+      if (previous && (previous.originalCompanies || !same(previous.companies, currentResearch(previous,map).companies))) {
+        info.originalCompanies = previous.originalCompanies || previous.companies;
+      }
+      if (previous && (previous.originalTargets || !same(previous.targets, currentResearch(previous,map).targets))) {
+        info.originalTargets = previous.originalTargets || previous.targets;
+      }
       checkRevision(previous ?? {revision:null},expectedRevision);
       if (previous && same(researchInfo(kind,previous),info)) return previous;
       const time = now();
@@ -283,23 +427,29 @@ const faStore = (() => {
       await value(research.put(row));
       return row;
     });
-    notify({kind:'research',recordKind:kind,id:info.id});
-    return row;
+    const normalized = currentResearch(row,map);
+    notify({kind:'research',recordKind:kind,id:normalized.id});
+    return normalized;
   }
 
   async function removeResearch(kind,id,expectedRevision) {
+    const map = await identityMap();
     const key = researchKey(kind,id);
+    const [type, entityId] = id.split(':');
+    const target = kind === 'watch' ? type+':'+currentId(map,type,entityId) : id;
     await transaction(['research'],'readwrite',async ({research}) => {
-      const previous = await value(research.get(key));
-      if (!previous) return;
-      checkRevision(previous,expectedRevision);
-      await value(research.delete(key));
+      const matches = kind === 'watch' ? watchVariants(await value(research.index('kind').getAll(kind)),map,target)
+        : [await value(research.get(key))].filter(Boolean);
+      if (!matches.length) return;
+      checkRevision(matches[0],expectedRevision);
+      for (const row of matches) await value(research.delete([kind,row.id]));
     });
-    notify({kind:'research',recordKind:kind,id});
+    notify({kind:'research',recordKind:kind,id:target});
   }
 
   async function updateProject(id, patch, expectedRevision) {
     if (!object(patch)) throw invalid();
+    const map = await identityMap();
     const row = await transaction(['projects'], 'readwrite', async ({projects}) => {
       const previous = await requiredProject(projects, id);
       checkRevision(previous, expectedRevision);
@@ -311,7 +461,7 @@ const faStore = (() => {
       return updated;
     });
     notify({kind:'project', projectId:id});
-    return row;
+    return currentProject(row,map);
   }
 
   async function saveView(id, view) {
@@ -326,52 +476,68 @@ const faStore = (() => {
     });
   }
 
-  function listCandidates(id, {includeRemoved = false} = {}) {
-    if (!projectId(id)) return Promise.resolve([]);
-    return transaction(['candidates'], 'readonly', async ({candidates}) =>
-      (await value(candidates.index('project').getAll(id)))
-        .filter(row => includeRemoved || !row.removedAt)
-        .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name, 'zh-CN')));
+  async function listCandidates(id, {includeRemoved = false} = {}) {
+    if (!projectId(id)) return [];
+    const map = await identityMap();
+    return transaction(['candidates'], 'readonly', async ({candidates}) => {
+      const groups = new Map();
+      for (const row of await value(candidates.index('project').getAll(id))) {
+        const key = row.entityType+':'+currentId(map,row.entityType,row.entityId);
+        if (!groups.has(key)) groups.set(key,[]);
+        groups.get(key).push(row);
+      }
+      return [...groups.values()].map(rows=>currentCandidate(rows,map)).filter(row=>includeRemoved || !row.removedAt)
+        .sort((a,b)=>newest(a,b) || a.name.localeCompare(b.name,'zh-CN'));
+    });
   }
 
   const candidateKey = (id, type, entityId) => [id, type, entityId];
 
-  async function writeCandidate(tables, project, info) {
+  async function writeCandidate(tables, project, info, map) {
     const {projects, candidates} = tables;
-    const key = candidateKey(project.id, info.entityType, info.entityId);
-    const existing = await value(candidates.get(key));
-    if (existing) return existing;
+    const id = currentId(map,info.entityType,info.entityId);
+    const matches = variants(await value(candidates.index('project').getAll(project.id)),map,info.entityType,id);
+    if (matches.length) return currentCandidate(matches,map);
     const time = now();
     const row = {projectId:project.id, ...info, revision:1, addedAt:time, updatedAt:time,
       statusUpdatedAt:time, feedbackUpdatedAt:info.feedback ? time : '', removedAt:'', priorEvidence:[], evidenceUpdatedAt:time};
     await value(candidates.add(row));
     await value(projects.put({...project, activityAt:time}));
-    return row;
+    return currentCandidate([row],map);
   }
 
   async function saveCandidate(id, input) {
     const info = candidateInfo(input);
+    const map = await identityMap();
     const row = await transaction(['projects', 'candidates'], 'readwrite', async tables =>
-      writeCandidate(tables, await requiredProject(tables.projects, id), info));
+      writeCandidate(tables, await requiredProject(tables.projects, id), info, map));
     notify({kind:'candidate', projectId:id});
     return row;
   }
 
   async function editCandidate(id, type, entityId, change) {
     if (!entityTypes.has(type) || !publicId(entityId)) throw invalid('候选机构身份无效。');
+    const map = await identityMap();
+    const canonical = currentId(map,type,entityId);
     const updated = await transaction(['projects', 'candidates'], 'readwrite', async ({projects, candidates}) => {
-      const project = await requiredProject(projects, id);
-      const previous = await value(candidates.get(candidateKey(id, type, entityId)));
+      const project = await requiredProject(projects,id);
+      const matches = variants(await value(candidates.index('project').getAll(id)),map,type,canonical);
+      const previous = currentCandidate(matches,map);
       if (!previous) throw fault('missing', '找不到这个项目中的候选。');
       const time = now();
-      const patch = change(previous, time);
+      const patch = change(previous,time);
       if (!patch) return previous;
-      const next = {...previous, ...patch, updatedAt:time, revision:previous.revision+1};
+      const stored = matches.find(row=>row.entityId===canonical);
+      const next = {...previous,...patch,updatedAt:time,revision:(stored?.revision || 0)+1};
+      if (previous.identityHistory) {
+        next.identityVersion = map.version;
+        if (Object.hasOwn(patch,'evidence')) next.identityEvidenceEdited = true;
+      }
       await value(candidates.put(next));
-      await value(projects.put({...project, activityAt:time}));
-      return next;
+      await value(projects.put({...project,activityAt:time}));
+      return currentCandidate([...matches.filter(row=>row!==stored),next],map);
     });
-    notify({kind:'candidate', projectId:id});
+    notify({kind:'candidate',projectId:id});
     return updated;
   }
 
@@ -450,6 +616,7 @@ const faStore = (() => {
     (await value(pending.getAll())).filter(row => !row.assignedAt));
 
   async function assignPending(id, key, input) {
+    const map = await identityMap();
     const info = candidateInfo(input);
     const result = await transaction(['projects', 'candidates', 'pending'], 'readwrite', async tables => {
       const project = await requiredProject(tables.projects, id);
@@ -460,13 +627,17 @@ const faStore = (() => {
       }
       let row = await writeCandidate(tables, project, {
         ...info, systemReason:info.systemReason || previous.reason,
-      });
+      },map);
       const missingFunds = info.funds.filter(fund => !row.funds.some(saved => saved.id === fund.id));
       const time = now();
       if (row.removedAt || missingFunds.length) {
         const extra = missingFunds.length ? revisedEvidence(row, row.evidence, [...row.funds, ...missingFunds], time) : {};
-        row = {...row, ...extra, removedAt:'', revision:row.revision+1, updatedAt:time};
+        const key = candidateKey(id,row.entityType,row.entityId);
+        const stored = await value(tables.candidates.get(key));
+        row = {...row, ...extra, removedAt:'', revision:(stored?.revision || 0)+1, updatedAt:time};
         await value(tables.candidates.put(row));
+        const matches = variants(await value(tables.candidates.index('project').getAll(id)),map,row.entityType,row.entityId);
+        row = currentCandidate(matches,map);
         await value(tables.projects.put({...project, activityAt:time}));
       }
       await value(tables.pending.put({...previous, projectId:id, assignedAt:time}));
@@ -477,13 +648,14 @@ const faStore = (() => {
   }
 
   async function exportBackup({includePrivate = true} = {}) {
+    const {version:identityVersion} = await identityMap();
     return transaction(['projects', 'candidates', 'pending', 'research'], 'readonly', async ({projects, candidates, pending, research}) => {
       const [allProjects, allCandidates, pendingRecords, researchRecords] = await Promise.all([
         value(projects.getAll()), value(candidates.getAll()), value(pending.getAll()), includePrivate ? value(research.getAll()) : [],
       ]);
-      return {format, version:1, exportedAt:now(), includesPrivate:includePrivate,
+      return {format, version:1, identityVersion, exportedAt:now(), includesPrivate:includePrivate,
         projects:includePrivate ? allProjects : allProjects.map(row => ({...row, notes:''})),
-        candidates:includePrivate ? allCandidates : allCandidates.map(row => ({...row, feedback:''})),
+        candidates:includePrivate ? allCandidates : allCandidates.map(({identityHistory, ...row}) => ({...row, feedback:''})),
         pending:pendingRecords, research:researchRecords};
     });
   }
@@ -525,6 +697,9 @@ const faStore = (() => {
         statusUpdatedAt:date(row.statusUpdatedAt || row.updatedAt), feedbackUpdatedAt:row.feedbackUpdatedAt ? date(row.feedbackUpdatedAt) : '',
         ...(row.nextActionUpdatedAt ? {nextActionUpdatedAt:date(row.nextActionUpdatedAt)} : {}),
         removedAt:row.removedAt ? date(row.removedAt) : '', evidenceUpdatedAt:date(row.evidenceUpdatedAt || row.addedAt),
+        ...(Number.isInteger(row.identityVersion) ? {identityVersion:row.identityVersion} : {}),
+        ...(row.identityEvidenceEdited === true ? {identityEvidenceEdited:true} : {}),
+        ...(Array.isArray(row.identityHistory) ? {identityHistory:row.identityHistory.map(item=>data(item))} : {}),
         priorEvidence:(row.priorEvidence ?? []).map(item => {
           if (!object(item)) throw invalid('原始案例快照格式无效。');
           return {evidence:evidence(item.evidence), funds:funds(item.funds), observedAt:date(item.observedAt)};
@@ -558,6 +733,7 @@ const faStore = (() => {
 
   async function importBackup(input, {asCopy = false} = {}) {
     const backup = decodeBackup(input);
+    const map = await identityMap();
     const result = {projects:0, candidates:0, pending:0, research:0, conflicts:0};
     const ids = new Map();
     if (asCopy) {
@@ -594,7 +770,7 @@ const faStore = (() => {
             name === 'candidates' ? candidateKey(row.projectId, row.entityType, row.entityId) :
               name === 'research' ? researchKey(row.kind,row.id) : row.key;
           const current = await value(tables[name].get(key));
-          if (name === 'projects' && current && current.companyId !== row.companyId) {
+          if (name === 'projects' && current && currentProject(current,map).companyId !== currentProject(row,map).companyId) {
             companyConflicts.add(row.id);
           }
           if (!current) {
@@ -646,7 +822,7 @@ const faStore = (() => {
   }
 
   return Object.freeze({
-    statuses, subscribe, listProjects, getProject, createProject, updateProject, saveView,
+    statuses, subscribe, resolveIdentity, listProjects, getProject, createProject, updateProject, saveView,
     listResearch, getResearch, saveResearch, removeResearch,
     listCandidates, saveCandidate, updateCandidate, removeCandidate, restoreCandidate,
     captureLegacy, listPending, assignPending, exportBackup, importBackup,
