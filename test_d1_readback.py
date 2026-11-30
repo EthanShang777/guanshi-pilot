@@ -39,6 +39,17 @@ class ReadbackTests(unittest.TestCase):
   for q in m.queries(s):
    rows=[dict(r) for r in db.execute(q['sql'],q['params'])];counts.append(len(rows));self.assertTrue(q['sql'].lstrip().startswith('SELECT'));self.assertNotIn(';',q['sql'])
   self.assertEqual(counts,[0,0,1,1]);self.assertEqual(db.total_changes,before)
+ def test_historical_key_and_registered_company_are_verified(self):
+  event_id='public:historical-disclosure:'+'b'*23
+  company_id='co:cn_uscc:'+'a'*32
+  window={'company_id':company_id,'day':'2026-01-09'}
+  scope=m.parse_request(request(fund_ids=[],event_ids=[event_id],company_windows=[window]),BASE)
+  event_query,company_query=m.queries(scope)
+  self.assertEqual(event_query['params'],[event_id])
+  self.assertEqual(company_query['params'][0],company_id)
+  for candidate in (event_id+'b',event_id[:-2],event_id[:-1]+'g'):
+   with self.subTest(candidate=candidate),self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[],event_ids=[candidate]),BASE)
  def test_partial_date_in_window_is_not_missed(self):
   db=sqlite3.connect(':memory:');db.row_factory=sqlite3.Row
   db.execute('CREATE TABLE financing_events(event_id,company_id,company_name,date,date_key,round,amount,valuation,investors_json,sources_json)')
