@@ -9,6 +9,7 @@ import json
 SEED = Path('institution-fund-lps.json')
 FIELDS = ('record_id', 'kind', 'fund_id', 'subject_id', 'as_of', 'source', 'payload')
 BASES = ('认购金额', '实际出资', '转让对价')
+CONTRIBUTION_AMOUNTS = ('amountFen', 'amountUsdCents')
 USD_STAT_FIELDS = ('grossAssetsUsd', 'minimumCommitmentUsd', 'offeredUsd', 'soldUsd', 'offeringRemainingUsd',
                    'minimumAcceptedUsd', 'approximateBeneficialOwners', 'investorCount')
 
@@ -22,12 +23,16 @@ def https(url):
 def contribution(value, sources):
     if not isinstance(value, dict):
         return None
-    amount = value.get('amountFen')
+    amounts = [field for field in CONTRIBUTION_AMOUNTS if field in value]
+    if len(amounts) != 1 or type(value.get('amountIsApproximate', False)) is not bool:
+        return None
+    field, = amounts
+    amount = value[field]
     if type(amount) is not int or not 0 < amount < 2**53 or value.get('basis') not in BASES:
         return None
     if value.get('source') not in sources or not https(value['source']):
         return None
-    return {key: value[key] for key in ('amountFen', 'basis', 'source')}
+    return {key: value[key] for key in (field, 'basis', 'source', 'amountIsApproximate') if key in value}
 
 def fact(kind, fund_id, subject_id, as_of, source, payload):
     key = token('|'.join((kind, fund_id, subject_id, as_of, source)))
@@ -195,9 +200,9 @@ def register_coverage(funds, institutions):
             for p in deal.get('partyAllocations', []):
                 if p['institutionId'] == i:
                     cases.append({k:deal[k] for k in ('key','company','day','href','stage')} |
-                                 {k:p[k] for k in ('basis','amountFen','source')})
+                                 {k:p[k] for k in ('basis','source','amountIsApproximate',*CONTRIBUTION_AMOUNTS) if k in p})
         indexed = {record['key'] for record in cases}
-        totals = {basis: sum(x['amountFen'] for x in cases if x['basis'] == basis)
+        totals = {basis: sum(x.get('amountFen', 0) for x in cases if x['basis'] == basis)
                   for basis in BASES}
         output[i] = dict(totalEvents=len(items), disclosedEvents=len(indexed), cases=cases,
             totalsFen=totals, missingEventIds=[d['key'] for d in items if d['key'] not in indexed],

@@ -347,10 +347,11 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 for related_id in sorted(reviewed_ids[inst_id] | {inst_id}):
                     if value := contribution(reviewed.get(related_id), urls):
                         values.append(value)
-            if len({(v['amountFen'], v['basis']) for v in values}) > 1:
+            if len({(v.get('amountFen'), v.get('amountUsdCents'), v['basis']) for v in values}) > 1:
                 d.setdefault('allocationConflicts', []).append(inst_id)
             elif values:
-                d.setdefault('partyAllocations', []).append({'institutionId': inst_id, **values[0]})
+                amount = min(values, key=lambda value: value.get('amountIsApproximate', False))
+                d.setdefault('partyAllocations', []).append({'institutionId': inst_id, **amount})
         for u in urls:
             for e in old_by_source[u]:
                 if row['event_id'] != 'cv:flash:'+str(e['id']) and (d['company'] != e['company']

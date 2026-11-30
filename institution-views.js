@@ -176,7 +176,9 @@
     }
     const detail=shard[id];
     const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
-    const dollars=amount=>amount.toLocaleString('zh-CN')+' 美元';
+    const dollars=amount=>amount.toLocaleString('zh-CN',{maximumFractionDigits:2})+' 美元';
+    const contributionAmount=value=>(value.amountIsApproximate?'约 ':'')+(Number.isSafeInteger(value.amountUsdCents)
+      ? dollars(value.amountUsdCents/100) : yuan(value.amountFen));
     const hrefLink=(url,label)=>link(label,url);
     const fund=detail?.fundDisclosures?.find(item=>item.fundId===id);
     const coverage=detail?.fundCoverage;
@@ -254,7 +256,7 @@
         cases.append(el('summary','查看已核实出资'));
         for(const c of coverage.cases){
           const p=el('p','');
-          p.append(hrefLink(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+yuan(c.amountFen)+'　'),hrefLink(c.source,'来源 ↗'));
+          p.append(hrefLink(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),hrefLink(c.source,'来源 ↗'));
           cases.append(p);
         }
         section.append(cases);
