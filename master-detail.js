@@ -29,6 +29,14 @@
     if(!row.registeredName && !/(?:公司|合伙企业|研究院|研究所|工厂|大学|合作社)$/u.test(row.name)){
       const legal=el('p','法定名称待核');legal.className='fa-company-meta';identity.append(legal);
     }
+    if(row.registration){
+      const registration=el('p','统一社会信用代码 '+row.registration.creditCode+'　');
+      registration.className='fa-company-meta';
+      const source=link(row.registration.source,'来源 ↗');
+      source.title=row.registration.sourceTitle;
+      registration.append(source);
+      identity.append(registration);
+    }
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);
     }

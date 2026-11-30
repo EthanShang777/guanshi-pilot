@@ -35,6 +35,22 @@ def dump(path, value):
 def token(value):
     return stable_id("", value)
 
+def reviewed_company_registrations():
+    path = Path('historical-financing/reviewed-company-registrations.json')
+    records = json.loads(path.read_text()) if path.is_file() else {}
+    codes = set()
+    alphabet = '0123456789ABCDEFGHJKLMNPQRTUWXY'
+    weights = (1, 3, 9, 27, 19, 26, 16, 17, 20, 29, 25, 13, 8, 24, 10, 30, 28)
+    for company_id, registration in records.items():
+        code = registration['creditCode']
+        if not re.fullmatch(f'[{alphabet}]{{18}}', code):
+            raise ValueError(f'Invalid company credit code: {company_id}')
+        checksum = -sum(alphabet.index(char) * weight for char, weight in zip(code, weights)) % len(alphabet)
+        if code[-1] != alphabet[checksum] or code in codes or not https(registration['source']):
+            raise ValueError(f'Invalid reviewed company registration: {company_id}')
+        codes.add(code)
+    return records
+
 def page(path,title,section,content,*,meta='',cover=False,with_find=True):
     nav=''.join('<a href="'+u+'"'+(' aria-current="location"' if label==section else '')+'>'+label+'</a>' for u,label in NAV)
     search=BAR if with_find and path not in ('landscape.html','companies.html','projects.html') else ''
@@ -175,6 +191,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     fund_managers=json.loads(Path('institution-fund-managers.json').read_text())
     reviewed_names_path = Path('company-display-names.json')
     reviewed_names = json.loads(reviewed_names_path.read_text()) if reviewed_names_path.is_file() else {}
+    company_registrations = reviewed_company_registrations()
     redirect_path = Path('historical-financing/reviewed-redirects.json')
     redirects = json.loads(redirect_path.read_text()) if redirect_path.is_file() else {}
     active_deals = {token('event'+key) for key,row in active_rows.items() if row['round'] != '已合并披露'}
@@ -418,6 +435,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                                                                 'aliases': [], 'sources': []})
                 reviewed_names[company_id] = label | {'sources': list(dict.fromkeys([*label['sources'], evidence['source']]))}
     company_redirects = flatten(company_redirects, companies.keys())
+    if missing := company_registrations.keys() - companies.keys():
+        raise ValueError(f'Reviewed registrations refer to missing company profiles: {sorted(missing)}')
     evidence_companies = {key: row | {'name': reviewed_names.get(key, {}).get('name', row['name'])}
                           for key, row in companies.items() if institution_facts}
     registrations, holdings, shareholders = project_institution_evidence(
@@ -583,6 +602,12 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     name=label['name'], registeredName=label['registeredName'],
                     aliases=label['aliases'], nameSources=label['sources'],
                 )
+            if kind == 'company' and (registration := company_registrations.get(k)):
+                public_company = parts[k[:2]][k]
+                legal_name = public_company.get('registeredName') or public_company['name']
+                if normalized_name(legal_name) != normalized_name(registration['registeredName']):
+                    raise ValueError(f'Reviewed registration company name mismatch: {k}')
+                public_company['registration'] = registration
         if kind == 'company':
             for old, current in company_redirects.items():
                 parts[old[:2]][old] = {'redirect': current}
