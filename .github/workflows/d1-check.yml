@@ -43,6 +43,8 @@ jobs:
           EVENT = r'(?:public:historical-disclosure:[0-9a-f]{22,23}|financing_event:[0-9a-f]{64}|cv:flash:[1-9][0-9]{0,23})'
           COMPANY = r'co:(?:(?:full_legal_name|cn_uscc):[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18}|historical-disclosure:[0-9a-f]{24})'
           KINDS = {'fund', 'lp', 'stat', 'allocation', 'coverage', 'deal_link'}
+          INSTITUTION_KINDS = {'registration', 'holding'}
+          INSTITUTION_TABLE = 'institution_evidence_facts'
 
 
           def digest(value):
@@ -71,7 +73,7 @@ jobs:
                                parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Invalid JSON number')))
               fields = {'version', 'batch', 'base_main_sha', 'candidate_sha256', 'scope_sha256',
                         'batch_digests', 'fund_ids', 'event_ids', 'company_windows'}
-              if not isinstance(obj, dict) or set(obj) != fields:
+              if not isinstance(obj, dict) or set(obj) - {'institution_ids'} != fields:
                   raise ValueError('Invalid request fields')
               if type(obj['version']) is not int or obj['version'] != 1:
                   raise ValueError('Invalid schema version')
@@ -85,8 +87,9 @@ jobs:
               if digest({k: v for k, v in obj.items() if k != 'scope_sha256'}) != obj['scope_sha256']:
                   raise ValueError('Scope digest mismatch')
               for key, pattern, maximum in [('batch_digests', HEX64, 4),
-                                            ('fund_ids', r'[0-9a-f]{24}', 4), ('event_ids', EVENT, 16)]:
-                  values = obj[key]
+                                            ('fund_ids', r'[0-9a-f]{24}', 4), ('event_ids', EVENT, 16),
+                                            ('institution_ids', r'[0-9a-f]{24}', 8)]:
+                  values = obj.get(key, [])
                   if not isinstance(values, list) or len(values) > maximum:
                       raise ValueError('Invalid key list')
                   for value in values:
@@ -107,7 +110,7 @@ jobs:
                   if key in seen:
                       raise ValueError('Duplicate window')
                   seen.add(key)
-              if not any(obj[k] for k in ('batch_digests', 'fund_ids', 'event_ids', 'company_windows')):
+              if not any(obj[k] for k in ('batch_digests', 'fund_ids', 'event_ids', 'company_windows')) and not obj.get('institution_ids'):
                   raise ValueError('Empty scope')
               return obj
 
@@ -133,6 +136,12 @@ jobs:
                   params = [key['company_id'], low.isoformat(), high.isoformat(), json.dumps(partial), json.dumps(partial)]
                   add('company_date_window', key,
                       'SELECT event_id,company_id,company_name,date,date_key,round,amount,valuation,investors_json,sources_json FROM financing_events WHERE company_id=? AND ((date_key>=? AND date_key<=?) OR date_key IN (SELECT value FROM json_each(?)) OR date IN (SELECT value FROM json_each(?))) ORDER BY event_id LIMIT 201', params, 200)
+              if institution_ids := scope.get('institution_ids'):
+                  add('institution_schema', INSTITUTION_TABLE,
+                      "SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 2", [INSTITUTION_TABLE], 1)
+                  for key in institution_ids:
+                      add('institution_facts', key,
+                          'SELECT record_id,kind,institution_id,company_id,as_of,source,payload FROM institution_evidence_facts WHERE institution_id=? ORDER BY record_id LIMIT 201', [key], 200)
               return out
 
 
@@ -141,7 +150,10 @@ jobs:
               if main_head() != head:
                   raise ValueError('Main changed before read')
               checks = []
+              has_institution_table = False
               for query in queries(scope):
+                  if query['template'] == 'institution_facts' and not has_institution_table:
+                      query = query | {'sql': 'SELECT NULL WHERE 0', 'params': []}
                   response = select(query)
                   if not isinstance(response, dict) or response.get('success') is not True:
                       raise ValueError('D1 query failed')
@@ -154,10 +166,15 @@ jobs:
                   if (not isinstance(rows, list) or len(rows) > query['maximum']
                           or any(not isinstance(row, dict) for row in rows)):
                       raise ValueError('D1 result bounds failed')
+                  if query['template'] == 'institution_schema':
+                      if rows and rows != [{'name': INSTITUTION_TABLE}]:
+                          raise ValueError('Unexpected institution table identity')
+                      has_institution_table = bool(rows)
                   kinds = {}
-                  if query['template'] == 'fund_facts':
-                      if any(row.get('kind') not in KINDS for row in rows):
-                          raise ValueError('Unexpected fund kind')
+                  permitted_kinds = {'fund_facts': KINDS, 'institution_facts': INSTITUTION_KINDS}.get(query['template'])
+                  if permitted_kinds is not None:
+                      if any(row.get('kind') not in permitted_kinds for row in rows):
+                          raise ValueError('Unexpected evidence kind')
                       kinds = dict(sorted(Counter(row['kind'] for row in rows).items()))
                   checks.append(dict(template=query['template'], key_sha256=query['key_sha256'],
                                      count=len(rows), kinds=kinds, rows_sha256=digest(rows),

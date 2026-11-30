@@ -83,6 +83,34 @@ class ReadbackTests(unittest.TestCase):
   db.execute('INSERT INTO financing_events VALUES (?,?,?,?,?,?,?,?,?,?)',('month',co,'x','2025-01','2025-01-01','A','100','','[]','[]'))
   scope=m.parse_request(request(fund_ids=[],company_windows=[{'company_id':co,'day':'2025-01-23'}]),BASE)
   q=m.queries(scope)[0];self.assertEqual(len(list(db.execute(q['sql'],q['params']))),1)
+ def test_reads_exact_institution_facts_before_and_after_first_import(self):
+  from contextlib import closing
+  institution_id = 'a'*24
+  scope = m.parse_request(request(fund_ids=[], institution_ids=[institution_id]), BASE)
+  with closing(sqlite3.connect(':memory:')) as db:
+   db.row_factory = sqlite3.Row
+   def select(query):
+    self.assertTrue(query['sql'].startswith('SELECT '))
+    rows = [dict(row) for row in db.execute(query['sql'], query['params'])]
+    return {'success': True, 'results': rows, 'meta': {'rows_read': len(rows), 'rows_written': 0, 'changed_db': False}}
+   db.execute('PRAGMA query_only=ON')
+   before = m.verify(scope, HEAD, lambda: HEAD, select)
+   self.assertEqual([(c['template'],c['count']) for c in before['checks']], [('institution_schema',0),('institution_facts',0)])
+   self.assertFalse(db.total_changes)
+   db.execute('PRAGMA query_only=OFF')
+   db.execute('CREATE TABLE institution_evidence_facts(record_id, kind, institution_id, company_id, as_of, source, payload)')
+   db.executemany('INSERT INTO institution_evidence_facts VALUES (?,?,?,?,?,?,?)', [
+    ('1','registration',institution_id,'','2021-11-25','https://example.com/r.pdf','{}'),
+    ('2','holding','b'*24,'c'*24,'','https://example.com/h.pdf','{}')])
+   total = db.total_changes
+   db.execute('PRAGMA query_only=ON')
+   after = m.verify(scope, HEAD, lambda: HEAD, select)
+   self.assertEqual([(c['template'],c['count']) for c in after['checks']], [('institution_schema',1),('institution_facts',1)])
+   self.assertEqual(after['checks'][1]['kinds'], {'registration':1})
+   self.assertEqual(total, db.total_changes)
+  for invalid in ([institution_id+"'"], [institution_id]*2, [('%024x' % i) for i in range(9)]):
+   with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[], institution_ids=invalid), BASE)
  def test_minimal_receipt_and_no_private_payload(self):
   s=m.parse_request(request(),BASE)
   def select(q):return {'success':True,'results':[{'kind':'fund','payload':'DO_NOT_PRINT_PRIVATE'}],'meta':{'rows_read':1,'rows_written':0,'changed_db':False}}
