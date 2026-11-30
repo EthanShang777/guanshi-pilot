@@ -481,6 +481,7 @@ def sync_history_queue(db, directory):
     batches = sorted(directory.glob('*.csv'))
     if not batches:
         return
+    query(db, 'CREATE INDEX IF NOT EXISTS financing_by_company_date ON financing_events(company_id, date_key)')
     query(db, '''CREATE TABLE IF NOT EXISTS historical_financing_batches (
                  digest TEXT PRIMARY KEY, filename TEXT NOT NULL, rows_added INTEGER NOT NULL,
                  sources_linked INTEGER NOT NULL, rows_held INTEGER NOT NULL,

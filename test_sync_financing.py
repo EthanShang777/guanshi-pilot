@@ -280,6 +280,33 @@ class SyncFinancingTest(unittest.TestCase):
                 financing.main()
                 self.assertEqual(self.db.total_changes, before)
 
+    def test_history_queue_installs_company_date_index_before_writing(self):
+        row = event('1', '新星科技', 'B轮', company_id='company-1')
+
+        def reject_index(conn, statement, params=()):
+            if statement.startswith('CREATE INDEX'):
+                raise RuntimeError('index unavailable')
+            return self.query(conn, statement, params)
+
+        with TemporaryDirectory() as directory:
+            queue = Path(directory)
+            with (queue / 'batch.csv').open('w', newline='') as file:
+                writer = csv.DictWriter(file, fieldnames=financing.FIELDS)
+                writer.writeheader()
+                writer.writerow(row)
+            with patch.object(financing, 'query', reject_index):
+                with self.assertRaisesRegex(RuntimeError, 'index unavailable'):
+                    financing.sync_history_queue(self.db, queue)
+            self.assertEqual(self.db.total_changes, 0)
+
+            financing.sync_history_queue(self.db, queue)
+            self.assertEqual(self.query(self.db, 'SELECT * FROM financing_events'), [row])
+            index = self.query(self.db, "PRAGMA index_info('financing_by_company_date')")
+            self.assertEqual([column['name'] for column in index], ['company_id', 'date_key'])
+            before = self.db.total_changes
+            financing.sync_history_queue(self.db, queue)
+            self.assertEqual(self.db.total_changes, before)
+
     def test_reviewed_amount_correction_holds_wrong_snapshot_or_source(self):
         original = event('1', '新星科技', 'B轮', company_id='company-1') | {'amount': '2,000万美元'}
         self.assertEqual(financing.sync_rows(self.db, [original]), (1, 0, 0))
