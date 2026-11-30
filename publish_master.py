@@ -424,10 +424,28 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     lp_disclosures = defaultdict(list)
     lp_fund_relations = defaultdict(list)
     gp_fund_relations = defaultdict(list)
+    adviser_fund_relations = defaultdict(list)
     for fund in funds:
         entity(institutions, 'institution', fund['fundName'], fund['fundName'])
-        entity(institutions, 'institution', fund['managerName'], fund['managerName'])
+        if fund['managerId']:
+            if fund['managerId'] != token('institution'+fund['managerName']) or not fund['managerName']:
+                raise ValueError(f'Fund manager refers to an unknown profile: {fund["fundId"]}')
+            entity(institutions, 'institution', fund['managerName'], fund['managerName'])
         source = fund['source']
+        for adviser in fund.get('advisers', ()):
+            name = adviser['name']
+            entity(institutions, 'institution', name, name)
+            adviser_fund_relations[adviser['id']].append(adviser | {
+                'fundId': fund['fundId'], 'fundName': fund['fundName'],
+            })
+        for relation in source.get('entityRelationships', ()):
+            name, related_name = relation['name'], relation['relatedName']
+            first = entity(institutions, 'institution', name, name)
+            second = entity(institutions, 'institution', related_name, related_name)
+            first.setdefault('relatedInstitutions', {})[second['key']] = (
+                second['name'], second['href'], relation['source'], relation['role'])
+            second.setdefault('relatedInstitutions', {})[first['key']] = (
+                first['name'], first['href'], relation['source'], relation['reverseRole'])
         for partner in source.get('generalPartners') or source.get('gpList', ()):
             name = partner.get('name', '')
             partner_id = partner.get('existingInstitution')
@@ -438,15 +456,19 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             entity(institutions, 'institution', name, name)
             relation = {field: partner.get(field) for field in
                         ('name', 'existingInstitution', 'role', 'source', 'disclosedContributionCny', 'disclosedPercent')}
+            if partner.get('establishedOn'):
+                relation['establishedOn'] = partner['establishedOn']
             fund.setdefault('gpPartners', []).append(relation)
             gp_fund_relations[partner_id].append(relation | {
                 'fundId': fund['fundId'], 'fundName': fund['fundName'], 'date': source['date'],
                 'capitalBasis': fund['capitalBasis'],
-            })
+            } | ({'jurisdiction':source['jurisdiction']} if source.get('jurisdiction') else {}))
         for partner in fund['partners']:
             name = partner['name']
             if partner.get('existingInstitution') == token('institution' + name):
                 entity(institutions, 'institution', name, name)
+                if partner.get('aliases'):
+                    institution_aliases[name].update(partner['aliases'])
     coverage = register_coverage(funds, institutions)
     for fund in funds:
         fund_id, manager_id = fund['fundId'], fund['managerId']
@@ -461,10 +483,12 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             if partner_id not in institutions:
                 partner['existingInstitution'] = None
             else:
-                lp_fund_relations[partner_id].append({
-                    'fundId': fund_id, 'fundName': fund['fundName'], 'disclosedPercent': partner['disclosedPercent'],
-                    'source': fund['source'],
-                })
+                value = {'fundId': fund_id, 'fundName': fund['fundName'], 'disclosedPercent': partner['disclosedPercent'],
+                         'source': fund['source']}
+                if 'disclosedCommitmentUsd' in partner:
+                    value.update(disclosedCommitmentUsd=partner['disclosedCommitmentUsd'], signedOn=partner['signedOn'],
+                                 commitmentSource=partner['source'])
+                lp_fund_relations[partner_id].append(value)
         for key in {fund_id, manager_id} & institutions.keys():
             lp_disclosures[key].append(fund)
     for kind,entities,index,section in [('company',companies,'companies.html','公司档案'),('institution',institutions,'institutions.html','机构档案')]:
@@ -513,6 +537,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     parts[k[:2]][k]['lpFundRelations'] = lp_fund_relations[k]
                 if k in gp_fund_relations:
                     parts[k[:2]][k]['gpFundRelations'] = gp_fund_relations[k]
+                if k in adviser_fund_relations:
+                    parts[k[:2]][k]['advisedFundRelations'] = adviser_fund_relations[k]
             old=filename(kind,entity_row['name'])
             if Path(old).exists() and (kind=='institution' or len(names[entity_row['name']])==1):legacy[old]=entity_row['href']
             if kind == 'company' and (label := reviewed_names.get(k)):

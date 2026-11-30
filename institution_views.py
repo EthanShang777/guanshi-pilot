@@ -20,7 +20,8 @@ def category(name, managers, row):
         return 5
     if re.search(r'(?:基金|创业投资|股权投资)(?:合伙企业|中心)\s*[（(]有限合伙[）)]$', name):
         return 5
-    if any(f['managerId'] == row['id'] for f in row.get('fundDisclosures', [])):
+    if (any(f['managerId'] == row['id'] for f in row.get('fundDisclosures', []))
+            or row.get('advisedFundRelations') or any(gp.get('jurisdiction') for gp in row.get('gpFundRelations', []))):
         return 0
     if re.search('政府投资引导|产业引导基金|政府引导|政府投资基金', name):
         return 2

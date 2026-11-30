@@ -169,6 +169,7 @@
     }
     const detail=shard[id];
     const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
+    const dollars=amount=>amount.toLocaleString('zh-CN')+' 美元';
     const hrefLink=(url,label)=>link(label,url);
     const fund=detail?.fundDisclosures?.find(item=>item.fundId===id);
     const coverage=detail?.fundCoverage;
@@ -176,10 +177,25 @@
       const section=el('section','');
       section.className='profile-records';
       section.append(el('h2','基金规模与出资'));
-      const basis=el('p',fund.capitalBasis+' '+yuan(fund.sizeCny*100)+' · '+fund.source.date);
-      basis.append(el('span','　'),hrefLink(fund.source.url,'来源 ↗'));
+      const size = Number.isFinite(fund.sizeUsd) ? dollars(fund.sizeUsd)
+        : Number.isFinite(fund.sizeCny) ? yuan(fund.sizeCny*100) : '';
+      const basis=el('p',fund.capitalBasis+(size ? ' '+size+' · '+fund.source.date : ' · 待披露'));
+      if(size) basis.append(el('span','　'),hrefLink(fund.source.url,'来源 ↗'));
       section.append(basis,el('p','已收录 '+coverage.totalEvents+' 笔投资，'+coverage.disclosedEvents+' 笔有本基金出资金额'));
       const evidence=fund.source;
+      if(evidence.jurisdiction) section.append(el('p','注册属地 · '+evidence.jurisdiction));
+      for(const ref of fund.regulatoryReferences||[]){
+        const p=el('p',[ref.authority+' '+ref.number,ref.registeredOn&&'登记 '+ref.registeredOn,
+          '披露 '+ref.publishedOn].filter(Boolean).join(' · '));
+        p.append(' ',hrefLink(ref.source,'来源 ↗'));
+        section.append(p);
+      }
+      for(const adviser of fund.advisers||[]){
+        const p=el('p','');
+        p.append(hrefLink(profileUrl(adviser.id),'申报投资顾问 · '+adviser.name+' →'),
+                 ' · '+adviser.filedOn+' ',hrefLink(adviser.source,'来源 ↗'));
+        section.append(p);
+      }
       if(/^https:\/\//.test(evidence.fundAssociationUrl||'')){
         const registry=el('p','');
         const fields=[evidence.fundRegistration,
@@ -202,8 +218,16 @@
         if(Number.isFinite(stat.fundedCny)) metrics.push('已募集 '+yuan(stat.fundedCny*100));
         if(Number.isFinite(stat.investedCny)) metrics.push('已投放 '+yuan(stat.investedCny*100));
         if(Number.isInteger(stat.investments)) metrics.push('已投 '+stat.investments+' 个项目');
+        for(const [key,label] of Object.entries({grossAssetsUsd:'申报总资产',minimumCommitmentUsd:'常规最低认缴门槛',
+          offeredUsd:'申报发行额',soldUsd:'申报已售额',offeringRemainingUsd:'申报待售额',minimumAcceptedUsd:'最低接受投资'})){
+          if(Number.isFinite(stat[key])) metrics.push(label+' '+dollars(stat[key]));
+        }
+        if(Number.isInteger(stat.approximateBeneficialOwners)) metrics.push('约 '+stat.approximateBeneficialOwners+' 位受益所有人');
+        if(Number.isInteger(stat.investorCount)) metrics.push('申报投资者 '+stat.investorCount+' 位');
+        if(stat.firstSaleOn) metrics.push('首次销售 '+stat.firstSaleOn);
+        if(stat.firstSaleYetToOccur) metrics.push('尚未首次销售');
         if(!metrics.length) continue;
-        const p=el('p','截至 '+stat.asOf+'，'+metrics.join('，'));
+        const p=el('p',(stat.dateKind||'截至')+' '+stat.asOf+'，'+metrics.join('，'));
         p.append(el('span','　'),hrefLink(stat.source,'历史披露 ↗'));
         section.append(p);
       }
@@ -238,10 +262,30 @@
       for(const f of detail?.lpFundRelations){
         const p=el('p','');
         p.append(hrefLink('institution.html?id='+f.fundId,f.fundName+' →'),
-                 el('span','　'+[Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.source.date].filter(Boolean).join(' · ')));
+                 el('span','　'+[Number.isFinite(f.disclosedCommitmentUsd)?'认缴 '+dollars(f.disclosedCommitmentUsd):'',
+                   Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.signedOn||f.source.date].filter(Boolean).join(' · ')));
+        if(f.commitmentSource) p.append(' ',hrefLink(f.commitmentSource,'来源 ↗'));
         details.append(p);
       }
       section.append(details);
+      root.append(section);
+    }
+    if(row.advisedFundRelations?.length){
+      const section=el('section','');
+      section.className='profile-records';
+      section.append(el('h2','申报投资顾问的基金'));
+      const filings = new Set();
+      for(const adviser of row.advisedFundRelations){
+        if(!filings.has(adviser.source)){
+          filings.add(adviser.source);
+          const filing=el('p','CRD '+adviser.crd+' · SEC 豁免申报号 '+adviser.secNumber+' · '+adviser.filedOn+' ');
+          filing.append(link('申报来源 ↗',adviser.source));
+          section.append(filing);
+        }
+        const line=el('p','');
+        line.append(link(adviser.fundName+' →',profileUrl(adviser.fundId)),' · '+adviser.filedOn);
+        section.append(line);
+      }
       root.append(section);
     }
     if(row.gpFundRelations?.length){
@@ -250,7 +294,7 @@
       for(const gp of row.gpFundRelations){
         const line=el('p','');
         line.append(link(gp.fundName+' →',profileUrl(gp.fundId)),' · '+(gp.role||'普通合伙人')+' · ',
-                    link('来源 ↗',gp.source));
+                    gp.establishedOn?'成立 '+gp.establishedOn+' · ':'',link('来源 ↗',gp.source));
         section.append(line);
       }
       root.append(section);
@@ -342,7 +386,8 @@
           if(fund.fundId!==id){
             details.append(link('基金档案 →',profileUrl(fund.fundId)));
           }
-          if(fund.fundId===id && fund.managerId!==id){
+          if(fund.fundId===id && fund.managerId && fund.managerId!==id
+              && !(fund.gpPartners||[]).some(gp=>gp.existingInstitution===fund.managerId && gp.role==='普通合伙人兼管理主体')){
             details.append(link('管理人 · '+fund.managerName+' →',profileUrl(fund.managerId)));
           }
           if(fund.fundId===id){
@@ -352,7 +397,7 @@
                 ? fund.capitalBasis+' '+yuan(gp.disclosedContributionCny*100) : '';
               line.append(link((gp.role||'普通合伙人')+' · '+gp.name+' →',profileUrl(gp.existingInstitution)),
                           ' · '+[amount,gp.disclosedPercent==null?'':gp.disclosedPercent+'%'].filter(Boolean).join(' · ')+' ',
-                          link('来源 ↗',gp.source));
+                          gp.establishedOn?'成立 '+gp.establishedOn+' · ':'',link('来源 ↗',gp.source));
               details.append(line);
             }
           }
@@ -367,8 +412,11 @@
               const amount=(partner.disclosedContributionCny/10000).toLocaleString('zh-CN',{maximumFractionDigits:4});
               amounts.push(fund.capitalBasis+' '+amount+' 万元');
             }
+            if(Number.isFinite(partner.disclosedCommitmentUsd)) amounts.push('认缴 '+dollars(partner.disclosedCommitmentUsd));
+            if(partner.signedOn) amounts.push('签署 '+partner.signedOn);
             if(partner.disclosedPercent)amounts.push(partner.disclosedPercent+'%');
             if(amounts.length)item.append(el('small',' · '+amounts.join(' · ')));
+            if(partner.source) item.append(' ',link('来源 ↗',partner.source));
             list.append(item);
           }
           details.append(list);
@@ -377,6 +425,11 @@
           const citation=el('p','');
           citation.append(link(fund.source.issuer+' ↗',fund.source.url),el('small',' · '+fund.source.dateKind+' '+fund.source.date));
           details.append(citation);
+          for(const supporting of fund.source.supportingDisclosures||[]){
+            const p=el('p','');
+            p.append(link(supporting.issuer+' ↗',supporting.url),el('small',' · '+supporting.date));
+            details.append(p);
+          }
           funds.append(details);
         }
         root.append(funds);

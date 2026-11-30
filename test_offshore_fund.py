@@ -1,0 +1,80 @@
+from contextlib import closing
+from copy import deepcopy
+import sqlite3
+import unittest
+
+from fund_master import ensure_schema, read_facts, register_coverage, save_facts, seed_facts, snapshot, token
+from fa_publication import fund_index
+
+
+def institution_id(name):
+    return token('institution'+name)
+
+
+def query(db, sql, params=()):
+    return [dict(row) for row in db.execute(sql, params)]
+
+
+NAME = 'Linear Venture, L.P.'
+ADVISER = 'Linear Venture, Ltd.'
+LP = 'S.F. Express (Overseas) Limited'
+ADV = 'https://reports.adviserinfo.sec.gov/reports/ADV/318471/PDF/318471.pdf'
+PUBLIC = 'https://www.sec.gov/filing'
+FUND = {'fundId':institution_id(NAME),'fundName':NAME,'managerId':'','managerName':'','sizeCny':None,
+        'capitalBasis':'目标规模','otherLpCount':None,
+        'source':{'date':'2026-04-20','url':ADV,'issuer':'Form ADV','dateKind':'申报日'},
+        'adviser':{'name':ADVISER,'id':institution_id(ADVISER),'filedOn':'2026-04-20','source':ADV,
+                   'crd':'318471','secNumber':'802-123480'},
+        'regulatoryReferences':[{'authority':'CIMA 私募基金登记','number':'1655345','registeredOn':'2020-07-03',
+                                 'publishedOn':'2022-09-30','source':'https://www.cima.ky/funds.pdf#page=142'}],
+        'partners':[{'name':LP,'existingInstitution':institution_id(LP),'disclosedContributionCny':None,'disclosedPercent':None,
+                     'disclosedCommitmentUsd':10000000,'signedOn':'2026-04-19','source':PUBLIC}],
+        'publishedStatistics':[
+            {'asOf':'2026-04-20','dateKind':'Form ADV 申报日','source':ADV,'grossAssetsUsd':169700000,'approximateBeneficialOwners':18},
+            {'asOf':'2026-04-18','dateKind':'Form D 申报日','source':PUBLIC,'offeredUsd':250000000,
+             'soldUsd':0,'offeringRemainingUsd':250000000,'investorCount':0},
+        ]}
+
+
+class OffshoreFundTests(unittest.TestCase):
+    def test_preserves_dollar_claims_on_exact_basis_and_replays(self):
+        rows = seed_facts([FUND])
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.row_factory = sqlite3.Row
+            ensure_schema(db,query)
+            self.assertEqual(save_facts(db,query,rows,[]),4)
+            current=read_facts(db,query)
+            self.assertEqual(save_facts(db,query,rows,current),0)
+            funds,_=snapshot(current)
+        fund,=funds
+        self.assertEqual(fund['advisers'],[FUND['adviser']])
+        self.assertEqual(fund['regulatoryReferences'],FUND['regulatoryReferences'])
+        self.assertEqual(fund['partners'][0]['disclosedCommitmentUsd'],10000000)
+        self.assertEqual(fund['partners'][0]['source'],PUBLIC)
+        self.assertEqual(fund['publishedStatistics'],FUND['publishedStatistics'])
+        self.assertIsNone(fund['sizeCny'])
+        self.assertNotIn('reportedBalance',fund)
+        self.assertEqual(register_coverage(funds,{})[fund['fundId']]['sizeStatus'],'待核验')
+        self.assertEqual(fund_index(funds)[fund['fundId']]['managerId'],'')
+
+    def test_newer_statement_keeps_dated_registration_and_advisory_evidence(self):
+        second = {'fundId':FUND['fundId'],'fundName':NAME,'managerId':'','managerName':'','sizeCny':None,
+                  'sizeUsd':250000000,'capitalBasis':'目标规模','otherLpCount':None,'partners':[],
+                  'source':{'date':'2026-06-01','url':PUBLIC,'dateKind':'公告日'}}
+        funds,_=snapshot(seed_facts([FUND,second]))
+        fund,=funds
+        self.assertEqual(fund['sizeUsd'],250000000)
+        self.assertEqual(fund['advisers'],[FUND['adviser']])
+        self.assertEqual(fund['regulatoryReferences'],FUND['regulatoryReferences'])
+        self.assertEqual(register_coverage(funds,{})[fund['fundId']]['sizeStatus'],'已核验')
+
+    def test_rejects_misidentified_adviser_and_invalid_usd_values(self):
+        bad_identity = deepcopy(FUND)
+        bad_identity['adviser']['id']='a'*24
+        negative = deepcopy(FUND)
+        negative['publishedStatistics'][0]['grossAssetsUsd']=-1
+        ambiguous = deepcopy(FUND)
+        ambiguous['partners'][0]['disclosedCommitmentUsd']=True
+        for fund in (bad_identity,negative,ambiguous):
+            with self.subTest(fund=fund),self.assertRaises(ValueError):
+                seed_facts([fund])

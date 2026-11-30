@@ -1,5 +1,6 @@
 """Canonical fund evidence and review state in the financing master database."""
 from collections import defaultdict
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -8,6 +9,8 @@ import json
 SEED = Path('institution-fund-lps.json')
 FIELDS = ('record_id', 'kind', 'fund_id', 'subject_id', 'as_of', 'source', 'payload')
 BASES = ('认购金额', '实际出资', '转让对价')
+USD_STAT_FIELDS = ('grossAssetsUsd', 'minimumCommitmentUsd', 'offeredUsd', 'soldUsd', 'offeringRemainingUsd',
+                   'minimumAcceptedUsd', 'approximateBeneficialOwners', 'investorCount')
 
 def token(value):
     return sha256(value.encode()).hexdigest()[:24]
@@ -31,6 +34,16 @@ def fact(kind, fund_id, subject_id, as_of, source, payload):
     return (key, kind, fund_id, subject_id, as_of, source,
             json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')))
 
+def iso_date(value):
+    return isinstance(value, str) and date.fromisoformat(value).isoformat() == value
+
+
+def validate_counts(record, fields):
+    for key in fields:
+        if key in record and (type(record[key]) is not int or not 0 <= record[key] < 2**53):
+            raise ValueError(f'Invalid fund disclosure value: {key}')
+
+
 def seed_facts(seed):
     records = []
     for fund in seed:
@@ -41,6 +54,29 @@ def seed_facts(seed):
             raise ValueError('Fund seed requires an exact legal identity and HTTPS source')
         header = {key: fund[key] for key in ('fundId','fundName','managerId','managerName',
             'sizeCny','capitalBasis','otherLpCount','source')}
+        validate_counts(fund, ('sizeUsd',))
+        if 'sizeUsd' in fund:
+            if not fund['sizeUsd'] or fund['sizeCny'] is not None:
+                raise ValueError('Expected one positively stated fund size')
+            header['sizeUsd'] = fund['sizeUsd']
+        if adviser := fund.get('adviser'):
+            if (not adviser.get('name') or adviser.get('id') != token('institution'+adviser['name'])
+                    or not iso_date(adviser.get('filedOn')) or not https(adviser.get('source', ''))
+                    or not adviser.get('crd') or not adviser.get('secNumber')):
+                raise ValueError('Expected a verified fund adviser and its filing')
+            header['adviser'] = adviser
+        if references := fund.get('regulatoryReferences'):
+            for ref in references:
+                if (not ref.get('authority') or not ref.get('number') or not https(ref.get('source', ''))
+                        or not iso_date(ref.get('publishedOn'))
+                        or ('registeredOn' in ref and not iso_date(ref['registeredOn']))):
+                    raise ValueError('Expected a verified, dated fund regulatory reference')
+            header['regulatoryReferences'] = references
+        for relation in fund['source'].get('entityRelationships', ()):
+            if (not all(isinstance(relation.get(field), str) and relation[field].strip()
+                        for field in ('name', 'relatedName', 'role', 'reverseRole'))
+                    or relation['name'] == relation['relatedName'] or not https(relation.get('source', ''))):
+                raise ValueError('Expected verified entity relationship')
         if balance := fund.get('reportedBalance'):
             if not https(balance['source']) or not balance['asOf'] or balance['amountCny'] < 0:
                 raise ValueError('Reported balance requires a date, non-negative amount, and source')
@@ -48,8 +84,14 @@ def seed_facts(seed):
         records.append(fact('fund', fund_id, fund['managerId'], as_of, url, header))
         for p in fund['partners']:
             identity = token('institution'+p['name'])
+            validate_counts(p, ('disclosedCommitmentUsd',))
+            if 'disclosedCommitmentUsd' in p and (not iso_date(p.get('signedOn')) or not https(p.get('source', ''))):
+                raise ValueError('Expected a dated source for LP commitment')
             records.append(fact('lp', fund_id, identity, as_of, url, p | {'public': True}))
         for s in fund.get('publishedStatistics', []):
+            validate_counts(s, USD_STAT_FIELDS)
+            if any(key in s for key in USD_STAT_FIELDS) and (not iso_date(s.get('asOf')) or not https(s.get('source', ''))):
+                raise ValueError('Expected a dated source for fund statistics')
             records.append(fact('stat', fund_id, fund_id, s['asOf'], s['source'], s))
         for a in fund.get('reviewedInvestments', []):
             records.append(fact('allocation', fund_id, a['eventId'], '', a['source'], a))
@@ -104,9 +146,16 @@ def prepare_cloud(db, query):
 def snapshot(rows):
     funds, allocations = {}, defaultdict(dict)
     partners, stats = defaultdict(list), defaultdict(list)
+    advisers, regulatory = defaultdict(dict), defaultdict(dict)
     for _, kind, fund_id, subject_id, as_of, url, payload in rows:
         p = json.loads(payload)
         if kind == 'fund':
+            if adviser := p.pop('adviser', None):
+                key = (adviser['id'], adviser['filedOn'], adviser['source'])
+                advisers[fund_id][key] = adviser
+            for ref in p.pop('regulatoryReferences', ()):
+                key = (ref['publishedOn'], ref['authority'], ref['number'], ref['source'])
+                regulatory[fund_id][key] = ref
             previous = funds.get(fund_id)
             if previous is None or (as_of, url) > (previous['source']['date'], previous['source']['url']):
                 funds[fund_id] = p
@@ -120,14 +169,21 @@ def snapshot(rows):
             if existing and existing != p:
                 raise ValueError(f'Conflicting allocation evidence for {key}')
             allocations[subject_id][fund_id] = p
-    return ([f | {'partners': [
-        {k: p[k] for k in ('name','disclosedContributionCny','disclosedPercent','existingInstitution')}
-        for p in sorted(partners[(i,f['source']['date'],f['source']['url'])],
-                        key=lambda p: (
-                            p['disclosedContributionCny'] is None,
-                            -(p['disclosedContributionCny'] or 0), p['name']))],
-        'publishedStatistics': sorted(stats[i],key=lambda value:value['asOf'],reverse=True)}
-         for i,f in funds.items()], allocations)
+    published = []
+    partner_fields = ('name', 'disclosedContributionCny', 'disclosedPercent', 'existingInstitution',
+                      'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases')
+    for fund_id, fund in funds.items():
+        observed_partners = partners[(fund_id, fund['source']['date'], fund['source']['url'])]
+        observed_partners.sort(key=lambda p: (p['disclosedContributionCny'] is None,
+            -(p['disclosedContributionCny'] or 0), p['name']))
+        row = fund | {'partners': [{k: p[k] for k in partner_fields if k in p} for p in observed_partners],
+            'publishedStatistics': sorted(stats[fund_id], key=lambda value: value['asOf'], reverse=True)}
+        if fund_id in advisers:
+            row['advisers'] = [advisers[fund_id][key] for key in sorted(advisers[fund_id])]
+        if fund_id in regulatory:
+            row['regulatoryReferences'] = [regulatory[fund_id][key] for key in sorted(regulatory[fund_id])]
+        published.append(row)
+    return published, allocations
 
 def register_coverage(funds, institutions):
     output = {}
@@ -145,7 +201,7 @@ def register_coverage(funds, institutions):
                   for basis in BASES}
         output[i] = dict(totalEvents=len(items), disclosedEvents=len(indexed), cases=cases,
             totalsFen=totals, missingEventIds=[d['key'] for d in items if d['key'] not in indexed],
-            sizeStatus='已核验' if fund['sizeCny'] else '待核验',
+            sizeStatus='已核验' if fund['sizeCny'] or fund.get('sizeUsd') else '待核验',
             lpStatus='已核验公开披露' if fund['partners'] or fund['otherLpCount'] else '待核验',
             balanceStatus='已核验公开披露' if fund.get('reportedBalance') else '缺当前可投余额披露')
     return output
