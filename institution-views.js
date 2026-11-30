@@ -129,7 +129,9 @@
     document.title=name+' · 机构档案 · 观势';
     root.replaceChildren(activeProject?faNavigation.projectBar(activeProject):link('← 机构总览','institutions.html'),el('h1',name));
     if(activeProject)root.append(faNavigation.institutionSelection(activeProject,id,row,position));
-    root.append(el('p',[row.evidenceOnly?'原始交易参与描述 · '+row.evidenceOnly:row.directoryType,companyCount(events)+' 家公司',events.length+' 笔收录交易','最近收录 '+(events[0]?.[2]||'日期未列明')].filter(Boolean).join('　·　'),'inst-meta'));
+    const registryOnly = row.registrationDisclosures?.length && !events.length;
+    const summary = registryOnly ? '0 笔收录交易' : [row.evidenceOnly?'原始交易参与描述 · '+row.evidenceOnly:row.directoryType,companyCount(events)+' 家公司',events.length+' 笔收录交易','最近收录 '+(events[0]?.[2]||'日期未列明')].filter(Boolean).join('　·　');
+    root.append(el('p',summary,'inst-meta'));
     if(row.aliases?.length){
       const info=el('details');info.append(el('summary','原始名称与别名'),el('p',row.aliases.join('、')));
       if(row.aliasSource)info.append(link('别名依据 ↗',row.aliasSource));
@@ -141,6 +143,29 @@
         const item=el('p');item.append(link(name,href),' · '+relation, ' · ',link('关系来源 ↗',source));info.append(item);
       }
       root.append(info);
+    }
+    if (row.registrationDisclosures?.length) {
+      const details = el('details','');
+      details.className = 'profile-records';
+      details.append(el('summary','公司登记'));
+      for (const registration of row.registrationDisclosures) {
+        const line = el('p','');
+        line.append([registration.jurisdiction,'公司注册编号 '+registration.registrationNumber,'成立 '+registration.date].join(' · '),' ',link('来源 ↗',registration.source));
+        details.append(line);
+      }
+      root.append(details);
+    }
+    if (row.shareholdingDisclosures?.length) {
+      const details = el('details','');
+      details.className = 'profile-records';
+      details.append(el('summary','披露的持股'));
+      for (const observation of row.shareholdingDisclosures) {
+        const line = el('p','');
+        const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
+        line.append(link(observation.name,observation.href),' · '+observation.percent+'% · '+date+' ',link('来源 ↗',observation.source));
+        details.append(line);
+      }
+      root.append(details);
     }
     const detail=shard[id];
     const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
@@ -241,6 +266,7 @@
       }
       root.append(section);
     }
+    if (registryOnly && !detail.fundDisclosures?.length) return;
     const filters=el('div',null,'inst-filters'), layout=el('section'), cases=el('section');
     function select(title,values,initial=''){
       const control=el('select');control.setAttribute('aria-label',title);

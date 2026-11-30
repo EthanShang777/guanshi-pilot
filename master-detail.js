@@ -232,6 +232,18 @@
       const lead=companyLead(row,id);
       root.append(lead);
       if(typeof investorCompare!=='undefined')investorCompare.mountTray(lead);
+      if (row.shareholdingDisclosures?.length) {
+        const holdings = el('details','');
+        holdings.className = 'profile-records';
+        holdings.append(el('summary','披露的机构股东'));
+        for (const observation of row.shareholdingDisclosures) {
+          const line = el('p','');
+          const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
+          line.append(link(observation.href,observation.name),' · '+observation.percent+'% · '+date+' ',link(observation.source,'来源 ↗'));
+          holdings.append(line);
+        }
+        root.append(holdings);
+      }
       root.append(el('h2','交易记录 · '+row.events.length+' 笔'));
       const find=document.getElementById('local-find');
       if(find){

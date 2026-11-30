@@ -1,5 +1,6 @@
 """Generate the public Pages artifact from the synchronized D1 financing master."""
 from collections import defaultdict, Counter
+from hashlib import sha256
 from html import escape as esc
 from itertools import chain
 from pathlib import Path
@@ -10,6 +11,7 @@ import shutil
 
 from fa_publication import SCRIPTS as FA_SCRIPTS, publish_assets as publish_fa_assets, write_fund_index, write_search_indexes
 from fund_master import contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
+from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, participant
 from record_identity import flatten, normalize_rows, reviewed_rules, source_urls, stable_id
@@ -150,7 +152,7 @@ def research_pages(deals):
     from company_research import publish
     publish(OUT,deals)
 
-def build(rows, fund_facts=(), *, identity_rules=None):
+def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     rules = reviewed_rules() if identity_rules is None else identity_rules
     active_rows, company_merges, event_merges = normalize_rows(rows, rules)
     merged_company_ids = set(company_merges.values())
@@ -382,7 +384,14 @@ def build(rows, fund_facts=(), *, identity_rules=None):
     for old, current in deal_redirects.items():
         if old not in buckets.get('deal-'+old[:2], {}) or current not in buckets.get('deal-'+current[:2], {}):
             raise ValueError(f'Reviewed deal redirect references a missing record: {old}')
+    for *_, payload in institution_facts:
+        name = json.loads(payload)['institution']
+        entity(institutions, 'institution', name, name)
     company_redirects = flatten(company_redirects, companies.keys())
+    evidence_companies = {key: row | {'name': reviewed_names.get(key, {}).get('name', row['name'])}
+                          for key, row in companies.items() if institution_facts}
+    registrations, holdings, shareholders = project_institution_evidence(
+        institution_facts, evidence_companies, institutions, company_redirects)
     # A verified legal/fund name that is still active takes precedence over role decoration.
     inferred_redirects = {old: current for old, current in institution_redirects.items()
                           if old not in institutions}
@@ -469,6 +478,8 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                 for d in items]}
 
             if kind=='company':
+                if k in shareholders:
+                    parts[k[:2]][k]['shareholdingDisclosures'] = shareholders[k]
                 profile = profiles.get(entity_row['name']) if len(names[entity_row['name']]) == 1 else None
                 latest = (visible or items)[0]
                 preferred = next((d for d in visible if d['sectorId'] != 'unknown'), latest)
@@ -478,6 +489,10 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                     sector=preferred['sub'] or preferred['sector'],
                     events=[[d['href'],d['day'],d['stage'],d['amount'],d['parties'],d['sources'],d['sector'],d['sub']] for d in items])
             else:
+                if k in registrations:
+                    parts[k[:2]][k]['registrationDisclosures'] = registrations[k]
+                if k in holdings:
+                    parts[k[:2]][k]['shareholdingDisclosures'] = holdings[k]
                 if sales := entity_row.get('sales'):
                     parts[k[:2]][k]['saleEvents'] = [
                         {field: deal[field] for field in ('href', 'day', 'company', 'companyHref')}
@@ -553,9 +568,9 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                     route = {'融资事件': 'search.html', '公司档案': 'companies.html', '机构档案': 'institutions.html'}[section]
                     redirect(old, route+'?'+urlencode({'sector': raw}))
 
+    detail_version = sha256(Path('master-detail.js').read_bytes()).hexdigest()[:12]
     for kind,title,section in [('company','公司档案','公司档案'),('institution','机构档案','机构档案'),('deal','融资详情','融资事件')]:
         default=legacy.pop(kind+'.html','')
-        detail_version = 'identity-1'
         page(kind+'.html',title,section,'<section id="record" data-kind="'+kind+'" data-default="'+esc(default)+'"></section><script defer src="master-detail.js?v='+detail_version+'"></script>')
     for path,url in legacy.items():redirect(path,url)
     for h in history:
@@ -615,7 +630,8 @@ if __name__ == '__main__':
     from d1 import database, query
     db = database()
     facts = prepare_cloud(db, query)
-    coverage = build(cloud_rows(db), facts)
+    institution_facts = prepare_institution_evidence(db, query)
+    coverage = build(cloud_rows(db), facts, institution_facts=institution_facts)
     statuses = coverage_facts(coverage)
     changed, obsolete = replace_derived(db, query, statuses, facts)
     print(f'Fund coverage verified for {len(coverage)} funds, {len(statuses)} coverage and deal relationships, '
