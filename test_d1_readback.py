@@ -50,6 +50,14 @@ class ReadbackTests(unittest.TestCase):
   for candidate in (event_id+'b',event_id[:-2],event_id[:-1]+'g'):
    with self.subTest(candidate=candidate),self.assertRaises(ValueError):
     m.parse_request(request(fund_ids=[],event_ids=[candidate]),BASE)
+ def test_current_raw_legal_keys_are_bound_as_values(self):
+  ids=['co:cn_uscc:91350100MA2Y5QJP50','co:historical-disclosure:'+'b'*24]
+  windows=[{'company_id':key,'day':'2025-03-12'} for key in ids]
+  scope=m.parse_request(request(fund_ids=[],company_windows=windows),BASE)
+  self.assertEqual([q['params'][0] for q in m.queries(scope)],ids)
+  for key in (ids[0]+'A',ids[0][:-1]+'I',ids[1][:-1],ids[1]+'a'):
+   with self.subTest(key=key),self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[],company_windows=[{'company_id':key,'day':'2025-03-12'}]),BASE)
  def test_partial_date_in_window_is_not_missed(self):
   db=sqlite3.connect(':memory:');db.row_factory=sqlite3.Row
   db.execute('CREATE TABLE financing_events(event_id,company_id,company_name,date,date_key,round,amount,valuation,investors_json,sources_json)')

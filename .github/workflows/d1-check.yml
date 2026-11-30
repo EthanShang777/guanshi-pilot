@@ -41,7 +41,7 @@ jobs:
           HEX40 = r'[0-9a-f]{40}'
           HEX64 = r'[0-9a-f]{64}'
           EVENT = r'(?:public:historical-disclosure:[0-9a-f]{22,23}|financing_event:[0-9a-f]{64})'
-          COMPANY = r'co:(?:full_legal_name|cn_uscc):[0-9a-f]{32}'
+          COMPANY = r'co:(?:(?:full_legal_name|cn_uscc):[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18}|historical-disclosure:[0-9a-f]{24})'
           KINDS = {'fund', 'lp', 'stat', 'allocation', 'coverage', 'deal_link'}
 
 
