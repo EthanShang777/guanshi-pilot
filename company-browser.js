@@ -25,7 +25,7 @@
     const a=el('article');a.className='company-entry';
     const header=el('header'),h=el('h2');h.append(link('company.html?id='+key,name));header.append(h,el('small',[area,sector].filter(Boolean).join(' · ')));
     if(compare)header.append(compare.button(key,name));
-    const main=el('div'),deal=link(url,[day,stage,amount].filter(Boolean).join(' · ')||'交易信息未列明');deal.className='company-deal';main.append(deal);
+    const main=el('div'),deal=url?link(url,[day,stage,amount].filter(Boolean).join(' · ')||'交易信息未列明'):el('p','交易信息未列明');deal.className='company-deal';main.append(deal);
     if(parties.length){const p=el('p','投资方　');parties.forEach(([n,u],i)=>{if(i)p.append('、');p.append(link(u,n));});main.append(p);}
     const details=el('details');details.dataset.company=key;details.append(el('summary','交易记录 · '+count+' 笔'));a.append(header,main,details);return a;
   }

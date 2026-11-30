@@ -232,17 +232,24 @@
       const lead=companyLead(row,id);
       root.append(lead);
       if(typeof investorCompare!=='undefined')investorCompare.mountTray(lead);
-      if (row.shareholdingDisclosures?.length) {
-        const holdings = el('details','');
-        holdings.className = 'profile-records';
-        holdings.append(el('summary','披露的机构股东'));
-        for (const observation of row.shareholdingDisclosures) {
+      for (const [heading, observations] of [
+        ['披露的机构股东', row.shareholdingDisclosures],
+        ['披露的机构投资', row.portfolioDisclosures],
+      ]) {
+        if (!observations?.length) continue;
+        const panel = el('details','');
+        panel.className = 'profile-records';
+        panel.append(el('summary',heading));
+        for (const observation of observations) {
           const line = el('p','');
           const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
-          line.append(link(observation.href,observation.name),' · '+observation.percent+'% · '+date+' ',link(observation.source,'来源 ↗'));
-          holdings.append(line);
+          const amount = observation.reportedAmount && [observation.amountBasis, observation.reportedAmount,
+            observation.reportedCurrency === 'CNY' ? '元人民币' : observation.reportedCurrency].join(' ');
+          const facts = [observation.percent && observation.percent+'%', amount, date].filter(Boolean).join(' · ');
+          line.append(link(observation.href,observation.name),' · '+facts+' ',link(observation.source,'来源 ↗'));
+          panel.append(line);
         }
-        root.append(holdings);
+        root.append(panel);
       }
       root.append(el('h2','交易记录 · '+row.events.length+' 笔'));
       const find=document.getElementById('local-find');

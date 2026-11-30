@@ -15,7 +15,10 @@ FIELDS = ('record_id', 'kind', 'institution_id', 'company_id', 'as_of', 'source'
 TABLE = 'institution_evidence_facts'
 COMMON = {'kind', 'institution', 'asOf', 'source'}
 REGISTRATION = COMMON | {'jurisdiction', 'registrationNumber'}
-HOLDING = COMMON | {'companyId', 'publishedOn', 'percent'}
+CASE = COMMON | {'companyId', 'publishedOn'}
+AMOUNT = {'reportedAmount', 'reportedCurrency', 'amountBasis'}
+COMPANY_IDENTITY = {'companyKey', 'companyName'}
+COMPANY_KEY = re.compile(r'co:(?:full_legal_name:[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18})')
 
 
 def valid_date(value):
@@ -42,13 +45,29 @@ def compile_evidence(entries):
             if (set(item) != REGISTRATION or not valid_date(as_of) or not item['jurisdiction'].strip()
                     or not item['registrationNumber'].strip()):
                 raise ValueError('Invalid registration evidence')
-        elif kind == 'holding':
-            if (set(item) != HOLDING or not PUBLIC_ID.fullmatch(company_id)
+        elif kind in {'holding', 'portfolio'}:
+            required = CASE | ({'percent'} if kind == 'holding' else set())
+            if (set(item) - AMOUNT - COMPANY_IDENTITY != required or not PUBLIC_ID.fullmatch(company_id)
                     or not valid_date(item['publishedOn'])
-                    or (as_of and (not valid_date(as_of) or as_of > item['publishedOn']))
-                    or not re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,8})?', item['percent'])
-                    or Decimal(item['percent']) > 100):
-                raise ValueError('Invalid shareholding disclosure')
+                    or (as_of and (not valid_date(as_of) or as_of > item['publishedOn']))):
+                raise ValueError('Invalid investment evidence')
+            if kind == 'holding':
+                if (not re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,8})?', item['percent'])
+                        or Decimal(item['percent']) > 100):
+                    raise ValueError('Invalid shareholding disclosure')
+            if AMOUNT.intersection(item) and (
+                    not AMOUNT.issubset(item)
+                    or not re.fullmatch(r'[0-9]{1,13}(?:\.[0-9]{1,2})?', item['reportedAmount'])
+                    or Decimal(item['reportedAmount']) <= 0
+                    or not re.fullmatch(r'[A-Z]{3}', item['reportedCurrency'])
+                    or not item['amountBasis'].strip()):
+                raise ValueError('Invalid reported investment amount')
+            if COMPANY_IDENTITY.intersection(item) and (
+                    not COMPANY_IDENTITY.issubset(item)
+                    or not COMPANY_KEY.fullmatch(item['companyKey'])
+                    or token('company'+item['companyKey']) != company_id
+                    or not item['companyName'].strip() or item['companyName'] != item['companyName'].strip()):
+                raise ValueError('Invalid sourced company identity')
         else:
             raise ValueError('Unknown institution evidence kind')
         key = token('|'.join((kind, institution_id, company_id, as_of, source)))
@@ -113,9 +132,12 @@ def project(facts, companies, institutions, company_redirects=None):
             continue
         company_id = redirects.get(company_id, company_id)
         recipient = companies.get(company_id)
-        if kind != 'holding' or recipient is None:
+        if kind not in {'holding', 'portfolio'} or recipient is None:
             raise ValueError(f'Unknown company in institution evidence: {key}')
-        facts_for_site = {field: observation[field] for field in ('asOf', 'publishedOn', 'percent', 'source')}
+        public_fields = ('asOf', 'publishedOn', 'percent', 'source', 'reportedAmount', 'reportedCurrency', 'amountBasis')
+        facts_for_site = {field: observation[field] for field in public_fields if field in observation}
+        if kind == 'portfolio':
+            facts_for_site['kind'] = kind
         holdings[institution_id].append(facts_for_site | {'name': recipient['name'], 'href': recipient['href']})
         shareholders[company_id].append(facts_for_site | {'name': person['name'], 'href': person['href']})
     for group in (holdings, shareholders):

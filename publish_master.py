@@ -14,7 +14,7 @@ from fund_master import contribution, coverage_facts, https, prepare_cloud, regi
 from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, participant
-from record_identity import flatten, normalize_rows, reviewed_rules, source_urls, stable_id
+from record_identity import flatten, normalize_rows, normalized_name, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
 
@@ -384,9 +384,28 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for old, current in deal_redirects.items():
         if old not in buckets.get('deal-'+old[:2], {}) or current not in buckets.get('deal-'+current[:2], {}):
             raise ValueError(f'Reviewed deal redirect references a missing record: {old}')
+    entity_names = defaultdict(set)
+    for group_name, links in names.items():
+        entity_names[normalized_name(group_name)].update(links)
+    for key, label in reviewed_names.items():
+        if key in companies:
+            for label_name in (label['name'], label['registeredName'], *label['aliases']):
+                entity_names[normalized_name(label_name)].add(companies[key]['href'])
     for *_, payload in institution_facts:
-        name = json.loads(payload)['institution']
+        evidence = json.loads(payload)
+        name = evidence['institution']
         entity(institutions, 'institution', name, name)
+        if 'companyKey' in evidence:
+            company_id = evidence['companyId']
+            if company_id not in companies and company_id not in company_redirects:
+                company_name = evidence['companyName']
+                if entity_names[normalized_name(company_name)]:
+                    raise ValueError(f'Reviewed investment company already has another profile: {company_name}')
+                record = entity(companies, 'company', evidence['companyKey'], company_name)
+                entity_names[normalized_name(company_name)].add(record['href'])
+                names[company_name].add(record['href'])
+                reviewed_names[company_id] = {'name': company_name, 'registeredName': company_name,
+                                              'aliases': [], 'sources': [evidence['source']]}
     company_redirects = flatten(company_redirects, companies.keys())
     evidence_companies = {key: row | {'name': reviewed_names.get(key, {}).get('name', row['name'])}
                           for key, row in companies.items() if institution_facts}
@@ -491,6 +510,14 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 lp_fund_relations[partner_id].append(value)
         for key in {fund_id, manager_id} & institutions.keys():
             lp_disclosures[key].append(fund)
+    def add_investment_evidence(record, observations):
+        holdings = [row for row in observations if row.get('kind') != 'portfolio']
+        cases = [row for row in observations if row.get('kind') == 'portfolio']
+        if holdings:
+            record['shareholdingDisclosures'] = holdings
+        if cases:
+            record['portfolioDisclosures'] = cases
+
     for kind,entities,index,section in [('company',companies,'companies.html','公司档案'),('institution',institutions,'institutions.html','机构档案')]:
         by_sector=defaultdict(list);parts=defaultdict(dict)
         for k,entity_row in entities.items():
@@ -502,10 +529,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 for d in items]}
 
             if kind=='company':
-                if k in shareholders:
-                    parts[k[:2]][k]['shareholdingDisclosures'] = shareholders[k]
+                add_investment_evidence(parts[k[:2]][k], shareholders.get(k, ()))
                 profile = profiles.get(entity_row['name']) if len(names[entity_row['name']]) == 1 else None
-                latest = (visible or items)[0]
+                latest = (visible or items or ({'sector':'', 'sub':'','sectorId':'unknown','subId':'','location':''},))[0]
                 preferred = next((d for d in visible if d['sectorId'] != 'unknown'), latest)
                 parts[k[:2]][k].update(profile=profile, primary=preferred['sector'], sub=preferred['sub'],
                     primaryId=preferred['sectorId'], subId=preferred['subId'], location=latest['location'],
@@ -515,8 +541,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             else:
                 if k in registrations:
                     parts[k[:2]][k]['registrationDisclosures'] = registrations[k]
-                if k in holdings:
-                    parts[k[:2]][k]['shareholdingDisclosures'] = holdings[k]
+                add_investment_evidence(parts[k[:2]][k], holdings.get(k, ()))
                 if sales := entity_row.get('sales'):
                     parts[k[:2]][k]['saleEvents'] = [
                         {field: deal[field] for field in ('href', 'day', 'company', 'companyHref')}

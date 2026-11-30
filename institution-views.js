@@ -155,14 +155,21 @@
       }
       root.append(details);
     }
-    if (row.shareholdingDisclosures?.length) {
+    for (const [heading, observations] of [
+      ['披露的持股', row.shareholdingDisclosures],
+      ['披露的投资案例', row.portfolioDisclosures],
+    ]) {
+      if (!observations?.length) continue;
       const details = el('details','');
       details.className = 'profile-records';
-      details.append(el('summary','披露的持股'));
-      for (const observation of row.shareholdingDisclosures) {
+      details.append(el('summary',heading));
+      for (const observation of observations) {
         const line = el('p','');
         const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
-        line.append(link(observation.name,observation.href),' · '+observation.percent+'% · '+date+' ',link('来源 ↗',observation.source));
+        const amount = observation.reportedAmount && [observation.amountBasis, observation.reportedAmount,
+          observation.reportedCurrency === 'CNY' ? '元人民币' : observation.reportedCurrency].join(' ');
+        const facts = [observation.percent && observation.percent+'%', amount, date].filter(Boolean).join(' · ');
+        line.append(link(observation.name,observation.href),' · '+facts+' ',link('来源 ↗',observation.source));
         details.append(line);
       }
       root.append(details);

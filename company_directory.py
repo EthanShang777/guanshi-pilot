@@ -10,13 +10,13 @@ def directory_url(**filters):
 
 
 def build_directory(entities, by_sector, data, out, page, dump, link, redirect, sector_url, excluded_stages):
-    ordered=sorted(entities.values(),key=lambda e:e['events'][0]['day'],reverse=True)
+    ordered=sorted(entities.values(),key=lambda e:e['events'][0]['day'] if e['events'] else '',reverse=True)
     index=[]
     summaries=[]
     directions=defaultdict(set)
     for company in ordered:
         events=company['events']
-        latest=events[0]
+        latest=events[0] if events else dict(location='',sub='',sector='',day='',stage='',amount='',parties=[],href='')
         aliases=sorted({n for event in events for n in event['aliases']})
         eligible = [event for event in events if event['stage'] not in excluded_stages]
         sectors = list(dict.fromkeys(event['sector'] for event in eligible))
@@ -38,8 +38,9 @@ def build_directory(entities, by_sector, data, out, page, dump, link, redirect, 
         info=' · '.join(filter(None,[location,sector]))
         facts=' · '.join(filter(None,[day,stage,amount])) or '交易信息未列明'
         investors='、'.join(link(u,n) for n,u in parties)
+        transaction='<a class="company-deal" href="'+escape(url)+'">'+escape(facts)+'</a>' if url else '<p>'+escape(facts)+'</p>'
         return ('<article class="company-entry"><header><h2>'+link('company.html?id='+key,name)+'</h2><small>'+escape(info)+'</small></header>'
-                '<div><a class="company-deal" href="'+url+'">'+escape(facts)+'</a>'+
+                '<div>'+transaction+
                 ('<p>投资方　'+investors+'</p>' if investors else '')+'</div>'+
                 '<details data-company="'+key+'"><summary>交易记录 · '+str(count)+' 笔</summary></details></article>')
     options=''.join('<option>'+escape(s)+'</option>' for s in sorted(by_sector))

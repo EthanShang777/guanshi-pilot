@@ -70,3 +70,36 @@ class InstitutionEvidenceTests(unittest.TestCase):
                         [REGISTER | {'registrationNumber': ''}], [HOLDING | {'cny': 3}]):
             with self.subTest(entries=entries), self.assertRaises(ValueError):
                 compile_evidence(entries)
+
+    def test_accepts_sourced_portfolio_case_without_implying_a_stake_or_deal(self):
+        case = {'kind': 'portfolio', 'institution': NAME, 'companyId': COMPANY, 'asOf': '',
+                'publishedOn': '2026-05-19', 'source': 'https://example.com/portfolio.pdf#page=3'}
+        companies = {COMPANY: {'name': '刻行时空', 'href': 'company.html?id='+COMPANY, 'events': []}}
+        institutions = {INSTITUTION: {'name': NAME, 'href': 'institution.html?id='+INSTITUTION, 'events': []}}
+        _, published, reverse = project(compile_evidence([case]), companies, institutions)
+        self.assertEqual(published[INSTITUTION][0]['kind'], 'portfolio')
+        self.assertNotIn('percent', published[INSTITUTION][0])
+        self.assertEqual(reverse[COMPANY][0]['href'], 'institution.html?id='+INSTITUTION)
+        self.assertFalse(companies[COMPANY]['events'] or institutions[INSTITUTION]['events'])
+
+    def test_retains_investment_amount_basis_and_requires_an_exact_company_key(self):
+        from record_identity import stable_id
+        company_name = '某某科技有限公司'
+        key = 'co:full_legal_name:' + stable_id('', company_name) + 'a'*8
+        item = HOLDING | {
+            'companyId': stable_id('company', key), 'companyKey': key, 'companyName': company_name,
+            'reportedAmount': '5580000', 'reportedCurrency': 'CNY', 'amountBasis': '原披露投资金额',
+        }
+        picked, = compile_evidence([item])
+        self.assertEqual(picked[3], item['companyId'])
+        institutions = {INSTITUTION: {'name': NAME, 'href': 'institution.html?id='+INSTITUTION}}
+        companies = {item['companyId']: {'name': company_name, 'href': 'company.html?id='+item['companyId']}}
+        _, published, reverse = project([picked], companies, institutions)
+        self.assertEqual(published[INSTITUTION][0]['amountBasis'], '原披露投资金额')
+        self.assertEqual(reverse[item['companyId']][0]['reportedAmount'], '5580000')
+        for field, bad in [('companyKey', 'fake'), ('companyId', 'b'*24), ('companyName', ''),
+                           ('reportedCurrency', '人'), ('reportedAmount', '-5'), ('amountBasis', '')]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                compile_evidence([item | {field: bad}])
+        with self.assertRaises(ValueError):
+            compile_evidence([HOLDING | {'reportedAmount': '1'}])
