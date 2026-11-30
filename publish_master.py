@@ -384,8 +384,9 @@ def build(rows, fund_facts=(), *, identity_rules=None):
             raise ValueError(f'Reviewed deal redirect references a missing record: {old}')
     company_redirects = flatten(company_redirects, companies.keys())
     # A verified legal/fund name that is still active takes precedence over role decoration.
-    institution_redirects = flatten({old: current for old, current in institution_redirects.items()
-                                     if old not in institutions}, institutions.keys())
+    inferred_redirects = {old: current for old, current in institution_redirects.items()
+                          if old not in institutions}
+    institution_redirects = flatten(inferred_redirects | redirects.get('institution', {}), institutions.keys())
     dump(data/'identity.json', {'version': rules['version'], 'company': company_redirects,
         'institution': institution_redirects, 'deal': deal_redirects,
         'names': {

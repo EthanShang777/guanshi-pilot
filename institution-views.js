@@ -170,6 +170,10 @@
       }
       for(const stat of fund.publishedStatistics){
         const metrics=[];
+        if(Number.isFinite(stat.targetCny)) metrics.push('协议规模 '+yuan(stat.targetCny*100));
+        if(Number.isFinite(stat.subscribedCny) && stat.subscribedCny!==stat.targetCny)
+          metrics.push('协议认缴 '+yuan(stat.subscribedCny*100));
+        if(Number.isFinite(stat.plannedFirstPaidCny)) metrics.push('计划首期实缴 '+yuan(stat.plannedFirstPaidCny*100));
         if(Number.isFinite(stat.fundedCny)) metrics.push('已募集 '+yuan(stat.fundedCny*100));
         if(Number.isFinite(stat.investedCny)) metrics.push('已投放 '+yuan(stat.investedCny*100));
         if(Number.isInteger(stat.investments)) metrics.push('已投 '+stat.investments+' 个项目');
@@ -177,6 +181,11 @@
         const p=el('p','截至 '+stat.asOf+'，'+metrics.join('，'));
         p.append(el('span','　'),hrefLink(stat.source,'历史披露 ↗'));
         section.append(p);
+      }
+      if(evidence.lifecycle?.status && /^https:\/\//.test(evidence.lifecycle.url||'')){
+        const lifecycle=el('p',evidence.lifecycle.status+' · '+evidence.lifecycle.asOf+' ');
+        lifecycle.append(hrefLink(evidence.lifecycle.url,'来源 ↗'));
+        section.append(lifecycle);
       }
       const balance = fund.reportedBalance;
       const available = el('p',balance
