@@ -28,7 +28,10 @@ def contribution(value, sources):
         return None
     field, = amounts
     amount = value[field]
-    if type(amount) is not int or not 0 < amount < 2**53 or value.get('basis') not in BASES:
+    basis = value.get('basis')
+    if type(amount) is not int or not 0 <= amount < 2**53 or basis not in BASES:
+        return None
+    if amount == 0 and (basis != '转让对价' or value.get('amountIsApproximate', False)):
         return None
     if value.get('source') not in sources or not https(value['source']):
         return None
