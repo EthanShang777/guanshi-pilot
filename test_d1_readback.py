@@ -50,6 +50,16 @@ class ReadbackTests(unittest.TestCase):
   for candidate in (event_id+'b',event_id[:-2],event_id[:-1]+'g'):
    with self.subTest(candidate=candidate),self.assertRaises(ValueError):
     m.parse_request(request(fund_ids=[],event_ids=[candidate]),BASE)
+ def test_current_chinaventure_flash_id_is_an_exact_read_only_key(self):
+  event_id = 'cv:flash:90291'
+  scope = m.parse_request(request(fund_ids=[], event_ids=[event_id]), BASE)
+  query, = m.queries(scope)
+  self.assertEqual(query['params'], [event_id])
+  self.assertIn('WHERE event_id=?', query['sql'])
+  self.assertTrue(query['sql'].startswith('SELECT '))
+  for invalid in ('cv:flash:0', 'cv:flash:090291', 'cv:flash:'+('9'*25), event_id+'; DELETE'):
+   with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[], event_ids=[invalid]), BASE)
  def test_current_raw_legal_keys_are_bound_as_values(self):
   ids=['co:cn_uscc:91350100MA2Y5QJP50','co:historical-disclosure:'+'b'*24]
   windows=[{'company_id':key,'day':'2025-03-12'} for key in ids]
