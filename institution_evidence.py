@@ -15,7 +15,8 @@ FIELDS = ('record_id', 'kind', 'institution_id', 'company_id', 'as_of', 'source'
 TABLE = 'institution_evidence_facts'
 COMMON = {'kind', 'institution', 'asOf', 'source'}
 REGISTRATION = COMMON | {'jurisdiction', 'registrationNumber'}
-CASE = COMMON | {'companyId', 'publishedOn'}
+CASE = COMMON | {'companyId'}
+CASE_DATES = {'publishedOn', 'observedOn'}
 AMOUNT = {'reportedAmount', 'reportedCurrency', 'amountBasis'}
 COMPANY_IDENTITY = {'companyKey', 'companyName'}
 COMPANY_KEY = re.compile(r'co:(?:full_legal_name:[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18})')
@@ -47,9 +48,11 @@ def compile_evidence(entries):
                 raise ValueError('Invalid registration evidence')
         elif kind in {'holding', 'portfolio'}:
             required = CASE | ({'percent'} if kind == 'holding' else set())
-            if (set(item) - AMOUNT - COMPANY_IDENTITY != required or not PUBLIC_ID.fullmatch(company_id)
-                    or not valid_date(item['publishedOn'])
-                    or (as_of and (not valid_date(as_of) or as_of > item['publishedOn']))):
+            recorded_dates = CASE_DATES.intersection(item)
+            recorded_on = item.get('publishedOn', item.get('observedOn', ''))
+            if (len(recorded_dates) != 1 or set(item) - AMOUNT - COMPANY_IDENTITY - CASE_DATES != required
+                    or not PUBLIC_ID.fullmatch(company_id) or not valid_date(recorded_on)
+                    or (as_of and (not valid_date(as_of) or as_of > recorded_on))):
                 raise ValueError('Invalid investment evidence')
             if kind == 'holding':
                 if (not re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,8})?', item['percent'])
@@ -70,7 +73,10 @@ def compile_evidence(entries):
                 raise ValueError('Invalid sourced company identity')
         else:
             raise ValueError('Unknown institution evidence kind')
-        key = token('|'.join((kind, institution_id, company_id, as_of, source)))
+        identity = (kind, institution_id, company_id, as_of, source)
+        if not as_of and 'observedOn' in item:
+            identity += ('observedOn', item['observedOn'])
+        key = token('|'.join(identity))
         if key in facts:
             raise ValueError('Duplicate institution evidence key')
         payload = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
@@ -134,7 +140,7 @@ def project(facts, companies, institutions, company_redirects=None):
         recipient = companies.get(company_id)
         if kind not in {'holding', 'portfolio'} or recipient is None:
             raise ValueError(f'Unknown company in institution evidence: {key}')
-        public_fields = ('asOf', 'publishedOn', 'percent', 'source', 'reportedAmount', 'reportedCurrency', 'amountBasis')
+        public_fields = ('asOf', 'publishedOn', 'observedOn', 'percent', 'source', 'reportedAmount', 'reportedCurrency', 'amountBasis')
         facts_for_site = {field: observation[field] for field in public_fields if field in observation}
         if kind == 'portfolio':
             facts_for_site['kind'] = kind
@@ -142,7 +148,7 @@ def project(facts, companies, institutions, company_redirects=None):
         shareholders[company_id].append(facts_for_site | {'name': person['name'], 'href': person['href']})
     for group in (holdings, shareholders):
         for observations in group.values():
-            observations.sort(key=lambda item: (item['asOf'] or item['publishedOn'], item['name'], item['source']), reverse=True)
+            observations.sort(key=lambda item: (item['asOf'] or item.get('publishedOn', item.get('observedOn', '')), item['name'], item['source']), reverse=True)
     for observations in registrations.values():
         observations.sort(key=lambda item: (item['date'], item['source']), reverse=True)
     return registrations, holdings, shareholders

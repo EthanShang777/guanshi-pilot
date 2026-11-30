@@ -252,7 +252,9 @@
         panel.append(el('summary',heading));
         for (const observation of observations) {
           const line = el('p','');
-          const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
+          const date = observation.observedOn
+            ? [observation.asOf && '截至 '+observation.asOf, observation.observedOn+' 页面核验'].filter(Boolean).join(' · ')
+            : observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
           const amount = observation.reportedAmount && [observation.amountBasis, observation.reportedAmount,
             observation.reportedCurrency === 'CNY' ? '元人民币' : observation.reportedCurrency].join(' ');
           const facts = [observation.percent && observation.percent+'%', amount, date].filter(Boolean).join(' · ');
