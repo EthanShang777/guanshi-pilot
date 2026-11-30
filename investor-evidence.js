@@ -128,15 +128,18 @@ const investorEvidence = (() => {
     const result = await loadPublic();
     if (result.status !== 'ready') return result;
     const targets = loadRelations(input);
-    const items = result.items.flatMap(item => {
-      const keys = [
-        'company:'+item.companyId,
-        ...(item.institutionIds || []).map(id => 'institution:'+id),
-        ...(item.sectorIds || []).map(id => 'sector:'+id),
-      ];
+    const resolve = typeof faStore === 'undefined' ? (_,id) => id : faStore.resolveIdentity;
+    const related = await Promise.all(result.items.map(async item => {
+      const [companyId, ...institutions] = await Promise.all([
+        resolve('company',item.companyId),
+        ...(item.institutionIds || []).map(id => resolve('institution',id)),
+      ]);
+      const keys = ['company:'+companyId, ...institutions.map(id => 'institution:'+id),
+        ...(item.sectorIds || []).map(id => 'sector:'+id)];
       const reasons = [...new Set(keys.flatMap(key => targets.get(key) || []))];
-      return reasons.length ? [{...item, reason:reasons[0], reasons}] : [];
-    });
+      return reasons.length ? {...item, reason:reasons[0], reasons} : null;
+    }));
+    const items = related.filter(Boolean);
     return {...result, status:items.length ? 'ready' : 'empty', items};
   }
 

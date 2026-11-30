@@ -1,6 +1,5 @@
 """Generate the public Pages artifact from the synchronized D1 financing master."""
 from collections import defaultdict, Counter
-from hashlib import sha256
 from html import escape as esc
 from itertools import chain
 from pathlib import Path
@@ -13,6 +12,7 @@ from fa_publication import SCRIPTS as FA_SCRIPTS, publish_assets as publish_fa_a
 from fund_master import contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, participant
+from record_identity import flatten, normalize_rows, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
 
@@ -31,7 +31,7 @@ def dump(path, value):
     path.write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')))
 
 def token(value):
-    return sha256(value.encode()).hexdigest()[:24]
+    return stable_id("", value)
 
 def page(path,title,section,content,*,meta='',cover=False,with_find=True):
     nav=''.join('<a href="'+u+'"'+(' aria-current="location"' if label==section else '')+'>'+label+'</a>' for u,label in NAV)
@@ -48,7 +48,14 @@ def page(path,title,section,content,*,meta='',cover=False,with_find=True):
         ('<script src="within-page.js"></script>' if search else '')+('<script src="load-shelf.js"></script>' if 'data-shelf=' in content else '<script src="shelf.js"></script>')+'</html>')
 
 def redirect(path,url):
-    (OUT/path).write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url='+esc(url,quote=True)+'">'+link(url,'打开档案 →'))
+    target = json.dumps(url).replace('<', chr(92)+'u003c')
+    (OUT/path).write_text('<!doctype html><meta charset="utf-8"><script>'
+        'const target=new URL('+target+',location.href);'
+        'for(const [key,value] of new URL(location.href).searchParams)'
+        'if(!target.searchParams.has(key))target.searchParams.append(key,value);'
+        'if(!target.hash)target.hash=location.hash;location.replace(target.href);'
+        '</script><noscript><meta http-equiv="refresh" content="0;url='+esc(url,quote=True)+'"></noscript>'+
+        link(url,'打开档案 →'))
 
 def cloud_rows(db):
     from d1 import query
@@ -137,13 +144,16 @@ def research_pages(deals):
     shell = shell.replace('<div class="finance-scroll" tabindex="0" role="region" aria-label="融资事件表">',
         '<div class="finance-scroll" tabindex="0" role="region" aria-label="检索结果" hidden>')
     shell = shell.replace('<script defer src="master-search.js?v=fa-projects1">',
-        FA_SCRIPTS + '<script src="workspace.js?v=project2"></script>'
-        '<script src="fa-match.js?v=3"></script><script defer src="master-search.js?v=fa-projects1">')
+        FA_SCRIPTS + '<script src="workspace.js?v=identity1"></script>'
+        '<script src="fa-match.js?v=identity1"></script><script defer src="master-search.js?v=fa-projects1">')
     (OUT/'workspace.html').write_text(shell)
     from company_research import publish
     publish(OUT,deals)
 
-def build(rows, fund_facts=()):
+def build(rows, fund_facts=(), *, identity_rules=None):
+    rules = reviewed_rules() if identity_rules is None else identity_rules
+    active_rows, company_merges, event_merges = normalize_rows(rows, rules)
+    merged_company_ids = set(company_merges.values())
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
     data=OUT/'records';data.mkdir(exist_ok=True)
@@ -156,13 +166,15 @@ def build(rows, fund_facts=()):
     reviewed_names = json.loads(reviewed_names_path.read_text()) if reviewed_names_path.is_file() else {}
     redirect_path = Path('historical-financing/reviewed-redirects.json')
     redirects = json.loads(redirect_path.read_text()) if redirect_path.is_file() else {}
-    deal_redirects = redirects.get('deal', {})
-    company_redirects = redirects.get('company', {})
-    for mapping in (deal_redirects, company_redirects):
-        if mapping.keys() & set(mapping.values()) or any(not re.fullmatch('[0-9a-f]{24}', key) for key in (*mapping, *mapping.values())):
-            raise ValueError('Reviewed redirects must be one hop between valid record IDs')
+    active_deals = {token('event'+key) for key,row in active_rows.items() if row['round'] != '已合并披露'}
+    deal_redirects = flatten(redirects.get('deal', {}) | event_merges, active_deals)
+    company_redirects = redirects.get('company', {}) | company_merges
+    reviewed_names.update({stable_id('company', rule['id']): rule for rule in rules['companies']})
     live=json.loads(Path('ledger.json').read_text())['events']
-    old_by_source={u:e for e in live for u in e['sources']}
+    old_by_source=defaultdict(list)
+    for event in live:
+        for url in event['sources']:
+            old_by_source[url].append(event)
     history=json.loads(Path('history-public.json').read_text())
     old_history=defaultdict(list)
     for h in history:old_history[h['source']].append(h)
@@ -184,14 +196,23 @@ def build(rows, fund_facts=()):
     def entity(groups,kind,key,name):
         k=token(kind+key)
         return groups.setdefault(k,dict(key=k,name=name,href=kind+'.html?id='+k,events=[]))
-    for row in sorted(rows,key=lambda r:(r['date_key'],r['event_id']),reverse=True):
+    for old in event_merges:
+        buckets['deal-'+old[:2]][old] = {'redirect': deal_redirects[old], 'observation': True}
+    for row in sorted(active_rows.values(),key=lambda r:(r['date_key'],r['event_id']),reverse=True):
         key=token('event'+row['event_id'])
         if row['round'] == '已合并披露':
             buckets['deal-'+key[:2]][key] = {'redirect': deal_redirects[key]}
             continue
         if key in deal_redirects:
             raise ValueError(f'Reviewed deal redirect before merge correction: {key}')
-        urls=[u for u in json.loads(row['sources_json'] or '[]') if isinstance(u,str) and urlsplit(u).scheme in ('http','https')]
+        def public_urls(original):
+            return [u for u in source_urls(original) if isinstance(u,str) and urlsplit(u).scheme in ('http','https')]
+
+        urls=public_urls(row)
+        decision=row.get('identityDecision', {})
+        originals=row.get('observations', [row])
+        if decision:
+            row = {**row, **decision.get('fields', {})}
         c=entity(companies,'company',row['company_id'] or row['event_id'],row['company_name'])
         area,city=locations.get(row['company_id'] or row['event_id'],('',''))
         country=row.get('country') or area
@@ -212,13 +233,29 @@ def build(rows, fund_facts=()):
                                'label': row.get('sector'), 'source': row.get('sector_source')},
                stage=row['round'],amount=row['amount'],
                country=country,location=display,valuation=row['valuation'],dateKind=row['date_kind'],sources=urls,investors=[],parties=[],aliases=[],reports=[])
+        if decision or c['key'] in merged_company_ids:
+            d['identityAdjusted'] = True
+        if decision:
+            supporting = set(decision.get('supportingSources', ()))
+            d.update(sources=[url for url in urls if url not in supporting],
+                     identityDecision={field: decision[field] for field in ('reason', 'sources', 'sourceGroup') if field in decision},
+                     observations=[{
+                         'id': stable_id('event', original['event_id']),
+                         'raw': original,
+                     } for original in originals])
         c['events'].append(d);names[d['company']].add(c['href'])
         deal_institutions = {}
         disclosed_allocations = defaultdict(list)
         reviewed_ids = defaultdict(set)
-        for item in json.loads(row['investors_json'] or '[]'):
+        disclosures = ((item, original) for original in originals
+                       for item in json.loads(original['investors_json'] or '[]'))
+        for item, original in disclosures:
             identity = participant(item, protected_names)
             n, raw = identity.name, identity.raw_name
+            if raw and (n != raw or identity.status == '非投资参与方'):
+                d['identityAdjusted'] = True
+            attributed = decision.get('participants', {}).get(raw)
+            observation_sources = public_urls(original)
             if isinstance(item, dict) and item.get('side') == 'seller':
                 source = item.get('source', '')
                 if not (row['round'] == '股权转让' and row['event_id'].startswith('public:historical-disclosure:')
@@ -238,15 +275,23 @@ def build(rows, fund_facts=()):
                     managers = (old_relationship['brand'], *old_relationship.get('coManagers', ()))
                     legacy_parties.update(managers)
                     legacy_institution_sectors[raw_primary].update(managers)
-            if raw and (n != raw or identity.roles or detail or
+            if raw and (decision or n != raw or identity.roles or detail or
                         (isinstance(item, dict) and (item.get('amount') or item.get('source')))):
                 observation = {'rawName': raw, 'name': n, 'roles': identity.roles, 'status': identity.status}
                 if isinstance(item, dict):
                     for field in ('amount', 'contribution', 'source'):
                         if item.get(field) is not None:
                             observation[field] = item[field]
+                if attributed:
+                    observation.update(name=attributed['name'], status=attributed['role'], source=attributed['source'])
+                if observation_sources:
+                    observation['sources'] = observation_sources
+                if decision:
+                    observation['observationId'] = stable_id('event', original['event_id'])
                 if observation not in d.setdefault('participation', []):
                     d['participation'].append(observation)
+            if attributed or identity.status == '非投资参与方':
+                continue
             if not n:
                 if raw:
                     archive = entity(institutions, 'institution', raw, raw)
@@ -274,6 +319,15 @@ def build(rows, fund_facts=()):
                     relationships[inst['key']] = (n, inst['href'], fund_manager['source'], '关联投资主体')
                     inst.setdefault('relatedInstitutions', {})[brand['key']] = (
                         manager, brand['href'], fund_manager['source'], '管理或品牌关系')
+        for relationship in rules.get('relationships', ()):
+            direct = token('institution' + relationship['participant'])
+            if direct not in deal_institutions:
+                continue
+            fund = deal_institutions[direct]
+            affiliate = entity(institutions, 'institution', relationship['affiliate'], relationship['affiliate'])
+            source, role = relationship['source'], relationship['role']
+            fund.setdefault('relatedInstitutions', {})[affiliate['key']] = (affiliate['name'], affiliate['href'], source, role)
+            affiliate.setdefault('relatedInstitutions', {})[direct] = (fund['name'], fund['href'], source, '旗下披露参与方')
         for inst_id, institution in deal_institutions.items():
             institution['events'].append(d)
             values = disclosed_allocations[inst_id]
@@ -287,9 +341,14 @@ def build(rows, fund_facts=()):
             elif values:
                 d.setdefault('partyAllocations', []).append({'institutionId': inst_id, **values[0]})
         for u in urls:
-            if u in old_by_source:
-                e=old_by_source[u];legacy[event_url(e)]=d['href'];legacy[filename('company',e['company'])]=c['href']
-                if e['company']!=d['company'] and e['company'] not in d['aliases']:d['aliases'].append(e['company'])
+            for e in old_by_source[u]:
+                if row['event_id'] != 'cv:flash:'+str(e['id']) and (d['company'] != e['company']
+                        or row['round'] != e['round'] or row['date_key'] != e['day']):
+                    continue
+                legacy[event_url(e)] = d['href']
+                legacy[filename('company',e['company'])] = c['href']
+                if e['company'] != d['company'] and e['company'] not in d['aliases']:
+                    d['aliases'].append(e['company'])
             for h in old_history[u]:
                 if h['company'] not in (d['company'],*d['aliases']) and h['company'] not in d['company']:continue
                 legacy['historical-'+h['key']+'.html']=d['href']
@@ -302,6 +361,10 @@ def build(rows, fund_facts=()):
             for alias in map(str.strip, aliases):
                 if alias and alias != d['company'] and alias not in d['aliases']:
                     d['aliases'].append(alias)
+        for original in originals:
+            old_name = original['company_name']
+            if old_name != d['company'] and old_name not in d['aliases']:
+                d['aliases'].append(old_name)
         if label := reviewed_names.get(c['key']):
             display_name = label['name']
             d['aliases'] = list(dict.fromkeys(
@@ -309,6 +372,9 @@ def build(rows, fund_facts=()):
                 if name and name != display_name
             ))
             d['company'] = display_name
+            c['name'] = display_name
+            for known_name in (display_name, *d['aliases']):
+                names[known_name].add(c['href'])
         if d['stage'] not in OUT_OF_FINANCING:
             groups[d['sector']].append(d)
             deals.append(d)
@@ -316,6 +382,16 @@ def build(rows, fund_facts=()):
     for old, current in deal_redirects.items():
         if old not in buckets.get('deal-'+old[:2], {}) or current not in buckets.get('deal-'+current[:2], {}):
             raise ValueError(f'Reviewed deal redirect references a missing record: {old}')
+    company_redirects = flatten(company_redirects, companies.keys())
+    # A verified legal/fund name that is still active takes precedence over role decoration.
+    institution_redirects = flatten({old: current for old, current in institution_redirects.items()
+                                     if old not in institutions}, institutions.keys())
+    dump(data/'identity.json', {'version': rules['version'], 'company': company_redirects,
+        'institution': institution_redirects, 'deal': deal_redirects,
+        'names': {
+            'company': {key: companies[key]['name'] for key in sorted(set(company_redirects.values()))},
+            'institution': {key: institutions[key]['name'] for key in sorted(set(institution_redirects.values()))},
+        }})
     for key,records in buckets.items():dump(data/(key+'.json'),records)
     def event_row(d):
         cells=[d['location'],d['day'],d['stage'],d['amount'],'、'.join(d['investors']),d['valuation'],' / '.join(filter(None,[d['sector'],d['sub']]))]
@@ -431,10 +507,14 @@ def build(rows, fund_facts=()):
                 )
         if kind == 'company':
             for old, current in company_redirects.items():
-                if old in entities or current not in entities:
-                    raise ValueError(f'Reviewed company redirect conflicts with active companies: {old}')
-                # Keep old IDs readable for views that resolve the company shard directly.
-                parts[old[:2]][old] = {**parts[current[:2]][current], 'redirect': current}
+                parts[old[:2]][old] = {'redirect': current}
+            for key, label in reviewed_names.items():
+                if key in companies:
+                    for name in (label['name'], label['registeredName'], *label['aliases']):
+                        if names[name] == {companies[key]['href']}:
+                            old_path = filename('company', name)
+                            if Path(old_path).exists():
+                                legacy[old_path] = companies[key]['href']
         if kind=='institution':
             for old, current in institution_redirects.items():
                 if old not in entities:
@@ -474,7 +554,7 @@ def build(rows, fund_facts=()):
 
     for kind,title,section in [('company','公司档案','公司档案'),('institution','机构档案','机构档案'),('deal','融资详情','融资事件')]:
         default=legacy.pop(kind+'.html','')
-        detail_version = 'foundation-1'
+        detail_version = 'identity-1'
         page(kind+'.html',title,section,'<section id="record" data-kind="'+kind+'" data-default="'+esc(default)+'"></section><script defer src="master-detail.js?v='+detail_version+'"></script>')
     for path,url in legacy.items():redirect(path,url)
     for h in history:
@@ -497,7 +577,8 @@ def build(rows, fund_facts=()):
         sub_names.update(BRANCHES[branch] for d in items for branch in d['sectorBranches'])
         subs[sector] = sorted(sub_names)
     aliases = {
-        name: sorted(values | set(REVIEWED_ALIASES.get(name, {}).get('aliases', ())))
+        name: sorted(values | {alias for alias in REVIEWED_ALIASES.get(name, {}).get('aliases', ())
+                              if alias not in protected_names})
         for name, values in institution_aliases.items()
     }
     for name, evidence in REVIEWED_ALIASES.items():
@@ -506,6 +587,7 @@ def build(rows, fund_facts=()):
     manifest={'events':len(deals),'companies':len(companies),
               'institutions':sum(not row.get('evidenceOnly') for row in institutions.values()),
               'years':list(by_year),'sectors':list(groups),'subs':subs, 'institutionAliases':aliases,
+              'historicalAffiliations': {rule['participant']: [rule['affiliate']] for rule in rules.get('relationships', ())},
               **write_search_indexes(data, chain.from_iterable(by_year.values())),
               'taxonomyVersion': 1}
     dump(data/'manifest.json',manifest)
@@ -515,7 +597,7 @@ def build(rows, fund_facts=()):
     from investor_evidence import publish as publish_evidence
     from investor_publication import publish_workspace
     published_deals = (deal for bucket in buckets.values() for deal in bucket.values() if 'key' in deal)
-    publish_evidence(OUT,published_deals,rows=rows)
+    publish_evidence(OUT,published_deals,rows=rows,identity_version=rules['version'],deal_redirects=deal_redirects)
     publish_workspace(OUT,page)
     for p in Path('.').glob('research-company-*.html'):
         if not (OUT/p.name).exists():

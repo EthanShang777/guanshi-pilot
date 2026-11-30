@@ -103,16 +103,37 @@ class SyncFinancingTest(unittest.TestCase):
         self.assertEqual(financing.sync_rows(self.db, [original]), (1, 0, 0))
         self.assertEqual(financing.sync_rows(self.db, [translated]), (0, 1, 0))
 
-    def test_related_report_appends_to_existing_event(self):
+    def test_related_report_without_verified_company_is_held(self):
         first = event('1', '北京新星科技有限公司', 'Ａ＋＋轮', company_id='company-1')
         next_url = 'https://example.com/disclosure'
         second = event('2', '新星科技', 'A++轮', urls=(next_url,), day='2025-08-04')
         self.assertEqual(financing.sync_rows(self.db, [first]), (1, 0, 0))
-        self.assertEqual(financing.sync_rows(self.db, [second]), (0, 1, 0))
-        self.assertEqual(financing.sync_rows(self.db, [second]), (0, 0, 0))
+        self.assertEqual(financing.sync_rows(self.db, [second]), (0, 0, 1))
+        self.assertEqual(financing.sync_rows(self.db, [second]), (0, 0, 1))
         rows = self.query(self.db, 'SELECT event_id, sources_json FROM financing_events')
         self.assertEqual([row['event_id'] for row in rows], [first['event_id']])
-        self.assertEqual(json.loads(rows[0]['sources_json']), [SOURCE, next_url])
+        self.assertEqual(json.loads(rows[0]['sources_json']), [SOURCE])
+
+    def test_reviewed_additional_report_survives_source_replay(self):
+        from record_identity import reviewed_rules, normalize_rows
+        decision = reviewed_rules()['events'][0]
+        primary = event('primary', '北京灵生科技有限公司', 'A轮', company_id=decision['companyId'],
+                        day='2026-10-08')
+        primary['event_id'] = decision['id']
+        source = decision['sources'][0]
+        report = financing.daily_row(dict(id='sample-new', company='Livsyn Robotics',
+            day='2026-10-10', round='A轮', amount_display='亿元级', investors=['道禾元启'], sources=[source]))
+        self.assertEqual(financing.sync_rows(self.db,[primary]),(1,0,0))
+        self.assertEqual(financing.sync_rows(self.db,[report]),(0,1,0))
+        self.assertEqual(financing.sync_rows(self.db,[report]),(0,0,0))
+        rows = self.query(self.db,'SELECT * FROM financing_events')
+        active, _, redirects = normalize_rows(rows)
+        self.assertEqual(list(active),[decision['id']])
+        self.assertEqual(len(active[decision['id']]['observations']),2)
+        self.assertEqual(len(redirects),1)
+        # Same publisher, issuer and stage with an actual closing date needs its own review.
+        closing = report | {'event_id':'another', 'date_kind':'实缴日期'}
+        self.assertEqual(financing.sync_rows(self.db,[closing]),(0,0,1))
 
     def test_non_active_records_do_not_block_confirmed_financing(self):
         for index, stage in enumerate(('拟增资', '已合并披露')):
@@ -359,7 +380,7 @@ class SyncFinancingTest(unittest.TestCase):
         second = event('second', '示例微显示', '股权转让', company_id=company_id, day='2025-03-25')
         reviews = {(financing.event_identity(second), financing.event_identity(first))}
         self.assertEqual(financing.sync_rows(self.db, [first], reviewed=True), (1, 0, 0))
-        self.assertEqual(financing.match_status(second, first, {second['event_id']}), 'match')
+        self.assertEqual(financing.match_status(second, first, {second['event_id']}), 'uncertain')
         self.assertEqual(financing.sync_rows(self.db, [second], reviewed=True, distinct_events=reviews),
                          (1, 0, 0))
         self.assertEqual(financing.sync_rows(self.db, [first, second], reviewed=True,

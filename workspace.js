@@ -76,12 +76,14 @@ const researchWorkspace=(()=>{
     renderSaved();
     if(!clientId)return excluded;
     try{
-      const response=await fetch('records/company-'+clientId.slice(0,2)+'.json');
+      const id=typeof faStore==='undefined'?clientId:await faStore.resolveIdentity('company',clientId);
+      const response=await fetch('records/company-'+id.slice(0,2)+'.json');
       if(!response.ok)throw Error();
-      client=(await response.json())[clientId];
+      client=(await response.json())[id];
       if(!client)throw Error();
       title.textContent=client.name;
-      excluded=new Set(client.events.flatMap(event=>event[4].map(party=>party[0])));
+      excluded=new Set(client.events.flatMap(event=>event[4].flatMap(([name])=>
+        [name,...(meta.historicalAffiliations?.[name] || [])])));
     }catch{
       title.textContent='服务项目档案未能读取';
     }

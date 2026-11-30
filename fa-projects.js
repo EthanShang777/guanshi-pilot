@@ -701,6 +701,22 @@
       if (current.evidence?.length) savedEvidence.append(evidenceList(current.evidence, project, current));
       else savedEvidence.append(el('p', '暂无可追溯的入选案例。', 'fa-muted'));
       if (current.funds?.length) savedEvidence.append(el('h3', '关联基金'), fundList(current.funds, project, current));
+      if (current.identityHistory?.length) {
+        const history = el('details');
+        history.append(el('summary', '查看归一前候选记录'),
+          el('p','采用最近更新时间的状态，同一时刻优先现行编号。'));
+        for (const original of current.identityHistory) {
+          history.append(el('h4',original.name+' · '+original.status),
+            el('p',[original.entityId,date(original.statusUpdatedAt || original.updatedAt)].filter(Boolean).join(' · ')));
+          for (const [label,value] of [['入选理由',original.userReason],['待核实',original.concerns],
+            ['跟进反馈',original.feedback],['下一步',original.nextAction]]) {
+            if (value) history.append(el('p',label+'　'+value));
+          }
+          if (original.evidence?.length) history.append(evidenceList(original.evidence,project,current));
+          if (original.funds?.length) history.append(fundList(original.funds,project,current));
+        }
+        savedEvidence.append(history);
+      }
       if (current.priorEvidence?.length) {
         const history = el('details');
         history.append(el('summary', '查看此前证据快照 · ' + current.priorEvidence.length + ' 次'));

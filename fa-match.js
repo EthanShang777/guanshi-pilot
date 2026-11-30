@@ -55,13 +55,15 @@ const faMatching = (() => {
     return {filters, found, unresolved};
   }
 
-  function analyze({rows, historyRows, filters, project, fundIndex={}, aliases={}, sectorFilter}) {
+  function analyze({rows, historyRows, filters, project, fundIndex={}, aliases={}, historicalAffiliations={}, sectorFilter}) {
     const scope = {sector:filters.sector || '', sub:filters.sub || ''};
     const adjacent = filters.adjacent && !scope.sub && scope.sector && scope.sector === project.sector && project.sub;
     const words = String(filters.keyword || '').split(/[,，、\s]+/).map(nameKey).filter(Boolean);
     const investor = nameKey(filters.investor);
     const fundByName = new Map(Object.entries(fundIndex).map(([id, fund]) => [fund.name, {...fund,id}]));
-    function identity(name) {
+    const currentName = new Map(Object.entries(aliases).flatMap(([name, values]) => values.map(alias=>[alias,name])));
+    function identity(rawName) {
+      const name = currentName.get(rawName) || rawName;
       const fund = fundByName.get(name);
       if (!fund) return {name, id:'', type:'institution'};
       if (recordId.test(fund.managerId) && fund.managerId !== fund.id && fund.managerName) {
@@ -70,7 +72,8 @@ const faMatching = (() => {
       return {name:fund.name, id:fund.id, type:'fund', fund};
     }
     const localDealIds = new Set(historyRows.map(row => row[0]));
-    const historicalNames = new Set(historyRows.flatMap(row => row[7].map(n => identity(n).name)));
+    const historicalNames = new Set(historyRows.flatMap(row => row[7].flatMap(name =>
+      [identity(name).name, ...(historicalAffiliations[currentName.get(name) || name] || [])])));
     const groups = new Map();
     const queryMatch = (party, entity) => !investor || [party,entity.name,...(aliases[party] || []),...(aliases[entity.name] || [])]
       .some(n => nameKey(n).includes(investor));
@@ -734,7 +737,7 @@ const faMatching = (() => {
         try{
           const records=await loadMatchingRows(filters,meta,load,searchCache,()=>seq===version&&!disposed);
           if(seq!==version||disposed)return;
-          const result=analyze({rows:records,historyRows:past,filters,project,fundIndex,aliases:meta.institutionAliases,sectorFilter});
+          const result=analyze({rows:records,historyRows:past,filters,project,fundIndex,aliases:meta.institutionAliases,historicalAffiliations:meta.historicalAffiliations,sectorFilter});
           const total=result.groups.length,pages=Math.max(1,Math.ceil(total/24));
           page=Math.min(page,pages);
           const candidates=await Promise.all(result.groups.slice((page-1)*24,page*24).map(fillIdentity));
