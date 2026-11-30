@@ -46,3 +46,21 @@ class RecordIdentityTests(unittest.TestCase):
         self.assertEqual(active["a"]["observations"], rows[:2])
         self.assertEqual(active["child"]["company_id"], "child")
         self.assertEqual(deal[stable_id("event", "b")],stable_id("event", "a"))
+
+    def test_first_name_only_financing_reuses_a_reviewed_company_and_keeps_explicit_ids(self):
+        name = '火光摇曳教育科技（深圳）有限公司'
+        key = 'co:full_legal_name:c4bda193c892d2a7b8dc860731c2c7b9'
+        events = [
+            dict(event_id='first', company_id='', company_name='火光摇曳教育科技(深圳)有限公司'),
+            dict(event_id='other', company_id='co:explicit', company_name=name),
+            dict(event_id='unmatched', company_id='', company_name='火光摇曳教育'),
+        ]
+        rules = {'companies': [], 'events': []}
+        active, company_redirects, deal_redirects = normalize_rows(
+            events, rules, sourced_company_keys={name: key})
+        self.assertEqual(active['first']['company_id'], key)
+        self.assertEqual(active['other']['company_id'], 'co:explicit')
+        self.assertEqual(active['unmatched']['company_id'], '')
+        self.assertEqual(company_redirects, {stable_id('company', 'first'): stable_id('company', key)})
+        self.assertFalse(deal_redirects)
+        self.assertEqual(events[0]['company_id'], '')

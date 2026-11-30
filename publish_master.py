@@ -154,7 +154,16 @@ def research_pages(deals):
 
 def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     rules = reviewed_rules() if identity_rules is None else identity_rules
-    active_rows, company_merges, event_merges = normalize_rows(rows, rules)
+    institution_facts = tuple(institution_facts)
+    observations = [json.loads(row[-1]) for row in institution_facts]
+    sourced_company_keys = {}
+    for evidence in observations:
+        if 'companyKey' in evidence:
+            name = normalized_name(evidence['companyName'])
+            key = evidence['companyKey']
+            if sourced_company_keys.setdefault(name, key) != key:
+                raise ValueError(f'Conflicting sourced company keys: {name}')
+    active_rows, company_merges, event_merges = normalize_rows(rows, rules, sourced_company_keys=sourced_company_keys)
     merged_company_ids = set(company_merges.values())
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
@@ -391,21 +400,22 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         if key in companies:
             for label_name in (label['name'], label['registeredName'], *label['aliases']):
                 entity_names[normalized_name(label_name)].add(companies[key]['href'])
-    for *_, payload in institution_facts:
-        evidence = json.loads(payload)
+    for evidence in observations:
         name = evidence['institution']
         entity(institutions, 'institution', name, name)
         if 'companyKey' in evidence:
             company_id = evidence['companyId']
+            company_name = evidence['companyName']
             if company_id not in companies and company_id not in company_redirects:
-                company_name = evidence['companyName']
                 if entity_names[normalized_name(company_name)]:
                     raise ValueError(f'Reviewed investment company already has another profile: {company_name}')
                 record = entity(companies, 'company', evidence['companyKey'], company_name)
                 entity_names[normalized_name(company_name)].add(record['href'])
                 names[company_name].add(record['href'])
-                reviewed_names[company_id] = {'name': company_name, 'registeredName': company_name,
-                                              'aliases': [], 'sources': [evidence['source']]}
+            if company_id in companies:
+                label = reviewed_names.setdefault(company_id, {'name': company_name, 'registeredName': company_name,
+                                                                'aliases': [], 'sources': []})
+                reviewed_names[company_id] = label | {'sources': list(dict.fromkeys([*label['sources'], evidence['source']]))}
     company_redirects = flatten(company_redirects, companies.keys())
     evidence_companies = {key: row | {'name': reviewed_names.get(key, {}).get('name', row['name'])}
                           for key, row in companies.items() if institution_facts}

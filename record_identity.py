@@ -77,10 +77,11 @@ def reviewed_company_id(row):
     return row['company_id']
 
 
-def normalize_rows(rows, rules=None):
+def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
     rules = reviewed_rules() if rules is None else rules
     company_groups = {row_id: rule for rule in rules["companies"]
                       for row_id in (rule["id"], *rule["memberIds"])}
+    sourced_keys = {normalized_name(name): key for name, key in (sourced_company_keys or {}).items()}
     active, company_redirects, event_redirects = {}, {}, {}
     observations = defaultdict(list)
     for original in sorted(rows, key=lambda row: row["event_id"]):
@@ -90,10 +91,13 @@ def normalize_rows(rows, rules=None):
         group_id = decision.get("companyId") if decision else None
         identity = company_groups.get(group_id or raw_company_id)
         current = original
-        if identity:
-            if raw_company_id != identity["id"]:
-                company_redirects[stable_id("company", raw_company_id)] = stable_id("company", identity["id"])
-            current = {**original, "company_id": identity["id"]}
+        company_key = identity["id"] if identity else None
+        if not company_key and not original["company_id"]:
+            company_key = sourced_keys.get(normalized_name(original["company_name"]))
+        if company_key:
+            if raw_company_id != company_key:
+                company_redirects[stable_id("company", raw_company_id)] = stable_id("company", company_key)
+            current = {**original, "company_id": company_key}
         if decision:
             observations[event_id].append(original)
         if event_id == original["event_id"]:
