@@ -238,6 +238,48 @@ class SyncFinancingTest(unittest.TestCase):
             self.assertEqual(self.query(self.db, 'SELECT * FROM financing_events ORDER BY event_id'),
                              [original | {'amount': '2,600万美元'}, unrelated])
 
+    def test_applied_historical_correction_uses_one_production_read(self):
+        current = event('1', '新星科技', 'B轮') | {'amount': '2,600万美元'}
+        self.assertEqual(financing.sync_rows(self.db, [current]), (1, 0, 0))
+        correction = dict(event_id=current['event_id'], company_id='', day=current['date_key'],
+                          round='B轮', source=SOURCE, expected='1,700万美元', amount=current['amount'])
+        before = self.db.total_changes
+        remote_calls = []
+
+        def track(conn, statement, params=()):
+            if conn is self.db:
+                remote_calls.append(statement)
+            return self.query(conn, statement, params)
+
+        with patch.object(financing, 'query', track):
+            self.apply_amount_correction(correction)
+
+        self.assertEqual(len(remote_calls), 1)
+        self.assertTrue(remote_calls[0].lstrip().startswith('SELECT'))
+        self.assertEqual(self.db.total_changes, before)
+        self.assertEqual(self.query(self.db, 'SELECT * FROM financing_events'), [current])
+
+    def test_historical_replay_applies_a_missing_supplemental_source(self):
+        current = event('1', '新星科技', 'B轮', day='2025-07-31')
+        self.assertEqual(financing.sync_rows(self.db, [current]), (1, 0, 0))
+        fields = ('round', 'amount', 'investors_json', 'date', 'date_key', 'date_kind')
+        corrected = {f: current[f] for f in fields}
+        supplemental = 'https://example.com/registrar'
+        correction = dict(event_id=current['event_id'], company_id='', source=SOURCE,
+                          additional_sources=[supplemental], corrected=corrected,
+                          expected=corrected | {'date':'2025-08-01','date_key':'2025-08-01'})
+        with TemporaryDirectory() as directory:
+            file = Path(directory) / 'reviewed-round-corrections.json'
+            file.write_text(json.dumps([correction]))
+            with patch.object(financing, 'database', return_value=self.db), \
+                 patch('sys.argv', ['sync_financing.py', '--historical-dir', directory]):
+                financing.main()
+                row, = self.query(self.db, 'SELECT sources_json FROM financing_events')
+                self.assertEqual(json.loads(row['sources_json']), [SOURCE, supplemental])
+                before = self.db.total_changes
+                financing.main()
+                self.assertEqual(self.db.total_changes, before)
+
     def test_reviewed_amount_correction_holds_wrong_snapshot_or_source(self):
         original = event('1', '新星科技', 'B轮', company_id='company-1') | {'amount': '2,000万美元'}
         self.assertEqual(financing.sync_rows(self.db, [original]), (1, 0, 0))
