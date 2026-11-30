@@ -143,6 +143,16 @@ class ReadbackTests(unittest.TestCase):
   s=m.parse_request(request(),BASE)
   for obj in [{'success':False,'results':[],'meta':{'rows_read':0,'rows_written':0,'changed_db':False}},{'success':True,'results':[{}]*201,'meta':{'rows_read':201,'rows_written':0}}]:
    with self.subTest(),self.assertRaises(ValueError):m.verify(s,HEAD,lambda:HEAD,lambda q:obj)
+ def test_cloudflare_failure_logs_only_known_reason(self):
+  import contextlib,io
+  output=io.StringIO()
+  with contextlib.redirect_stdout(output):
+   m.report_cloudflare_failure('company_date_window',400,{'errors':[{'code':7500,'message':'PRIVATE'}]})
+   m.report_cloudflare_failure('event_key',429,{'errors':[{'code':'PRIVATE','message':'PRIVATE'}]})
+  self.assertEqual(output.getvalue().splitlines(),[
+   'D1 request failed: stage=company_date_window http=400 reason=daily_row_read_limit',
+   'D1 request failed: stage=event_key http=429 reason=request_failed',
+  ])
  def test_main_drift_before_and_after_rejected(self):
   s=m.parse_request(request(),BASE)
   for seq in [['2'*40], [HEAD,'2'*40]]:

@@ -35,6 +35,7 @@ jobs:
           import time
           import urllib.request
           from collections import Counter
+          from urllib.error import HTTPError
 
           REPO = 'EthanShang777/guanshi-pilot'
           MANIFEST = 'd1-readback-request.json'
@@ -156,6 +157,7 @@ jobs:
                       query = query | {'sql': 'SELECT NULL WHERE 0', 'params': []}
                   response = select(query)
                   if not isinstance(response, dict) or response.get('success') is not True:
+                      report_cloudflare_failure(query['template'], 200, response)
                       raise ValueError('D1 query failed')
                   meta = response.get('meta') or {}
                   if (type(meta.get('rows_written')) is not int or meta['rows_written'] != 0
@@ -199,6 +201,15 @@ jobs:
               return json.loads(public_text(url), object_pairs_hook=unique_object)
 
 
+          def report_cloudflare_failure(stage, status, envelope):
+              errors = envelope.get('errors') if isinstance(envelope, dict) else None
+              limited = isinstance(errors, list) and any(
+                  isinstance(error, dict) and error.get('code') == 7500 for error in errors
+              )
+              reason = 'daily_row_read_limit' if limited else 'request_failed'
+              print(f'D1 request failed: stage={stage} http={status} reason={reason}', flush=True)
+
+
           def main():
               if (os.environ.get('GITHUB_REPOSITORY') != REPO
                       or os.environ.get('GITHUB_REF') != 'refs/heads/main'
@@ -220,25 +231,36 @@ jobs:
               if main_head() != head:
                   raise ValueError('Main advanced while queued')
               account = os.environ['ACCOUNT']; exact(account, r'[0-9a-f]{32}')
-              def api(path, payload=None):
+              def api(path, payload=None, *, stage):
                   body = json.dumps(payload).encode() if payload is not None else None
                   req = urllib.request.Request('https://api.cloudflare.com/client/v4/'+path, data=body,
                         headers={'Authorization': 'Bearer '+os.environ['CF_TOKEN'], 'Content-Type':'application/json'})
-                  with urllib.request.urlopen(req, timeout=30) as response:
-                      envelope = json.load(response)
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as response:
+                          envelope = json.load(response)
+                  except HTTPError as error:
+                      try:
+                          with error:
+                              envelope = json.loads(error.read(16384))
+                      except (ValueError, OSError):
+                          envelope = None
+                      report_cloudflare_failure(stage, error.code, envelope)
+                      raise
                   if envelope.get('success') is not True:
+                      report_cloudflare_failure(stage, 200, envelope)
                       raise ValueError('Cloudflare request failed')
                   return envelope['result']
-              if api('user/tokens/verify').get('status') != 'active':
+              if api('user/tokens/verify', stage='token_check').get('status') != 'active':
                   raise ValueError('Token inactive')
               root = f'accounts/{account}/d1/database'
-              matches = [db for db in api(root+'?name=guanshi-financing') if db.get('name') == 'guanshi-financing']
+              matches = [db for db in api(root+'?name=guanshi-financing', stage='database_lookup') if db.get('name') == 'guanshi-financing']
               if len(matches) != 1:
                   raise ValueError('Database identity failed')
               exact(matches[0]['uuid'], r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
               def select(query):
                   time.sleep(0.32)
-                  results = api(root+'/'+matches[0]['uuid']+'/query', {'sql':query['sql'],'params':query['params']})
+                  results = api(root+'/'+matches[0]['uuid']+'/query',
+                                {'sql':query['sql'],'params':query['params']}, stage=query['template'])
                   if not isinstance(results, list) or len(results) != 1:
                       raise ValueError('Unexpected result count')
                   return results[0]
