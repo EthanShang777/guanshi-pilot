@@ -95,10 +95,15 @@ def seed_facts(seed):
             validate_counts(p, ('disclosedCommitmentUsd',))
             if 'disclosedCommitmentUsd' in p and (not iso_date(p.get('signedOn')) or not https(p.get('source', ''))):
                 raise ValueError('Expected a dated source for LP commitment')
-            records.append(fact('lp', fund_id, identity, as_of, url, p | {'public': True}))
+            role = p.get('role')
+            if role not in (None, '有限合伙人', '合伙人类别待核'):
+                raise ValueError('Invalid disclosed partner role')
+            kind = 'partner' if role == '合伙人类别待核' else 'lp'
+            records.append(fact(kind, fund_id, identity, as_of, url, p | {'public': True}))
         for s in fund.get('publishedStatistics', []):
-            validate_counts(s, USD_STAT_FIELDS)
-            if any(key in s for key in USD_STAT_FIELDS) and (not iso_date(s.get('asOf')) or not https(s.get('source', ''))):
+            validate_counts(s, (*USD_STAT_FIELDS, 'paidInCny'))
+            if any(key in s for key in (*USD_STAT_FIELDS, 'paidInCny')) and (
+                    not iso_date(s.get('asOf')) or not https(s.get('source', ''))):
                 raise ValueError('Expected a dated source for fund statistics')
             records.append(fact('stat', fund_id, fund_id, s['asOf'], s['source'], s))
         for a in fund.get('reviewedInvestments', []):
@@ -167,7 +172,7 @@ def snapshot(rows):
             previous = funds.get(fund_id)
             if previous is None or (as_of, url) > (previous['source']['date'], previous['source']['url']):
                 funds[fund_id] = p
-        elif kind == 'lp' and p['public']:
+        elif kind in ('lp', 'partner') and p['public']:
             partners[(fund_id, as_of, url)].append(p)
         elif kind == 'stat':
             stats[fund_id].append(p)
@@ -179,7 +184,7 @@ def snapshot(rows):
             allocations[subject_id][fund_id] = p
     published = []
     partner_fields = ('name', 'disclosedContributionCny', 'disclosedPercent', 'existingInstitution',
-                      'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases')
+                      'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases', 'role')
     for fund_id, fund in funds.items():
         observed_partners = partners[(fund_id, fund['source']['date'], fund['source']['url'])]
         observed_partners.sort(key=lambda p: (p['disclosedContributionCny'] is None,
@@ -207,10 +212,13 @@ def register_coverage(funds, institutions):
         indexed = {record['key'] for record in cases}
         totals = {basis: sum(x.get('amountFen', 0) for x in cases if x['basis'] == basis)
                   for basis in BASES}
+        known_lp = any(partner.get('role') != '合伙人类别待核' for partner in fund['partners'])
+        lp_status = ('已核验公开披露' if known_lp or fund['otherLpCount']
+                     else '已披露合伙人，LP待核' if fund['partners'] else '待核验')
         output[i] = dict(totalEvents=len(items), disclosedEvents=len(indexed), cases=cases,
             totalsFen=totals, missingEventIds=[d['key'] for d in items if d['key'] not in indexed],
             sizeStatus='已核验' if fund['sizeCny'] or fund.get('sizeUsd') else '待核验',
-            lpStatus='已核验公开披露' if fund['partners'] or fund['otherLpCount'] else '待核验',
+            lpStatus=lp_status,
             balanceStatus='已核验公开披露' if fund.get('reportedBalance') else '缺当前可投余额披露')
     return output
 

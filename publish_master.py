@@ -482,6 +482,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for sector,items in groups.items():list_pages(filename('sector',sector),sector,'融资事件',items,event_row)
     lp_disclosures = defaultdict(list)
     lp_fund_relations = defaultdict(list)
+    pending_partner_fund_relations = defaultdict(list)
     gp_fund_relations = defaultdict(list)
     adviser_fund_relations = defaultdict(list)
     for fund in funds:
@@ -517,6 +518,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         ('name', 'existingInstitution', 'role', 'source', 'disclosedContributionCny', 'disclosedPercent')}
             if partner.get('establishedOn'):
                 relation['establishedOn'] = partner['establishedOn']
+            if https(partner.get('contributionSource', '')):
+                relation['contributionSource'] = partner['contributionSource']
             fund.setdefault('gpPartners', []).append(relation)
             gp_fund_relations[partner_id].append(relation | {
                 'fundId': fund['fundId'], 'fundName': fund['fundName'], 'date': source['date'],
@@ -547,11 +550,18 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 if 'disclosedCommitmentUsd' in partner:
                     value.update(disclosedCommitmentUsd=partner['disclosedCommitmentUsd'], signedOn=partner['signedOn'],
                                  commitmentSource=partner['source'])
-                lp_fund_relations[partner_id].append(value)
+                if partner.get('role') == '合伙人类别待核':
+                    pending_partner_fund_relations[partner_id].append(value | {
+                        'disclosedCommitmentCny': partner['disclosedContributionCny'],
+                        'commitmentSource': partner.get('source', fund['source']['url']),
+                    })
+                else:
+                    lp_fund_relations[partner_id].append(value)
         for key in {fund_id, manager_id} & institutions.keys():
             lp_disclosures[key].append(fund)
     active_institution_evidence = (
-        registrations, holdings, coverage, lp_disclosures, lp_fund_relations, gp_fund_relations, adviser_fund_relations,
+        registrations, holdings, coverage, lp_disclosures, lp_fund_relations, pending_partner_fund_relations,
+        gp_fund_relations, adviser_fund_relations,
     )
     for key, institution in institutions.items():
         if (institution.get('advisoryEvents') and not institution['events']
@@ -615,6 +625,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                                                         if field != 'missingEventIds'}
                 if k in lp_fund_relations:
                     parts[k[:2]][k]['lpFundRelations'] = lp_fund_relations[k]
+                if k in pending_partner_fund_relations:
+                    parts[k[:2]][k]['fundPartnerRelations'] = pending_partner_fund_relations[k]
                 if k in gp_fund_relations:
                     parts[k[:2]][k]['gpFundRelations'] = gp_fund_relations[k]
                 if k in adviser_fund_relations:

@@ -279,6 +279,7 @@
           metrics.push('协议认缴 '+yuan(stat.subscribedCny*100));
         if(Number.isFinite(stat.plannedFirstPaidCny)) metrics.push('计划首期实缴 '+yuan(stat.plannedFirstPaidCny*100));
         if(Number.isFinite(stat.fundedCny)) metrics.push('已募集 '+yuan(stat.fundedCny*100));
+        if(Number.isFinite(stat.paidInCny)) metrics.push('实缴规模 '+yuan(stat.paidInCny*100));
         if(Number.isFinite(stat.investedCny)) metrics.push('已投放 '+yuan(stat.investedCny*100));
         if(Number.isInteger(stat.investments)) metrics.push('已投 '+stat.investments+' 个项目');
         for(const [key,label] of Object.entries({grossAssetsUsd:'申报总资产',minimumCommitmentUsd:'常规最低认缴门槛',
@@ -317,15 +318,18 @@
       }
       root.append(section);
     }
-    if(detail?.lpFundRelations?.length){
+    for(const [records,label] of [[detail?.lpFundRelations,'作为 LP 出资的基金'],
+                                   [detail?.fundPartnerRelations,'合伙类别待核的基金']]){
+      if(!records?.length) continue;
       const section=el('section','');
       section.className='profile-records';
       const details=el('details','');
-      details.append(el('summary','作为 LP 出资的基金'));
-      for(const f of detail?.lpFundRelations){
+      details.append(el('summary',label));
+      for(const f of records){
         const p=el('p','');
         p.append(hrefLink('institution.html?id='+f.fundId,f.fundName+' →'),
                  el('span','　'+[Number.isFinite(f.disclosedCommitmentUsd)?'认缴 '+dollars(f.disclosedCommitmentUsd):'',
+                   Number.isFinite(f.disclosedCommitmentCny)?'认缴 '+yuan(f.disclosedCommitmentCny*100):'',
                    Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.signedOn||f.source.date].filter(Boolean).join(' · ')));
         if(f.commitmentSource) p.append(' ',hrefLink(f.commitmentSource,'来源 ↗'));
         details.append(p);
@@ -495,12 +499,16 @@
       if(shard[id]?.fundDisclosures?.length){
         const funds=el('section','');
         funds.className='profile-records';
-        funds.append(el('h2',shard[id]?.fundDisclosures.some(fund=>fund.fundId===id)?'有限合伙人（LP）':'旗下基金的有限合伙人（LP）'));
-        for(const fund of shard[id]?.fundDisclosures){
+        const disclosures=shard[id].fundDisclosures;
+        const hasPending=disclosures.some(fund=>fund.partners.some(p=>p.role==='合伙人类别待核'));
+        const own=disclosures.some(fund=>fund.fundId===id);
+        funds.append(el('h2',(own?'':'旗下基金的')+(hasPending?'披露合伙人':'有限合伙人（LP）')));
+        for(const fund of disclosures){
           const details=el('details','');
           const heading=fund.fundId===id?'查看公开披露':fund.fundName;
           const count=fund.partners.length+(fund.otherLpCount ?? 0);
-          const countLabel=(fund.otherLpCount===null?'已披露 ':'')+count+' 位 LP';
+          const pending=fund.partners.filter(p=>p.role==='合伙人类别待核').length;
+          const countLabel=(fund.otherLpCount===null?'已披露 ':'')+count+(pending?' 位合伙人':' 位 LP');
           details.append(el('summary',heading+' · '+countLabel));
           if(fund.fundId!==id){
             details.append(link('基金档案 →',profileUrl(fund.fundId)));
@@ -517,6 +525,7 @@
               line.append(link((gp.role||'普通合伙人')+' · '+gp.name+' →',profileUrl(gp.existingInstitution)),
                           ' · '+[amount,gp.disclosedPercent==null?'':gp.disclosedPercent+'%'].filter(Boolean).join(' · ')+' ',
                           gp.establishedOn?'成立 '+gp.establishedOn+' · ':'',link('来源 ↗',gp.source));
+              if(gp.contributionSource) line.append(' ',link('认缴来源 ↗',gp.contributionSource));
               details.append(line);
             }
           }
@@ -533,6 +542,7 @@
             }
             if(Number.isFinite(partner.disclosedCommitmentUsd)) amounts.push('认缴 '+dollars(partner.disclosedCommitmentUsd));
             if(partner.signedOn) amounts.push('签署 '+partner.signedOn);
+            if(partner.role==='合伙人类别待核') amounts.push(partner.role);
             if(partner.disclosedPercent)amounts.push(partner.disclosedPercent+'%');
             if(amounts.length)item.append(el('small',' · '+amounts.join(' · ')));
             if(partner.source) item.append(' ',link('来源 ↗',partner.source));

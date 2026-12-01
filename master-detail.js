@@ -343,15 +343,19 @@
         }
         root.append(section);
       }
-      if(row.lpFundRelations?.length){
+      for(const [records,label] of [[row.lpFundRelations,'作为 LP 出资的基金'],
+                                     [row.fundPartnerRelations,'合伙类别待核的基金']]){
+        if(!records?.length) continue;
         const section=el('section','');
         section.className='profile-records';
         const details=el('details','');
-        details.append(el('summary','作为 LP 出资的基金'));
-        for(const f of row.lpFundRelations){
+        details.append(el('summary',label));
+        for(const f of records){
           const p=el('p','');
           p.append(link('institution.html?id='+f.fundId,f.fundName+' →'),
-                   el('span','　'+[Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.source.date].filter(Boolean).join(' · ')));
+                   el('span','　'+[Number.isFinite(f.disclosedCommitmentCny)?'认缴 '+f.disclosedCommitmentCny.toLocaleString('zh-CN')+' 元':'',
+                                  Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.source.date].filter(Boolean).join(' · ')));
+          if(f.commitmentSource) p.append(' ',link(f.commitmentSource,'来源 ↗'));
           details.append(p);
         }
         section.append(details);
@@ -360,11 +364,14 @@
       if(row.fundDisclosures?.length){
         const funds=el('section','');
         funds.className='profile-records';
-        funds.append(el('h2',row.fundDisclosures.some(fund=>fund.fundId===id)?'有限合伙人（LP）':'旗下基金的有限合伙人（LP）'));
+        const hasPending=row.fundDisclosures.some(fund=>fund.partners.some(p=>p.role==='合伙人类别待核'));
+        const own=row.fundDisclosures.some(fund=>fund.fundId===id);
+        funds.append(el('h2',(own?'':'旗下基金的')+(hasPending?'披露合伙人':'有限合伙人（LP）')));
         for(const fund of row.fundDisclosures){
           const details=el('details','');
           const count=fund.partners.length+(fund.otherLpCount ?? 0);
-          const countLabel=(fund.otherLpCount===null?'已披露 ':'')+count+' 位 LP';
+          const pending=fund.partners.some(p=>p.role==='合伙人类别待核');
+          const countLabel=(fund.otherLpCount===null?'已披露 ':'')+count+(pending?' 位合伙人':' 位 LP');
           const heading=fund.fundId===id?'查看公开披露':fund.fundName;
           details.append(el('summary',heading+' · '+countLabel));
           if(fund.fundId!==id){
@@ -385,6 +392,7 @@
               amounts.push(fund.capitalBasis+' '+amount+' 万元');
             }
             if(Number.isFinite(partner.disclosedPercent))amounts.push(partner.disclosedPercent+'%');
+            if(partner.role==='合伙人类别待核') amounts.push(partner.role);
             if(amounts.length)item.append(el('small',' · '+amounts.join(' · ')));
             list.append(item);
           }

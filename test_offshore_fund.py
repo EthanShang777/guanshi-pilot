@@ -102,6 +102,24 @@ class OffshoreFundTests(unittest.TestCase):
         self.assertEqual(fund['regulatoryReferences'],FUND['regulatoryReferences'])
         self.assertEqual(register_coverage(funds,{})[fund['fundId']]['sizeStatus'],'已核验')
 
+    def test_partner_with_unknown_role_and_paid_in_amount_keep_their_basis(self):
+        fund = deepcopy(FUND)
+        member = {'name': 'A disclosed participant', 'role': '合伙人类别待核',
+                  'disclosedContributionCny': 30000000, 'disclosedPercent': 6, 'source': PUBLIC}
+        fund['partners'] = [member]
+        stat = {'asOf': '2026-04-20', 'source': PUBLIC, 'paidInCny': 500000000}
+        fund['publishedStatistics'] = [stat]
+        rows = seed_facts([fund])
+        self.assertEqual([r[1] for r in rows if r[1] in ('partner', 'lp')], ['partner'])
+        published, = snapshot(rows)[0]
+        self.assertEqual(published['partners'], [member])
+        self.assertEqual(published['publishedStatistics'], [stat])
+        self.assertEqual(register_coverage([published], {})[fund['fundId']]['lpStatus'],
+                         '已披露合伙人，LP待核')
+        fund['publishedStatistics'][0]['paidInCny'] = -1
+        with self.assertRaises(ValueError):
+            seed_facts([fund])
+
     def test_rejects_misidentified_adviser_and_invalid_usd_values(self):
         bad_identity = deepcopy(FUND)
         bad_identity['adviser']['id']='a'*24
