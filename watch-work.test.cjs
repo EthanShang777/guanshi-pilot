@@ -34,3 +34,15 @@ test('an unproven absence asks for review once; source recovery does not present
   assert.deepEqual(recovered.changes,missing.changes);
   assert.deepEqual(recovered.uncertain,{});
 });
+
+test('one dated independent event retains multiple watch hits, reasons and read state; unfollow removes only that relation',()=>{
+  const {groupChanges}=require('./watch-work.js');
+  const group=(id,changes)=>({id,target:{id},tracking:{changes}});
+  const same={eventKey:'deal:actual-id:2026-12-01',key:'proof-a',at:date,date:'2026-12-01',read:false,kind:'disclosure'};
+  const one=group('company',[same]),two=group('sector',[{...same,read:true,key:'proof-b'}]);
+  const independent=group('sector2',[{...same,eventKey:'deal:another-id:2026-12-01'}]);
+  const combined=groupChanges([one,two,independent]);assert.equal(combined.length,2);
+  assert.equal(combined[0].members.length,2);assert.equal(combined[0].change.read,false);
+  assert.equal(groupChanges([two])[0].change.read,true);
+  assert.equal(groupChanges([]).length,0);
+});

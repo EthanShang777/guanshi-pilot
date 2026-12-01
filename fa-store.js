@@ -404,7 +404,7 @@ const faStore = (() => {
     });
   }
 
-  async function saveResearch(kind,input,expectedRevision=null) {
+  async function saveResearch(kind,input,expectedRevision=null,{trackingOnly=false}={}) {
     const info = researchInfo(kind,input);
     const map = await identityMap();
     const key = researchKey(kind,info.id);
@@ -437,8 +437,31 @@ const faStore = (() => {
       return row;
     });
     const normalized = currentResearch(row,map);
-    notify({kind:'research',recordKind:kind,id:normalized.id});
+    notify({kind:'research',recordKind:kind,id:normalized.id,trackingOnly});
     return normalized;
+  }
+
+  async function markWatchChangesRead(members) {
+    const map=await identityMap();
+    const keys=new Map();
+    for(const {id,key} of members) {
+      researchKey('watch',id);
+      if(!keys.has(id))keys.set(id,new Set());
+      keys.get(id).add(key);
+    }
+    const changed=await transaction(['research'],'readwrite',async ({research})=>{
+      const all=await value(research.index('kind').getAll('watch'));
+      let dirty=false;
+      for(const [id,selection] of keys){
+        const watch=watchVariants(all,map,id)[0];
+        if(!watch?.tracking?.changes.some(c=>!c.read && selection.has(c.key)))continue;
+        const changes=watch.tracking.changes.map(c=>selection.has(c.key)?{...c,read:true}:c);
+        await value(research.put({...watch,tracking:{...watch.tracking,changes},revision:watch.revision+1,updatedAt:now()}));
+        dirty=true;
+      }
+      return dirty;
+    });
+    if(changed)notify({kind:'research',recordKind:'watch'});
   }
 
   async function removeResearch(kind,id,expectedRevision) {
@@ -937,7 +960,7 @@ const faStore = (() => {
 
   return Object.freeze({
     statuses, subscribe, resolveIdentity, listProjects, getProject, createProject, updateProject, saveView,
-    listResearch, getResearch, saveResearch, removeResearch, listTasks, createTask, transitionTask,
+    listResearch, getResearch, saveResearch, removeResearch, markWatchChangesRead, listTasks, createTask, transitionTask,
     listCandidates, projectSnapshot, saveCandidate, updateCandidate, removeCandidate, restoreCandidate,
     captureLegacy, listPending, assignPending, exportBackup, importBackup,
     csv:(project, candidates, options) => '\uFEFF'+delimited(exportedRows(project, candidates, options), ','),

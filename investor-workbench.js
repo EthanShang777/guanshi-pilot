@@ -95,8 +95,9 @@
   function changeRow(item,personal){
     const li=el('li','','workbench-change');
     const time=el('div','','change-date');
-    const days=[['披露',item.disclosureDate],['事件',item.eventDate],['入库',item.firstSeenAt],['更正',item.correctedAt]];
-    for(const [label,value] of days.filter(([,value])=>value).slice(0,3))time.append(el('span',`${label} ${when(value)}`));
+    const days=item.kind==='correction' ? [['更正',item.correctedAt],['披露',item.disclosureDate]] :
+      [['披露',item.disclosureDate],['事件',item.eventDate],['入库',item.firstSeenAt]];
+    for(const [label,value] of days.filter(([,value])=>value).slice(0,1))time.append(el('span',`${label} ${when(value)}`));
     if(!time.childElementCount)time.append(el('span','日期未列明'));
     const main=el('div','','change-detail');
     const meta=el('span',item.label,'state-label');
@@ -108,9 +109,13 @@
     main.append(meta,title);
     const difference=investorEvidence.differenceText(item);
     if (difference) main.append(el('p',difference));
-    if(personal&&item.reason)main.append(el('p',item.reason,'change-reason'));
-    const source=item.sources?.map(s=>safeSource(s.url)).find(Boolean);
-    if(source){const a=link('来源 · '+source.hostname,source.href,'source-link');a.target='_blank';a.rel='noopener noreferrer';main.append(a);}
+    if(personal&&item.reason)main.append(el('p',(item.reasons?.length?item.reasons:[item.reason]).join(' · '),'change-reason'));
+    const sources=[...new Set((item.sources||[]).map(s=>safeSource(s.url)?.href).filter(Boolean))];
+    if(sources.length){
+      const refs=el('details','','desk-sources');refs.append(el('summary','来源 '+sources.length));
+      for(const href of sources){const a=link(new URL(href).hostname,href,'source-link');a.target='_blank';a.rel='noreferrer';refs.append(a);}
+      main.append(refs);
+    }
     li.append(time,main);return li;
   }
   let moreChanges=new URLSearchParams(location.search).get('changes')==='all' ? 25 : 4;
@@ -125,9 +130,9 @@
   }
   async function showChanges(context,version){
     const host=$('workbench-changes');
-    const personal=investorEvidence.hasRelations(context);
+    const personal=context.watches?.length>0 || investorEvidence.hasRelations(context);
     const heading=$('workbench-change-title');
-    heading.textContent=personal?'与我有关的变化':'值得留意的变化';
+    heading.textContent=personal?'与我有关的变化':'本周新披露';
     message(host,'正在读取已发布的变化…');
     const items=await (personal?investorEvidence.loadRelated(context):investorEvidence.loadPublic());
     if(version!==renderVersion)return;
@@ -151,7 +156,12 @@
       const rows=el('ul','','workbench-list');
       const relevant=items.items.filter(item=>item.kind==='disclosure' ||
         (personal && item.kind==='correction' && investorEvidence.differenceText(item)));
-      const groups=changeGroups(relevant);
+      const today=chinaDay.format(new Date());
+      const start=new Date(today+'T00:00:00Z');
+      start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);
+      const monday=start.toISOString().slice(0,10);
+      const groups=changeGroups(personal ? relevant : relevant.filter(item=>
+        item.disclosureDate>=monday && item.disclosureDate<=today));
       if (!groups.length) section.append(el('p','当前覆盖范围内暂无需要重新判断的实质变化。','task-state'));
       for (const group of groups.slice(0,moreChanges)) {
         if (group.length===1) {rows.append(changeRow(group[0],personal));continue;}
@@ -170,6 +180,8 @@
         }
       }
     }
+    const coverage=section.querySelector(':scope > details');
+    if(coverage)section.append(coverage);
     host.replaceChildren(section);
   }
   let renderVersion=0;
@@ -181,6 +193,9 @@
       ]);
       const candidates=(await Promise.all(projects.map(p=>faStore.listCandidates(p.id)))).flat();
       if(version!==renderVersion)return;
+      const hasWork=Boolean(projects.length || comparisons.length || judgments.length || draft?.companies?.length);
+      $('workbench-continue').closest('section').hidden=!hasWork;
+      $('workbench-next').closest('section').hidden=!hasWork;
       readWatches(watches);renderContinue(projects,comparisons,judgments,candidates);
       if(draft?.companies?.length){
         const line=el('p');line.append(link('继续未保存的比较 · '+draft.companies.map(c=>c.name).join('、'),'compare.html'));

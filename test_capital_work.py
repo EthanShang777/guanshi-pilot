@@ -28,6 +28,16 @@ class CapitalPublicationTest(unittest.TestCase):
             self.assertEqual(contribution['partner']['disclosedContributionCny'],790000000)
             self.assertNotIn('paidCny',contribution['partner'])
             self.assertNotIn('raisingDate',next(r for r in index if r['kind']=='fund' and r['id']==fid))
+            lp_row=next(r for r in index if r['kind']=='lp' and r['id']==lid)
+            self.assertEqual(lp_row['href'],f'institution.html?id={lid}&view=capital&role=lp')
+            old='8fce89f32bb7f5ccd377c412'
+            institution='63dda3b27458216172a34e72'
+            def roles(key):
+                return json.loads((folder/f'institution-roles-{key[:2]}.json').read_text())[key]
+            self.assertEqual(roles(old)['redirect'],institution)
+            self.assertIn(old,roles(institution)['lpKeys'])
+            self.assertTrue(roles('0608860da9946084fa63506a')['managed'])
+            self.assertTrue(roles('0608860da9946084fa63506a')['lpKeys'])
             before = (folder/'capital-index.json').read_bytes()
             publish(out)
             self.assertEqual(before,(folder/'capital-index.json').read_bytes())

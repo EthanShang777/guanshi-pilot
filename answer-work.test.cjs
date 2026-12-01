@@ -14,7 +14,7 @@ function browser(records, watches = []) {
     faStore:{listResearch:async()=>watches}
   };
   runInNewContext(readFileSync(__dirname+'/answer-work.js','utf8'),scope);
-  return Object.assign(window.answerWorkEvaluate,{parse:window.answerWorkParse});
+  return Object.assign(window.answerWorkEvaluate,{parse:window.answerWorkParse,intent:window.answerWorkIntent,resolve:window.answerWorkResolve});
 }
 const common = {'answer-taxonomy':{roots:{robot:'机器人与自动化'},branches:{robotics:['robot','机器人']},facets:{}},'answer-version':{version:'isolated-test'}};
 test('资金交集同时要求管理人历史案例、已披露募集和原币，未知与相反披露独立', async()=>{
@@ -60,4 +60,28 @@ test('旧细分链接匹配两个同义原词，保留复合方向与旧结果�
   assert.equal(result.rows[0].facts.业务方向,'机器人灵巧手');
   assert.equal(result.rows[1].changeKind,'reclassified');
   assert.equal(Object.keys(result.removals).length,0);
+});
+
+test('直接路由按精确身份消歧，概念优先于名称包含，文章提及不进入消歧',()=>{
+  const {intent}=browser(common);
+  const rows=[['公司甲',['别名甲'],'company','one','城市甲',''],['公司甲分公司',[],'company','two','',''],
+    ['技术进展',['technical-progress'],'sector','topic-technical','研究赛道',''],['技术进展科技',[],'company','three','',''],
+    ['公司甲投资报告',[],'research','report','','']];
+  assert.equal(intent('别名甲',rows).options[0].id,'one');
+  assert.equal(intent('公司甲商业模式',rows).options[0].href,'answer-work.html?type=company&id=one#business');
+  assert.equal(intent('技术进展',rows).options[0].id,'topic-technical');
+  assert.equal(intent('公司甲',rows).options.length,1);
+  assert.equal(intent('公司甲',[...rows,['另一法人',['公司甲'],'company','four','城市乙','']]).mode,'ambiguous');
+  assert.equal(intent('公司',rows).mode,'unknown');
+});
+test('同一管理与出资机构只返回统一机构页，直接定位出资身份',()=>{
+  const {intent}=browser(common);
+  const same=[['出资方',[],'institution','one','创投机构',''],['出资方',[],'institution','one','基金出资方','institution.html?id=one&view=capital&role=lp']];
+  const r=intent('出资方',same);assert.equal(r.mode,'direct');assert.equal(r.options.length,1);assert.match(r.options[0].href,/role=lp/);
+});
+test('历史投资集合必须有范围内具名案例和对应投资事件，不能按当前基金的募集额推断',async()=>{
+  const today=new Date().toISOString().slice(0,10);
+  const evaluate=browser({...common,'answer-activity-robot':[['i','投资方',today,'',['robotics'],'deal.html?id=d','公司乙'],['out','旧投资方','2010-01-01','',['robotics'],'deal.html?id=old','公司甲']]});
+  const spec=evaluate.parse('近一年投过机器人的机构');assert.equal(spec.mode,'portfolio');assert.equal(spec.conditions.sector,'机器人');
+  const snapshot=await evaluate(spec);assert.equal(snapshot.rows.length,1);assert.equal(snapshot.rows[0].evidenceHref,'deal.html?id=d');
 });

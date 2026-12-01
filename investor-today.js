@@ -5,6 +5,9 @@
   const link = (text, href) => Object.assign(element('a',text), {href});
   const format = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'});
   const today = format.format(new Date());
+  const title=document.querySelector('main>.hero');
+  if(title)title.append(element('time',new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date())));
+  if(title?.lastElementChild)title.lastElementChild.className='desk-day';
   const midnight = new Date(today+'T00:00:00Z');
   const range = document.getElementById('today-range');
   range.value = new URLSearchParams(location.search).get('range') === '30' ? '30' : 'week';
@@ -18,7 +21,7 @@
     return cache.get(path);
   }
   function renderGroup(list, rows, type, showRead) {
-    let limit = 4;
+    let limit = 3;
     const read = row => investorEvidence.isRead('today-'+row.kind+'-'+row.id);
     function draw() {
       list.replaceChildren();
@@ -69,12 +72,25 @@
         faStore.listResearch('watch').catch(()=>[])]);
       if(token!==version)return;
       const ids=new Set(watches.map(w=>w.target?.id).filter(Boolean));
-      const rows=daily.flatMap((items,i)=>items.map(item=>({...item,day:days[i],related:item.targets.some(id=>ids.has(id))})));
+      const concepts=await Promise.all(watches.filter(w=>w.target?.type==='sector' && /^topic-[a-z0-9-]+$/.test(w.target.id))
+        .map(w=>load('answer-concept-'+w.target.id.slice(6)).catch(()=>null)));
+      if(token!==version)return;
+      const conceptEvents=new Set(concepts.flatMap(c=>c?.events?.map(row=>row[0])||[]));
+      const conceptReports=new Set(concepts.flatMap(c=>c?.reports||[]));
+      const rows=daily.flatMap((items,i)=>items.map(item=>({...item,day:days[i],related:item.targets.some(id=>ids.has(id)) || (item.kind==='融资' && conceptEvents.has(item.id)) || (item.kind==='研究' && conceptReports.has(item.id))})));
       rows.sort((a,b)=>Number(b.related)-Number(a.related)||b.day.localeCompare(a.day)||String(a.section).localeCompare(String(b.section),'zh'));
       host.replaceChildren();
+      const counts=document.getElementById('desk-counts');
+      counts.replaceChildren();
+      document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':'本周速览';
       for(const [kind,title] of [['融资','融资事件'],['研究','研究与产品进展'],['资金','基金与 LP 披露']]){
-        const col=element('section'),list=element('div');col.append(element('h3',title),list);host.append(col);
-        renderGroup(list,rows.filter(row=>row.kind===kind),kind,document.getElementById('edition-read').checked);
+        const selected=rows.filter(row=>row.kind===kind);
+        const col=element('section'),list=element('div');
+        col.id='edition-'+({'融资':'deals','研究':'research','资金':'funds'}[kind]);
+        col.dataset.empty=String(selected.length===0);
+        col.append(element('h3',title),list);host.append(col);
+        const count=link('', '#'+col.id);count.append(element('strong',String(selected.length)),element('span',{'融资':'融资事件','研究':'研究发布','资金':'资金披露'}[kind]));counts.append(count);
+        renderGroup(list,selected,kind,document.getElementById('edition-read').checked);
       }
       document.getElementById('edition-through').textContent='公开快照截至 '+(manifest.at ? new Date(manifest.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : manifest.through)+'（北京时间）';
     }catch {
@@ -85,7 +101,7 @@
   }
   range.onchange=()=>{const u=new URL(location.href);u.searchParams.set('range',range.value);history.replaceState(history.state,'',u);render();};
   document.getElementById('edition-read').onchange=render;
-  faStore.subscribe(change=>{if(change?.recordKind==='watch')render();});
+  faStore.subscribe(change=>{if(change?.recordKind==='watch' && !change.trackingOnly)render();});
   render();
   if(window.watchWork){
     const tracking=document.getElementById('today-tracking');
@@ -94,6 +110,11 @@
       tracking.replaceChildren(element('p','关注记录暂时无法读取。'),retry);
     });
     update();
+    let refreshTimer;
+    faStore.subscribe(change=>{
+      if(change.trackingOnly || (change.recordKind!=='watch' && change.kind!=='import'))return;
+      clearTimeout(refreshTimer);refreshTimer=setTimeout(update,200);
+    });
     window.addEventListener('pageshow',event=>{if(event.persisted)update();});
   }
 })();

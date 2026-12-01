@@ -571,7 +571,9 @@
       const id=params.get('id');
       if(!id){location.replace(root.dataset.default||'institutions.html');return;}
       if(!/^[0-9a-f]{24}$/.test(id))throw Error();
-      await profile(id);
+      if(root.dataset.mode==='institution' && params.get('detail')!=='archive'){
+        await institutionWork.open(root,id);
+      }else await profile(id);
     }
-  }catch{root.replaceChildren(el('p','机构资料暂时无法读取。'),link('返回机构总览','institutions.html'));}
+  }catch{root.replaceChildren(el('p','机构资料暂时无法读取。'),button('重试',()=>location.reload()),link('返回机构总览','institutions.html'));}
 })();

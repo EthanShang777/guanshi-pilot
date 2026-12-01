@@ -30,6 +30,72 @@ def publish_portfolio_classes(records):
         (records/file.name.replace('institution-', 'portfolio-class-')).write_text(encode(shard))
 
 
+def publish_institution_roles(records, funds, lps, index):
+    """Project exact verified roles; raw LP and fund IDs remain valid for saved records."""
+    roles = {}
+    def role(key, name):
+        return roles.setdefault(key, {'name': name, 'managed': [], 'related': [], 'lpKeys': []})
+    by_fund = {r['id']: r for r in index if r['kind']=='fund'}
+    def summary(key, relation, source):
+        versions=funds[key]['versions']
+        latest=versions[-1]
+        stages=[]
+        for version in versions:
+            for stat in version.get('publishedStatistics',[]):
+                if stat.get('firstSaleYetToOccur'):
+                    stages.append((stat['asOf'],'申报时尚未首次销售'))
+                if stat.get('firstSaleOn'):
+                    stages.append((stat['asOf'],'已披露首次销售'))
+                if stat.get('scope')=='首次募集实缴完成':
+                    stages.append((stat['asOf'],'已完成首次募集实缴'))
+        if funds[key]['terms']:
+            for clause in funds[key]['terms']:
+                if clause.get('stage'):
+                    stages.append((clause['asOf'],clause['stage']))
+        stage=max(stages)[1] if stages else ''
+        return {'id':key,'name':latest['fundName'],'currency':by_fund[key]['currency'],
+                'basis':latest['capitalBasis'],'sizeCny':latest.get('sizeCny'),'sizeUsd':latest.get('sizeUsd'),
+                'stage':stage,
+                'date':latest['source']['date'],'relation':relation,'source':source}
+    for row in index:
+        key=row['id']
+        if row['kind']=='lp':
+            matches={v['partner']['existingInstitution'] for v in lps[key]['versions'] if v['partner'].get('existingInstitution')}
+            canonical=next(iter(matches)) if len(matches)==1 else key
+            row['institutionId']=canonical
+            row['href']=f'institution.html?id={canonical}&view=capital&role=lp'
+            role(canonical,row['name'])['lpKeys'].append(key)
+            if canonical!=key:
+                role(key,row['name'])['redirect']=canonical
+        else:
+            manager=row.get('managerId') or key
+            role(key,row['name'])['fund']=key
+            if manager!=key:
+                role(manager,row['managerName'])['managed'].append(summary(key,'管理基金',funds[key]['versions'][-1]['source']['url']))
+            row['href']=f'institution.html?id={manager}&view=capital&fund={key}'
+    # The public archive distinguishes a brand affiliation, GP and registered manager.
+    for path in records.glob('institution-??.json'):
+        for key, obj in json.loads(path.read_bytes()).items():
+            relations=[(href.removeprefix('institution.html?id='),src,label)
+                       for _,href,src,label in obj.get('relatedInstitutions',[])]
+            relations.extend((gp['fundId'],gp['source'],gp.get('role') or '普通合伙人')
+                             for gp in obj.get('gpFundRelations',[]))
+            relations.extend((item['fundId'],item['source'],'申报投资顾问') for item in obj.get('advisedFundRelations',[]))
+            for fund_key,src,relation in relations:
+                if fund_key not in funds or fund_key==key:
+                    continue
+                entry=role(key,obj['name'])
+                if any(item['id']==fund_key for item in entry['managed']+entry['related']):
+                    continue
+                entry['related'].append(summary(fund_key,relation,src))
+    shards=defaultdict(dict)
+    for key, entry in roles.items():
+        shards[key[:2]][key]=entry
+    for prefix in range(256):
+        bucket=f'{prefix:02x}'
+        (records/f'institution-roles-{bucket}.json').write_text(encode(shards[bucket]))
+
+
 def publish(out):
     rows = json.loads((BASE/'institution-fund-lps.json').read_text())
     rows.extend(json.loads((BASE/'capital-work-disclosures.json').read_text()))
@@ -85,8 +151,20 @@ def publish(out):
             shards[key[:2]][key]=record
         for prefix, shard in shards.items():
             (records/f'capital-{kind}-{prefix}.json').write_text(encode(shard))
+    publish_institution_roles(records, funds, lps, index)
     (records/'capital-index.json').write_text(encode(index))
-    for filename in ['capital.html','capital-work.js','capital-work.css','institution-views.js','institution-views.css',
+    for filename in ['capital.html','capital-work.js','institution-work.js','capital-work.css','institution-views.js','institution-views.css',
                      'fa-navigation.js','fa-match.js','fa-projects.js','fa-store.js']:
         shutil.copyfile(BASE/filename,out/filename)
+    institution = out/'institution.html'
+    if institution.exists():
+        html = institution.read_text()
+        anchor = '<script defer src="institution-views.js'
+        if 'src="institution-work.js' not in html:
+            html = html.replace(anchor,'<link rel="stylesheet" href="capital-work.css"><script defer src="watch-work.js"></script><script defer src="capital-cash.js"></script><script defer src="capital-work.js"></script><script defer src="institution-work.js"></script>'+anchor)
+        # The new object header owns its actions; the directory keeps its existing controller.
+        html = html.replace('id="inst-app" data-mode="profile"','id="inst-app" data-mode="institution"')
+        institution.write_text(html)
+    from capital_cash import publish_cash
+    publish_cash(BASE,out)
     return index

@@ -1,8 +1,8 @@
-(async () => {
+const capitalWork = (() => {
   'use strict';
   const main = document.querySelector('#capital-work');
   const query = new URLSearchParams(location.search);
-  const id = query.get('id'), kind = query.get('kind');
+
   const element = (tag, text='', cls='') => {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -15,7 +15,7 @@
       anchor.href = href; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
     } else if (/^[a-z-]+\.html(?:[?#]|$)/.test(href)) {
       const target = new URL(href,location.href);
-      for (const key of ['project','from','candidate']) if (query.has(key)) target.searchParams.set(key,query.get(key));
+      for (const key of ['project','from','candidate']) if (query.has(key) && !target.searchParams.has(key)) target.searchParams.set(key,query.get(key));
       anchor.href = target.href;
     }
     return anchor;
@@ -64,7 +64,7 @@
     if (!terms.length) {block.append(element('p','收录的披露中尚无核实到本基金及具体出资关系的返投条款。'));return;}
     for (const term of terms) {
       block.append(element('h3',term.territory+' · '+term.multiple+' 倍'),element('p',term.obligor+'在'+term.validDuring+'，'+term.activity+'，最低金额按'+term.basis+'的 '+term.multiple+' 倍计算。'));
-      row(block,link(term.lpName,route('lp',term.lpId)),term.version,link('协议来源 ↗',term.source));
+      row(block,element('span',term.lpName),term.version,link('协议来源 ↗',term.source));
       block.append(element('p','认定主体、已核实例外与履行进度：'+[term.authority,term.exceptions,term.progress].map(x=>x||'未披露').join(' / '),'cap-meta'));
     }
   }
@@ -73,7 +73,7 @@
     plannedFirstPaidCny:'拟首期实缴',grossAssetsUsd:'总资产',minimumCommitmentUsd:'最低认缴',offeredUsd:'发售总额',
     soldUsd:'已售',offeringRemainingUsd:'尚未售出',minimumAcceptedUsd:'已接受最低额'
   };
-  function fundVersion(parent,v) {
+  function fundVersion(parent,v,selectPartner) {
     const block=section(parent,'募集与投资证据');
     const values = [Number.isFinite(v.sizeCny)?yuan(v.sizeCny):'',Number.isFinite(v.sizeUsd)?usd(v.sizeUsd):''].filter(Boolean);
     row(block,v.capitalBasis||'规模口径待核',values.join(' / ')||'金额未披露',source(v.source));
@@ -97,13 +97,17 @@
     }
     const balance=v.reportedBalance;
     if (balance) row(block,'可用于新投资的额度',yuan(balance.amountCny),link(balance.asOf+' ↗',balance.source));
-    else block.append(element('p','可用于新投资的额度未披露。','cap-meta'));
+    else if(!window.capitalCash)block.append(element('p','可用于新投资的额度未披露。','cap-meta'));
     const partners=section(parent,'已披露的有限合伙人');
     partners.append(element('p',e.lpScope||'仅列本次来源中可对应的出资关系。','cap-meta'));
-    for (const p of v.partners) participation(partners,p,v,link(p.name,route('lp',p.id)));
+    for (const p of v.partners) {
+      const button=element('button',p.name,'iw-inline');button.type='button';button.dataset.lp=p.id;
+      button.onclick=()=>selectPartner(p,v,button);
+      participation(partners,p,v,button);
+    }
     if (!v.partners.length) partners.append(element('p','本次披露未列具名 LP。'));
   }
-  async function projectAction(parent,record,v) {
+  async function projectAction(parent,record,v,id) {
     const projects=await faStore.listProjects();
     if (!projects.length) {parent.append(link('新建融资项目','projects.html?new=1'));return;}
     const select=element('select'); select.setAttribute('aria-label','选择融资项目');
@@ -124,75 +128,73 @@
       }catch(error){status.textContent=error.message||'保存失败，请重试。';}finally{save.disabled=false;}
     };
   }
-  try {
-    if (!['fund','lp','manager'].includes(kind)||!/^[a-f0-9]{24}$/.test(id)) throw Error('资金对象链接无效');
-    if (kind==='manager') {
-      const funds=(await load('capital-index')).filter(r=>r.kind==='fund'&&r.managerId===id);
-      if(!funds.length)throw Error('该管理关系在当前发布中未找到');
-      main.replaceChildren(element('small','管理机构'),element('h1',funds[0].managerName));
-      const holdings=section(main,'已披露的具体基金');
-      for(const f of funds)row(holdings,link(f.name,f.href),f.currency||'币种待核',f.disclosedOn);
-      const inst=await load('institution-'+id.slice(0,2)).catch(()=>({}));
-      if(inst[id])main.append(link('查看机构的投资活动与布局','institution.html?id='+id));
-      document.title=funds[0].managerName+' · 观势';return;
+  async function redirectLegacy(){
+    const id=query.get('id'),kind=query.get('kind');
+    if(!/^[a-f0-9]{24}$/.test(id)||!['manager','fund','lp'].includes(kind))throw Error('旧链接缺少有效的资金主体。');
+    const target=new URL('institution.html',location.href);
+    target.search=location.search;target.searchParams.delete('kind');target.searchParams.set('view','capital');
+    if(kind==='lp'){
+      const canonical=(await load('institution-roles-'+id.slice(0,2)))[id]?.redirect||id;
+      target.searchParams.set('id',canonical);target.searchParams.set('role','lp');
     }
-    const shard=await load('capital-'+kind+'-'+id.slice(0,2)).catch(error=>{
-      if(kind!=='fund')throw error;
-      return {};
-    });
-    const record=shard[id];
-    if(!record && kind==='fund'){
-      const legacy=(await load('institution-'+id.slice(0,2)))[id];
-      if(legacy){
-        const target=new URL('institution.html',location.href);
-        target.search=location.search;target.searchParams.delete('kind');
-        location.replace(target);return;
+    if(kind==='fund'){
+      let record;
+      try{record=(await load('capital-fund-'+id.slice(0,2)))[id];}catch(err){
+        if(!(await load('institution-'+id.slice(0,2)))[id])throw err;
+      }
+      if(record){
+        const manager=record.versions.at(-1).managerId||id;
+        target.searchParams.set('id',manager);target.searchParams.set('fund',id);
       }
     }
-    if(!record) throw Error('此对象在当前发布中未找到，可重新搜索名称或历史别名。');
-    const v=record.versions.at(-1), isFund=kind==='fund';
-    main.replaceChildren(element('small',isFund?'具体基金':'有限合伙人（LP）','cap-meta'),element('h1',record.name));
-    document.title=record.name+' · 观势';
-    if(isFund){
-      const manager=element('p','披露的管理机构　');manager.append(link(v.managerName,route('manager',v.managerId)));
-      if(v.source.managerLegalName && v.source.managerLegalName!==v.managerName)manager.append(' · 法定管理人 '+v.source.managerLegalName);
-      main.append(manager);
-    }
-    const actions=element('div','','cap-actions');main.append(actions);
-    if(typeof watchWork!=='undefined')actions.append(await watchWork.button({type:kind,id,name:record.name,href:route(kind,id)}));
-    if(isFund){
-      const t=record.terms.at(-1);
-      if(t)main.append(element('p',t.strategy+'。'+t.investmentPeriod+' '+t.stage+'。'),source(v.source));
-      else main.append(element('p','投资期限、当前策略及接洽意愿须与管理人或基金协议核实。','cap-meta'));
-      fundVersion(main,v);
-      showTerms(main,record.terms);
-      if(record.versions.length>1){
-        const history=element('details');history.append(element('summary','较早披露 · '+(record.versions.length-1)+' 份'));
-        for(const previous of record.versions.slice(0,-1).reverse())fundVersion(history,previous);
-        main.append(history);
-      }
-      const project=section(main,'关联融资项目');
-      try{await projectAction(project,record,v);}catch{project.append(element('p','本设备项目暂时无法读取。'));}
-    } else {
-      const block=section(main,'向基金出资');
-      const groups=new Map();
-      for(const version of record.versions){
-        if(!groups.has(version.fundId))groups.set(version.fundId,[]);
-        groups.get(version.fundId).push(version);
-      }
-      block.append(element('p','已披露 '+groups.size+' 只基金。按出资关系列示，历史披露分别保留。','cap-meta'));
-      for(const versions of groups.values()){
-        const current=versions.at(-1);
-        participation(block,current.partner,current,link(current.fundName,route('fund',current.fundId)));
-        const note=element('p','管理机构　','cap-meta');
-        note.append(link(current.managerName,route('manager',current.managerId)),' · '+current.source.date);
-        block.append(note);
-        if(versions.length>1){const history=element('details');history.append(element('summary','查看较早披露'));for(const earlier of versions.slice(0,-1))participation(history,earlier.partner,earlier,source(earlier.source));block.append(history);}
-      }
-      if(record.terms.length)showTerms(main,record.terms);
-    }
-  } catch(error) {
-    main.replaceChildren(element('h1','资金档案暂时无法打开'),element('p',error.message),link('返回今日','index.html'));
-    const retry=element('button','重试');retry.onclick=()=>location.reload();main.append(retry);
+    target.hash=location.hash;location.replace(target);
   }
+  async function renderFund(parent,id,{selectedLp,onSelect,hostId}){
+    const record=(await load('capital-fund-'+id.slice(0,2)))[id];
+    if(!record)throw Error('本版没有这只基金的披露。');
+    const v=record.versions.at(-1);
+    const header=element('div','','iw-fund-head');
+    header.append(element('small','具体基金'),element('h2',record.name),element('p',[
+      v.capitalBasis,Number.isFinite(v.sizeCny)?yuan(v.sizeCny):Number.isFinite(v.sizeUsd)?usd(v.sizeUsd):'金额未披露',v.source.date].filter(Boolean).join(' · ')));
+    parent.append(header);
+    const tools=element('div','','cap-actions');
+    if(typeof watchWork!=='undefined')tools.append(watchWork.button({type:'fund',id,name:record.name,href:route('fund',id)}));
+    tools.append(source(v.source));parent.append(tools);
+    const t=record.terms.at(-1);if(t)parent.append(element('p',[t.strategy,t.investmentPeriod,t.stage].filter(Boolean).join(' · ')));
+    const cash=element('div');cash.id='fund-cash';parent.append(cash);
+    if(window.capitalCash)await capitalCash.mount(cash,{kind:'fund',id,name:record.name,record}).catch(()=>{cash.append(element('small','资金资料暂时无法读取。'));});
+    const focus=element('section','','iw-relation');focus.hidden=true;focus.tabIndex=-1;
+    parent.append(focus);
+    function show(p,version,button,move=true){
+      focus.hidden=false;focus.replaceChildren(element('small','本基金出资关系'),element('h3',p.name));
+      const who=p.existingInstitution||p.id;
+      const pieces=[contribution(p,version.capitalBasis),p.disclosedPercent!=null?'占比 '+p.disclosedPercent+'%':'',p.signedOn?'签署 '+p.signedOn:''].filter(Boolean);
+      focus.append(element('p',pieces.join(' · ')),link('出资依据 ↗',p.source||version.source.url),'　',link('查看机构档案','institution.html?id='+who+'&view=capital&role=lp'));
+      for(const term of record.terms.filter(x=>x.lpId===p.id))showTerms(focus,[term]);
+      if(move){onSelect(p.id,button);focus.focus();focus.scrollIntoView({block:'nearest'});}
+    }
+    const body=element('div');parent.append(body);
+    fundVersion(body,v,show);
+    if(record.terms.length)showTerms(body,record.terms);
+    if(record.versions.length>1){
+      const history=element('details');history.append(element('summary','较早披露 · '+(record.versions.length-1)+' 份'));
+      for(const previous of record.versions.slice(0,-1).reverse())fundVersion(history,previous,show);
+      body.append(history);
+    }
+    if(selectedLp){
+      for(const ver of [...record.versions].reverse()){
+        const p=ver.partners.find(x=>x.id===selectedLp||x.existingInstitution===selectedLp);
+        if(p){show(p,ver,null,false);break;}
+      }
+    }
+    const project=element('details');project.append(element('summary','关联融资项目'));body.append(project);
+    let initialized=false;
+    project.ontoggle=async()=>{if(!project.open||initialized)return;initialized=true;
+      try{await projectAction(project,record,v,id);}catch{project.append(element('p','本机项目暂时无法读取。'));}};
+  }
+  if(main)redirectLegacy().catch(error=>{
+    main.replaceChildren(element('h1','资金链接暂时无法打开'),element('p',error.message),link('返回今日','index.html'));
+    const retry=element('button','重试');retry.onclick=()=>location.reload();main.append(retry);
+  });
+  return {renderFund,contribution,source,yuan,usd};
 })();

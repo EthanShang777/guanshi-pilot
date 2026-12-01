@@ -39,7 +39,7 @@ def area_for(path):
 
 
 def header(area):
-    return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日">观势</a>'
+    return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true">观</span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
             '<label for="site-query" class="sr-only">搜索对象或问题</label>'
             '<input id="site-query" name="q" type="search" placeholder="搜索公司、资金、方向或研究问题" required maxlength="500">'
@@ -93,9 +93,10 @@ def publish_workspace(out, page):
     publish_capital(out)
     publish_today(out)
     publish_answers(out)
-    for asset in (*ASSETS, 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css'):
+    for asset in (*ASSETS, 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css'):
         shutil.copyfile(asset,out / asset)
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
+    desk_revision = sha256(Path('investor-desk.css').read_bytes()).hexdigest()[:12]
     timeline = (out / 'index.html').read_text()
     if WORKBENCH not in timeline:
         (out / 'discover.html').write_text(timeline)
@@ -126,6 +127,13 @@ def publish_workspace(out, page):
             anchor = html.index('</main>')
         html = html[:anchor]+'<section id="investor-evidence" aria-label="公开证据变动"></section>'+html[anchor:]
         changes.write_text(html)
+    # Immutable revisions prevent an old object renderer from running against new markup.
+    revisioned = ('answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+                  'investor-switch.js','watch-work.js','capital-work.js','capital-work.css',
+                  'institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
+    versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
+                for asset in revisioned if (out / asset).is_file()}
+    revision_pattern = re.compile(r'(src|href)="('+'|'.join(map(re.escape,versions))+r')(?:\?[^"]*)?"')
     for path in out.glob('*.html'):
         html = path.read_text()
         if path.name == 'answer-work.html':
@@ -144,8 +152,8 @@ def publish_workspace(out, page):
         if path.name == 'index.html':
             assets += script('watch-work.js') + script('answer-work.js') + script('investor-today.js')
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
-        if path.name == 'answer-work.html':
-            rebuilt = re.sub(r'<form class="site-lookup".*?</form>', '', rebuilt, count=1, flags=re.S)
+        rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)
+        html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)
         if 'name="referrer"' not in html:
             html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="referrer" content="no-referrer">', 1)
         html = HEADER.sub(lambda _: rebuilt,html,count=1)
@@ -154,6 +162,7 @@ def publish_workspace(out, page):
         if path.name == 'discover.html' and 'aria-label="发现工具"' not in html:
             html = html.replace('</h1>', '</h1><nav class="task-links" aria-label="发现工具"><a href="search.html">融资交叉检索</a><a href="lookup.html">查找公司和机构</a></nav>',1)
         html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
+        html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)
 
 

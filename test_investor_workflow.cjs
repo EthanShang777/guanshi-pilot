@@ -27,7 +27,8 @@ const known=[
     for (const page of [a,b]) page.on('pageerror',error=>errors.push(error.message));
     await a.goto(origin+'companies.html?q=硅心科技');
     await a.locator('.company-entry h2').getByRole('link',{name:'硅心科技',exact:true}).click();
-    await a.getByText(/已整理结构化研究/).first().waitFor();
+    await a.getByRole('heading',{name:'业务概览',exact:true}).waitFor();
+    await a.locator('.object-more > summary').click();
     await a.getByRole('button',{name:'比较 · 硅心科技',exact:true}).click();
     await a.getByRole('link',{name:'打开比较',exact:true}).click();
     const picker=a.getByLabel('查找公司加入比较');
@@ -58,7 +59,7 @@ const known=[
     await comparativeTask.waitFor({state:'hidden'});
     await a.goto(origin+'company.html?id='+known[0][0]);
     await a.getByRole('button',{name:'关注',exact:true}).click();
-    await a.getByText('已保存关注',{exact:true}).waitFor();
+    await a.getByRole('button',{name:'已关注',exact:true}).waitFor();
     await a.goto(origin+'index.html');
     const change=a.locator('#workbench-changes .workbench-change').filter({hasText:'博登智能'}).first();
     await change.getByRole('link',{name:/博登智能/}).click();

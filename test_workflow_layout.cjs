@@ -42,7 +42,7 @@ async function suite(root,tag,width,height,zoom,save) {
     const routes=[
       ['工作台','index.html','#workbench-changes .workbench-feed'],
       ['比较','compare.html','.cmp-scroll[aria-busy=false] tbody tr'],
-      ['公司研究台','company-research.html?id='+company,'#api-study:not([hidden])'],
+      ['公司研究台','company-research.html?view=full&id='+company,'#api-study:not([hidden])'],
       ['FA匹配','workspace.html?project='+project,'#matches tr'],
       ['机构详情','institution.html?id=af2cb0b1e5e9e1dcd85e8d63&project='+project,'#inst-app h1'],
       ['周报',report,'.report-card'],

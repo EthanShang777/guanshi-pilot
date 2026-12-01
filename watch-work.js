@@ -36,7 +36,9 @@ const watchWork = (() => {
     function emit(row,kind,reason,field='') {
       const key=JSON.stringify([snapshot.version,row.id,kind,field,reason]);
       if (seen.has(key)) return;
-      seen.add(key);changes.push({key,entityId:row.id,label:row.label || row.id,href:row.href||'',kind,reason,date:row.date||'',at:now,read:false});
+      const finance=/^deal:([a-f0-9]{24})$/.test(row.id) && /^\d{4}-\d{2}-\d{2}$/.test(row.date||'');
+      const eventKey=row.eventKey || (finance?row.id+':'+row.date:'');
+      seen.add(key);changes.push({key,eventKey,entityId:row.id,label:row.label || row.id,href:row.href||'',kind,reason,date:row.date||'',at:now,read:false});
     }
     if (before) {
       for (const [id,row] of current) {
@@ -89,6 +91,9 @@ const watchWork = (() => {
     await evidenceScript;
   }
   async function objectSnapshot(target,capital,tracking) {
+    if(target.type==='sector' && target.id.startsWith('topic-')){
+      return await window.answerWorkEvaluate?.({mode:'concept',conditions:{id:target.id}});
+    }
     if (['fund','lp'].includes(target.type)) {
       const rows=await capital();
       const item=rows.find(row=>row.kind===target.type && row.id===target.id);
@@ -138,7 +143,7 @@ const watchWork = (() => {
     if ([data.coverage.ledgerCheck,data.coverage.dotsCheck].some(check=>['failed','partial','error','unavailable'].includes(check?.status))) return null;
     return {version:data.coverage.snapshotAt,complete:true,windowStart:data.coverage.from,
       rows:data.items.filter(item=>!['text','historical'].includes(item.kind)).map(item=>({
-        id:item.signalId,label:item.title,href:investorEvidence.detailUrl(item),date:item.changeDate,changeKind:item.kind,
+        id:item.signalId,eventKey:item.id ? 'deal:'+item.id+':'+item.changeDate : 'signal:'+item.signalId,label:item.title,href:investorEvidence.detailUrl(item),date:item.changeDate,changeKind:item.kind,
         reason:[investorEvidence.differenceText(item)||item.impact||'请核对来源',...(item.sources||[]).slice(0,1).flatMap(source=>{
           try{return [new URL(source.url).hostname];}catch{return [];}
         })].join(' · '),
@@ -205,12 +210,25 @@ const watchWork = (() => {
         if (!validate(snapshot)) {failed.push(watch.id);continue;}
         const state=watch.tracking||{};
         const updated=advance(state,snapshot,new Date().toISOString());
-        if (updated!==state) await faStore.saveResearch('watch',{...watch,tracking:updated},watch.revision);
+        if (updated!==state) await faStore.saveResearch('watch',{...watch,tracking:updated},watch.revision,{trackingOnly:true});
       } catch {failed.push(watch.id);}
     }
     return {failed,watches:await faStore.listResearch('watch')};
   }
   function anchor(text,href) {const link=node('a',text);const safe=localLink(href);if(safe)link.href=safe;return link;}
+  function groupChanges(watches) {
+    const groups=new Map();
+    for (const w of watches) for(const change of w.tracking?.changes||[]){
+      const signal=/^changes\.html\?signal=([a-f0-9]{24})$/.exec(change.href||'');
+      const key=change.eventKey || (signal ? 'signal:'+signal[1]+':'+change.date : w.id+':'+change.key);
+      const group=groups.get(key)||{members:[],change:{...change}};
+      group.members.push({w,change});
+      if(change.at>group.change.at)group.change.at=change.at;
+      if(group.change.kind==='source' && change.kind!=='source')Object.assign(group.change,{kind:change.kind,label:change.label,href:change.href});
+      group.change.read=group.members.every(m=>m.change.read);groups.set(key,group);
+    }
+    return [...groups.values()].sort((a,b)=>b.change.at.localeCompare(a.change.at)||Number(a.change.kind==='source')-Number(b.change.kind==='source'));
+  }
   async function panel(host) {
     const token=Symbol();host.watchToken=token;
     let failed,watches,judgments;
@@ -221,26 +239,33 @@ const watchWork = (() => {
       return;
     }
     if(host.watchToken!==token)return;
-    const updates=watches.flatMap(w=>(w.tracking?.changes||[]).map(change=>({w,change}))).sort((a,b)=>b.change.at.localeCompare(a.change.at) || Number(a.change.kind==='source')-Number(b.change.kind==='source'));
+    const updates=groupChanges(watches);
     const list=node('ul'),details=node('details'),status=node('p');
+    details.open=!!host.querySelector(':scope > details[open]');
     details.append(node('summary','管理关注 · '+watches.length));
     function render(includeRead=false,limit=5){
       host.replaceChildren();list.replaceChildren();
       const visible=updates.filter(({change})=>includeRead||!change.read);
-      for(const {w,change} of visible.slice(0,limit)){
+      for(const {members,change} of visible.slice(0,limit)){
+        const w=members[0].w;
         const li=node('li'),copy=node('div'),title=anchor(change.label,change.href||w.target.href);
         li.className='watch-notice';
-        copy.append(title,node('p',change.reason));
-        const relation=w.spec?'保存的问题「'+w.target.name+'」':'关注 · '+w.target.name;
-        copy.append(node('small',[relation,change.date||''].filter(Boolean).join('　/　')));
+        copy.append(title);
+        for(const reason of new Set(members.map(m=>m.change.reason)))copy.append(node('p',reason));
+        const labels=[...new Set(members.map(({w})=>(w.spec?'保存的问题 · ':'关注 · ')+w.target.name))];
+        copy.append(node('small',[...labels,change.date].filter(Boolean).join('　/　')));
+        const proofs=new Map(members.filter(m=>m.change.href && m.change.href!==change.href).map(m=>[m.change.href,m.change.label]));
+        if(proofs.size){
+          const list=node('details');list.append(node('summary','相关证据 '+proofs.size));
+          for(const [href,name] of proofs)list.append(anchor(name,href));copy.append(list);
+        }
         li.append(copy);
-        const relations=[w.target,...(w.spec?.targets||[])];
+        const relations=members.flatMap(({w})=>[w.target,...(w.spec?.targets||[])]);
         for(const j of judgments.filter(j=>j.targets?.some(t=>relations.some(target=>t.type===target.type&&t.id===target.id)))) {
           copy.append(anchor('复核判断「'+j.title+'」'+(j.trigger?' · '+j.trigger:''),'judgments.html?judgment='+encodeURIComponent(j.id)));
         }
         if(!change.read)li.append(control('标为已读',async()=>{
-          const latest=await faStore.getResearch('watch',w.id);
-          if(latest){const changes=latest.tracking.changes.map(c=>c.key===change.key?{...c,read:true}:c);await faStore.saveResearch('watch',{...latest,tracking:{...latest.tracking,changes}},latest.revision);}
+          await faStore.markWatchChangesRead(members.map(m=>({id:m.w.id,key:m.change.key})));
           await panel(host);
         }));
         list.append(li);
@@ -270,7 +295,7 @@ const watchWork = (() => {
     }
     render();
   }
-  return {button,queryButton,saved,panel,refresh,advance};
+  return {button,queryButton,saved,panel,refresh,advance,groupChanges};
 })();
 if(typeof window!=='undefined')window.watchWork=watchWork;
 if(typeof module!=='undefined'&&module.exports)module.exports=watchWork;

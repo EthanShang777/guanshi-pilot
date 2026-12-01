@@ -6,6 +6,8 @@ import unicodedata
 from pathlib import Path
 from shutil import copyfile
 
+from reader import TOPICS
+from answer_catalog import build_relations
 from sector_taxonomy import ROOTS, CHILDREN, DIRECTION_ALIASES
 
 
@@ -66,13 +68,14 @@ def publish(out):
         for item in json.loads(path.read_bytes()):
             key, name, _, day, sector, stage, amount, investors, _, sub = item[:10]
             if stage not in {'股权转让','拟增资','介绍上市'}:
-                event_groups[root_ids.get(sector,'unknown')].append([key,name,day,stage,amount,sub,item[12],investors])
+                event_groups[root_ids.get(sector,'unknown')].append([key,name,day,stage,amount,sub,item[12],investors,item[11].partition('?id=')[2]])
     save('companies', companies)
     for root in ROOTS:
         save('events-' + root, sorted(event_groups[root], key=lambda e:(e[2],e[0]), reverse=True))
         save('players-' + root, sorted(players[root], key=lambda p: (p[2], p[1], p[0])))
     save('taxonomy', {'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     reports = json.loads(Path('research-index.json').read_bytes())
+    build_relations(records, companies, players, event_groups, reports, briefs, save)
     save('research', reports)
     save('profiles', profiles)
     suggestions = defaultdict(list)
@@ -85,8 +88,14 @@ def publish(out):
     directory = read('institution-directory')
     for name, key, typ, _, aliases, _, domain, _ in directory['rows']:
         suggest(name, aliases, 'institution',key,directory['types'][typ]+' · '+domain,'')
+    for topic, label in TOPICS.items():
+        suggest(label, [topic], 'sector', 'topic-'+topic, '研究赛道', '')
     for item in (read('capital-index') if (records/'capital-index.json').is_file() else []):
-        suggest(item['name'],item['aliases'],item['kind'],item['id'],item['context'],item['href'])
+        is_lp = item['kind'] == 'lp'
+        identity = item.get('institutionId', item['id']) if is_lp else item['id']
+        href = 'institution.html?id='+identity+'&view=capital&role=lp' if is_lp else item['href']
+        suggest(item['name'],item['aliases'],'institution' if is_lp else item['kind'],identity,
+                '基金出资方 · '+item['context'] if is_lp else item['context'],href)
     for key, name in ROOTS.items():
         suggest(name, [key], 'sector',key,'主赛道','')
     from urllib.parse import urlencode
@@ -99,6 +108,10 @@ def publish(out):
                 suggest(direction, aliases, 'sector',root,ROOTS[root], 'answer-work.html?' + urlencode({'type':'sector','id':root,'sub':direction}))
     for key, report in reports.items():
         suggest(report['title'],[], 'research',key,report.get('published') or report.get('week',''),'')
+    for doc in profiles:
+        if doc['question']:
+            suggest(doc['question'], [], 'company',doc['companyId'],doc['name']+' · 公司研究',
+                    'answer-work.html?type=company&id='+doc['companyId']+'#business')
     for bucket in range(128):
         save('suggest-'+str(bucket),suggestions[bucket])
     for path in [records/'capital-index.json', records/'institution-directory.json', records/'manifest.json']:

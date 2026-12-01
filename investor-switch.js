@@ -22,6 +22,7 @@
   }
   function remember(){
     const path=current();
+    if(path.startsWith('answer-work.html') && !document.querySelector('#aw-result h1'))return;
     if(path!==closed&&!path.startsWith('index.html')&&allowed(path)){
       const title=(document.querySelector('main h1')?.textContent || document.title).split(' · 观势')[0];
       save([{path,title:title.slice(0,90)},...load().filter(x=>x.path!==path)]);
@@ -31,13 +32,16 @@
   if(filename==='lookup.html' && location.search){
     const dest=new URL('answer-work.html',directory);dest.search=location.search;location.replace(dest);return;
   }
-  if(['company.html','company-research.html'].includes(filename) && /^[a-f0-9]{24}$/.test(id||'')){
-    const bar=document.createElement('p'),a=document.createElement('a');
-    a.href='answer-work.html?type=company&id='+encodeURIComponent(id);a.textContent='公司综合档案';
-    bar.className='object-context';bar.append(a);document.querySelector('main')?.prepend(bar);
+  const parameters=new URLSearchParams(location.search);
+  const objectOnly=[...parameters.keys()].every(key=>key==='id');
+  if(['company.html','company-research.html'].includes(filename) && objectOnly && /^[a-f0-9]{24}$/.test(id||'') && !location.hash){
+    const dest=new URL('answer-work.html',directory);
+    dest.search=new URLSearchParams({type:'company',id});
+    if(filename==='company-research.html')dest.hash='business';
+    location.replace(dest.href);return;
   }
   remember();draw();window.addEventListener('pagehide',remember);
   const menu=slot.closest('details');
-  menu.addEventListener('toggle',()=>{if(menu.open)draw();});
+  menu.addEventListener('toggle',()=>{if(menu.open){remember();draw();}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}});
 })();

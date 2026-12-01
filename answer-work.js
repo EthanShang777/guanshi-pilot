@@ -20,6 +20,11 @@
   };
   function parse(question) {
     const q = question.trim();
+    const portfolio=q.match(/^(?:近|过去|最近)(一年|半年|三个月|六个月|十二个月|\d{1,3}天)(?:内)?(?:有过投资|投资过|投过|投资了|投资|投了)(.+?)的?(?:投资)?机构[？?]?$/u);
+    if(portfolio){
+      const days=({'一年':365,'半年':183,'三个月':90,'六个月':183,'十二个月':365})[portfolio[1]]||parseInt(portfolio[1],10);
+      return {question:q,mode:'portfolio',conditions:{kind:'institution',sector:portfolio[2],days},timeRange:'近 '+days+' 天'};
+    }
     const seekingCapital = /(?:机构|基金|资金)/u.test(q) && /(?:投资记录|新募|募集|人民币基金)/u.test(q) && q.length>8;
     if (seekingCapital) {
       const conditions = {kind:'capital',sector:/机器人/u.test(q)?'机器人':'',currency:/人民币/u.test(q)?'CNY':'',
@@ -52,6 +57,10 @@
   const rank = (item,q) => normalize(item.label)===q ? 0 : normalize(item.label).startsWith(q) ? 1 : 2;
   const match = (q,...fields) => fields.some(field=>normalize(field).includes(q));
   function canonicalDirection(tax,root,value) {
+    if(root?.startsWith('topic-')){
+      const labels=new Set(Object.values(tax.equivalents||{}).filter(map=>Object.hasOwn(map,value)).map(map=>map[value]));
+      if(labels.size===1)return [...labels][0];
+    }
     const aliases=tax.equivalents?.[root]||{};
     return Object.hasOwn(aliases,value)?aliases[value]:value;
   }
@@ -103,6 +112,36 @@
           }
         }
         return out;
+      });return result;
+    }
+    if(mode==='portfolio'){
+      const scopes=[];
+      for(const [id,label] of Object.entries(tax.roots)){
+        if([id,label].includes(c.sector))scopes.push([id,()=>true]);
+        for(const [key,[root,branch]] of Object.entries(tax.branches))if(root===id&&[key,branch].includes(c.sector))scopes.push([id,e=>e[4].includes(key)]);
+        if(Object.hasOwn(tax.facets[id]||{},canonicalDirection(tax,id,c.sector)))scopes.push([id,e=>canonicalDirection(tax,id,e[3])===canonicalDirection(tax,id,c.sector)]);
+      }
+      if(!scopes.length){result.unrecognized=c.sector;return result;}
+      await source('历史投资案例',async()=>{
+        const latest=new Map();
+        for(const [id,accept] of scopes)for(const e of await record('answer-activity-'+id)){
+          if(accept(e)&&inWindow(e[2],c.days)&&(!latest.has(e[0])||latest.get(e[0])[2]<e[2]))latest.set(e[0],e);
+        }
+        return [...latest.values()].sort((a,b)=>b[2].localeCompare(a[2])).map(e=>({...row('institution',e[0],e[1],'institution.html?id='+e[0],
+          e[6]+' · '+e[2],{最近已披露投资:e[6],披露日期:e[2]},e[2]),evidenceHref:e[5]}));
+      });
+      return result;
+    }
+    if(mode==='concept'){
+      const topic=c.id?.replace(/^topic-/,'');
+      if(!/^[a-z0-9-]+$/.test(topic||''))throw Error('概念身份无效');
+      await source('赛道证据',async()=>{
+        const data=await record('answer-concept-'+topic);
+        const reports=await record('answer-research');
+        const sub=c.sub||'';
+        return [...data.players.filter(p=>!sub||p[2]===sub).map(p=>row('company',p[0],p[1],route('company',p[0]),p[2],{业务方向:p[2]||null})),
+          ...data.events.filter(e=>!sub||e[5]===sub).map(e=>row('deal',e[0],e[1],'deal.html?id='+e[0],e[3],{轮次:e[3],金额:e[4]||null},e[2])),
+          ...data.reports.filter(key=>!sub||reportMatches(reports[key],[sub])).map(key=>row('research',key,reports[key].title,route('research',key),'',{结论:reports[key].summary},reports[key].published||reports[key].week))];
       });return result;
     }
     if (mode==='report') {
@@ -196,6 +235,72 @@
     result.rows.sort((a,b)=>rank(a,q)-rank(b,q)||b.date.localeCompare(a.date)||a.label.localeCompare(b.label,'zh-CN'));
     return result;
   }
+  const kindLabels={company:'公司',institution:'机构',fund:'基金',sector:'赛道',research:'研究专题'};
+  function option(value) {
+    const [name,aliases,kind,id,context,href]=value;
+    return {name,aliases,kind,id,context,href:href||(kind==='institution'?'institution.html?id='+id:route(kind,id))};
+  }
+  function uniqueOptions(values) {
+    const distinct=new Map();
+    for(const v of values){
+      const roleKey=['company','research','sector'].includes(v.kind)?v.kind:'capital';
+      const key=roleKey==='sector'?v.href:roleKey+':'+v.id;
+      const prior=distinct.get(key);
+      if(!prior||v.href.includes('role=lp')||v.kind==='fund')distinct.set(key,v);
+    }
+    return [...distinct.values()];
+  }
+  function exactIntent(question,entries) {
+    const q=normalize(question);
+    const options=entries.map(option), spelling=v=>[v.name,...v.aliases].map(normalize);
+    let exact=uniqueOptions(options.filter(v=>spelling(v).includes(q)));
+    const concepts=exact.filter(v=>v.kind==='sector'&&v.id.startsWith('topic-'));
+    if(concepts.length)exact=concepts;
+    if(exact.length)return {mode:exact.length===1?'direct':'ambiguous',options:exact};
+    const withIntent=[];
+    for(const opt of options){
+      if(!['company','institution','sector'].includes(opt.kind))continue;
+      const prefix=spelling(opt).filter(n=>n.length>1&&q.startsWith(n)).sort((a,b)=>b.length-a.length)[0];
+      if(!prefix)continue;
+      const suffix=q.slice(prefix.length).replace(/^的/u,'').replace(/[？?]$/u,'');
+      if(opt.kind==='company'){
+        const focus=/^(商业模式|主营业务|如何收费|收费方式|收费模式|如何盈利|做什么|业务|目标客户|产品|技术|研究内容|研究)$/.test(suffix)?'business':
+          /^(历史融资|融资历程|融资)$/.test(suffix)?'financing':/^(竞对|直接竞对|竞争格局|竞争位置|核心差异|替代方案)$/.test(suffix)?'competition':
+          /^(最新变化|关键进展|最近进展|商业化进展|客户验证)$/.test(suffix)?'progress':'';
+        if(focus)withIntent.push({...opt,href:route('company',opt.id)+'#'+focus,length:prefix.length});
+      }else if(opt.kind==='institution'&&/^(基金与资金|旗下基金|对外出资|近期投资|近期交易|投资主线|研究要点|研究内容)$/.test(suffix)){
+        const part=/基金|出资/.test(suffix)?'capital':/近期/.test(suffix)?'activity':'insights';
+        const extra=part==='capital'?'&view=capital'+(suffix==='对外出资'?'&role=lp':''):'';
+        withIntent.push({...opt,href:'institution.html?id='+opt.id+extra+'#'+part,length:prefix.length});
+      }else if(opt.kind==='institution'&&/^(.*?)(?:投资)?布局$/.test(suffix)){
+        withIntent.push({...opt,scope:suffix.replace(/(?:投资)?布局$/,''),length:prefix.length,href:'institution.html?id='+opt.id+'#layout'});
+      }else if(opt.kind==='sector'&&/^(研究|融资|玩家|趋势)$/.test(suffix)){
+        withIntent.push({...opt,href:opt.href+'#'+({研究:'research',融资:'financing',玩家:'players',趋势:'research'})[suffix],length:prefix.length});
+      }
+    }
+    if(withIntent.length){const longest=Math.max(...withIntent.map(o=>o.length));exact=uniqueOptions(withIntent.filter(o=>o.length===longest));return {mode:exact.length===1?'direct':'ambiguous',options:exact};}
+    return {mode:'unknown',options:uniqueOptions(options.filter(v=>spelling(v).some(n=>n.startsWith(q)))).slice(0,5)};
+  }
+  async function resolve(question){
+    const spec=parse(question),q=normalize(question);
+    if(!q)return {mode:'unknown',options:[]};
+    if(['capital','portfolio','evidence'].includes(spec.mode))return {mode:'collection',spec};
+    const entries=await record('answer-suggest-'+(q.codePointAt(0)%128));
+    const intent=exactIntent(question,entries);
+    for(const v of intent.options)if(v.scope){
+      const tax=await record('answer-taxonomy');
+      const root=Object.entries(tax.roots).find(([k,n])=>k===v.scope||n===v.scope);
+      const branch=Object.entries(tax.branches).find(([k,[,n]])=>k===v.scope||n===v.scope);
+      const domain=Object.entries(tax.facets).filter(([,f])=>Object.hasOwn(f,v.scope));
+      if(!root&&!branch&&domain.length!==1){return {mode:'unknown',options:[v],unsupported:v.scope};}
+      const sector=root?.[1]||tax.roots[branch?.[1][0]||domain[0]?.[0]];
+      v.href='institution.html?'+new URLSearchParams({id:v.id,sector,...(!root?{sub:v.scope}:{})})+'#layout';
+    }
+    if(intent.mode==='unknown'&&spec.mode==='research')return {mode:'topic',spec};
+    return intent;
+  }
+  window.answerWorkResolve=resolve;
+  window.answerWorkIntent=exactIntent;
   window.answerWorkEvaluate=evaluate;
   window.answerWorkParse=parse;
   const host=document.getElementById('aw-result');
@@ -206,6 +311,15 @@
     const list=document.createElement('ul');list.id='aw-suggestions-'+input.id;list.className='aw-suggestions';list.hidden=true;
     list.setAttribute('aria-label','匹配对象');if(input.id==='site-query')form.append(list);else form.after(list);
     let generation=0,timer;
+    form.addEventListener('submit',async event=>{
+      if(event.defaultPrevented||!input.value.trim())return;
+      event.preventDefault();const question=input.value.trim();close();
+      try {
+        const result=await resolve(question);
+        if(input.value.trim()!==question)return;
+        location.assign(result.mode==='direct'?result.options[0].href:url({q:question}));
+      }catch{location.assign(url({q:question}));}
+    });
     function close(){generation++;list.hidden=true;list.replaceChildren();}
     input.addEventListener('input',()=>{
       clearTimeout(timer);close();const q=normalize(input.value);if(!q)return;
@@ -214,12 +328,12 @@
         try{
           const items=await record('answer-suggest-'+(q.codePointAt(0)%128));
           if(current!==generation||document.activeElement!==input)return;
-          const options=items.filter(([name,aliases])=>[name,...aliases].some(v=>normalize(v).startsWith(q))).sort((a,b)=>Number(normalize(b[0])===q)-Number(normalize(a[0])===q));
-          const labels={company:'公司',institution:'机构',fund:'基金',lp:'LP',sector:'赛道',research:'研究'};
-          for(const [name,,kind,id,context,href] of options.slice(0,8)){
+          const matches=items.filter(([name,aliases])=>[name,...aliases].some(v=>normalize(v).startsWith(q))).sort((a,b)=>Number(normalize(b[0])===q)-Number(normalize(a[0])===q));
+          const options=uniqueOptions(matches.map(option)).sort((a,b)=>Number(b.id.startsWith('topic-')&&normalize(b.name)===q)-Number(a.id.startsWith('topic-')&&normalize(a.name)===q));
+          for(const {name,kind,id,context,href} of options.slice(0,8)){
             const li=document.createElement('li'),a=document.createElement('a'),meta=document.createElement('small');
             a.href=href||(kind==='institution'?'institution.html?id='+id:route(kind,id));a.textContent=name;
-            meta.textContent=[labels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
+            meta.textContent=[kindLabels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
           }
           list.hidden=!list.childElementCount;
         }catch{/* Full search retains explicit error/retry feedback. */}
@@ -249,165 +363,213 @@
   function details(title){const d=make('details');d.append(make('summary',title));return d;}
   let drawer;
   function refs(parent,items){
-    const list=make('div',null,'aw-sources');
-    for(const [i,s] of (items||[]).entries()){
-      const href=typeof s==='string'?s:s.url;
-      if(href)list.append(anchor(typeof s==='string'?'来源 '+(i+1):s.title||'查看原始来源',href));
+    const unique=new Map();
+    for(const item of items||[]){
+      const entry=typeof item==='string'?{url:item}:item;if(!entry?.url)continue;
+      const a=anchor('',entry.url);if(!a.href)continue;
+      unique.set(a.href,{url:a.href,title:entry.title||new URL(a.href).hostname});
     }
-    if(list.children.length){
-      if(typeof investorCompare!=='undefined'&&investorCompare.createEvidence){
-        if(!drawer){drawer=investorCompare.createEvidence();document.body.append(drawer.drawer);}
-        const b=make('button','查看证据 · '+list.children.length);b.type='button';
-        b.onclick=()=>drawer.open({name:document.querySelector('#aw-result h1')?.textContent||'研究'},['','来源','按原始出处核对该条资料。'],
-          {lines:[],detail:[],sources:[...list.children].map(a=>({url:a.href,title:a.textContent}))});
-        parent.append(b);
-      }else parent.append(list);
-    }
+    if(!unique.size)return;
+    if(!drawer){drawer=investorCompare.createEvidence();document.body.append(drawer.drawer);}
+    const b=make('button','来源 '+unique.size,'card-source');b.type='button';
+    b.onclick=()=>drawer.open({name:host.querySelector('h1')?.textContent||'研究'},['',parent.closest('section')?.querySelector('h2')?.textContent||'来源','原始披露与研究依据'],{lines:[],detail:[],sources:[...unique.values()]});
+    parent.append(b);
+  }
+  const summaryText=(text,limit=1)=>String(text||'').trim().split(/(?<=[。！？])\s*/u).slice(0,limit).join('');
+  function matchingStatement(claim,pattern){
+    return (claim?.text||'').split(/(?<=[。！？])\s*/u).find(sentence=>pattern.test(sentence))||'';
   }
   function heading(type,name,meta){
-    host.replaceChildren(make('small',type,'aw-eyebrow'),make('h1',name));
-    document.title=name+' · 观势';if(meta)host.append(make('small',meta));
+    const head=make('header',null,'object-heading'),identity=make('div',null,'object-identity'),bar=make('div',null,'object-actions');
+    identity.append(make('small',type,'object-type'),make('h1',name));if(meta)identity.append(make('p',meta,'object-position'));
+    head.append(identity,bar);host.replaceChildren(head);document.title=name+' · 观势';return bar;
   }
-  function actions(type,id,name,href){
-    const bar=make('div',null,'aw-actions');
+  function grid(){const g=make('div',null,'research-grid');host.append(g);return g;}
+  function card(g,id,title,major=true){
+    const s=make('section',null,'research-card '+(major?'card-major':'card-minor'));s.id=id;s.tabIndex=-1;
+    const h=make('header',null,'card-head'),body=make('div',null,'card-body');h.append(make('h2',title));s.append(h,body);g.append(s);
+    return {s,h,body};
+  }
+  function footer(body,label,href){const a=anchor(label,href);a.className='card-link';body.append(a);return a;}
+  function fact(body,title,text){
+    if(!text)return;
+    const item=make('div',null,'fact-item');if(title)item.append(make('strong',title));
+    item.append(make('p',text));body.append(item);
+  }
+  function table(parent,headers,rows){
+    const t=make('table',null,'record-table'),head=make('thead'),h=make('tr'),b=make('tbody');
+    headers.forEach(title=>h.append(make('th',title)));head.append(h);t.append(head,b);
+    for(const cells of rows){const tr=make('tr');cells.forEach((content,i)=>{const td=make('td');td.dataset.label=headers[i];if(typeof content==='string')td.textContent=content;else td.append(content);tr.append(td);});b.append(tr);}
+    parent.append(t);
+  }
+  function actions(bar,type,id,name,href,others=[]){
     if(window.watchWork)bar.append(watchWork.button({type,id,name,href}));
-    if(type==='company'&&typeof investorCompare!=='undefined')bar.append(investorCompare.button(id,name),anchor('打开比较','compare.html'));
-    if(['company','sector','institution'].includes(type))bar.append(anchor('记录判断','judgments.html?'+new URLSearchParams({type,id})));
-    if(type==='company')bar.append(anchor('为项目找资金','projects.html?company='+id),anchor('继续补证','company-research.html?id='+id));
-    host.append(bar);
+    const menu=details('更多');menu.className='object-more';const tools=make('div',null,'object-menu');
+    if(type==='company'&&typeof investorCompare!=='undefined')tools.append(investorCompare.button(id,name),anchor('打开比较','compare.html'));
+    if(['company','sector','institution'].includes(type)&&!id.startsWith('topic-'))tools.append(anchor('记录判断','judgments.html?'+new URLSearchParams({type,id})));
+    if(type==='company')tools.append(anchor('为项目找资金','projects.html?company='+id));
+    tools.append(...others);if(tools.children.length){menu.append(tools);bar.append(menu);}return tools;
   }
   function paged(parent,items,render,key,size=12){
-    const list=make('div');parent.append(list);
-    let count=Math.max(size,Number(history.state?.[key])||0);
+    const list=make('div');parent.append(list);let count=Math.max(size,Number(history.state?.[key])||0);
     const button=make('button','显示更多');button.type='button';
     const draw=()=>{list.replaceChildren(...items.slice(0,count).map(render));button.hidden=count>=items.length;};
-    button.onclick=()=>{count+=size;history.replaceState({...history.state,[key]:count},'');draw();};
-    parent.append(button);draw();
+    button.onclick=()=>{count+=size;history.replaceState({...history.state,[key]:count},'');draw();};parent.append(button);draw();
+  }
+  function jump(){
+    if(!location.hash)return;const target=document.getElementById(location.hash.slice(1));
+    if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}
   }
   async function company(id){
     if(!objectId.test(id))throw Error('公司 ID 无效');
-    const row=(await record('company-'+id.slice(0,2)))[id];
-    if(!row)throw Error('该公司档案当前未收录，请按名称重新查找。');
-    if(row.redirect){
-      if(!objectId.test(row.redirect)||row.redirect===id)throw Error('历史身份待核实');
-      location.replace(route('company',row.redirect));return;
+    const [shard,briefs]=await Promise.all([record('company-'+id.slice(0,2)),record('answer-briefs')]), row=shard[id];
+    if(!row)throw Error('公司档案尚未收录。');
+    if(row.redirect){if(!objectId.test(row.redirect)||row.redirect===id)throw Error('历史身份待核实');location.replace(route('company',row.redirect)+location.hash);return;}
+    const brief=briefs[id],display=brief?.name||row.name,fields=row.research?.fields||{},docs=row.research?.documents||[];
+    const rawClaims=docs.flatMap(d=>d.claims||[]).filter(c=>c.sources?.length);
+    const business=fields.business?.[0]||(brief&&{text:brief.business,sources:[brief.source]});
+    const lead=business?.text?summaryText(business.text):[row.sub||row.primary,row.location].filter(Boolean).join(' · ')||'主营业务待补';
+    const bar=heading('公司',display,lead);
+    const reading=route('company',id,{panel:'reading'});
+    const more=actions(bar,'company',id,display,route('company',id),[anchor('主体与来源','company.html?id='+id+'&view=full'),anchor('完整研究',reading)]);
+    if(params.get('panel')==='reading'){
+      const article=section('深入阅读');article.className='research-card reading-card';
+      for(const [key,title] of [['business','产品与客户'],['technology','技术与交付'],['commercial','商业化证据'],['difference','竞争与替代']]){
+        const claims=fields[key]||[];if(!claims.length)continue;
+        const group=make('article');group.append(make('h3',title));
+        for(const c of claims){paragraph(group,c.text);if(c.limits?.length)group.append(make('small',c.limits.join(' ')));refs(group,c.sources);}
+        article.append(group);
+      }
+      for(const doc of docs){const group=make('article');group.append(make('h3',doc.name));
+        if(doc.question)fact(group,'跟踪问题',doc.question);
+        for(const c of doc.claims||[]){paragraph(group,c.text);refs(group,c.sources);}
+        footer(group,doc.date?'原始档案 · '+doc.date:'原始档案',doc.href);article.append(group);}
+      if(!docs.length&&!Object.keys(fields).length)paragraph(article,'暂无已归属的完整研究。');
+      footer(article,'补充研究与生成记录','company-research.html?id='+id+'&view=full');
+      bar.append(anchor('返回概览',route('company',id)));return;
     }
-    const brief=(await record('answer-briefs'))[id];
-    const display=brief?.name||row.name;
-    heading('公司档案',display,[row.location,row.primary,row.sub,row.research?.asOf].filter(Boolean).join(' · '));
-    const names=details('主体名称与来源');paragraph(names,[row.registeredName||(brief&&row.name!==display?row.name:'法定全称待核'),...(row.aliases||[])].join(' · '));refs(names,row.nameSources||[]);host.append(names);
-    actions('company',id,display,route('company',id));
-    const fields=row.research?.fields||{}, docs=row.research?.documents||[];
-    const blocks=[['business','业务、客户与收费','还需核实具体买方、采购方式及收费口径。'],['technology','产品与技术','尚缺具名产品、技术说明及对照验证。'],['commercial','商业化与发展阶段','尚缺可核对的客户验收、合同或交付证据。'],['difference','竞争与替代方案','尚缺同一买方、场景与产品能力的可比依据。']];
-    for(const [field,title,gap] of blocks){
-      const s=section(title);const claims=[...(fields[field]||[])];
-      if(field==='business'&&brief)claims.unshift({text:brief.business,kind:'公开业务披露',date:brief.asOf,sources:[brief.source]});
-      for(const claim of claims){s.append(make('small',[claim.kind,claim.date].filter(Boolean).join(' · ')));paragraph(s,claim.text);refs(s,claim.sources);
-        if(claim.limits?.length){const d=details('证据边界');claim.limits.forEach(l=>paragraph(d,l));s.append(d);}}
-      if(!claims.length){if(field==='business'&&row.sub)paragraph(s,'融资档案归类为「'+row.sub+'」。');paragraph(s,gap);}
-      if(field==='difference'&&row.sub)s.append(anchor('查看同方向玩家',route('sector',row.primaryId,{sub:row.sub})));
+    const g=grid();
+    const biz=card(g,'business','业务概览'),fin=card(g,'financing','融资历程',false),comp=card(g,'competition','竞争位置'),progress=card(g,'progress','关键进展',false);
+    const productPattern=/提供|支持|产品|部署|交付|研发|开发|服务|模型|平台|工具/u;
+    const insight=fields.technology?.find(c=>matchingStatement(c,productPattern))||rawClaims.find(c=>c.text!==business?.text&&matchingStatement(c,productPattern));
+    const delivery=matchingStatement(insight,/部署|交付|集成|交互|销售|服务|采购/u)||matchingStatement(insight,productPattern);
+
+    const commercial=fields.commercial?.[0];
+    if(delivery)fact(biz.body,'产品与交付',delivery);
+    else if(business)fact(biz.body,'业务方向',row.sub||row.primary||business.text);
+    else fact(biz.body,'业务方向',row.sub||row.primary||'主营产品待补');
+    const price=fields.commercial?.find(c=>/收费|价格|付费|续约/u.test(c.text));
+    if(price){const line=price.text.split(/(?<=[。！？])/).find(t=>/收费|价格|付费|续约/u.test(t));fact(biz.body,'商业模式',line);}
+    else if(!insight||!commercial)fact(biz.body,'商业模式','收费方式未披露');
+    const diff=fields.difference||[];
+    if(diff[0]){
+      const comparison=diff[0].text.split(/(?<=[。！？])\s*/u).filter(Boolean);
+      const common=comparison.find(t=>/两者|双方|共同|均涉及|同样/u.test(t));
+      const positions=comparison.filter(t=>t!==common).slice(0,2);
+      if(common)fact(comp.body,'可比依据',common);
+      positions.forEach(t=>paragraph(comp.body,t));
     }
-    const ask=section('下一步验证');const questions=[...new Set([...docs.map(d=>d.question),row.profile?.question].filter(Boolean))];
-    for(const q of questions.length?questions:['核对真实客户的采购、使用和续约情况。'])paragraph(ask,q);
-    for(const d of docs)ask.append(anchor(d.name+' · '+(d.date||'研究原文'),d.href),' ');
-    const excluded=new Set(['股权转让','拟增资','介绍上市']);
-    const events=[...new Map(row.events.filter(e=>!excluded.has(e[2])).map(e=>[e[0],e])).values()];
-    const capital=section('历史融资 · '+events.length+' 笔');
-    if(!events.length)paragraph(capital,'现有档案未收录独立融资事件。');
-    paged(capital,events,e=>{
-      const item=make('article',null,'aw-row');item.append(anchor([e[1]||'日期待核',e[2]||'轮次待核',e[3]||'金额未披露'].join('　'),e[0]));
-      if(e[4]?.length)item.append(make('small',e[4].map(p=>p[0]).join('、')));
-      refs(item,e[5]);return item;
-    },'awEvents',6);
-    const updates=section('近期实质变化');
-    if(typeof investorEvidence!=='undefined'){
-      const data=await investorEvidence.loadRelated({watches:[{target:{type:'company',id,name:row.name}}]});
-      const items=(data.items||[]).filter(i=>['disclosure','source','conflict'].includes(i.kind));
-      if(items.length)items.slice(0,3).forEach(i=>updates.append(investorEvidence.renderItem({...i,reason:''})));
-      else paragraph(updates,investorEvidence.statusText(data.status,true)||'当前证据窗口没有新的业务披露。');
+    if(diff[1])fact(comp.body,'比较重点',summaryText(diff[1].text));
+    if(!diff.length){comp.s.remove();g.classList.add('sparse-grid');const adjacent=row.sub&&row.primaryId?anchor('同方向公司',route('sector',row.primaryId,{sub:row.sub})):null;
+      if(adjacent)more.append(adjacent);biz.body.append(make('small','直接竞对待核实','card-meta'));}
+    if(row.sub&&row.primaryId)footer(comp.body,'查看同方向玩家',route('sector',row.primaryId,{sub:row.sub})+'#players');
+    refs(biz.h,[...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[])]);
+    refs(comp.h,diff.flatMap(c=>c.sources||[]));if(docs.length)footer(biz.body,'深入阅读',reading);
+    const events=[...new Map(row.events.filter(e=>!['股权转让','拟增资','介绍上市'].includes(e[2])).map(e=>[e[0],e])).values()];
+    if(events.length){
+      const latest=events[0];const stat=make('div',null,'card-stat');stat.append(make('strong',latest[2]||'轮次待核'),make('small','最近披露轮次'));fin.body.append(stat);
+      table(fin.body,['日期','轮次','披露金额'],events.slice(0,3).map(e=>[anchor(e[1]||'日期待核',e[0]),e[2]||'未披露',e[3]||'未披露']));
+      refs(fin.h,events.slice(0,3).flatMap(e=>e[5]||[]));footer(fin.body,'完整融资历程 · '+events.length+' 笔','company.html?id='+id+'&view=full');
+    }else{fin.s.remove();biz.body.append(make('small','未收录融资事件','card-meta'));}
+    const advance=fields.technology?.[1]||fields.commercial?.find(c=>!c.status);
+    if(advance)fact(progress.body,'公开进展',summaryText(advance.text,2));
+    const question=docs.find(d=>d.question)?.question||row.profile?.question;
+    if(question)fact(progress.body,'待核实',summaryText(question));
+    refs(progress.h,advance?.sources||[]);
+    if(!advance&&!question){
+      progress.s.remove();
+      investorEvidence.loadRelated({watches:[{target:{type:'company',id,name:row.name}}]}).then(data=>{
+        const item=data.items?.find(i=>['disclosure','source','conflict'].includes(i.kind));
+        if(item){g.append(progress.s);fact(progress.body,item.changeDate,item.title);refs(progress.h,item.sources||[]);}
+        else if(['error','unavailable'].includes(data.status))biz.body.append(make('small','近期证据暂不可用','card-meta'));
+      }).catch(()=>{biz.body.append(make('small','近期证据暂不可用','card-meta'));});
     }
-    const privatePanel=section('已有判断与项目');
-    try{
-      const [judgments,projects]=await Promise.all([faStore.listResearch('judgment'),faStore.listProjects()]);
-      const matches=judgments.filter(j=>j.targets?.some(t=>t.type==='company'&&t.id===id)).map(j=>anchor(j.title,'judgments.html?judgment='+encodeURIComponent(j.id)));
-      matches.push(...projects.filter(p=>p.companyId===id).map(p=>anchor(p.title||p.name,'projects.html?project='+encodeURIComponent(p.id))));
-      if(!matches.length)paragraph(privatePanel,'此浏览器尚无关联记录。');else for(const a of matches)privatePanel.append(a,' ');
-    }catch{paragraph(privatePanel,'暂时无法读取此浏览器的私人记录。');}
+    if(row.research?.asOf)progress.body.append(make('small','研究截至 '+row.research.asOf,'card-meta'));
+    if(typeof faStore!=='undefined')Promise.all([faStore.listResearch('judgment'),faStore.listProjects()]).then(([notes,projects])=>{
+      for(const n of notes.filter(n=>n.targets?.some(t=>t.type==='company'&&t.id===id)))more.append(anchor(n.title,'judgments.html?judgment='+n.id));
+      for(const p of projects.filter(p=>p.companyId===id))more.append(anchor(p.title,'projects.html?project='+p.id));
+    }).catch(()=>{});
+    jump();
+  }
+  function rowLabel(name,desc){const wrapper=make('div',null,'record-label');wrapper.append(name);if(desc)wrapper.append(make('small',desc));return wrapper;}
+  function disclosure(group,data,scope,view){
+    const map={players:['全部玩家','players'],events:['完整融资记录','financing'],research:['全部研究','research'],structure:['查看全部方向','structure']};
+    if(!data.length)return;
+    const [label,hash]=map[view];const expanded=params.get('view')===view;
+    if(expanded){if(data.length>5)paged(group,data.slice(5),r=>r(),'aw-'+view,15);footer(group,'收起',scope+'#'+hash);}
+    else if(data.length>5)footer(group,label+' · '+data.length,scope+'&view='+view+'#'+hash);
   }
   async function sector(id){
-    const tax=await record('answer-taxonomy'), name=tax.roots[id];if(!Object.hasOwn(tax.roots,id))throw Error('赛道标识不存在');
-    const sub=params.get('sub')||'', branch=params.get('scope')==='branch';
-    const subName=branch?tax.branches[sub]?.[1]:canonicalDirection(tax,id,sub);
-    const type=params.get('view')||'players', extra={sub,scope:branch?'branch':''};
-    heading('赛道研究',name,subName?'已选范围 · '+subName:'按当前公司方向与历史交易分别统计');
-    const currentHref=route('sector',id,extra);
-    if(!sub)actions('sector',id,name,currentHref);
-    const picker=section('业务方向');
-    if(sub&&!branch){
-      const raw=Object.entries(tax.equivalents?.[id]||{}).filter(([,v])=>v===subName).map(([k])=>k);
-      if(raw.length)paragraph(picker,'同义归类 · '+[subName,...raw].join('、')+'；复合方向单列，档案保留来源原词。');
+    const tax=await record('answer-taxonomy'),concept=id.startsWith('topic-');
+    let data;
+    if(concept){if(!/^topic-[a-z0-9-]+$/.test(id))throw Error('赛道标识无效');data=await record('answer-concept-'+id.replace(/^topic-/,''));}
+    else if(!Object.hasOwn(tax.roots,id))throw Error('赛道未收录。');
+    const sub=params.get('sub')||'',branch=params.get('scope')==='branch';
+    const subName=branch?tax.branches[sub]?.[1]:canonicalDirection(tax,id,sub),title=concept?data.name:tax.roots[id];
+    const current=route('sector',id,{sub,scope:branch?'branch':''}), base=route('sector',id);
+    const reports=await record('answer-research');
+    const [population,transactions,briefs]=await Promise.all([concept?data.players:record('answer-players-'+id),concept?data.events:record('answer-events-'+id),record('answer-briefs')]);
+    const matches=(dir,bs)=>!sub||(branch?bs.includes(sub):canonicalDirection(tax,id,dir)===subName);
+    const players=population.filter(p=>matches(p[2],p[4])),events=transactions.filter(e=>matches(e[5],e[6]));
+    const reportRows=Object.entries(reports).filter(([k,r])=>concept?data.reports.includes(k)&&(!sub||reportMatches(r,[subName])):reportMatches(r,sub?[subName]:[title,...Object.values(tax.branches).filter(([root])=>root===id).map(([,label])=>label)]));
+    const names=Object.entries(population.reduce((m,p)=>{if(p[2]){const d=canonicalDirection(tax,id,p[2]);m[d]=(m[d]||0)+1;}return m;},Object.create(null))).sort((a,b)=>b[1]-a[1]);
+    const bar=heading('赛道',subName||title,subName?title+' · '+players.length+' 家公司':players.length+' 家已收录公司　·　'+events.length+' 笔融资');
+    if(!sub){actions(bar,'sector',id,title,current);}
+    else if(window.watchWork){
+      const spec={question:title+' / '+(branch?subName:sub),mode:concept?'concept':'sector',conditions:concept?{kind:'sector',id,sub}:{kind:'sector',sector:id,sub,branch},href:current,timeRange:'当前公开档案',targets:[{type:'sector',id,name:title}],verificationPoints:[]};
+      const btn=watchWork.queryButton(spec,await evaluate(spec));bar.append(btn,anchor('全部'+title,base));
     }
-    const form=make('form',null,'aw-filters');form.action='answer-work.html';
-    for (const [key,value] of Object.entries({type:'sector',id,view:type})){const h=make('input');h.type='hidden';h.name=key;h.value=value;form.append(h);}
-    const field=make('input');field.type='search';field.name='sub';field.placeholder='筛选具体方向';field.setAttribute('aria-label','筛选具体方向');field.value=subName||'';field.setAttribute('list','aw-directions');
-    const datalist=make('datalist');datalist.id='aw-directions';const dirs=Object.entries(tax.facets[id]||{}).sort((a,b)=>b[1]-a[1]);
-    const suggestions=()=>{const choices=dirs.filter(([d])=>!field.value||normalize(d).includes(normalize(field.value))).slice(0,16);
-      datalist.replaceChildren(...choices.map(([d])=>{const o=make('option');o.value=d;return o;}));};
-    field.addEventListener('input',suggestions);suggestions();
-    form.append(field,datalist,make('button','应用'));picker.append(form);
-    const children=make('div',null,'aw-actions');children.append(anchor('全部',route('sector',id,{view:type})));
-    for(const [key,[parent,label]] of Object.entries(tax.branches))if(parent===id)
-      children.append(anchor(label,route('sector',id,{sub:key,scope:'branch',view:type})));
-    for(const [label] of dirs.filter(([n])=>!Object.values(tax.branches).some(([,v])=>v===n)).slice(0,6))
-      children.append(anchor(label,route('sector',id,{sub:label,view:type})));
-    picker.append(children);
-    const tabs=make('nav',null,'aw-actions aw-tabs');
-    for(const [key,label] of [['players','公司分布'],['events','融资'],['institutions','投资机构'],['research','研究证据']]){
-      const a=anchor(label,route('sector',id,{...extra,view:key}));if(type===key)a.setAttribute('aria-current','page');tabs.append(a);}
-    host.append(tabs);
-    const matches=(dir,bs)=>!sub || (branch?bs.includes(sub):canonicalDirection(tax,id,dir)===subName);
-    if(type==='players'){
-      const players=(await record('answer-players-'+id)).filter(p=>matches(p[2],p[4]));
-      const group=section('公司分布 · '+players.length+' 家');paragraph(group,'按档案当前采用的业务分类展示，每个公司 ID 计一次。');
-      paged(group,players,([key,label,dir,area])=>{const item=make('div',null,'aw-row');item.append(anchor(label,route('company',key)),make('small',[dir||'具体方向待补',area].filter(Boolean).join(' · ')));return item;},'awPlayers');
-    }else if(type==='events'){
-      const events=(await record('answer-events-'+id)).filter(e=>matches(e[5],e[6]));
-      const group=section('历史融资 · '+events.length+' 笔');paragraph(group,'按事件披露时的分类筛选，每个融资事件 ID 计一次。');
-      paged(group,events,e=>{const item=make('div',null,'aw-row');item.append(anchor(e[1],'deal.html?id='+e[0]),make('small',[e[2]||'日期未披露',e[3],e[4]||'金额未披露',e[7].join('、')].filter(Boolean).join(' · ')));return item;},'awDeals');
-    }else if(type==='institutions'){
-      const directory=await record('institution-directory');const rows=directory.rows.filter(r=>r[7].some(code=>{const [sector,dir,bs]=directory.scopePaths[code];return sector===name&&matches(dir,bs);}));
-      const s=section('有历史投资记录 · '+rows.length+' 个机构档案');
-      paged(s,rows,r=>{
-        const item=make('div',null,'aw-row');
-        const hits=r[7].map(code=>directory.scopePaths[code]).filter(([sector,dir,bs])=>sector===name&&matches(dir,bs));
-        const rawDirections=sub&&!branch?[...new Set(hits.map(([,dir])=>dir))]:[subName||''];
-        item.append(make('strong',r[0]),make('small',directory.types[r[2]]));
-        for(const dir of rawDirections)item.append(anchor(dir||'查看赛道案例','institution.html?'+new URLSearchParams({id:r[1],sector:name,sub:dir})),' ');
-        return item;
-      },'awInstitutions');
-    }else if(type==='research'){
-      const reports=await record('answer-research');const words=subName?[subName,...Object.entries(tax.equivalents?.[id]||{}).filter(([,v])=>v===subName).map(([raw])=>raw)]:[name,...Object.values(tax.branches).filter(([parent])=>parent===id).map(([,label])=>label)];
-      const rows=Object.entries(reports).filter(([,r])=>reportMatches(r,words));
-      const s=section('提及所选方向的研究 · '+rows.length+' 期');if(!rows.length)paragraph(s,'现有周报中尚未检索到该方向。');
-      paged(s,rows,([key,r])=>{const item=make('div',null,'aw-row');item.append(anchor(r.title,route('research',key)),make('small',r.published));return item;},'awResearch');
-    }
-    if(sub&&window.watchWork){
-      const spec={question:name+' / '+(branch?subName:sub),mode:'sector',conditions:{kind:'sector',sector:id,sub,branch},href:currentHref,timeRange:'当前公开档案',targets:[{type:'sector',id,name}],verificationPoints:[]};
-      picker.append(watchWork.queryButton(spec,await evaluate(spec)));
-    }
+    const g=grid(),structure=card(g,'structure','细分结构'),player=card(g,'players','主要玩家',false),fund=card(g,'financing','最新融资'),research=card(g,'research','研究进展',false);
+    if(concept)structure.body.append(make('p','按已披露业务方向、核实的公司主营及周报具名对象归集。','card-meta'));
+    const branchEntries=concept?[]:Object.entries(tax.branches).filter(([,v])=>v[0]===id).map(([key,[,label]])=>[label,population.filter(p=>p[4].includes(key)).length,route('sector',id,{sub:key,scope:'branch'})]);
+    const directions=[...branchEntries,...names.filter(([n])=>n!==title&&!branchEntries.some(b=>b[0]===n)).map(([n,c])=>[n,c,route('sector',id,{sub:n})])];
+    const directionRows=directions.map(([n,c,href])=>()=>{const v=make('div',null,'rank-row');v.append(anchor(n,href),make('span',c+' 家'));return v;});
+    directionRows.slice(0,5).forEach(f=>structure.body.append(f()));
+    if(!directions.length)paragraph(structure.body,'现有公司尚无可区分的细分方向。');
+    disclosure(structure.body,directionRows,current,'structure');
+    if(sub){const old=Object.entries(tax.equivalents?.[id]||{}).find(([,v])=>v===subName);if(old)structure.body.append(make('small','对应原词 '+old[0]+'、'+subName,'card-meta'));}
+    const recentRank=new Map();for(const e of events)if(!recentRank.has(e[1]))recentRank.set(e[1],e[2]);
+    const ordered=[...players].sort((a,b)=>Number(!!briefs[b[0]])-Number(!!briefs[a[0]])||(recentRank.get(b[1])||'').localeCompare(recentRank.get(a[1])||'')||a[1].localeCompare(b[1],'zh'));
+    const playerRows=ordered.map(([key,n,d,area])=>()=>{const el=make('div',null,'rank-row');el.append(rowLabel(anchor(n,route('company',key)),briefs[key]?.business||d||area||'业务方向待补'));return el;});
+    playerRows.slice(0,5).forEach(f=>player.body.append(f()));if(!players.length)paragraph(player.body,'当前范围暂无已收录玩家。');disclosure(player.body,playerRows,current,'players');
+    if(events.length){
+      const provenance=events.slice(0,5).filter(e=>e[9]==='已核实主营'&&briefs[e[8]]?.source).map(e=>({url:briefs[e[8]].source,title:briefs[e[8]].name+' · 主营归属依据'}));
+      refs(fund.h,provenance);
+      table(fund.body,['公司','披露日','轮次','金额'],events.slice(0,5).map(e=>[anchor(briefs[e[8]]?.name||e[1],'deal.html?id='+e[0]),e[2]||'待核',e[3]||'未披露',e[4]||'未披露']));
+      disclosure(fund.body,events.map(e=>()=>rowLabel(anchor(e[1],'deal.html?id='+e[0]),[e[2],e[3],e[4]||'金额未披露'].filter(Boolean).join(' · '))),current,'events');
+    }else paragraph(fund.body,'当前范围暂无独立融资披露。');
+    const researchRows=reportRows.map(([key,r])=>()=>rowLabel(anchor(r.title,route('research',key)),summaryText(r.reading_lead||r.summary)));
+    researchRows.slice(0,2).forEach(f=>research.body.append(f()));if(!reportRows.length)paragraph(research.body,'当前方向暂无可归属研究。');
+    if(reportRows.length>2)footer(research.body,params.get('view')==='research'?'收起':'历期研究 · '+reportRows.length,params.get('view')==='research'?current:current+'&view=research#research');
+    if(params.get('view')==='research')paged(research.body,researchRows.slice(2),f=>f(),'sector-reports',10);
+    jump();
   }
   async function research(id){
-    const reports=await record('answer-research');if(!Object.hasOwn(reports,id))throw Error('研究期次未收录');
-    const r=reports[id];heading('研究周报',r.title,[r.published,r.updated?'修订 '+r.updated:'本期未登记修订'].join(' · '));
-    if(window.watchWork){
-      const spec={question:r.title,mode:'report',conditions:{kind:'research',id},targets:[],verificationPoints:[],timeRange:'该期后续修订',href:route('research',id)};
-      host.append(watchWork.queryButton(spec,await evaluate(spec)));
-    }
-    paragraph(section('研究判断'),r.summary);const s=section('事件与证据');
-    for(const e of r.events||[]){const article=make('article',null,'aw-row');article.append(make('small',e.sub||r.week),make('h3',e.title));paragraph(article,e.summary);refs(article,e.sources);s.append(article);}
-    host.append(anchor('阅读完整原期与修订记录','report-'+id+'.html'));refs(host,r.sources);
+    const [reports,related]=await Promise.all([record('answer-research'),record('answer-report-objects')]);
+    if(!Object.hasOwn(reports,id))throw Error('研究期次未收录。');
+    const r=reports[id],bar=heading('研究专题',r.title,[r.published||r.week,(r.start&&r.end)?r.start+' 至 '+r.end:''].filter(Boolean).join(' · '));
+    actions(bar,'research',id,r.title,route('research',id),[anchor('阅读完整原文','report-'+id+'.html')]);
+    const g=grid(),insight=card(g,'conclusion','核心结论'),evidence=card(g,'evidence','关键依据',false),linked=card(g,'objects','相关对象'),changes=card(g,'changes','最新变化',false);
+    paragraph(insight.body,summaryText(r.reading_lead||r.summary,2));footer(insight.body,'深入阅读','report-'+id+'.html');
+    for(const e of r.events.slice(0,3))fact(evidence.body,e.title,summaryText(e.summary));
+    refs(evidence.h,r.events.slice(0,3).flatMap(e=>e.sources||[]));refs(insight.h,r.sources);
+    for(const [key,label] of (related[id]||[]).slice(0,4))linked.body.append(rowLabel(anchor(label,route('company',key)),'公司'));
+    linked.body.append(rowLabel(anchor('赛道研究',route('sector','topic-'+r.topic)),r.title.split('｜')[0]));
+    const newer=Object.entries(reports).filter(([,x])=>x.topic===r.topic&&x.week>r.week).sort((a,b)=>b[1].week.localeCompare(a[1].week))[0];
+    if(r.updated)fact(changes.body,'本期修订',r.updated);if(newer)changes.body.append(rowLabel(anchor(newer[1].title,route('research',newer[0])),'同一赛道后续研究'));
+    if(!r.updated&&!newer)paragraph(changes.body,'尚无后续修订。');jump();
   }
-  const types={company:'公司',institution:'机构',fund:'基金',lp:'LP',sector:'赛道与方向',research:'研究'};
+  const types={company:'公司',institution:'机构',fund:'基金',sector:'赛道与方向',research:'研究'};
   function criteria(spec){
     const form=make('form',null,'aw-filters');form.action='answer-work.html';
     if(params.has('saved')) {const id=make('input');id.type='hidden';id.name='saved';id.value=params.get('saved');form.append(id);}
@@ -416,7 +578,10 @@
       const l=make('label',label+'　'),sel=make('select');sel.name=name;
       for(const [key,text] of choices)sel.add(new Option(text,key,false,String(value)===key));l.append(sel);form.append(l);
     }
-    if(spec.mode==='capital'){
+    if(spec.mode==='portfolio'){
+      const area=make('label','投资方向　'),v=make('input');v.name='sector';v.value=spec.conditions.sector;area.append(v);form.append(area);
+      selector('披露时间','days',[['90','近 90 天'],['183','近半年'],['365','近一年']],spec.conditions.days);
+    }else if(spec.mode==='capital'){
       selector('投资记录','sector',[['机器人','机器人'],['','全部']],spec.conditions.sector);
       selector('币种','currency',[['CNY','人民币'],['','全部']],spec.conditions.currency);
       selector('募集披露','days',[['90','近 90 天'],['30','近 30 天'],['365','近一年'],['0','不限时间']],spec.conditions.days);
@@ -439,10 +604,11 @@
       spec.conditions[k]=k==='days'?Number(value):value;
     }
     if(spec.mode==='evidence'||spec.mode==='capital')spec.timeRange=spec.conditions.days?'滚动 '+spec.conditions.days+' 个上海自然日':'当前已收录证据';
-    document.getElementById('aw-q').value=q;
-    heading(['evidence','research'].includes(spec.mode)?'研究问题':spec.mode==='capital'?'资金查找':'统一搜索',q);
+    const input=document.getElementById('site-query');if(input)input.value=q;
+    heading(['evidence','research'].includes(spec.mode)?'研究问题':'条件检索',q);
     criteria(spec);
     const result=await evaluate(spec);
+    if(result.unrecognized)paragraph(host,'尚未识别投资方向「'+result.unrecognized+'」。');
     if(result.errors.length)paragraph(host,'部分索引读取失败：'+result.errors.join('、')+'。请刷新重试。');
     if(!spec.timeRange)spec.timeRange=spec.conditions.days?'滚动 '+spec.conditions.days+' 个上海自然日':'当前公开档案';
     spec.targets??=[];spec.verificationPoints??=spec.mode==='research'?[q]:[];
@@ -453,12 +619,17 @@
     if(spec.mode==='research')paragraph(host,'已有研究按主题「'+tokens(q).join('、')+'」检索；公司研究按问题选取商业、竞争或技术依据。周报保留原期判断和证据。');
     const rows=result.rows;
     if(!rows.length){const s=section('暂无可核实结果');paragraph(s,'可以修改名称或可见条件重新检索。');return;}
+    if(spec.mode==='portfolio'){
+      const s=section('投资机构 · '+rows.length+' 家');s.className='research-card';
+      const draw=(r)=>{const item=make('div',null,'rank-row');item.append(rowLabel(anchor(r.label,r.href),r.details),anchor('投资披露',r.evidenceHref));return item;};
+      paged(s,rows,draw,'portfolio',12);return;
+    }
     for(const [type,title] of Object.entries(types)){
       const matches=rows.filter(r=>r.type===type);if(!matches.length)continue;
       const s=section(title+' · '+matches.length);
       paged(s,matches,r=>{
         const item=make('article',null,'aw-row');item.append(anchor(r.label,r.href));
-        if(r.details)item.append(make('small',r.details));if(r.sourceList)refs(item,r.sourceList);
+        if(r.details)item.append(make('small',r.details));if(r.evidenceHref)item.append(anchor('投资披露',r.evidenceHref));if(r.sourceList)refs(item,r.sourceList);
         if(r.limits?.length)paragraph(item,'证据边界 · '+r.limits.join(' '));
         if(r.question)paragraph(item,'待验证 · '+r.question);
         if(r.companyLink)item.append(anchor('关联公司档案',r.companyLink));
@@ -471,6 +642,24 @@
       },'aw'+type,5);
     }
   }
+  async function questionTopic(spec){
+    const result=await evaluate(spec);const rows=result.rows;
+    const bar=heading('研究专题',spec.question);
+    if(!rows.length){paragraph(host,result.complete?'现有研究尚未给出可引用的回答。':'部分研究索引暂不可用。');return;}
+    if(window.watchWork&&result.complete)bar.append(watchWork.queryButton({...spec,timeRange:'已发表研究',targets:[],verificationPoints:[spec.question]},result));
+    const g=grid(),insight=card(g,'conclusion','核心结论'),basis=card(g,'evidence','关键依据',false),objects=card(g,'objects','相关对象'),changes=card(g,'changes','最新变化',false);
+    const first=rows.find(r=>r.sourceList?.length)||rows[0];fact(insight.body,first.label,summaryText(first.details,2));footer(insight.body,'深入阅读',first.href);
+    const evidence=rows.slice(0,3);for(const r of evidence)basis.body.append(rowLabel(anchor(r.label,r.href),r.date||'资料日期未列明'));
+    refs(basis.h,evidence.flatMap(r=>r.sourceList||r.facts?.events?.[0]?.[2]||[]));
+    const byHref=new Map(rows.filter(r=>r.companyLink).map(r=>[r.companyLink,r.label.replace(/ · 公司研究$/,'')]));
+    const [reportLinks,reports]=await Promise.all([record('answer-report-objects'),record('answer-research')]);
+    for(const r of rows){for(const [id,name] of reportLinks[r.entityId]||[])byHref.set(route('company',id),name);}
+    for(const [href,name] of [...byHref].slice(0,5))objects.body.append(rowLabel(anchor(name,href),'公司'));
+    if(!byHref.size)paragraph(objects.body,'相关公司身份待核实。');
+    const latest=rows.filter(r=>r.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    if(latest){fact(changes.body,latest.date,latest.label);const report=reports[latest.entityId];if(report?.updated)paragraph(changes.body,report.updated);}
+    else paragraph(changes.body,'研究更新日期待核实。');
+  }
   async function run(){
     const type=params.get('type'),id=params.get('id');
     if(type==='company')await company(id);
@@ -479,9 +668,23 @@
     else if(params.has('saved')){
       const spec=await watchWork.saved(params.get('saved'));if(!spec)throw Error('此浏览器找不到这份保存查询。可从统一搜索重新建立。');
       if(spec.mode==='report')await research(spec.conditions.id);
+      else if(spec.mode==='concept'){location.replace(route('sector',spec.conditions.id,{sub:spec.conditions.sub}));}
       else if(spec.mode==='sector'){location.replace(spec.href.startsWith('answer-work.html?saved=')?route('sector',spec.conditions.sector,{sub:spec.conditions.sub,scope:spec.conditions.branch?'branch':''}):spec.href);}
       else await search(spec);
-    }else await search(params.get('q')?.trim()?parse(params.get('q')):null);
+    }else{
+      const q=params.get('q')?.trim();
+      if(!q){heading('搜索','查找对象或研究问题');document.getElementById('site-query')?.focus();return;}
+      const input=document.getElementById('site-query');if(input)input.value=q;
+      const result=await resolve(q);
+      if(result.mode==='direct'){location.replace(result.options[0].href);return;}
+      if(result.mode==='collection'){await search(result.spec);return;}
+      if(result.mode==='topic'){await questionTopic(result.spec);return;}
+      heading('搜索',result.mode==='ambiguous'?'请选择对象':'尚未确认这个对象',q);
+      if(result.unsupported)paragraph(host,'布局方向「'+result.unsupported+'」尚未识别。');
+      const picks=make('div',null,'intent-candidates');
+      for(const v of result.options){const a=anchor(v.name,v.href);a.append(make('small',[kindLabels[v.kind],v.context].filter(Boolean).join(' · ')));picks.append(a);}
+      host.append(picks);if(!result.options.length)paragraph(host,'可用正式名称或已核实别名重新查找。');
+    }
   }
   run().catch(e=>{heading('读取状态','暂时无法打开');paragraph(host,e.message);const b=make('button','重新读取');b.onclick=()=>location.reload();host.append(b);});
 })();
