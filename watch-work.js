@@ -158,9 +158,19 @@ const watchWork = (() => {
     let row;
     async function read(){row=await faStore.getResearch('watch',id);b.textContent=row?'已关注':'关注';b.setAttribute('aria-pressed',String(!!row));}
     const b=control('关注',async()=>{
-      if(row) await faStore.removeResearch('watch',id,row.revision);
-      else await faStore.saveResearch('watch',{id,target,tracking:await initial(target)});
-      await read();status.textContent=row?' 已保存到本机':' 已取消关注';
+      if(row) {
+        await faStore.removeResearch('watch',id,row.revision);
+        await read();status.textContent=' 已取消关注';
+        return;
+      }
+      const created=await faStore.saveResearch('watch',{id,target,tracking:{}});
+      await read();status.textContent=' 已保存到本机';
+      // Navigation may interrupt baseline hydration. The next home refresh resumes it.
+      const tracking=await initial(target);
+      if(tracking.baseline){
+        try{await faStore.saveResearch('watch',{...created,tracking},created.revision);}
+        catch{/* A concurrent edit, removal or home refresh takes precedence. */}
+      }
     });
     host.append(b,status);b.disabled=true;read().then(()=>{b.disabled=false;}).catch(()=>{status.textContent='本机存储不可用';});
     return host;

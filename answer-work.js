@@ -51,6 +51,10 @@
   const row = (type,id,label,href,details='',facts={},date='') => ({type,id:type+':'+id,entityId:id,label,href,details,facts,date});
   const rank = (item,q) => normalize(item.label)===q ? 0 : normalize(item.label).startsWith(q) ? 1 : 2;
   const match = (q,...fields) => fields.some(field=>normalize(field).includes(q));
+  function canonicalDirection(tax,root,value) {
+    const aliases=tax.equivalents?.[root]||{};
+    return Object.hasOwn(aliases,value)?aliases[value]:value;
+  }
   function queryTopic(question) {
     if(/商业模式|收费/u.test(question))return /收费|付费|订阅|收入|商业模式|计费|复购|定价/u;
     if(/竞争|竞对/u.test(question))return /竞争|竞品|替代|对照|差异|对比/u;
@@ -108,15 +112,22 @@
     }
     if (mode==='sector') {
       if(!Object.hasOwn(tax.roots,c.sector))throw Error('赛道已修订');
+      const canonical=canonicalDirection(tax,c.sector,c.sub);
       if(previous?.rows?.length) {
         const oldIds=new Set(previous.rows.map(r=>r.id));
         const current=new Map((await record('answer-players-'+c.sector)).map(r=>['company:'+r[0],r]));
-        for(const id of oldIds){const changed=current.get(id);if(c.sub&&!c.branch&&changed&&changed[2]&&changed[2]!==c.sub){
+        for(const id of oldIds){const changed=current.get(id);if(c.sub&&!c.branch&&changed&&changed[2]&&canonicalDirection(tax,c.sector,changed[2])!==canonical){
           result.removals[id]={kind:'reclassified',reason:'现行档案方向为「'+changed[2]+'」，原保存方向为「'+c.sub+'」。'};
         }}
       }
-      await source('方向公司',async()=>(await record('answer-players-'+c.sector)).filter(p=>!c.sub || (c.branch?p[4].includes(c.sub):p[2]===c.sub))
-        .map(([id,name,direction])=>row('company',id,name,route('company',id),'',{业务方向:direction||null})));return result;
+      await source('方向公司',async()=>(await record('answer-players-'+c.sector)).filter(p=>!c.sub || (c.branch?p[4].includes(c.sub):canonicalDirection(tax,c.sector,p[2])===canonical))
+        .map(([id,name,direction])=>{
+          const entry=row('company',id,name,route('company',id),'',{业务方向:direction||null});
+          if(c.sub&&!c.branch&&direction!==c.sub&&previous?.version&&!previous.version.startsWith('facet2-')){
+            entry.changeKind='reclassified';entry.reason='同义方向展示口径更新：原分类「'+direction+'」归入「'+canonical+'」。';
+          }
+          return entry;
+        }));return result;
     }
     if (mode==='capital') {
       await source('基金募集与机构历史投资',async()=>{
@@ -159,7 +170,7 @@
         const branches=Object.entries(tax.branches).filter(([,v])=>v[0]===id);
         for(const [key,[,label]] of branches)if(match(q,label,key))
           result.rows.push(row('sector',id+'/'+key,label,route('sector',id,{scope:'branch',sub:key}),name+' · 子赛道'));
-        for(const label of Object.keys(tax.facets[id]||{}))if(match(q,label) && !branches.some(([,v])=>v[1]===label))
+        for(const label of Object.keys(tax.facets[id]||{}))if((match(q,label)||Object.entries(tax.equivalents?.[id]||{}).some(([raw,val])=>val===label&&match(q,raw))) && !branches.some(([,v])=>v[1]===label))
           result.rows.push(row('sector',id+'/'+label,label,route('sector',id,{sub:label}),name+' · 已披露业务方向'));
       }
     }
@@ -326,12 +337,16 @@
   async function sector(id){
     const tax=await record('answer-taxonomy'), name=tax.roots[id];if(!Object.hasOwn(tax.roots,id))throw Error('赛道标识不存在');
     const sub=params.get('sub')||'', branch=params.get('scope')==='branch';
-    const subName=branch?tax.branches[sub]?.[1]:sub;
+    const subName=branch?tax.branches[sub]?.[1]:canonicalDirection(tax,id,sub);
     const type=params.get('view')||'players', extra={sub,scope:branch?'branch':''};
     heading('赛道研究',name,subName?'已选范围 · '+subName:'按当前公司方向与历史交易分别统计');
     const currentHref=route('sector',id,extra);
     if(!sub)actions('sector',id,name,currentHref);
     const picker=section('业务方向');
+    if(sub&&!branch){
+      const raw=Object.entries(tax.equivalents?.[id]||{}).filter(([,v])=>v===subName).map(([k])=>k);
+      if(raw.length)paragraph(picker,'同义归类 · '+[subName,...raw].join('、')+'；复合方向单列，档案保留来源原词。');
+    }
     const form=make('form',null,'aw-filters');form.action='answer-work.html';
     for (const [key,value] of Object.entries({type:'sector',id,view:type})){const h=make('input');h.type='hidden';h.name=key;h.value=value;form.append(h);}
     const field=make('input');field.type='search';field.name='sub';field.placeholder='筛选具体方向';field.setAttribute('aria-label','筛选具体方向');field.value=subName||'';field.setAttribute('list','aw-directions');
@@ -350,7 +365,7 @@
     for(const [key,label] of [['players','公司分布'],['events','融资'],['institutions','投资机构'],['research','研究证据']]){
       const a=anchor(label,route('sector',id,{...extra,view:key}));if(type===key)a.setAttribute('aria-current','page');tabs.append(a);}
     host.append(tabs);
-    const matches=(dir,bs)=>!sub || (branch?bs.includes(sub):dir===sub);
+    const matches=(dir,bs)=>!sub || (branch?bs.includes(sub):canonicalDirection(tax,id,dir)===subName);
     if(type==='players'){
       const players=(await record('answer-players-'+id)).filter(p=>matches(p[2],p[4]));
       const group=section('公司分布 · '+players.length+' 家');paragraph(group,'按档案当前采用的业务分类展示，每个公司 ID 计一次。');
@@ -364,13 +379,13 @@
       const s=section('有历史投资记录 · '+rows.length+' 个机构档案');
       paged(s,rows,r=>{const item=make('div',null,'aw-row');item.append(anchor(r[0],'institution.html?'+new URLSearchParams({id:r[1],sector:name,sub:subName||''})),make('small',directory.types[r[2]]));return item;},'awInstitutions');
     }else if(type==='research'){
-      const reports=await record('answer-research');const words=subName?[subName]:[name,...Object.values(tax.branches).filter(([parent])=>parent===id).map(([,label])=>label)];
+      const reports=await record('answer-research');const words=subName?[subName,...Object.entries(tax.equivalents?.[id]||{}).filter(([,v])=>v===subName).map(([raw])=>raw)]:[name,...Object.values(tax.branches).filter(([parent])=>parent===id).map(([,label])=>label)];
       const rows=Object.entries(reports).filter(([,r])=>reportMatches(r,words));
       const s=section('提及所选方向的研究 · '+rows.length+' 期');if(!rows.length)paragraph(s,'现有周报中尚未检索到该方向。');
       paged(s,rows,([key,r])=>{const item=make('div',null,'aw-row');item.append(anchor(r.title,route('research',key)),make('small',r.published));return item;},'awResearch');
     }
     if(sub&&window.watchWork){
-      const spec={question:name+' / '+subName,mode:'sector',conditions:{kind:'sector',sector:id,sub,branch},href:currentHref,timeRange:'当前公开档案',targets:[{type:'sector',id,name}],verificationPoints:[]};
+      const spec={question:name+' / '+(branch?subName:sub),mode:'sector',conditions:{kind:'sector',sector:id,sub,branch},href:currentHref,timeRange:'当前公开档案',targets:[{type:'sector',id,name}],verificationPoints:[]};
       picker.append(watchWork.queryButton(spec,await evaluate(spec)));
     }
   }

@@ -50,3 +50,14 @@ test('关注证据问题保留未识别的客户条件并区分滚动披露窗�
   const snapshot=await evaluate(spec);assert.match(snapshot.windowStart,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(evaluate.parse('关注的灵巧手公司出现了哪些新的客户验证证据').conditions.residual,'');
 });
+test('旧细分链接匹配两个同义原词，保留复合方向与旧结果事实',async()=>{
+  const tax={...common['answer-taxonomy'],equivalents:{robot:{'机器人灵巧手':'灵巧手'}}};
+  const evaluate=browser({...common,'answer-taxonomy':tax,'answer-players-robot':[
+    ['a','原公司','机器人灵巧手','',[]],['b','第二家公司','灵巧手','',[]],['c','复合公司','机器人灵巧手与执行器','',[]]]});
+  const spec={mode:'sector',conditions:{sector:'robot',sub:'机器人灵巧手'}};
+  const result=await evaluate(spec,{version:'old-catalog',rows:[{id:'company:a'}]});
+  assert.deepEqual(Array.from(result.rows,r=>r.entityId),['a','b']);
+  assert.equal(result.rows[0].facts.业务方向,'机器人灵巧手');
+  assert.equal(result.rows[1].changeKind,'reclassified');
+  assert.equal(Object.keys(result.removals).length,0);
+});

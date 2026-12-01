@@ -9,6 +9,10 @@ from shutil import copyfile
 from sector_taxonomy import ROOTS, CHILDREN, DIRECTION_ALIASES
 
 
+# Exact synonyms for display inside a single root. Compound directions retain their boundaries.
+FACET_EQUIVALENTS = {'robotics-automation': {'机器人灵巧手': '灵巧手'}}
+
+
 def publish(out):
     out = Path(out)
     records = out / 'records'
@@ -52,7 +56,8 @@ def publish(out):
             branches = sorted({b for sector, sub, bs in memberships.get(key, []) if sector == row.get('primary') and sub == direction for b in bs})
             players[root].append([key, briefs.get(key, {}).get('name', row['name']), direction, row.get('location', ''), branches])
             if direction:
-                facets[root][direction] = facets[root].get(direction, 0) + 1
+                facet = FACET_EQUIVALENTS.get(root, {}).get(direction, direction)
+                facets[root][facet] = facets[root].get(facet, 0) + 1
     root_ids = {v:k for k,v in ROOTS.items()}
     years = set(read('manifest')['years'])
     for path in sorted(records.glob('search-*.json')):
@@ -66,7 +71,7 @@ def publish(out):
     for root in ROOTS:
         save('events-' + root, sorted(event_groups[root], key=lambda e:(e[2],e[0]), reverse=True))
         save('players-' + root, sorted(players[root], key=lambda p: (p[2], p[1], p[0])))
-    save('taxonomy', {'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets})
+    save('taxonomy', {'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     reports = json.loads(Path('research-index.json').read_bytes())
     save('research', reports)
     save('profiles', profiles)
@@ -90,7 +95,8 @@ def publish(out):
     for root, directions in facets.items():
         for direction in directions:
             if direction not in [label for parent,label in CHILDREN.values() if parent == root]:
-                suggest(direction, [], 'sector',root,ROOTS[root], 'answer-work.html?' + urlencode({'type':'sector','id':root,'sub':direction}))
+                aliases = [raw for raw, canonical in FACET_EQUIVALENTS.get(root, {}).items() if canonical == direction]
+                suggest(direction, aliases, 'sector',root,ROOTS[root], 'answer-work.html?' + urlencode({'type':'sector','id':root,'sub':direction}))
     for key, report in reports.items():
         suggest(report['title'],[], 'research',key,report.get('published') or report.get('week',''),'')
     for bucket in range(128):
@@ -98,6 +104,6 @@ def publish(out):
     for path in [records/'capital-index.json', records/'institution-directory.json', records/'manifest.json']:
         if path.exists():
             digest.update(path.read_bytes())
-    save('version', {'version': digest.hexdigest()})
+    save('version', {'version': 'facet2-' + digest.hexdigest()})
     for ext in ('js','html','css'):
         copyfile('answer-work.' + ext, out / ('answer-work.' + ext))
