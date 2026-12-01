@@ -150,3 +150,33 @@ body .workspace :is(.work-results-bar,.work-filter-actions) { border-color: var(
   .change-date { display: flex; flex-wrap: wrap; gap: 0 8px; }
   .research-index { grid-template-columns: 1fr; }
 }
+
+.research-directory,#recent-research { margin-block: 18px; }
+#recent-research h2 { font-size: 1.12rem; margin: 0 0 .5rem; }
+#recent-research ul { list-style: none; padding: 0; margin: 0; max-width: 52rem; }
+#recent-research li { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#recent-research li small { flex-shrink: 0; color: var(--muted); }
+.research-directory summary { cursor: pointer; color: var(--muted); }
+.workbench-change .change-detail { grid-column: 1; grid-row: 1; }
+.workbench-change .change-date { grid-column: 2; grid-row: 1; }
+.workbench-change { grid-template-columns: minmax(0,1fr) minmax(6rem,auto); }
+.workbench-change-group summary { cursor: pointer; font-weight: 600; }
+.workbench-feed > details { margin-bottom: .55rem; color: var(--muted); font-size: .86rem; }
+.investor-tasks > div:first-child,.investor-tasks article > div,.investor-tasks dialog form > div { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.investor-tasks button { font: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: .32rem; padding: .25rem .5rem; }
+.investor-tasks button[aria-pressed=true] { color: var(--accent); background: var(--lit); border-color: var(--accent); }
+.investor-tasks article { padding: .65rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.investor-tasks article :is(p,h4) { margin: .2rem 0; }
+.investor-tasks article > p:first-of-type { color: var(--muted); font-size: .86rem; }
+.investor-tasks dialog { width: min(37rem,calc(100% - 2rem)); padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; overflow-wrap: anywhere; }
+.investor-tasks dialog::backdrop { background: rgb(26 33 42 / .42); }
+.investor-tasks form { display: grid; gap: .7rem; }
+.investor-tasks form label:not([hidden]) { display: grid; gap: .2rem; }
+.investor-tasks textarea { min-height: 5rem; resize: vertical; }
+.investor-citation > a { display: inline-block; margin-right: .5rem; }
+.investor-citation { overflow-wrap: anywhere; }
+.investor-citation > small { display: block; color: var(--muted); }
+@media (max-width: 500px) {
+  .workbench-change { grid-template-columns: minmax(0,1fr); }
+  .workbench-change .change-date { grid-column: 1; grid-row: 2; }
+}

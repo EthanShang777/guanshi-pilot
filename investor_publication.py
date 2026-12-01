@@ -13,8 +13,13 @@ NAV = (
 THEME = '<link rel="stylesheet" href="investor-theme.css?v=1">'
 HEADER = re.compile(r'<header class="top"[^>]*>.*?</header>', re.S)
 WORKBENCH = '<section id="investor-workbench"'
+WORKFLOW_ASSET = re.compile(
+    r'\b(src|href)="(atlas\.(?:js|css)|company-browser\.js|company-research\.(?:js|css)|'
+    r'fa-(?:match|projects)\.js|institution-views\.css|investor-(?:compare|evidence)\.css|'
+    r'investor-actions\.js|report-reader\.css|workspace\.css)(?:\?[^"]*)?"'
+)
 ASSETS = ('investor-theme.css', 'investor-workbench.js', 'investor-lookup.js', 'investor-actions.js',
-          'investor-compare.js', 'investor-compare.css', 'report-reader.css')
+          'investor-compare.js', 'investor-compare.css', 'report-reader.css', 'investor-tasks.js')
 
 
 def area_for(path):
@@ -44,25 +49,27 @@ def header(area):
 
 
 def script(name):
-    revision = {'investor-evidence.js':'identity1', 'investor-judgments.js':'2'}.get(name,'1')
+    revision = {'investor-evidence.js':'workflow1', 'investor-judgments.js':'workflow1', 'investor-compare.js':'workflow1', 'investor-workbench.js':'workflow1'}.get(name,'1')
     return f'<script defer src="{name}?v={revision}"></script>'
 
 
 def route_assets(path, html):
     interactive = {
-        'index.html','lookup.html','compare.html','changes.html','judgments.html','companies.html',
+        'index.html','lookup.html','compare.html','changes.html','judgments.html','companies.html','research.html',
         'company.html','institution.html','projects.html','search.html','workspace.html',
     }
     if path not in interactive:
         return ''
     assets = ''
     if path != 'changes.html' and 'src="fa-store.js' not in html:
-        assets += '<script defer src="fa-store.js?v=identity1"></script>'
+        assets += '<script defer src="fa-store.js?v=workflow1"></script>'
     if path in ('companies.html','company.html','search.html','workspace.html','compare.html','lookup.html'):
         assets += '<link rel="stylesheet" href="investor-compare.css?v=1">' + script('investor-compare.js')
     if path in ('index.html','judgments.html','changes.html'):
         assets += '<link rel="stylesheet" href="investor-evidence.css?v=1">' + script('investor-evidence.js')
-    if path in ('index.html','company.html','institution.html','projects.html'):
+    if path in ('index.html','judgments.html','projects.html'):
+        assets += script('investor-tasks.js')
+    if path in ('index.html','company.html','institution.html','projects.html','research.html'):
         assets += script('investor-actions.js')
     leaf = {'index.html':'investor-workbench.js','lookup.html':'investor-lookup.js','judgments.html':'investor-judgments.js'}.get(path)
     return assets + (script(leaf) if leaf else '')
@@ -95,9 +102,12 @@ def publish_workspace(out, page):
         ('changes.html','变化追踪','回看公开证据变化和历期研究复核。'),
         ('judgments.html','我的研究判断','保存待核问题、原有判断与下一步。'),
     )
-    page('research.html','研究','研究','<div class="research-index">'+''.join(
-        f'<article><h2><a href="{path}">{escape(title)}</a></h2><p>{escape(blurb)}</p></article>'
-        for path,title,blurb in links)+'</div>',with_find=False)
+    page('research.html','研究','研究',
+         '<nav class="task-links" aria-label="开始研究"><a class="task-button task-primary" href="company-research.html">查找公司研究</a>'
+         '<a class="task-button" href="compare.html">开始比较</a><a class="task-button" href="judgments.html">记录研究判断</a></nav>'
+         '<div id="recent-research" aria-live="polite"></div>'
+         '<details class="research-directory"><summary>研究与证据目录</summary><ul>'+''.join(
+             f'<li><a href="{path}">{escape(title)}</a></li>' for path,title,_ in links)+'</ul></details>',with_find=False)
     changes = out / 'changes.html'
     html = changes.read_text()
     if 'id="investor-evidence"' not in html:
@@ -113,10 +123,10 @@ def publish_workspace(out, page):
         area = area_for(path.name)
         html = re.sub(r'<div data-investor-assets="1" hidden>.*?</div>', '', html, count=1, flags=re.S)
         html = html.replace(THEME,'')
-        html = re.sub(r'fa-store\.js\?v=\w+', 'fa-store.js?v=identity1', html)
+        html = re.sub(r'fa-store\.js\?v=\w+', 'fa-store.js?v=workflow1', html)
         html = re.sub(r'src="(master-search|company-browser)\.js(?:\?v=[^"]+)?"',
                       r'src="\1.js?v=investor1"', html)
-        html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', 'src="master-detail.js?v=identity1"', html)
+        html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', 'src="master-detail.js?v=workflow1"', html)
         html = re.sub(r'href="palette\.css(?:\?v=[^"]+)?"', 'href="palette.css?v=investor1"', html)
         assets = route_assets(path.name,html)
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
@@ -125,6 +135,7 @@ def publish_workspace(out, page):
             html = html.replace('href="index.html">上一页','href="discover.html">上一页')
         if path.name == 'discover.html' and 'aria-label="发现工具"' not in html:
             html = html.replace('</h1>', '</h1><nav class="task-links" aria-label="发现工具"><a href="search.html">融资交叉检索</a><a href="lookup.html">查找公司和机构</a></nav>',1)
+        html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         path.write_text(html)
 
 

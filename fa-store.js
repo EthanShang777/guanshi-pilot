@@ -6,7 +6,7 @@ const faStore = (() => {
   const format = 'guanshi-fa-backup';
   const statuses = Object.freeze(['待联系', '已联系', '有回应', '暂缓', '不适配']);
   const entityTypes = new Set(['institution', 'fund']);
-  const researchKinds = new Set(['watch', 'comparison', 'judgment', 'draft']);
+  const researchKinds = new Set(['watch', 'comparison', 'judgment', 'draft', 'task']);
   const projectFields = ['companyId', 'companyName', 'title', 'stage', 'amount', 'currency', 'ticket',
     'region', 'keywords', 'notes', 'sector', 'sub'];
   const feedbackFields = ['userReason', 'concerns', 'nextAction', 'feedback', 'status'];
@@ -355,8 +355,9 @@ const faStore = (() => {
     return currentProject(row,map);
   }
 
-  function checkRevision(current, expected) {
-    if (current.revision !== expected) {
+  function checkRevision(current, expected, base, patch = {}) {
+    if (current.revision !== expected && (!base || Object.keys(patch).some(key =>
+      !same(current[key] ?? '', base[key] ?? '') && !same(current[key] ?? '', patch[key] ?? '')))) {
       throw fault('conflict', '其他标签页已修改这条记录。请核对最新内容，当前输入可保留后重试。');
     }
   }
@@ -447,12 +448,12 @@ const faStore = (() => {
     notify({kind:'research',recordKind:kind,id:target});
   }
 
-  async function updateProject(id, patch, expectedRevision) {
+  async function updateProject(id, patch, expectedRevision, base) {
     if (!object(patch)) throw invalid();
     const map = await identityMap();
     const row = await transaction(['projects'], 'readwrite', async ({projects}) => {
       const previous = await requiredProject(projects, id);
-      checkRevision(previous, expectedRevision);
+      checkRevision(previous, expectedRevision, base, patch);
       const info = projectInfo({...previous, ...patch, companyId:previous.companyId, companyName:previous.companyName});
       if (projectFields.every(key => previous[key] === info[key])) return previous;
       const time = now();
@@ -476,18 +477,29 @@ const faStore = (() => {
     });
   }
 
+  async function candidateRows(candidates, id, map) {
+    const groups = new Map();
+    for (const row of await value(candidates.index('project').getAll(id))) {
+      const key = row.entityType+':'+currentId(map,row.entityType,row.entityId);
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    return [...groups.values()].map(rows=>currentCandidate(rows,map))
+      .sort((a,b)=>newest(a,b) || a.name.localeCompare(b.name,'zh-CN'));
+  }
+
   async function listCandidates(id, {includeRemoved = false} = {}) {
     if (!projectId(id)) return [];
     const map = await identityMap();
-    return transaction(['candidates'], 'readonly', async ({candidates}) => {
-      const groups = new Map();
-      for (const row of await value(candidates.index('project').getAll(id))) {
-        const key = row.entityType+':'+currentId(map,row.entityType,row.entityId);
-        if (!groups.has(key)) groups.set(key,[]);
-        groups.get(key).push(row);
-      }
-      return [...groups.values()].map(rows=>currentCandidate(rows,map)).filter(row=>includeRemoved || !row.removedAt)
-        .sort((a,b)=>newest(a,b) || a.name.localeCompare(b.name,'zh-CN'));
+    return transaction(['candidates'], 'readonly', async ({candidates}) =>
+      (await candidateRows(candidates,id,map)).filter(row=>includeRemoved || !row.removedAt));
+  }
+
+  async function projectSnapshot(id) {
+    const map = await identityMap();
+    return transaction(['projects','candidates'], 'readonly', async ({projects,candidates}) => {
+      const project = currentProject(await requiredProject(projects,id),map);
+      return {project,candidates:await candidateRows(candidates,id,map)};
     });
   }
 
@@ -506,11 +518,14 @@ const faStore = (() => {
     return currentCandidate([row],map);
   }
 
-  async function saveCandidate(id, input) {
+  async function saveCandidate(id, input, expectedRevision) {
     const info = candidateInfo(input);
     const map = await identityMap();
-    const row = await transaction(['projects', 'candidates'], 'readwrite', async tables =>
-      writeCandidate(tables, await requiredProject(tables.projects, id), info, map));
+    const row = await transaction(['projects', 'candidates'], 'readwrite', async tables => {
+      const project = await requiredProject(tables.projects,id);
+      if (expectedRevision != null) checkRevision(project,expectedRevision);
+      return writeCandidate(tables,project,info,map);
+    });
     notify({kind:'candidate', projectId:id});
     return row;
   }
@@ -550,10 +565,11 @@ const faStore = (() => {
     };
   }
 
-  function updateCandidate(id, type, entityId, patch, expectedRevision) {
+  function updateCandidate(id, type, entityId, patch, expectedRevision, base) {
     if (!object(patch)) return Promise.reject(invalid());
     return editCandidate(id, type, entityId, (previous, time) => {
-      checkRevision(previous, expectedRevision);
+      if (previous.removedAt) throw fault('removed','候选已移出。草稿仍可复制，恢复候选后可保存。');
+      checkRevision(previous, expectedRevision, base, patch);
       const changed = {};
       for (const field of feedbackFields) {
         if (!Object.hasOwn(patch, field)) continue;
@@ -647,6 +663,83 @@ const faStore = (() => {
     return result;
   }
 
+  const taskStatuses=new Set(['待验证','已处理','暂缓']);
+  function taskOwner(owner) {
+    if (!owner || !['judgment','project','candidate'].includes(owner.type) || !projectId(owner.id)) throw invalid('任务归属无效。');
+    if (owner.type==='candidate' && (!entityTypes.has(owner.entityType) || !publicId(owner.entityId))) throw invalid('候选任务归属无效。');
+    return {type:owner.type,id:owner.id,...(owner.type==='candidate' ? {entityType:owner.entityType,entityId:owner.entityId} : {})};
+  }
+  function taskOwnerKey(owner,map) {
+    return owner.type+':'+owner.id+(owner.type==='candidate' ?
+      ':'+owner.entityType+':'+currentId(map,owner.entityType,owner.entityId) : '');
+  }
+  function taskDate(value) {
+    if (!value) return '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !date(value).startsWith(value)) throw invalid('复核日期无效。');
+    return value;
+  }
+  async function listTasks(selected) {
+    const map=await identityMap();
+    const ownerKey=selected ? taskOwnerKey(taskOwner(selected),map) : null;
+    return transaction(['projects','candidates','research'],'readwrite',async ({projects,candidates,research})=>{
+      const rows=await value(research.index('kind').getAll('task'));
+      const byOwner=new Set(rows.filter(row=>row.legacy).map(row=>taskOwnerKey(row.owner,map)));
+      const add=async (owner,parent) => {
+        const key=taskOwnerKey(owner,map);
+        if (!parent.nextAction?.trim() || byOwner.has(key) || (ownerKey && ownerKey!==key)) return;
+        const createdAt=parent.nextActionUpdatedAt || parent.createdAt || parent.addedAt;
+        const row={kind:'task',id:'legacy:'+key,owner,legacy:true,content:parent.nextAction,
+          status:'待验证',due:'',result:'',history:[],createdAt,updatedAt:createdAt,completedAt:'',revision:1};
+        await value(research.add(row));
+        rows.push(row);
+        byOwner.add(key);
+      };
+      if (!selected || selected.type==='judgment') {
+        const parents=selected ? [await value(research.get(['judgment',selected.id]))].filter(Boolean) :
+          await value(research.index('kind').getAll('judgment'));
+        for (const parent of parents) await add({type:'judgment',id:parent.id},parent);
+      }
+      if (!selected || selected.type==='candidate') {
+        const parents=selected ? [await requiredProject(projects,selected.id)] : await value(projects.getAll());
+        for (const parent of parents) for (const item of await candidateRows(candidates,parent.id,map)) {
+          if (!item.removedAt && item.nextActionUpdatedAt) {
+            await add({type:'candidate',id:parent.id,entityType:item.entityType,entityId:item.entityId},item);
+          }
+        }
+      }
+      return rows.filter(row=>!ownerKey || taskOwnerKey(row.owner,map)===ownerKey).map(row=>{
+        if (row.owner.type!=='candidate') return row;
+        const owner={...row.owner,entityId:currentId(map,row.owner.entityType,row.owner.entityId)};
+        return {...row,owner};
+      });
+    });
+  }
+
+  async function createTask(owner,content,due='') {
+    owner=taskOwner(owner);
+    content=text(content).trim();
+    if (!content || content.length>2000) throw invalid('请填写 2,000 字以内的任务内容。');
+    const target=owner.type==='judgment' ? await getResearch('judgment',owner.id) : await getProject(owner.id);
+    if (!target) throw fault('missing','任务所属记录不存在。');
+    if (owner.type==='candidate' && !(await listCandidates(owner.id)).some(row=>row.entityType===owner.entityType && row.entityId===owner.entityId)) {
+      throw fault('missing','候选已移出，恢复后可创建任务。');
+    }
+    return saveResearch('task',{id:crypto.randomUUID(),owner,content,due:taskDate(due),status:'待验证',result:'',history:[],completedAt:''});
+  }
+  async function transitionTask(id,status,{due='',result='',revision:expected}={}) {
+    const previous=await getResearch('task',id);
+    if (!previous || !taskStatuses.has(status)) throw invalid('任务或状态无效。');
+    checkRevision(previous,expected);
+    result=text(result).trim();
+    if (result.length>4000) throw invalid('处理结果应在 4,000 字以内。');
+    if (status==='已处理' && !result) throw invalid('请填写处理结果。');
+    due=taskDate(due);
+    const at=now();
+    return saveResearch('task',{...previous,status,due,result:status==='已处理' ? result : '',
+      completedAt:status==='已处理' ? at : '',
+      history:[...(previous.history||[]),{at,status,due,result}]},expected);
+  }
+
   async function exportBackup({includePrivate = true} = {}) {
     const {version:identityVersion} = await identityMap();
     return transaction(['projects', 'candidates', 'pending', 'research'], 'readonly', async ({projects, candidates, pending, research}) => {
@@ -723,6 +816,11 @@ const faStore = (() => {
     const researchKeys = new Set();
     const research = (backup.research ?? []).map(row => {
       const info = researchInfo(row?.kind,row);
+      if (info.kind==='task') {
+        info.owner=taskOwner(info.owner);
+        info.due=taskDate(info.due);
+        if (!taskStatuses.has(info.status) || !text(info.content).trim() || !Array.isArray(info.history)) throw invalid('任务备份无效。');
+      }
       const key = researchKey(info.kind,info.id).join('|');
       if (researchKeys.has(key)) throw invalid('研究备份中存在重复编号。');
       researchKeys.add(key);
@@ -746,13 +844,21 @@ const faStore = (() => {
       }
       for (const row of backup.candidates) row.projectId = ids.get(row.projectId);
       for (const row of backup.pending) if (row.projectId) row.projectId = ids.get(row.projectId);
-      const comparisonIds = new Map();
+      const comparisonIds = new Map(), judgmentIds = new Map();
       for (const row of backup.research) {
         if (row.kind === 'comparison') comparisonIds.set(row.id,crypto.randomUUID());
+        if (row.kind === 'judgment') judgmentIds.set(row.id,crypto.randomUUID());
       }
       for (const row of backup.research) {
         if (row.kind === 'comparison') row.id = comparisonIds.get(row.id);
-        if (row.kind === 'judgment') row.id = crypto.randomUUID();
+        if (row.kind === 'judgment') row.id = judgmentIds.get(row.id);
+        if (row.kind === 'task') {
+          const id=(row.owner.type==='judgment'?judgmentIds:ids).get(row.owner.id);
+          if (id) {
+            row.owner={...row.owner,id};
+            row.id=row.legacy ? 'legacy:'+taskOwnerKey(row.owner,map) : crypto.randomUUID();
+          }
+        }
         if (row.projectId && ids.has(row.projectId)) row.projectId = ids.get(row.projectId);
         if (Array.isArray(row.targets)) row.targets = row.targets.map(target => {
           const id = target?.type === 'project' ? ids.get(target.id) :
@@ -823,8 +929,8 @@ const faStore = (() => {
 
   return Object.freeze({
     statuses, subscribe, resolveIdentity, listProjects, getProject, createProject, updateProject, saveView,
-    listResearch, getResearch, saveResearch, removeResearch,
-    listCandidates, saveCandidate, updateCandidate, removeCandidate, restoreCandidate,
+    listResearch, getResearch, saveResearch, removeResearch, listTasks, createTask, transitionTask,
+    listCandidates, projectSnapshot, saveCandidate, updateCandidate, removeCandidate, restoreCandidate,
     captureLegacy, listPending, assignPending, exportBackup, importBackup,
     csv:(project, candidates, options) => '\uFEFF'+delimited(exportedRows(project, candidates, options), ','),
     clipboard:(project, candidates, options) => delimited(exportedRows(project, candidates, options), '\t'),

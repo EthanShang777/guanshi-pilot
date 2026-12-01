@@ -76,6 +76,29 @@ const investorActions = (() => {
     const actions=node('div');actions.className='research-object-actions task-links';
     actions.append(judgmentLink('project',id));host?.before(actions);
   }
-  addDetail(); addProject().catch(()=>{});
+  async function addResearchHome() {
+    const root=document.getElementById('recent-research');
+    if (!root) return;
+    try {
+      const [comparisons,judgments]=await Promise.all([faStore.listResearch('comparison'),faStore.listResearch('judgment')]);
+      const traces=[...comparisons.map(row=>({title:row.name,href:'compare.html?id='+row.id,at:row.updatedAt})),
+        ...judgments.map(row=>({title:row.title,href:'judgments.html?judgment='+row.id,at:row.updatedAt}))];
+      traces.sort((a,b)=>b.at.localeCompare(a.at));
+      const heading=node('h2','继续研究');
+      const list=node('ul');
+      for (const trace of traces.slice(0,8)) {
+        const item=node('li'), link=node('a',trace.title);
+        link.href=trace.href;
+        item.append(link,node('small',trace.at.slice(0,10)));
+        list.append(item);
+      }
+      root.replaceChildren(heading,traces.length ? list : node('p','保存公司比较或研究问题后，可以从这里继续。'));
+    } catch {
+      const retry=node('button','重新读取');
+      retry.onclick=addResearchHome;
+      root.replaceChildren(node('p','暂时无法读取浏览器的研究记录。'),retry);
+    }
+  }
+  addDetail(); addProject().catch(()=>{}); addResearchHome();
   return {watchTarget,judgmentLink};
 })();

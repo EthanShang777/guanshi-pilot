@@ -5,6 +5,7 @@
   const localId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
   const sectorId = /^[a-z][a-z0-9-]{0,48}$/;
   const reportAnchor = /^report-[a-z0-9-]+\.html#evidence-[a-z0-9-]+$/;
+  const internalEvidence = /^(?:deal\.html\?id=[a-f0-9]{24}|changes\.html\?signal=[a-f0-9]{24}|compare\.html\?id=[a-f0-9-]{36})$/;
   const labels = {company:'公司', institution:'机构', sector:'赛道', comparison:'公司比较', project:'融资项目'};
   const params = new URLSearchParams(location.search);
   const fields = [
@@ -22,7 +23,7 @@
   const safeText = value => typeof value === 'string' ? value : '';
   let notes = [], context, active, targets = [], citations = [], dirty = false, busy = false, evidenceVersion = 0;
   let projects = [], comparisons = [], watches = [], unsavedTargetOptions = [];
-  let refreshCitations = () => {};
+  let refreshCitations = () => {}, sourceContext, taskPanel;
   const editor = el('section', '', 'investor-judgment-editor');
   const list = el('section', '', 'investor-judgment-list');
   const related = el('aside', '', 'investor-judgment-related');
@@ -59,7 +60,7 @@
 
   function citationHref(value) {
     const input = safeText(value).trim();
-    if (reportAnchor.test(input) || /^deal\.html\?id=[a-f0-9]{24}$/.test(input)) return input;
+    if (reportAnchor.test(input) || internalEvidence.test(input)) return input;
     if (!/^https?:\/\//i.test(input)) return '';
     try {
       const url = new URL(input);
@@ -68,7 +69,7 @@
         const base = new URL('.', location.href);
         if (!url.pathname.startsWith(base.pathname)) return '';
         const path = url.pathname.slice(base.pathname.length) + url.search + url.hash;
-        return reportAnchor.test(path) || /^deal\.html\?id=[a-f0-9]{24}$/.test(path) ? path : '';
+        return reportAnchor.test(path) || internalEvidence.test(path) ? path : '';
       }
       return url.href;
     } catch {
@@ -82,8 +83,57 @@
       const href = citationHref(item?.href || item?.url);
       return href ? [{href, title:safeText(item.title || href).slice(0,300),
                       ...(id24.test(item.evidenceId || '') ? {evidenceId:item.evidenceId} : {}),
-                      ...(Array.isArray(item.sources) ? {sources:item.sources.map(citationHref).filter(Boolean)} : {})}] : [];
+                      ...(Array.isArray(item.sources) ? {sources:item.sources.map(citationHref).filter(Boolean)} : {}),
+                      ...(item.snapshot ? {snapshot:{
+                        excerpt:safeText(item.snapshot.excerpt).slice(0,12000), date:safeText(item.snapshot.date).slice(0,40),
+                        period:safeText(item.snapshot.period).slice(0,80), dateSource:citationHref(item.snapshot.dateSource), attribute:safeText(item.snapshot.attribute).slice(0,120),
+                        report:safeText(item.snapshot.report).slice(0,300), topic:safeText(item.snapshot.topic).slice(0,80),
+                        candidateNames:Array.isArray(item.snapshot.candidateNames) ? item.snapshot.candidateNames.map(safeText).slice(0,12) : [],
+                        sources:Array.isArray(item.snapshot.sources) ? item.snapshot.sources.flatMap(source=>{
+                          const url=citationHref(source?.url);
+                          return url ? [{url,title:safeText(source.title).slice(0,300)}] : [];
+                        }) : [],
+                      }} : {})}] : [];
     });
+  }
+
+  async function incomingEvidence() {
+    let id=params.get('evidence');
+    const old=params.get('source');
+    if (!id && reportAnchor.test(old || '')) {
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(old));
+      id=[...new Uint8Array(digest).slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('');
+    }
+    if (!id24.test(id || '')) return null;
+    if (params.get('signal')==='1') {
+      const row=await investorEvidence.getChange(id);
+      if (!row) throw Error('这条公开变化已不在当前索引。');
+      return {id,title:row.title,href:investorEvidence.detailUrl(row),excerpt:investorEvidence.differenceText(row),
+        date:row.disclosureDate || row.eventDate || '',attribute:row.label,targets:[],
+        sources:(row.sources||[]).map(source=>({title:source.relation,url:source.url}))};
+    }
+    const response=await fetch('records/report-evidence-'+id.slice(0,2)+'.json');
+    if (!response.ok) throw Error('暂时无法读取原证据。');
+    const row=(await response.json())[id];
+    if (!row) throw Error('在此版周报中找不到该条证据。');
+    return row;
+  }
+
+  function citationBlock(entry) {
+    const content=el('div','', 'investor-citation');
+    content.append(action(entry.title,entry.href));
+    if (!entry.snapshot) {
+      content.append(el('small','该记录未保存历史证据快照'));
+      return content;
+    }
+    const snap=entry.snapshot;
+    if (snap.excerpt) content.append(el('p',snap.excerpt));
+    content.append(el('small',[snap.attribute,snap.date?'资料日期 '+snap.date:'资料日期未单列',snap.period?'周报覆盖 '+snap.period:'',
+      snap.topic,snap.report].filter(Boolean).join(' · ')));
+    if (snap.dateSource) content.append(action('发布日期依据',snap.dateSource));
+    if (snap.candidateNames?.length) content.append(el('p','主体待核 '+snap.candidateNames.join('、')));
+    for (const source of snap.sources || []) content.append(action(source.title || '原始出处',source.url));
+    return content;
   }
 
   async function resolveContext() {
@@ -147,8 +197,9 @@
     const message = el('p', '正在读取证据…', 'investor-evidence-muted');
     message.setAttribute('role', 'status');
     related.append(message);
+    for (const entry of citations.filter(item=>item.snapshot)) related.append(citationBlock(entry));
     if (!selected.length) {
-      message.textContent = '关联对象后可查看融资证据。';
+      message.textContent = citations.length ? '此处保留已引用材料。关联对象后还可查询融资变化。' : '关联对象后可查看融资证据。';
       return;
     }
     const projectIds = new Set(selected.filter(target => target.type === 'project').map(target => target.id));
@@ -172,7 +223,8 @@
           const evidenceId = item.signalId || item.id;
           if (citations.some(entry => entry.evidenceId === evidenceId)) return;
           citations.push({href:item.href,title:item.title,evidenceId,
-                          sources:(item.sources || []).map(source => citationHref(source.url)).filter(Boolean)});
+            snapshot:{excerpt:investorEvidence.differenceText(item), date:item.disclosureDate || item.eventDate || '',attribute:item.label,
+              sources:(item.sources||[]).map(source=>({title:source.relation,url:source.url}))}});
           dirty = true;
           refreshCitations();
           message.textContent = '证据已加入编辑表单，保存判断后保留。';
@@ -202,19 +254,35 @@
     if (dirty && !force && !window.confirm('当前还有未保存输入，放弃后打开其他判断？')) return;
     active = note;
     dirty = false;
-    targets = (note?.targets || (context ? [context] : [])).map(cleanTarget).filter(Boolean);
+    targets = (note?.targets || [...(context ? [context] : []),...(sourceContext?.targets || [])]).map(cleanTarget).filter(Boolean)
+      .filter((target,index,all)=>all.findIndex(item=>item.type===target.type && item.id===target.id)===index);
     citations = cleanEvidence(note?.evidence);
-    if (!note && reportAnchor.test(params.get('source') || '')) {
-      citations.push({href:params.get('source'),title:'周报证据'});
+    if (!note && sourceContext) {
+      citations=cleanEvidence([{href:sourceContext.href,title:sourceContext.title,evidenceId:sourceContext.id,snapshot:sourceContext}]);
+    } else if (!note && reportAnchor.test(params.get('source') || '')) {
+      citations.push({href:params.get('source'),title:'周报证据 · 当前无法读取摘录'});
     }
     const heading = el('h2', note ? '编辑研究判断' : '新建研究判断');
     const form = el('form', '', 'investor-judgment-form');
     const inputs = {};
+    if (!note && citations.length) {
+      const initial=el('section');
+      initial.append(el('h3','当前引用'),...citations.map(citationBlock));
+      const existing=notes.filter(row=>row.evidence?.some(entry=>entry.evidenceId===sourceContext?.id));
+      if (sourceContext?.id && existing.length) {
+        const related=el('div');
+        related.append(el('p','已有关联判断，也可继续填写新的研究问题。'));
+        for (const row of existing) related.append(button(row.title,()=>show(row,{focus:true})));
+        initial.append(related);
+      }
+      form.append(initial);
+    }
     for (const [key, label, limit] of fields) {
       const line = el('label', label);
       const input = el(key === 'title' ? 'input' : 'textarea');
       input.required = key === 'title';
-      input.value = safeText(note?.[key]);
+      input.name=key;
+      input.value = safeText(note?.[key]) || (!note && key==='title' && sourceContext?('如何核实'+sourceContext.title+'？').slice(0,180):'');
       input.maxLength = limit;
       if (key !== 'title') input.rows = 2;
       inputs[key] = input;
@@ -274,7 +342,7 @@
         });
         remove.setAttribute('aria-label', '移除证据 '+entry.title);
         const labeled = el('div');
-        labeled.append(action(entry.title, entry.href));
+        labeled.append(citationBlock(entry));
         if (entry.sources?.length) {
           const sources = el('details');
           sources.append(el('summary', '引用时的出处'));
@@ -338,6 +406,7 @@
       busy = true;
       submit.disabled = true;
       copy.disabled = true;
+      for (const input of Object.values(inputs)) input.readOnly=true;
       result.textContent = '正在保存…';
       try {
         const prior = asCopy ? null : active;
@@ -362,11 +431,21 @@
         busy = false;
         submit.disabled = false;
         copy.disabled = false;
+        for (const input of Object.values(inputs)) input.readOnly=false;
       }
     }
 
     heading.tabIndex = -1;
     editor.replaceChildren(heading, form);
+    taskPanel=null;
+    if (note && typeof investorTasks!=='undefined') {
+      const panel=el('section');
+      const host=el('div');
+      panel.append(el('h3','下一步与处理历史'),host);
+      editor.append(panel);
+      taskPanel=investorTasks.mount(host,{owner:{type:'judgment',id:note.id},suggestion:note.nextAction});
+      taskPanel.refresh();
+    }
     if (Array.isArray(note?.priorOpinions) && note.priorOpinions.length) {
       const archive = el('details', '', 'investor-evidence-detail investor-judgment-history');
       archive.append(el('summary', '此前判断'));
@@ -404,6 +483,13 @@
     notice.textContent = '判断和备注保存在此设备的当前浏览器，可通过我的项目备份。';
     try {
       context = await resolveContext();
+      sourceContext = await incomingEvidence();
+      if (!sourceContext && context?.type==='comparison') {
+        const comparison=comparisons.find(item=>item.id===context.id);
+        sourceContext=comparison?.evidenceSnapshot ? {href:context.href,title:context.name,
+          excerpt:comparison.evidenceSnapshot.text,date:comparison.evidenceSnapshot.date,attribute:'已保存的比较证据快照'} :
+          {href:context.href,title:context.name,attribute:'此比较保存时未保留历史证据快照'};
+      }
     } catch (error) {
       notice.textContent = error.message;
     }
@@ -423,5 +509,15 @@
   const layout = el('div', '', 'investor-judgment-layout');
   layout.append(list, editor, related);
   root.replaceChildren(notice, layout);
+  faStore.subscribe(async change=>{
+    if (change?.recordKind==='task' || change?.kind==='import') taskPanel?.refresh();
+    if (change?.recordKind!=='judgment' && change?.kind!=='import') return;
+    try {
+      notes=await faStore.listResearch('judgment');
+      const newest=active && notes.find(row=>row.id===active.id);
+      if (!dirty && newest && newest.revision>active.revision) show(newest,{force:true});
+      else redrawList();
+    } catch {/* Current input remains available. */}
+  });
   start();
 })();

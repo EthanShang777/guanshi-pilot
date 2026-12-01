@@ -86,6 +86,9 @@ def build_atlas(rows, reports, live, filename, topics, subject, archives, event_
         file = filename('graph',key).replace('.html','.json')
         for role, ranges in write_directory(directory, file, nodes):
             full_directory[role].extend([*bounds, file] for bounds in ranges)
+        if kind == '融资赛道':
+            nodes[root]['edges'].sort(key=lambda entry: (
+                nodes[entry[0]]['role'] not in {'子赛道','业务方向'}, -len(stats[entry[0]][0]), nodes[entry[0]]['name']))
         opening_edges = nodes[root]['edges'][:ROOT_EDGE_LIMIT]
         opening = {root: nodes[root] | {'edges': opening_edges, 'edgeCount': len(nodes[root]['edges'])}}
         opening.update((ident, {key: v for key, v in nodes[ident].items() if key != 'edges'}) for ident, *_ in opening_edges)
@@ -147,6 +150,11 @@ def build_atlas(rows, reports, live, filename, topics, subject, archives, event_
                         edge(parent, direction, '业务方向', '所属赛道', url, '查看分类记录')
                     count(direction, company, deal)
                     parent_nodes = [direction]
+                if not business and parent_nodes == [root]:
+                    unclassified = node('业务方向', '未归类方向', identity='unknown-direction')
+                    edge(root, unclassified, '未归类方向', '所属赛道')
+                    count(unclassified, company, deal)
+                    parent_nodes = [unclassified]
                 has_sources = bool(r.get('sources') or r.get('source'))
                 archive_label = '查看融资档案与来源' if has_sources else '查看融资档案'
                 for parent in parent_nodes:
@@ -200,7 +208,7 @@ def build_atlas(rows, reports, live, filename, topics, subject, archives, event_
              '<aside id="atlas-brief" aria-label="关系与依据"></aside></div>'
              '<div class="atlas-pager" id="atlas-graph-pager" hidden><button type="button" id="atlas-graph-prev">上一组</button>'
              '<span id="atlas-graph-count"></span><button type="button" id="atlas-graph-next">下一组</button></div></div>')
-    listing = ('<section id="atlas-directory" aria-label="关系列表" hidden><div class="atlas-table-wrap"><table class="atlas-table">'
+    listing = ('<section id="atlas-directory" aria-label="关系列表" hidden><div class="atlas-table-wrap" tabindex="0" role="region" aria-label="关系列表，可横向滚动"><table class="atlas-table">'
                '<thead><tr><th scope="col">名称</th><th scope="col">类型</th><th scope="col">关系数</th><th scope="col">操作</th></tr></thead>'
                '<tbody id="atlas-items"></tbody></table></div><div class="atlas-pager" hidden><button type="button" id="atlas-prev">上一页</button>'
                '<span id="atlas-count"></span><button type="button" id="atlas-next">下一页</button></div></section>')

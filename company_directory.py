@@ -27,16 +27,17 @@ def build_directory(entities, by_sector, data, out, page, dump, link, redirect, 
             directions[sector].update(BRANCHES[branch] for branch in branches)
         index.append([company['name'], aliases, sectors, filters])
         summaries.append([company['key'],company['name'],latest['location'],latest['sub'] or latest['sector'],
-                          latest['day'],latest['stage'],latest['amount'],latest['parties'],len(events),latest['href']])
+                          latest['day'],latest['stage'],latest['amount'],latest['parties'],len(events),latest['href'],
+                          company.get('researchCoverage','目前主要覆盖融资' if events else '研究资料待补')])
     dump(data/'company-lookup.json',index)
     dump(data/'company-directions.json',{sector: sorted(names) for sector, names in directions.items()})
     size=30
     for i in range(0,len(summaries),size):
         dump(data/f'company-summary-{i//size}.json',summaries[i:i+size])
     def card(r):
-        key,name,location,sector,day,stage,amount,parties,count,url=r
-        info=' · '.join(filter(None,[location,sector]))
-        facts=' · '.join(filter(None,[day,stage,amount])) or '交易信息未列明'
+        key,name,location,sector,day,stage,amount,parties,count,url,coverage=r
+        info=' · '.join(filter(None,[location,sector,coverage]))
+        facts=' · '.join(filter(None,[day,stage,amount])) or '档案暂无已收录融资'
         investors='、'.join(link(u,n) for n,u in parties)
         transaction='<a class="company-deal" href="'+escape(url)+'">'+escape(facts)+'</a>' if url else '<p>'+escape(facts)+'</p>'
         return ('<article class="company-entry"><header><h2>'+link('company.html?id='+key,name)+'</h2><small>'+escape(info)+'</small></header>'

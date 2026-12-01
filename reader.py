@@ -41,12 +41,14 @@ def event_url(rid, event):
     return f'report-{rid}.html#evidence-{key}'
 
 
-def judgment_link(link, archive='', source=''):
+def judgment_link(link, archive='', source='', evidence_id=''):
     params = {}
     match = re.fullmatch(r'(company|institution)\.html\?id=([a-f0-9]{24})', archive)
     if match:
         params.update(type=match[1], id=match[2])
-    if source:
+    if evidence_id:
+        params['evidence'] = evidence_id
+    elif source:
         params['source'] = source
     return link('judgments.html?'+urlencode(params), '保存到我的判断') if params else ''
 
@@ -89,11 +91,22 @@ def archive_lookup(index_rows, live, profiles, filename, fund_ids):
     return resolve
 
 
-def build_library(page,link,filename,reports,companies,index_rows,live):
+def atlas_output_directory():
+    import atlas
+    directory = atlas.OUTPUT.parent / 'records'
+    directory.mkdir(exist_ok=True)
+    return directory
+
+
+def build_library(page,link,filename,reports,companies,index_rows,live,*,research_mapping=None):
     library = json.loads(Path('research-library.json').read_text())
     profiles = {p['name']: p for p in library['profiles']}
     fund_ids = {f['fundId'] for f in json.loads(Path('institution-fund-lps.json').read_text())}
-    archives = archive_lookup(index_rows, live, profiles, filename, fund_ids)
+    all_routes = list(index_rows)
+    if research_mapping:
+        all_routes.extend({'companyHref':'company.html?id='+item['companyId'], 'company':item['name']}
+                          for item in research_mapping['items'] if item.get('companyId'))
+    archives = archive_lookup(all_routes, live, profiles, filename, fund_ids)
     sheet = '<link rel="stylesheet" href="report-reader.css?v=workbench1">'
 
     def sources(refs):
@@ -118,16 +131,38 @@ def build_library(page,link,filename,reports,companies,index_rows,live):
     def named_links(event):
         return [link(spec[1], name) if spec else esc(name) for name,spec in archives(event['company'])]
 
+    evidence_index = defaultdict(dict)
+
     def evidence_card(rid, evidence):
-        matches = archives(evidence['company'])
+        report = reports[rid]
+        reviewed = evidence['title'] == '灵初进入李宁物流中心试运行'
+        subject_name = evidence['company'] or ('灵初智能 / PsiBot' if reviewed else '')
+        matches = archives(subject_name)
         named = named_links(evidence)
         linked = [spec[1] for _,spec in matches if spec and re.fullmatch(r'(company|institution)\.html\?id=[a-f0-9]{24}', spec[1])]
         route = linked[0] if len(linked) == 1 else ''
         record = event_url(rid, evidence)
+        evidence_id = sha256(record.encode()).hexdigest()[:24]
+        confirmed = []
+        candidates = []
+        for name, spec in matches:
+            if spec and (match := re.fullmatch(r'(company|institution)\.html\?id=([a-f0-9]{24})', spec[1])):
+                confirmed.append({'type':match[1], 'id':match[2], 'name':name})
+            else:
+                candidates.append(name)
+        evidence_index[evidence_id[:2]][evidence_id] = {
+            'id': evidence_id, 'href': record, 'title': evidence['title'], 'excerpt': evidence['summary'],
+            'sources': evidence['sources'], 'date': '2026-11-03' if reviewed else (evidence.get('date') or ''),
+            'dateSource': 'https://www.psibot.ai/category/news_zh/' if reviewed else '',
+            'period': ' 至 '.join([report['start'],report['end']]), 'report': report['title'],
+            'topic': TOPICS.get(report['topic'], ''),
+            'attribute': '企业自述（周报摘录）' if reviewed else evidence.get('attribute','周报摘录 · 证据属性依原件'),
+            'targets': confirmed, 'candidateNames': candidates,
+        }
         content = '<p>'+esc(evidence['summary'])+'</p>'
         if named:
             content += '<p class="report-objects">'+'、'.join(named)+'</p>'
-        content += sources(evidence['sources']) + '<div class="report-actions">'+judgment_link(link, route, record)+'</div>'
+        content += sources(evidence['sources']) + '<div class="report-actions">'+judgment_link(link, route, evidence_id=evidence_id)+'</div>'
         return card(esc(evidence['title']), content, record.split('#', 1)[1])
 
     by_topic = defaultdict(list)
@@ -164,10 +199,21 @@ def build_library(page,link,filename,reports,companies,index_rows,live):
         grouped = defaultdict(list)
         for e in r['events']:
             grouped[subject(r['topic'],e)].append(e)
-        for label, events in grouped.items():
-            body += subsection(esc(label), ''.join(evidence_card(rid,e) for e in events))
+        toc = []
+        grouped_content = []
+        for i, (label, events) in enumerate(grouped.items(),1):
+            ident = f'report-section-{i}'
+            toc.append(link('#'+ident,label))
+            grouped_content.append(f'<section class="report-section" id="{ident}"><h2>{esc(label)}</h2>'+
+                                   ''.join(evidence_card(rid,e) for e in events)+'</section>')
+        if toc:
+            body += '<div class="report-columns"><details class="report-toc" open><summary>本期目录</summary>'+directory(toc)+                    '</details><div>'+''.join(grouped_content)+'</div></div>'
         body += '<details class="research-node"><summary>完整摘要与本期来源</summary><p>'+esc(r['summary'])+'</p>'+sources(r['sources'])+'</details>'
         page('report-'+rid+'.html', r['title'], '研究周报', reading(body))
+
+    records_dir=atlas_output_directory()
+    for prefix,items in evidence_index.items():
+        (records_dir / f'report-evidence-{prefix}.json').write_text(json.dumps(items,ensure_ascii=False,separators=(',',':')))
 
     topic_links = '<nav class="report-actions" aria-label="研究路径">'+''.join(
         [link('compare.html','公司比较'),link('landscape.html','赛道探索'),link('changes.html','历史复核')])+'</nav>'
@@ -233,4 +279,6 @@ def refresh_library(out, page, link, filename, deals):
     for name in ('atlas.js', 'atlas.css', 'report-reader.css'):
         shutil.copyfile(name, out/name)
     reports = json.loads(Path('research-index.json').read_text())
-    build_library(page, link, filename, reports, {}, list(deals), [])
+    saved_mapping = out / 'records' / 'research-company-mapping.json'
+    mapping = json.loads(saved_mapping.read_text()) if saved_mapping.exists() else None
+    build_library(page, link, filename, reports, {}, list(deals), [], research_mapping=mapping)

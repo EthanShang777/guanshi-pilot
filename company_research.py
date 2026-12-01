@@ -29,7 +29,7 @@ def render_sample(sample):
     cards = []
     for section, title in RESEARCH_SECTIONS.items():
         module = modules[section]
-        parts = [f'<article><h3>{escape(title)}</h3>']
+        parts = [f'<details class="research-chapter"><summary>{escape(title)}</summary>']
         for fact in module.get('facts', []):
             sources = []
             for source in fact['sources']:
@@ -45,7 +45,7 @@ def render_sample(sample):
             parts.append(f'<p class="research-review"><strong>分析判断</strong> {escape(assessment)}</p>')
         if follow_on := module.get('followOn'):
             parts.append(f'<p><strong>老股东追加</strong> {escape(follow_on)}</p>')
-        parts.append(f'<p class="research-gap"><strong>证据缺口</strong> {escape(module["gap"])}</p></article>')
+        parts.append(f'<p class="research-gap"><strong>证据缺口</strong> {escape(module["gap"])}</p></details>')
         cards.append(''.join(parts))
     questions = ''.join(f'<li>{escape(q)}</li>' for q in sample.get('questions', []))
     question_list = f'<h3>约谈先问</h3><ul>{questions}</ul>' if questions else ''

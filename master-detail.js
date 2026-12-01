@@ -17,7 +17,7 @@
     lead.className='fa-company-lead';
     const identity=el('div',''), money=el('div','');
     const sourceClaims=row.profile?.claims?.filter(claim=>claim.sources?.length)||[];
-    const business=sourceClaims.find(claim=>/官方.*(?:产品|企业页)|支持.*部署|提供.*工具|主营|产品为/u.test(claim.text));
+    const business=row.research?.fields?.business?.[0] || sourceClaims.find(claim=>/官方.*(?:产品|企业页)|支持.*部署|提供.*工具|主营|产品为/u.test(claim.text));
     const analysis=sourceClaims.find(claim=>claim!==business);
     const limits=[...new Set(sourceClaims.flatMap(claim=>claim.limits||[]))];
     if(row.registeredName && row.registeredName!==row.name){
@@ -32,11 +32,18 @@
     }
     const heading=[row.location,row.primaryId==='unknown'?'赛道待归类':row.primary,row.sub].filter(Boolean).join(' · ');
     if(heading){const meta=el('p',heading);meta.className='fa-company-meta';identity.append(meta);}
-    const summaryLine=business?.text.match(/^[^。！？]+[。！？]?/u)?.[0];
+    const summaryLine=business?.text;
     const intro=el('p',summaryLine||(
       row.sub?'融资档案中的业务方向为「'+row.sub+'」。':'公开档案暂无可引用的具体主营说明。'));
     intro.className='fa-company-business';
-    identity.append(intro);
+    const coverage=row.research?.coverage || (row.events.length ? '目前主要覆盖融资' : '研究资料待补');
+    identity.append(el('small',[coverage,row.research?.asOf].filter(Boolean).join(' · ')),intro);
+    for (const doc of row.research?.documents || []) {
+      const archive=el('details','');
+      archive.append(el('summary',doc.name+' · 研究资料 '+doc.date),link(doc.href,'查看带来源的研究原文'));
+      if (doc.question) archive.append(el('p',doc.question));
+      identity.append(archive);
+    }
     if(business){
       const evidence=el('p','');
       business.sources.slice(0,2).forEach(source=>evidence.append(link(source.url,source.title+' ↗'),' '));
@@ -111,7 +118,10 @@
         addNames(rest,all.slice(3));money.append(more);
       }
     }else money.append(el('p','历史披露资方待补充。'));
-    const gap=el('p', limits[0]||'商业化进展待补充具名客户、付费或验收证据。');gap.className='fa-company-gap';money.append(gap);
+    const gapText=row.research?.fields?.commercial?.[0]?.text || limits[0];
+    if (gapText) {
+      const gap=el('p',gapText);gap.className='fa-company-gap';money.append(gap);
+    }
     if(analysis||row.profile?.question||limits.length>1||business?.text!==summaryLine){
       const item=el('details','');item.className='fa-company-evidence';
       item.append(el('summary','研究判断与待核问题'));

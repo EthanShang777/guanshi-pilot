@@ -79,18 +79,15 @@
       return row;
     }));
   }
+  let taskPanel, names=new Map();
   function renderNext(projects,candidates,judgments){
-    const host=$('workbench-next'), byProject=new Map(projects.map(p=>[p.id,p]));
-    const actions=sorted([
-      ...candidates.filter(c=>byProject.has(c.projectId)&&c.nextAction&&!c.removedAt&&c.status!=='不适配'&&
-        (c.nextActionUpdatedAt||c.feedbackUpdatedAt)).map(c=>({
-        title:c.nextAction,href:'projects.html?'+new URLSearchParams({project:c.projectId,tab:'saved'})+'#candidate-'+c.entityId,
-        summary:byProject.get(c.projectId).title+' · '+c.name+' · '+c.status,date:c.nextActionUpdatedAt||c.updatedAt,
-      })),
-      ...judgments.filter(j=>oid.test(j.id)&&j.nextAction).map(j=>({title:j.nextAction,href:'judgments.html?judgment='+j.id,summary:j.title||'研究判断',date:j.updatedAt})),
-    ]);
-    if(!actions.length){message(host,'暂无已记录的下一步。可以从研究判断或项目清单添加。','judgments.html','打开研究判断');return;}
-    list(host,actions.map(a=>task(a.title,a.href,a.summary,when(a.date))));
+    names=new Map([...projects.map(row=>['project:'+row.id,row.title]),
+      ...judgments.map(row=>['judgment:'+row.id,row.title]),
+      ...candidates.map(row=>['candidate:'+row.projectId+':'+row.entityId,row.name])]);
+    if (!taskPanel) taskPanel=investorTasks.mount($('workbench-next'),{
+      parentName:owner=>names.get(owner.type+':'+owner.id+(owner.entityId?':'+owner.entityId:'')),
+    });
+    taskPanel.refresh();
   }
   function safeSource(url){
     try{const value=new URL(url);return /^https?:$/.test(value.protocol)&&!value.username&&!value.password ? value : null;}catch{return null;}
@@ -98,43 +95,79 @@
   function changeRow(item,personal){
     const li=el('li','','workbench-change');
     const time=el('div','','change-date');
-    const days=[['公告',item.disclosureDate],['事件',item.eventDate],['收录',item.firstSeenAt],['更正',item.correctedAt]];
+    const days=[['披露',item.disclosureDate],['事件',item.eventDate],['入库',item.firstSeenAt],['更正',item.correctedAt]];
     for(const [label,value] of days.filter(([,value])=>value).slice(0,3))time.append(el('span',`${label} ${when(value)}`));
     if(!time.childElementCount)time.append(el('span','日期未列明'));
     const main=el('div','','change-detail');
     const meta=el('span',item.label,'state-label');
     const title=el('strong');
-    const id=/^deal\.html\?id=[a-f0-9]{24}$/.test(item.href||'')?item.href:'';
+    const id=item.signalId ? investorEvidence.detailUrl(item) : '';
     const name=(item.title||'').split(' · ').filter(part=>part!==item.label).join(' · ');
     title.append(id?link(name,id):document.createTextNode(name));
+    if (item.signalId && investorEvidence.isRead(item.signalId)) meta.append(' · 已读');
     main.append(meta,title);
+    const difference=investorEvidence.differenceText(item);
+    if (difference) main.append(el('p',difference));
     if(personal&&item.reason)main.append(el('p',item.reason,'change-reason'));
-    if(personal&&item.nextAction)main.append(el('small',item.nextAction));
     const source=item.sources?.map(s=>safeSource(s.url)).find(Boolean);
     if(source){const a=link('来源 · '+source.hostname,source.href,'source-link');a.target='_blank';a.rel='noopener noreferrer';main.append(a);}
     li.append(time,main);return li;
   }
+  let moreChanges=new URLSearchParams(location.search).get('changes')==='all' ? 25 : 7;
+  function changeGroups(items) {
+    const groups=new Map();
+    for (const item of items) {
+      const key=item.kind==='historical' ? [item.kind,item.companyId,item.changeDate].join(':') : item.signalId;
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    return [...groups.values()];
+  }
   async function showChanges(context,version){
     const host=$('workbench-changes');
-    const personal=Object.values(context).some(values=>values.length);
+    const personal=investorEvidence.hasRelations(context);
     const heading=$('workbench-change-title');
     heading.textContent=personal?'与我有关的变化':'公开概览';
+    message(host,'正在读取已发布的变化…');
     const items=await (personal?investorEvidence.loadRelated(context):investorEvidence.loadPublic());
     if(version!==renderVersion)return;
     const section=el('div','','workbench-feed');
     if(items.coverage?.scope){
       const dates=[['融资日更',items.coverage.ledgerThrough],['日扫回执',items.coverage.dotsThrough],
         ['历史批次',items.coverage.historicalBatchThrough]].filter(([,date])=>date).map(([label,date])=>label+' '+when(date));
-      section.append(el('p',[items.coverage.scope,...dates].join(' · '),'workbench-coverage'));
+      const note=el('details');
+      note.append(el('summary','覆盖与时间口径'),el('p',[items.coverage.scope,...dates].join(' · '),'workbench-coverage'),
+        el('p',items.coverage.notes,'workbench-coverage'));
+      section.append(note);
     }
-    if(items.status==='error')section.append(el('p','证据索引暂时无法读取。可重试或直接浏览公开融资档案。','task-state is-error'));
+    if(items.status==='error'){
+      const retry=el('button','重试');
+      retry.type='button';retry.onclick=()=>showChanges(context,version);
+      section.append(el('p','证据索引暂时无法读取。','task-state is-error'),retry);
+    }
     else if(items.status==='unavailable')section.append(el('p','当前资料没有足够的时间或来源口径来判断变化。','task-state'));
     else if(!items.items?.length)section.append(el('p',personal?'在已检查的公开证据范围内，暂无与你当前关注相关的变化。':'在已检查的公开证据范围内，暂无可展示的变动。','task-state'));
     else {
       const rows=el('ul','','workbench-list');
-      const displayed=personal?items.items.slice(0,7):
-        [...items.items.filter(item=>item.kind!=='historical').slice(0,4),...items.items.filter(item=>item.kind==='historical').slice(0,2)];
-      rows.append(...displayed.map(item=>changeRow(item,personal)));section.append(rows);
+      const groups=personal ? changeGroups(items.items) : [
+        ...items.items.filter(item=>item.kind!=='historical').slice(0,4),
+        ...items.items.filter(item=>item.kind==='historical').slice(0,2)].map(item=>[item]);
+      for (const group of groups.slice(0,personal?moreChanges:6)) {
+        if (group.length===1) {rows.append(changeRow(group[0],personal));continue;}
+        const li=el('li','','workbench-change-group'), unfold=el('details'), groupRows=el('ul','','workbench-list');
+        unfold.append(el('summary',group[0].companyName+' · '+group.length+' 条历史资料补充'),groupRows);
+        groupRows.append(...group.map(item=>changeRow(item,personal)));
+        li.append(unfold);rows.append(li);
+      }
+      section.append(rows);
+      if (personal && groups.length>moreChanges) {
+        if (moreChanges===7) section.append(link('查看全部相关变化 · '+groups.length+' 组','index.html?changes=all#workbench-changes'));
+        else {
+          const more=el('button','再显示 25 组 · 剩余 '+(groups.length-moreChanges)+' 组');
+          more.type='button';more.onclick=()=>{moreChanges+=25;showChanges(context,version);};
+          section.append(more);
+        }
+      }
     }
     if(!personal){
       const meta=await load('manifest').catch(()=>null);
@@ -209,5 +242,7 @@
     finally{input.value='';}
   };
   faStore.subscribe(()=>render());
+  window.addEventListener('pageshow',event=>{if(event.persisted)render();});
+  window.addEventListener('storage',event=>{if(event.key?.startsWith('guanshi-change-read:'))render();});
   render();
 })();
