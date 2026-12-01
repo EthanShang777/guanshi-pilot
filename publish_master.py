@@ -312,6 +312,13 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                             observation[field] = item[field]
                 if attributed:
                     observation.update(name=attributed['name'], status=attributed['role'], source=attributed['source'])
+                    if attributed.get('archiveProfile'):
+                        adviser = entity(institutions, 'institution', raw, raw)
+                        observation['institutionHref'] = adviser['href']
+                        adviser.setdefault('advisoryEvents', {})[key] = {
+                            'href': d['href'], 'company': d['company'], 'day': d['day'],
+                            'role': attributed['role'], 'source': attributed['source'],
+                        }
                 if observation_sources:
                     observation['sources'] = observation_sources
                 if decision:
@@ -543,6 +550,14 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 lp_fund_relations[partner_id].append(value)
         for key in {fund_id, manager_id} & institutions.keys():
             lp_disclosures[key].append(fund)
+    active_institution_evidence = (
+        registrations, holdings, coverage, lp_disclosures, lp_fund_relations, gp_fund_relations, adviser_fund_relations,
+    )
+    for key, institution in institutions.items():
+        if (institution.get('advisoryEvents') and not institution['events']
+                and not any(key in evidence for evidence in active_institution_evidence)):
+            institution['evidenceOnly'] = '财务顾问'
+
     def add_investment_evidence(record, observations):
         holdings = [row for row in observations if row.get('kind') != 'portfolio']
         cases = [row for row in observations if row.get('kind') == 'portfolio']
@@ -587,6 +602,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         for deal, seller in sales]
                 if entity_row.get('evidenceOnly'):
                     parts[k[:2]][k]['evidenceOnly'] = entity_row['evidenceOnly']
+                if advisory := entity_row.get('advisoryEvents'):
+                    parts[k[:2]][k]['advisoryEvents'] = sorted(advisory.values(), key=lambda item: (item['day'], item['href']), reverse=True)
                 if relations := entity_row.get('relatedInstitutions'):
                     parts[k[:2]][k]['relatedInstitutions'] = sorted(relations.values())
                 if aliases := institution_aliases.get(entity_row['name']):

@@ -215,7 +215,10 @@
           evidence.append(field);
         }
         for(const item of observations){
-          const line=el('p',[item.rawName,...item.roles,item.name?null:item.status,item.amount].filter(Boolean).join(' · '));
+          const label=[item.rawName,...item.roles,item.institutionHref||!item.name?item.status:null,item.amount].filter(Boolean).join(' · ');
+          const line=el('p','');
+          if(item.institutionHref)line.append(link(item.institutionHref,label));
+          else line.textContent=label;
           const value=item.contribution;
           if(value && (Number.isSafeInteger(value.amountFen) || Number.isSafeInteger(value.amountUsdCents))){
             line.append(' · 原始出资披露 '+[value.basis,contributionAmount(value)].filter(Boolean).join(' '));

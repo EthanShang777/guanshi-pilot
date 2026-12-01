@@ -217,6 +217,17 @@
       }
       root.append(details);
     }
+    if(row.advisoryEvents?.length){
+      const section=el('details','', 'profile-records');
+      section.append(el('summary','披露的财务顾问记录'));
+      for(const event of row.advisoryEvents){
+        const line=el('p','');
+        const label=[event.company,event.day,event.role].filter(Boolean).join(' · ');
+        line.append(link(label,event.href),' ',link('来源 ↗',event.source));
+        section.append(line);
+      }
+      root.append(section);
+    }
     const detail=shard[id];
     const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
     const dollars=amount=>amount.toLocaleString('zh-CN',{maximumFractionDigits:2})+' 美元';
