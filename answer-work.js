@@ -377,7 +377,14 @@
     }else if(type==='institutions'){
       const directory=await record('institution-directory');const rows=directory.rows.filter(r=>r[7].some(code=>{const [sector,dir,bs]=directory.scopePaths[code];return sector===name&&matches(dir,bs);}));
       const s=section('有历史投资记录 · '+rows.length+' 个机构档案');
-      paged(s,rows,r=>{const item=make('div',null,'aw-row');item.append(anchor(r[0],'institution.html?'+new URLSearchParams({id:r[1],sector:name,sub:subName||''})),make('small',directory.types[r[2]]));return item;},'awInstitutions');
+      paged(s,rows,r=>{
+        const item=make('div',null,'aw-row');
+        const hits=r[7].map(code=>directory.scopePaths[code]).filter(([sector,dir,bs])=>sector===name&&matches(dir,bs));
+        const rawDirections=sub&&!branch?[...new Set(hits.map(([,dir])=>dir))]:[subName||''];
+        item.append(make('strong',r[0]),make('small',directory.types[r[2]]));
+        for(const dir of rawDirections)item.append(anchor(dir||'查看赛道案例','institution.html?'+new URLSearchParams({id:r[1],sector:name,sub:dir})),' ');
+        return item;
+      },'awInstitutions');
     }else if(type==='research'){
       const reports=await record('answer-research');const words=subName?[subName,...Object.entries(tax.equivalents?.[id]||{}).filter(([,v])=>v===subName).map(([raw])=>raw)]:[name,...Object.values(tax.branches).filter(([parent])=>parent===id).map(([,label])=>label)];
       const rows=Object.entries(reports).filter(([,r])=>reportMatches(r,words));
