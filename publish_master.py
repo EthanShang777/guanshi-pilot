@@ -1,5 +1,6 @@
 """Generate the public Pages artifact from the synchronized D1 financing master."""
 from collections import defaultdict, Counter
+from hashlib import sha256
 from html import escape as esc
 from itertools import chain
 from pathlib import Path
@@ -10,9 +11,10 @@ import shutil
 
 from fa_publication import SCRIPTS as FA_SCRIPTS, publish_assets as publish_fa_assets, write_fund_index, write_search_indexes
 from fund_master import contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
+from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, participant
-from record_identity import flatten, normalize_rows, reviewed_rules, source_urls, stable_id
+from record_identity import flatten, normalize_rows, normalized_name, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
 
@@ -150,9 +152,18 @@ def research_pages(deals):
     from company_research import publish
     publish(OUT,deals)
 
-def build(rows, fund_facts=(), *, identity_rules=None):
+def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     rules = reviewed_rules() if identity_rules is None else identity_rules
-    active_rows, company_merges, event_merges = normalize_rows(rows, rules)
+    institution_facts = tuple(institution_facts)
+    observations = [json.loads(row[-1]) for row in institution_facts]
+    sourced_company_keys = {}
+    for evidence in observations:
+        if 'companyKey' in evidence:
+            name = normalized_name(evidence['companyName'])
+            key = evidence['companyKey']
+            if sourced_company_keys.setdefault(name, key) != key:
+                raise ValueError(f'Conflicting sourced company keys: {name}')
+    active_rows, company_merges, event_merges = normalize_rows(rows, rules, sourced_company_keys=sourced_company_keys)
     merged_company_ids = set(company_merges.values())
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
@@ -382,13 +393,41 @@ def build(rows, fund_facts=(), *, identity_rules=None):
     for old, current in deal_redirects.items():
         if old not in buckets.get('deal-'+old[:2], {}) or current not in buckets.get('deal-'+current[:2], {}):
             raise ValueError(f'Reviewed deal redirect references a missing record: {old}')
+    entity_names = defaultdict(set)
+    for group_name, links in names.items():
+        entity_names[normalized_name(group_name)].update(links)
+    for key, label in reviewed_names.items():
+        if key in companies:
+            for label_name in (label['name'], label['registeredName'], *label['aliases']):
+                entity_names[normalized_name(label_name)].add(companies[key]['href'])
+    for evidence in observations:
+        name = evidence['institution']
+        entity(institutions, 'institution', name, name)
+        if 'companyKey' in evidence:
+            company_id = evidence['companyId']
+            company_name = evidence['companyName']
+            if company_id not in companies and company_id not in company_redirects:
+                if entity_names[normalized_name(company_name)]:
+                    raise ValueError(f'Reviewed investment company already has another profile: {company_name}')
+                record = entity(companies, 'company', evidence['companyKey'], company_name)
+                entity_names[normalized_name(company_name)].add(record['href'])
+                names[company_name].add(record['href'])
+            if company_id in companies:
+                label = reviewed_names.setdefault(company_id, {'name': company_name, 'registeredName': company_name,
+                                                                'aliases': [], 'sources': []})
+                reviewed_names[company_id] = label | {'sources': list(dict.fromkeys([*label['sources'], evidence['source']]))}
     from research_projection import load_projection
     research_coverage, research_mapping = load_projection(companies, reviewed_names, filename, stable_id)
     company_redirects = flatten(research_mapping.pop('redirects') | company_redirects, companies.keys())
     dump(data/'research-company-mapping.json', research_mapping)
+    evidence_companies = {key: row | {'name': reviewed_names.get(key, {}).get('name', row['name'])}
+                          for key, row in companies.items() if institution_facts}
+    registrations, holdings, shareholders = project_institution_evidence(
+        institution_facts, evidence_companies, institutions, company_redirects)
     # A verified legal/fund name that is still active takes precedence over role decoration.
-    institution_redirects = flatten({old: current for old, current in institution_redirects.items()
-                                     if old not in institutions}, institutions.keys())
+    inferred_redirects = {old: current for old, current in institution_redirects.items()
+                          if old not in institutions}
+    institution_redirects = flatten(inferred_redirects | redirects.get('institution', {}), institutions.keys())
     dump(data/'identity.json', {'version': rules['version'], 'company': company_redirects,
         'institution': institution_redirects, 'deal': deal_redirects,
         'names': {
@@ -417,10 +456,28 @@ def build(rows, fund_facts=(), *, identity_rules=None):
     lp_disclosures = defaultdict(list)
     lp_fund_relations = defaultdict(list)
     gp_fund_relations = defaultdict(list)
+    adviser_fund_relations = defaultdict(list)
     for fund in funds:
         entity(institutions, 'institution', fund['fundName'], fund['fundName'])
-        entity(institutions, 'institution', fund['managerName'], fund['managerName'])
+        if fund['managerId']:
+            if fund['managerId'] != token('institution'+fund['managerName']) or not fund['managerName']:
+                raise ValueError(f'Fund manager refers to an unknown profile: {fund["fundId"]}')
+            entity(institutions, 'institution', fund['managerName'], fund['managerName'])
         source = fund['source']
+        for adviser in fund.get('advisers', ()):
+            name = adviser['name']
+            entity(institutions, 'institution', name, name)
+            adviser_fund_relations[adviser['id']].append(adviser | {
+                'fundId': fund['fundId'], 'fundName': fund['fundName'],
+            })
+        for relation in source.get('entityRelationships', ()):
+            name, related_name = relation['name'], relation['relatedName']
+            first = entity(institutions, 'institution', name, name)
+            second = entity(institutions, 'institution', related_name, related_name)
+            first.setdefault('relatedInstitutions', {})[second['key']] = (
+                second['name'], second['href'], relation['source'], relation['role'])
+            second.setdefault('relatedInstitutions', {})[first['key']] = (
+                first['name'], first['href'], relation['source'], relation['reverseRole'])
         for partner in source.get('generalPartners') or source.get('gpList', ()):
             name = partner.get('name', '')
             partner_id = partner.get('existingInstitution')
@@ -431,15 +488,19 @@ def build(rows, fund_facts=(), *, identity_rules=None):
             entity(institutions, 'institution', name, name)
             relation = {field: partner.get(field) for field in
                         ('name', 'existingInstitution', 'role', 'source', 'disclosedContributionCny', 'disclosedPercent')}
+            if partner.get('establishedOn'):
+                relation['establishedOn'] = partner['establishedOn']
             fund.setdefault('gpPartners', []).append(relation)
             gp_fund_relations[partner_id].append(relation | {
                 'fundId': fund['fundId'], 'fundName': fund['fundName'], 'date': source['date'],
                 'capitalBasis': fund['capitalBasis'],
-            })
+            } | ({'jurisdiction':source['jurisdiction']} if source.get('jurisdiction') else {}))
         for partner in fund['partners']:
             name = partner['name']
             if partner.get('existingInstitution') == token('institution' + name):
                 entity(institutions, 'institution', name, name)
+                if partner.get('aliases'):
+                    institution_aliases[name].update(partner['aliases'])
     coverage = register_coverage(funds, institutions)
     for fund in funds:
         fund_id, manager_id = fund['fundId'], fund['managerId']
@@ -454,12 +515,22 @@ def build(rows, fund_facts=(), *, identity_rules=None):
             if partner_id not in institutions:
                 partner['existingInstitution'] = None
             else:
-                lp_fund_relations[partner_id].append({
-                    'fundId': fund_id, 'fundName': fund['fundName'], 'disclosedPercent': partner['disclosedPercent'],
-                    'source': fund['source'],
-                })
+                value = {'fundId': fund_id, 'fundName': fund['fundName'], 'disclosedPercent': partner['disclosedPercent'],
+                         'source': fund['source']}
+                if 'disclosedCommitmentUsd' in partner:
+                    value.update(disclosedCommitmentUsd=partner['disclosedCommitmentUsd'], signedOn=partner['signedOn'],
+                                 commitmentSource=partner['source'])
+                lp_fund_relations[partner_id].append(value)
         for key in {fund_id, manager_id} & institutions.keys():
             lp_disclosures[key].append(fund)
+    def add_investment_evidence(record, observations):
+        holdings = [row for row in observations if row.get('kind') != 'portfolio']
+        cases = [row for row in observations if row.get('kind') == 'portfolio']
+        if holdings:
+            record['shareholdingDisclosures'] = holdings
+        if cases:
+            record['portfolioDisclosures'] = cases
+
     for kind,entities,index,section in [('company',companies,'companies.html','公司档案'),('institution',institutions,'institutions.html','机构档案')]:
         by_sector=defaultdict(list);parts=defaultdict(dict)
         for k,entity_row in entities.items():
@@ -471,6 +542,7 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                 for d in items]}
 
             if kind=='company':
+                add_investment_evidence(parts[k[:2]][k], shareholders.get(k, ()))
                 research = research_coverage.get(k)
                 if research:
                     entity_row['researchCoverage'] = research['coverage']
@@ -485,6 +557,9 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                     sector=(preferred['sub'] or preferred['sector']) if preferred else '',
                     events=[[d['href'],d['day'],d['stage'],d['amount'],d['parties'],d['sources'],d['sector'],d['sub']] for d in items])
             else:
+                if k in registrations:
+                    parts[k[:2]][k]['registrationDisclosures'] = registrations[k]
+                add_investment_evidence(parts[k[:2]][k], holdings.get(k, ()))
                 if sales := entity_row.get('sales'):
                     parts[k[:2]][k]['saleEvents'] = [
                         {field: deal[field] for field in ('href', 'day', 'company', 'companyHref')}
@@ -505,6 +580,8 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                     parts[k[:2]][k]['lpFundRelations'] = lp_fund_relations[k]
                 if k in gp_fund_relations:
                     parts[k[:2]][k]['gpFundRelations'] = gp_fund_relations[k]
+                if k in adviser_fund_relations:
+                    parts[k[:2]][k]['advisedFundRelations'] = adviser_fund_relations[k]
             old=filename(kind,entity_row['name'])
             if Path(old).exists() and (kind=='institution' or len(names[entity_row['name']])==1):legacy[old]=entity_row['href']
             if kind == 'company' and (label := reviewed_names.get(k)):
@@ -560,9 +637,9 @@ def build(rows, fund_facts=(), *, identity_rules=None):
                     route = {'融资事件': 'search.html', '公司档案': 'companies.html', '机构档案': 'institutions.html'}[section]
                     redirect(old, route+'?'+urlencode({'sector': raw}))
 
+    detail_version = sha256(Path('master-detail.js').read_bytes()).hexdigest()[:12]
     for kind,title,section in [('company','公司档案','公司档案'),('institution','机构档案','机构档案'),('deal','融资详情','融资事件')]:
         default=legacy.pop(kind+'.html','')
-        detail_version = 'identity-1'
         page(kind+'.html',title,section,'<section id="record" data-kind="'+kind+'" data-default="'+esc(default)+'"></section><script defer src="master-detail.js?v='+detail_version+'"></script>')
     for path,url in legacy.items():redirect(path,url)
     for h in history:
@@ -622,7 +699,8 @@ if __name__ == '__main__':
     from d1 import database, query
     db = database()
     facts = prepare_cloud(db, query)
-    coverage = build(cloud_rows(db), facts)
+    institution_facts = prepare_institution_evidence(db, query)
+    coverage = build(cloud_rows(db), facts, institution_facts=institution_facts)
     statuses = coverage_facts(coverage)
     changed, obsolete = replace_derived(db, query, statuses, facts)
     print(f'Fund coverage verified for {len(coverage)} funds, {len(statuses)} coverage and deal relationships, '

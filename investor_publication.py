@@ -13,6 +13,11 @@ NAV = (
 THEME = '<link rel="stylesheet" href="investor-theme.css?v=1">'
 HEADER = re.compile(r'<header class="top"[^>]*>.*?</header>', re.S)
 WORKBENCH = '<section id="investor-workbench"'
+WORKFLOW_ASSET = re.compile(
+    r'\b(src|href)="(atlas\.(?:js|css)|company-browser\.js|company-research\.(?:js|css)|'
+    r'fa-(?:match|projects)\.js|institution-views\.css|investor-(?:compare|evidence)\.css|'
+    r'investor-actions\.js|report-reader\.css|workspace\.css)(?:\?[^"]*)?"'
+)
 ASSETS = ('investor-theme.css', 'investor-workbench.js', 'investor-lookup.js', 'investor-actions.js',
           'investor-compare.js', 'investor-compare.css', 'report-reader.css', 'investor-tasks.js')
 
@@ -130,6 +135,7 @@ def publish_workspace(out, page):
             html = html.replace('href="index.html">上一页','href="discover.html">上一页')
         if path.name == 'discover.html' and 'aria-label="发现工具"' not in html:
             html = html.replace('</h1>', '</h1><nav class="task-links" aria-label="发现工具"><a href="search.html">融资交叉检索</a><a href="lookup.html">查找公司和机构</a></nav>',1)
+        html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         path.write_text(html)
 
 

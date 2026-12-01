@@ -3,18 +3,26 @@ import argparse
 import csv
 import json
 import re
+import sqlite3
 import unicodedata
+from contextlib import closing, redirect_stdout
 from datetime import date
 from hashlib import sha256
+from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
-from d1 import FIELDS, database, query
+from d1 import FIELDS, database, query as d1_query
 from institution_identity import participant
 from record_identity import event_decision, reviewed_company_id
 
 GENERIC_ROUNDS = {'', '未知', '未披露', '未公布', '未公开', '融资', '新一轮',
                   '新一轮融资', '股权融资', '首轮融资'}
 SPECIFIC_ROUND = re.compile(r'(?:PRE-?)?(?:[A-H]\d*(?:\+{1,4}|-\d+)?|IPO)|(?:天使|种子)\+{0,4}|种子前|战略')
+
+def query(db, sql, params=()):
+    if isinstance(db, sqlite3.Connection):
+        return [dict(row) for row in db.execute(sql, params)]
+    return d1_query(db, sql, params)
 
 def packed(value):
     return json.dumps(value,ensure_ascii=False,separators=(',',':'))
@@ -376,7 +384,7 @@ def sync_company_corrections(db, corrections):
 
 def sync_country_corrections(db, corrections):
     if not corrections:
-        return
+        return 0, 0, 0
     for item in corrections:
         source = urlsplit(item['source'])
         if (not all(item[field].strip() for field in ('event_id', 'company_id', 'company_name', 'country'))
@@ -403,6 +411,63 @@ def sync_country_corrections(db, corrections):
             held += 1
             print('Reviewed country correction held:', item['event_id'])
     print(f'D1 country corrections applied={applied} already_applied={already_applied} held={held}')
+    return applied, already_applied, held
+
+
+def pending_historical_corrections(db, batches):
+    """Keep every correction for an event if any of its original guards needs attention."""
+    keys = {item['event_id'] for _, items in batches for item in items}
+    if not keys:
+        return set()
+    rows = query(db, '''SELECT * FROM financing_events
+                     WHERE event_id IN (SELECT value FROM json_each(?))''', [packed(sorted(keys))])
+    if not rows:
+        return keys
+    columns = (*FIELDS, *(name for name in ('country', 'country_source') if name in rows[0]))
+    if (any(sync is sync_country_corrections for sync, _ in batches)
+            and not {'country', 'country_source'}.issubset(columns)):
+        return keys  # Let the existing correction handle an older table schema.
+    if any(name not in row or (row[name] is not None and not isinstance(row[name], str))
+           for row in rows for name in columns):
+        return keys
+    pending = keys - {row['event_id'] for row in rows}
+    schema = ','.join(name + ' TEXT' + (' PRIMARY KEY' if name == 'event_id' else '') for name in columns)
+    placeholders = ','.join('?' for _ in columns)
+    with closing(sqlite3.connect(':memory:')) as copy, redirect_stdout(StringIO()):
+        copy.row_factory = sqlite3.Row
+        copy.execute(f'CREATE TABLE financing_events ({schema})')
+        copy.executemany(f'INSERT INTO financing_events VALUES ({placeholders})',
+                         ([row[name] for name in columns] for row in rows))
+        for sync, items in batches:
+            for item in items:
+                event_id = item['event_id']
+                if event_id in pending:
+                    continue
+                before = copy.total_changes
+                applied, unchanged, held = sync(copy, [item])
+                if applied or held or unchanged != 1 or copy.total_changes != before:
+                    pending.add(event_id)
+    return pending
+
+
+def sync_historical_corrections(db, directory):
+    batches = []
+    for name, sync in (('investor', sync_investor_corrections), ('amount', sync_amount_corrections),
+                       ('round', sync_round_corrections), ('date', sync_date_corrections),
+                       ('company', sync_company_corrections), ('country', sync_country_corrections)):
+        file = directory / f'reviewed-{name}-corrections.json'
+        if file.is_file() and (items := json.loads(file.read_text())):
+            batches.append((sync, items))
+    if not batches:
+        return
+    pending = pending_historical_corrections(db, batches)
+    count = 0
+    for sync, items in batches:
+        remaining = [item for item in items if item['event_id'] in pending]
+        count += len(items) - len(remaining)
+        if remaining:
+            sync(db, remaining)
+    print(f'D1 reviewed corrections verified unchanged in batch: {count}; events with individual checks: {len(pending)}')
 
 
 def load_distinct_events(directory):
@@ -416,6 +481,7 @@ def sync_history_queue(db, directory):
     batches = sorted(directory.glob('*.csv'))
     if not batches:
         return
+    query(db, 'CREATE INDEX IF NOT EXISTS financing_by_company_date ON financing_events(company_id, date_key)')
     query(db, '''CREATE TABLE IF NOT EXISTS historical_financing_batches (
                  digest TEXT PRIMARY KEY, filename TEXT NOT NULL, rows_added INTEGER NOT NULL,
                  sources_linked INTEGER NOT NULL, rows_held INTEGER NOT NULL,
@@ -471,24 +537,7 @@ def main():
         else:
             db = database()
             sync_history_queue(db, args.historical_dir)
-            corrections = args.historical_dir / 'reviewed-investor-corrections.json'
-            if corrections.is_file():
-                sync_investor_corrections(db, json.loads(corrections.read_text()))
-            corrections = args.historical_dir / 'reviewed-amount-corrections.json'
-            if corrections.is_file():
-                sync_amount_corrections(db, json.loads(corrections.read_text()))
-            corrections = args.historical_dir / 'reviewed-round-corrections.json'
-            if corrections.is_file():
-                sync_round_corrections(db, json.loads(corrections.read_text()))
-            corrections = args.historical_dir / 'reviewed-date-corrections.json'
-            if corrections.is_file():
-                sync_date_corrections(db, json.loads(corrections.read_text()))
-            corrections = args.historical_dir / 'reviewed-company-corrections.json'
-            if corrections.is_file():
-                sync_company_corrections(db, json.loads(corrections.read_text()))
-            corrections = args.historical_dir / 'reviewed-country-corrections.json'
-            if corrections.is_file():
-                sync_country_corrections(db, json.loads(corrections.read_text()))
+            sync_historical_corrections(db, args.historical_dir)
         return
     current=json.loads(Path('ledger.json').read_text())['events']
     old={e['id']:e for e in json.loads(args.previous_ledger.read_text())['events']} if args.previous_ledger else {}

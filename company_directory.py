@@ -38,10 +38,10 @@ def build_directory(entities, by_sector, data, out, page, dump, link, redirect, 
         key,name,location,sector,day,stage,amount,parties,count,url,coverage=r
         info=' · '.join(filter(None,[location,sector,coverage]))
         facts=' · '.join(filter(None,[day,stage,amount])) or '档案暂无已收录融资'
-        deal=link(url,facts) if url else escape(facts)
         investors='、'.join(link(u,n) for n,u in parties)
+        transaction='<a class="company-deal" href="'+escape(url)+'">'+escape(facts)+'</a>' if url else '<p>'+escape(facts)+'</p>'
         return ('<article class="company-entry"><header><h2>'+link('company.html?id='+key,name)+'</h2><small>'+escape(info)+'</small></header>'
-                '<div class="company-deal">'+deal+
+                '<div>'+transaction+
                 ('<p>投资方　'+investors+'</p>' if investors else '')+'</div>'+
                 '<details data-company="'+key+'"><summary>交易记录 · '+str(count)+' 笔</summary></details></article>')
     options=''.join('<option>'+escape(s)+'</option>' for s in sorted(by_sector))

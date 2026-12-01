@@ -39,6 +39,35 @@ class ReadbackTests(unittest.TestCase):
   for q in m.queries(s):
    rows=[dict(r) for r in db.execute(q['sql'],q['params'])];counts.append(len(rows));self.assertTrue(q['sql'].lstrip().startswith('SELECT'));self.assertNotIn(';',q['sql'])
   self.assertEqual(counts,[0,0,1,1]);self.assertEqual(db.total_changes,before)
+ def test_historical_key_and_registered_company_are_verified(self):
+  event_id='public:historical-disclosure:'+'b'*23
+  company_id='co:cn_uscc:'+'a'*32
+  window={'company_id':company_id,'day':'2026-01-09'}
+  scope=m.parse_request(request(fund_ids=[],event_ids=[event_id],company_windows=[window]),BASE)
+  event_query,company_query=m.queries(scope)
+  self.assertEqual(event_query['params'],[event_id])
+  self.assertEqual(company_query['params'][0],company_id)
+  for candidate in (event_id+'b',event_id[:-2],event_id[:-1]+'g'):
+   with self.subTest(candidate=candidate),self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[],event_ids=[candidate]),BASE)
+ def test_current_chinaventure_flash_id_is_an_exact_read_only_key(self):
+  event_id = 'cv:flash:90291'
+  scope = m.parse_request(request(fund_ids=[], event_ids=[event_id]), BASE)
+  query, = m.queries(scope)
+  self.assertEqual(query['params'], [event_id])
+  self.assertIn('WHERE event_id=?', query['sql'])
+  self.assertTrue(query['sql'].startswith('SELECT '))
+  for invalid in ('cv:flash:0', 'cv:flash:090291', 'cv:flash:'+('9'*25), event_id+'; DELETE'):
+   with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[], event_ids=[invalid]), BASE)
+ def test_current_raw_legal_keys_are_bound_as_values(self):
+  ids=['co:cn_uscc:91350100MA2Y5QJP50','co:historical-disclosure:'+'b'*24]
+  windows=[{'company_id':key,'day':'2025-03-12'} for key in ids]
+  scope=m.parse_request(request(fund_ids=[],company_windows=windows),BASE)
+  self.assertEqual([q['params'][0] for q in m.queries(scope)],ids)
+  for key in (ids[0]+'A',ids[0][:-1]+'I',ids[1][:-1],ids[1]+'a'):
+   with self.subTest(key=key),self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[],company_windows=[{'company_id':key,'day':'2025-03-12'}]),BASE)
  def test_partial_date_in_window_is_not_missed(self):
   db=sqlite3.connect(':memory:');db.row_factory=sqlite3.Row
   db.execute('CREATE TABLE financing_events(event_id,company_id,company_name,date,date_key,round,amount,valuation,investors_json,sources_json)')
@@ -54,6 +83,34 @@ class ReadbackTests(unittest.TestCase):
   db.execute('INSERT INTO financing_events VALUES (?,?,?,?,?,?,?,?,?,?)',('month',co,'x','2025-01','2025-01-01','A','100','','[]','[]'))
   scope=m.parse_request(request(fund_ids=[],company_windows=[{'company_id':co,'day':'2025-01-23'}]),BASE)
   q=m.queries(scope)[0];self.assertEqual(len(list(db.execute(q['sql'],q['params']))),1)
+ def test_reads_exact_institution_facts_before_and_after_first_import(self):
+  from contextlib import closing
+  institution_id = 'a'*24
+  scope = m.parse_request(request(fund_ids=[], institution_ids=[institution_id]), BASE)
+  with closing(sqlite3.connect(':memory:')) as db:
+   db.row_factory = sqlite3.Row
+   def select(query):
+    self.assertTrue(query['sql'].startswith('SELECT '))
+    rows = [dict(row) for row in db.execute(query['sql'], query['params'])]
+    return {'success': True, 'results': rows, 'meta': {'rows_read': len(rows), 'rows_written': 0, 'changed_db': False}}
+   db.execute('PRAGMA query_only=ON')
+   before = m.verify(scope, HEAD, lambda: HEAD, select)
+   self.assertEqual([(c['template'],c['count']) for c in before['checks']], [('institution_schema',0),('institution_facts',0)])
+   self.assertFalse(db.total_changes)
+   db.execute('PRAGMA query_only=OFF')
+   db.execute('CREATE TABLE institution_evidence_facts(record_id, kind, institution_id, company_id, as_of, source, payload)')
+   db.executemany('INSERT INTO institution_evidence_facts VALUES (?,?,?,?,?,?,?)', [
+    ('1','registration',institution_id,'','2021-11-25','https://example.com/r.pdf','{}'),
+    ('2','holding','b'*24,'c'*24,'','https://example.com/h.pdf','{}')])
+   total = db.total_changes
+   db.execute('PRAGMA query_only=ON')
+   after = m.verify(scope, HEAD, lambda: HEAD, select)
+   self.assertEqual([(c['template'],c['count']) for c in after['checks']], [('institution_schema',1),('institution_facts',1)])
+   self.assertEqual(after['checks'][1]['kinds'], {'registration':1})
+   self.assertEqual(total, db.total_changes)
+  for invalid in ([institution_id+"'"], [institution_id]*2, [('%024x' % i) for i in range(9)]):
+   with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+    m.parse_request(request(fund_ids=[], institution_ids=invalid), BASE)
  def test_minimal_receipt_and_no_private_payload(self):
   s=m.parse_request(request(),BASE)
   def select(q):return {'success':True,'results':[{'kind':'fund','payload':'DO_NOT_PRINT_PRIVATE'}],'meta':{'rows_read':1,'rows_written':0,'changed_db':False}}
@@ -86,6 +143,16 @@ class ReadbackTests(unittest.TestCase):
   s=m.parse_request(request(),BASE)
   for obj in [{'success':False,'results':[],'meta':{'rows_read':0,'rows_written':0,'changed_db':False}},{'success':True,'results':[{}]*201,'meta':{'rows_read':201,'rows_written':0}}]:
    with self.subTest(),self.assertRaises(ValueError):m.verify(s,HEAD,lambda:HEAD,lambda q:obj)
+ def test_cloudflare_failure_logs_only_known_reason(self):
+  import contextlib,io
+  output=io.StringIO()
+  with contextlib.redirect_stdout(output):
+   m.report_cloudflare_failure('company_date_window',400,{'errors':[{'code':7500,'message':'PRIVATE'}]})
+   m.report_cloudflare_failure('event_key',429,{'errors':[{'code':'PRIVATE','message':'PRIVATE'}]})
+  self.assertEqual(output.getvalue().splitlines(),[
+   'D1 request failed: stage=company_date_window http=400 reason=daily_row_read_limit',
+   'D1 request failed: stage=event_key http=429 reason=request_failed',
+  ])
  def test_main_drift_before_and_after_rejected(self):
   s=m.parse_request(request(),BASE)
   for seq in [['2'*40], [HEAD,'2'*40]]:
