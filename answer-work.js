@@ -30,7 +30,17 @@
     const research = /(技术瓶颈|竞争格局|商业模式|客户验证|产品进展|研究问题|证据|如何|为什么|解释)/u.test(q);
     if (/关注/u.test(q) && /客户验证/u.test(q)) {
       const focus=q.match(/关注的?(.+?)公司/u)?.[1]||'';
-      return {question:q,mode:'evidence',conditions:{kind:'research',q,focus},timeRange:'已披露客户证据与后续修订',verificationPoints:['客户身份、付费、验收与交付证据'],targets:[]};
+      const span=q.match(/(?:最近|近|过去)\s*(\d{1,3}|[一二两三四五六七八九十]+)\s*[天日]/u);
+      const numbers={一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+      function dayCount(token){
+        if(/^\d+$/.test(token))return Number(token);
+        if(token.includes('十')){const [tens,ones]=token.split('十');return (numbers[tens]||1)*10+(numbers[ones]||0);}
+        return numbers[token]||0;
+      }
+      const days=span?dayCount(span[1]):0;
+      const residual=q.replace(span&&days?span[0]:'','').replace(/关注的?.+?公司/u,'').replace(/关注的?|出现了哪些|出现了|有哪些|哪些|新的|最新|客户验证|证据|[？?，,、\s]/gu,'');
+      return {question:q,mode:'evidence',conditions:{kind:'research',q,focus,days,residual},
+        timeRange:days?'滚动 '+days+' 个上海自然日':'现有已披露证据；保存后对比新增或修订',verificationPoints:['客户身份、付费、验收与交付证据'],targets:[]};
     }
     return {question:q,mode:research?'research':'search',conditions:{kind:research?'research':'all',q}};
   }
@@ -60,6 +70,8 @@
     async function source(name,fn) {
       try { result.rows.push(...await fn()); } catch { result.complete=false;result.errors.push(name); }
     }
+    if(c.days>0){const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',dateStyle:'short'}).format(new Date());
+      result.windowStart=new Date(Date.parse(today)-(c.days-1)*86400000).toISOString().slice(0,10);}
     if (mode==='evidence') {
       await source('已关注公司的客户验证证据', async()=>{
         const watches=await faStore.listResearch('watch');
@@ -79,10 +91,10 @@
           const mentions=[company.name,...(company.aliases||[])].filter(n=>n.length>=2);
           for(const [key,r] of Object.entries(reports)){
             const events=r.events.filter(e=>mentions.some(n=>[e.company,e.title,e.summary].some(v=>v?.includes(n)))&&/客户|采购|验收|签约|交付|订单/u.test(e.title+' '+e.summary));
-            if(events.length)out.push({...row('research',key+':'+t.id,r.title,route('research',key),company.name+' · '+events[0].summary,{关联公司:t.id,证据:events.map(e=>[e.title,e.summary,e.sources])},r.published),sourceList:events[0].sources});
+            if(events.length&&(!c.days||r.published&&inWindow(r.published,c.days)))out.push({...row('research',key+':'+t.id,r.title,route('research',key),company.name+' · '+events[0].summary,{关联公司:t.id,证据:events.map(e=>[e.title,e.summary,e.sources])},r.published),sourceList:events[0].sources});
           }
           for(const [i,claim] of (company.research?.fields?.commercial||[]).entries()){
-            if(/待验证|未披露|待核实/u.test([claim.kind,claim.status].join(' ')) || !claim.sources?.length)continue;
+            if(/待验证|未披露|待核实/u.test([claim.kind,claim.status].join(' ')) || !claim.sources?.length || (c.days&&(!claim.date||!inWindow(claim.date,c.days))))continue;
             out.push({...row('research',t.id+':commercial:'+i,company.name+' · 商业化证据',route('company',t.id),claim.text,{关联公司:t.id,证据:claim.text,来源:claim.sources},claim.date||''),sourceList:claim.sources});
           }
         }
@@ -107,8 +119,6 @@
         .map(([id,name,direction])=>row('company',id,name,route('company',id),'',{业务方向:direction||null})));return result;
     }
     if (mode==='capital') {
-      if(c.days>0){const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',dateStyle:'short'}).format(new Date());
-        result.windowStart=new Date(Date.parse(today)-(c.days-1)*86400000).toISOString().slice(0,10);}
       await source('基金募集与机构历史投资',async()=>{
         const [capital,directory]=await Promise.all([record('capital-index'),record('institution-directory')]);
         const managers=new Map(directory.rows.map(i=>[i[1],i]));
@@ -176,6 +186,7 @@
     return result;
   }
   window.answerWorkEvaluate=evaluate;
+  window.answerWorkParse=parse;
   const host=document.getElementById('aw-result');
   function installSuggestions(input) {
     if(!input || input.dataset.suggestionsInstalled)return;
@@ -388,6 +399,11 @@
       selector('币种','currency',[['CNY','人民币'],['','全部']],spec.conditions.currency);
       selector('募集披露','days',[['90','近 90 天'],['30','近 30 天'],['365','近一年'],['0','不限时间']],spec.conditions.days);
       if(spec.conditions.q)paragraph(form,'仍按名称检索的原文片段「'+spec.conditions.q+'」');
+    }else if(spec.mode==='evidence'){
+      const l=make('label','公司业务方向　'),f=make('input');f.name='focus';f.value=spec.conditions.focus||'';l.append(f);form.append(l);
+      const values=[...new Set([0,7,30,90,spec.conditions.days||0])].sort((a,b)=>a-b);
+      selector('证据披露时间','days',values.map(v=>[String(v),v?'近 '+v+' 天':'当前已收录证据']),spec.conditions.days||0);
+      if(spec.conditions.residual)paragraph(form,'尚未执行的限定「'+spec.conditions.residual+'」。结果仅依据已列条件，需另核这项要求。');
     }else if(spec.mode==='search'){
       selector('对象类型','kind',[['all','全部'],...Object.entries(types)],spec.conditions.kind);
     }
@@ -396,9 +412,13 @@
   async function search(spec){
     if(!spec){heading('统一搜索','查对象或研究问题');paragraph(host,'输入公司简称、机构全称、基金、LP、赛道方向或想核实的问题。');return;}
     const q=spec.question;
-    for(const k of ['kind','sector','currency','days'])if(params.has(k))spec.conditions[k]=k==='days'?Number(params.get(k)):params.get(k);
+    for(const k of ['kind','sector','currency','days','focus'])if(params.has(k)){
+      const value=params.get(k);if(k==='days'&&!/^\d{1,3}$/.test(value))continue;
+      spec.conditions[k]=k==='days'?Number(value):value;
+    }
+    if(spec.mode==='evidence'||spec.mode==='capital')spec.timeRange=spec.conditions.days?'滚动 '+spec.conditions.days+' 个上海自然日':'当前已收录证据';
     document.getElementById('aw-q').value=q;
-    heading(spec.mode==='research'?'研究问题':spec.mode==='capital'?'资金查找':'统一搜索',q);
+    heading(['evidence','research'].includes(spec.mode)?'研究问题':spec.mode==='capital'?'资金查找':'统一搜索',q);
     criteria(spec);
     const result=await evaluate(spec);
     if(result.errors.length)paragraph(host,'部分索引读取失败：'+result.errors.join('、')+'。请刷新重试。');
@@ -407,7 +427,7 @@
     const bar=make('div',null,'aw-actions');host.append(bar);
     if(window.watchWork&&result.complete)bar.append(watchWork.queryButton(spec,result));
     if(spec.mode==='capital')paragraph(host,'按具体基金及对应管理人的历史案例交叉筛选。关键条件缺失 '+result.unknown+' 只；当前投资策略、可投余额与接洽意愿需另行核实。');
-    if(spec.mode==='evidence')paragraph(host,'仅核对已关注公司的商业化资料和具名研究证据。已关注公司 '+spec.targets.length+' 家；具体方向 '+(spec.conditions.focus||'不限')+'。仅有融资记录时不会进入结果。');
+    if(spec.mode==='evidence')paragraph(host,'仅核对已关注公司的商业化资料和具名研究证据。已关注公司 '+spec.targets.length+' 家；具体方向 '+(spec.conditions.focus||'不限')+'。时间范围：'+spec.timeRange+'。首次检索列出现有证据，保存后区分新增、修订与历史补录。');
     if(spec.mode==='research')paragraph(host,'已有研究按主题「'+tokens(q).join('、')+'」检索；公司研究按问题选取商业、竞争或技术依据。周报保留原期判断和证据。');
     const rows=result.rows;
     if(!rows.length){const s=section('暂无可核实结果');paragraph(s,'可以修改名称或可见条件重新检索。');return;}

@@ -14,6 +14,22 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
 
 
+def publish_portfolio_classes(records):
+    # Use the company archive's classification independently of historical deal labels.
+    classifications = {}
+    for file in records.glob('company-??.json'):
+        for key, company in json.loads(file.read_bytes()).items():
+            if not company.get('redirect'):
+                classifications['company.html?id='+key] = [company.get('primary') or '待归类',company.get('sub') or '']
+    for file in records.glob('institution-??.json'):
+        shard = {}
+        for key, institution in json.loads(file.read_bytes()).items():
+            hrefs = {event[7] for event in institution.get('events',[]) if event[3] not in {'股权转让','介绍上市','拟增资'}}
+            if hrefs:
+                shard[key] = {href:classifications[href] for href in sorted(hrefs) if href in classifications}
+        (records/file.name.replace('institution-', 'portfolio-class-')).write_text(encode(shard))
+
+
 def publish(out):
     rows = json.loads((BASE/'institution-fund-lps.json').read_text())
     rows.extend(json.loads((BASE/'capital-work-disclosures.json').read_text()))
@@ -21,6 +37,7 @@ def publish(out):
     seed_facts(rows)
     records = out/'records'
     records.mkdir(parents=True, exist_ok=True)
+    publish_portfolio_classes(records)
     funds, lps = {}, {}
     for row in sorted(rows, key=lambda r: (r['source']['date'], r['source']['url'])):
         fid = row['fundId']

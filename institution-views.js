@@ -363,6 +363,33 @@
       root.append(section);
     }
     if (registryOnly && !detail.fundDisclosures?.length) return;
+    const currentBusiness=el('details',null,'inst-case');
+    currentBusiness.append(el('summary','被投公司的当前档案分类'));
+    const contents=el('div');currentBusiness.append(contents);root.append(currentBusiness);
+    let businessLoad;
+    async function showCurrent(){
+      contents.replaceChildren(el('p','正在读取公司档案分类…'));
+      try{
+        const byCompany=(await load('portfolio-class-'+id.slice(0,2)))[id]||{};
+        const labels=new Map(events.map(e=>[e[7],e[1]]));
+        contents.replaceChildren(el('p','按当前版本的公司档案去重，每家公司计一次。分类来自企业档案，具体依据可进入公司核对。','inst-meta'));
+        for(const [main,items] of [...groups(Object.entries(byCompany),entry=>entry[1][0])].sort((a,b)=>b[1].length-a[1].length)){
+          const row=el('details');
+          row.append(el('summary',main+' · '+items.length+' 家公司'));
+          row.ontoggle=()=>{
+            if(!row.open || row.childElementCount>1)return;
+            for(const [href,classification] of items){
+              const line=el('p');line.append(link(labels.get(href)||'公司档案',href),' · '+(classification[1]||'细分待核'));row.append(line);
+            }
+          };
+          contents.append(row);
+        }
+        if(!Object.keys(byCompany).length)contents.append(el('p','当前没有可对应到公司档案的分类。'));
+      }catch{
+        contents.replaceChildren(el('p','公司分类暂时无法读取。'),button('重试',()=>{businessLoad=showCurrent();}));
+      }
+    }
+    currentBusiness.ontoggle=()=>{if(currentBusiness.open)businessLoad??=showCurrent();};
     const filters=el('div',null,'inst-filters'), layout=el('section'), cases=el('section');
     function select(title,values,initial=''){
       const control=el('select');control.setAttribute('aria-label',title);

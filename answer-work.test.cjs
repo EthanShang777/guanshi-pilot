@@ -14,7 +14,7 @@ function browser(records, watches = []) {
     faStore:{listResearch:async()=>watches}
   };
   runInNewContext(readFileSync(__dirname+'/answer-work.js','utf8'),scope);
-  return window.answerWorkEvaluate;
+  return Object.assign(window.answerWorkEvaluate,{parse:window.answerWorkParse});
 }
 const common = {'answer-taxonomy':{roots:{robot:'机器人与自动化'},branches:{robotics:['robot','机器人']},facets:{}},'answer-version':{version:'isolated-test'}};
 test('资金交集同时要求管理人历史案例、已披露募集和原币，未知与相反披露独立', async()=>{
@@ -40,4 +40,13 @@ test('关注范围为空时不会把全站客户报道作为关注公司的进�
   const evaluate=browser({...common,'answer-research':{weekly:{title:'客户',events:[]}}});
   const result=await evaluate({mode:'evidence',conditions:{q:'关注的灵巧手公司客户验证',focus:'灵巧手'}},{rows:[{id:'research:old',facts:{关联公司:'lost'}}]});
   assert.equal(result.rows.length,0);assert.equal(result.removals['research:old'].kind,'excluded');
+});
+
+test('关注证据问题保留未识别的客户条件并区分滚动披露窗口',async()=>{
+  const evaluate=browser({...common,'answer-research':{}});
+  const spec=evaluate.parse('关注的灵巧手公司近七天出现了哪些新的客户验证证据，仅限苏州试点？');
+  assert.equal(spec.conditions.days,7);assert.equal(spec.conditions.focus,'灵巧手');
+  assert.equal(spec.conditions.residual,'仅限苏州试点');
+  const snapshot=await evaluate(spec);assert.match(snapshot.windowStart,/^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(evaluate.parse('关注的灵巧手公司出现了哪些新的客户验证证据').conditions.residual,'');
 });
