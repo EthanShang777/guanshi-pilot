@@ -62,6 +62,29 @@ class InstitutionEvidenceTests(unittest.TestCase):
         self.assertEqual(resolved[INSTITUTION][0]['href'], 'company.html?id='+COMPANY)
         self.assertIn(COMPANY, reverse)
 
+    def test_separates_undated_registry_observations_from_publication(self):
+        observed = {key: value for key, value in HOLDING.items() if key != 'publishedOn'} | {
+            'observedOn': '2026-12-01',
+        }
+        next_read = observed | {'observedOn': '2026-12-03', 'percent': '23.60'}
+        companies = {COMPANY: {'name': '刻行时空', 'href': 'company.html?id='+COMPANY}}
+        institutions = {INSTITUTION: {'name': NAME, 'href': 'institution.html?id='+INSTITUTION}}
+        facts = compile_evidence([HOLDING, observed, next_read])
+        _, held, reverse = project(facts, companies, institutions)
+        self.assertEqual(reverse[COMPANY][0]['observedOn'], '2026-12-03')
+        self.assertNotIn('publishedOn', held[INSTITUTION][0])
+        self.assertEqual(held[INSTITUTION][-1]['publishedOn'], HOLDING['publishedOn'])
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.row_factory = sqlite3.Row
+            self.assertEqual(prepare_cloud(db, query, [HOLDING, observed, next_read]), facts)
+            writes = db.total_changes
+            self.assertEqual(prepare_cloud(db, query, [HOLDING, next_read, observed]), facts)
+            self.assertEqual(db.total_changes, writes)
+        for invalid in (observed | {'publishedOn': '2026-11-30'},
+                        observed | {'asOf': '2026-12-02'}, observed | {'observedOn': ''}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                compile_evidence([invalid])
+
     def test_fails_closed_for_duplicate_structural_or_invalid_data(self):
         for entries in ([HOLDING, deepcopy(HOLDING)], [HOLDING | {'percent': '100.01'}],
                         [HOLDING | {'percent': 'NaN'}], [HOLDING | {'percent': '2e1'}],

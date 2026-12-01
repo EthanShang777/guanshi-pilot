@@ -1,4 +1,5 @@
 """Shared navigation and private workbench shells for the public Pages artifact."""
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 import re
@@ -86,6 +87,7 @@ def restore_timeline(out):
 def publish_workspace(out, page):
     for asset in ASSETS:
         shutil.copyfile(asset,out / asset)
+    detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
     timeline = (out / 'index.html').read_text()
     if WORKBENCH not in timeline:
         (out / 'discover.html').write_text(timeline)
@@ -126,7 +128,7 @@ def publish_workspace(out, page):
         html = re.sub(r'fa-store\.js\?v=\w+', 'fa-store.js?v=workflow1', html)
         html = re.sub(r'src="(master-search|company-browser)\.js(?:\?v=[^"]+)?"',
                       r'src="\1.js?v=investor1"', html)
-        html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', 'src="master-detail.js?v=workflow1"', html)
+        html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', f'src="master-detail.js?v={detail_version}"', html)
         html = re.sub(r'href="palette\.css(?:\?v=[^"]+)?"', 'href="palette.css?v=investor1"', html)
         assets = route_assets(path.name,html)
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)

@@ -3,7 +3,7 @@ from copy import deepcopy
 import sqlite3
 import unittest
 
-from fund_master import ensure_schema, read_facts, register_coverage, save_facts, seed_facts, snapshot, token
+from fund_master import contribution, coverage_facts, ensure_schema, read_facts, register_coverage, save_facts, seed_facts, snapshot, token
 from fa_publication import fund_index
 
 
@@ -37,6 +37,40 @@ FUND = {'fundId':institution_id(NAME),'fundName':NAME,'managerId':'','managerNam
 
 
 class OffshoreFundTests(unittest.TestCase):
+    def test_explicit_zero_transfer_is_known_without_counting_as_paid_capital(self):
+        price = {'amountFen': 0, 'basis': '转让对价', 'source': PUBLIC}
+        self.assertEqual(contribution(price, [PUBLIC]), price)
+        self.assertIsNone(contribution(price | {'basis': '实际出资'}, [PUBLIC]))
+        self.assertIsNone(contribution(price | {'amountIsApproximate': True}, [PUBLIC]))
+        self.assertIsNone(contribution(price, [ADV]))
+        deal = {'key': 'zero-transfer', 'company': 'Issuer', 'day': '2021-07-24',
+                'href': 'deal.html?id=zero-transfer', 'stage': '股权转让',
+                'partyAllocations': [price | {'institutionId': FUND['fundId']}]}
+        fund, = snapshot(seed_facts([FUND]))[0]
+        coverage = register_coverage([fund], {fund['fundId']: {'events': [deal]}})[fund['fundId']]
+        self.assertEqual(coverage['disclosedEvents'], 1)
+        self.assertEqual(coverage['missingEventIds'], [])
+        self.assertEqual(coverage['totalsFen']['实际出资'], 0)
+        self.assertEqual(coverage['cases'][0]['amountFen'], 0)
+
+    def test_dollar_contributions_keep_currency_and_paid_precision_in_fund_coverage(self):
+        payment = {'amountUsdCents':60000000,'basis':'实际出资','source':PUBLIC,'amountIsApproximate':True}
+        self.assertEqual(contribution(payment, [PUBLIC]), payment)
+        self.assertIsNone(contribution(payment | {'amountFen':60000000}, [PUBLIC]))
+        self.assertIsNone(contribution(payment, [ADV]))
+        self.assertIsNone(contribution(payment | {'amountUsdCents':True}, [PUBLIC]))
+        deal = {'key':'deal-key','company':'Issuer','day':'2014-06-26','href':'deal.html?id=deal-key','stage':'A-1轮',
+                'partyAllocations':[payment | {'institutionId':FUND['fundId']}]}
+        fund, = snapshot(seed_facts([FUND]))[0]
+        covered = register_coverage([fund], {fund['fundId']:{'events':[deal]}})
+        coverage = covered[fund['fundId']]
+        self.assertEqual(coverage['disclosedEvents'], 1)
+        self.assertEqual(coverage['missingEventIds'], [])
+        self.assertEqual(coverage['totalsFen']['实际出资'], 0)
+        self.assertNotIn('amountFen', coverage['cases'][0])
+        self.assertEqual(coverage['cases'][0]['amountUsdCents'], 60000000)
+        self.assertIn('"amountIsApproximate":true', coverage_facts(covered)[1][-1])
+
     def test_preserves_dollar_claims_on_exact_basis_and_replays(self):
         rows = seed_facts([FUND])
         with closing(sqlite3.connect(':memory:')) as db:

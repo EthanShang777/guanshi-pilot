@@ -176,7 +176,9 @@
       details.append(el('summary',heading));
       for (const observation of observations) {
         const line = el('p','');
-        const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
+        const date = observation.observedOn
+            ? [observation.asOf && '截至 '+observation.asOf, observation.observedOn+' 页面核验'].filter(Boolean).join(' · ')
+            : observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
         const amount = observation.reportedAmount && [observation.amountBasis, observation.reportedAmount,
           observation.reportedCurrency === 'CNY' ? '元人民币' : observation.reportedCurrency].join(' ');
         const facts = [observation.percent && observation.percent+'%', amount, date].filter(Boolean).join(' · ');
@@ -187,7 +189,9 @@
     }
     const detail=shard[id];
     const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
-    const dollars=amount=>amount.toLocaleString('zh-CN')+' 美元';
+    const dollars=amount=>amount.toLocaleString('zh-CN',{maximumFractionDigits:2})+' 美元';
+    const contributionAmount=value=>(value.amountIsApproximate?'约 ':'')+(Number.isSafeInteger(value.amountUsdCents)
+      ? dollars(value.amountUsdCents/100) : yuan(value.amountFen));
     const hrefLink=(url,label)=>link(label,url);
     const fund=detail?.fundDisclosures?.find(item=>item.fundId===id);
     const coverage=detail?.fundCoverage;
@@ -265,7 +269,7 @@
         cases.append(el('summary','查看已核实出资'));
         for(const c of coverage.cases){
           const p=el('p','');
-          p.append(hrefLink(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+yuan(c.amountFen)+'　'),hrefLink(c.source,'来源 ↗'));
+          p.append(hrefLink(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),hrefLink(c.source,'来源 ↗'));
           cases.append(p);
         }
         section.append(cases);

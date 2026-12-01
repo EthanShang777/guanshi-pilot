@@ -5,6 +5,8 @@
   let activeProject;
   const link=(url,text)=>{const a=el('a',text);a.href=activeProject?faNavigation.contextHref(url,activeProject):url;return a;};
   const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
+  const contributionAmount=value=>(value.amountIsApproximate?'约 ':'')+(Number.isSafeInteger(value.amountUsdCents)
+    ? (value.amountUsdCents/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 美元' : yuan(value.amountFen));
   function context(url,sector,sub){
     const target=new URL(url,location.href);
     if(sector)target.searchParams.set('sector',sector);
@@ -26,6 +28,14 @@
     }
     if(!row.registeredName && !/(?:公司|合伙企业|研究院|研究所|工厂|大学|合作社)$/u.test(row.name)){
       const legal=el('p','法定名称待核');legal.className='fa-company-meta';identity.append(legal);
+    }
+    if(row.registration){
+      const registration=el('p','统一社会信用代码 '+row.registration.creditCode+'　');
+      registration.className='fa-company-meta';
+      const source=link(row.registration.source,'来源 ↗');
+      source.title=row.registration.sourceTitle;
+      registration.append(source);
+      identity.append(registration);
     }
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);
@@ -176,7 +186,7 @@
         const id=new URL(target).searchParams.get('id'), detail=allocations.get(id);
         const roles=[...new Set(observations.filter(item=>item.name===n).flatMap(item=>item.roles))];
         const line=el('p','');
-        line.append(link(target,[n,...roles,detail&&(detail.basis+' '+yuan(detail.amountFen))].filter(Boolean).join(' · ')+' →'));
+        line.append(link(target,[n,...roles,detail&&(detail.basis+' '+contributionAmount(detail))].filter(Boolean).join(' · ')+' →'));
         if(detail?.source)line.append(' ',link(detail.source,'出资来源 ↗'));
         if(row.allocationConflicts?.includes(id))line.append(' · 出资披露口径待核');
         parties.append(line);
@@ -207,8 +217,8 @@
         for(const item of observations){
           const line=el('p',[item.rawName,...item.roles,item.name?null:item.status,item.amount].filter(Boolean).join(' · '));
           const value=item.contribution;
-          if(value && Number.isSafeInteger(value.amountFen)){
-            line.append(' · 原始出资披露 '+[value.basis,yuan(value.amountFen)].filter(Boolean).join(' '));
+          if(value && (Number.isSafeInteger(value.amountFen) || Number.isSafeInteger(value.amountUsdCents))){
+            line.append(' · 原始出资披露 '+[value.basis,contributionAmount(value)].filter(Boolean).join(' '));
             if(row.sources.includes(value.source))line.append(' ',link(value.source,'披露来源 ↗'));
           }
           const source = item.source || (item.sources?.length === 1 ? item.sources[0] : '');
@@ -252,7 +262,9 @@
         panel.append(el('summary',heading));
         for (const observation of observations) {
           const line = el('p','');
-          const date = observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
+          const date = observation.observedOn
+            ? [observation.asOf && '截至 '+observation.asOf, observation.observedOn+' 页面核验'].filter(Boolean).join(' · ')
+            : observation.asOf ? '截至 '+observation.asOf : observation.publishedOn+' 披露';
           const amount = observation.reportedAmount && [observation.amountBasis, observation.reportedAmount,
             observation.reportedCurrency === 'CNY' ? '元人民币' : observation.reportedCurrency].join(' ');
           const facts = [observation.percent && observation.percent+'%', amount, date].filter(Boolean).join(' · ');
@@ -292,8 +304,10 @@
         const section=el('section','');
         section.className='profile-records';
         section.append(el('h2','基金规模与出资'));
-        const basis=el('p',fund.capitalBasis+' '+yuan(fund.sizeCny*100)+' · '+fund.source.date);
-        basis.append(el('span','　'),link(fund.source.url,'来源 ↗'));
+        const size=Number.isSafeInteger(fund.sizeUsd) ? contributionAmount({amountUsdCents:fund.sizeUsd*100})
+          : Number.isFinite(fund.sizeCny) ? yuan(fund.sizeCny*100) : '';
+        const basis=el('p',fund.capitalBasis+(size?' '+size+' · '+fund.source.date:' · 待披露'));
+        if(size)basis.append(el('span','　'),link(fund.source.url,'来源 ↗'));
         section.append(basis,el('p','已收录 '+coverage.totalEvents+' 笔投资，'+coverage.disclosedEvents+' 笔有本基金出资金额'));
         for(const [label,total] of Object.entries(coverage.totalsFen)){
           if(total) section.append(el('p','已核实'+label+' '+yuan(total)));
@@ -319,7 +333,7 @@
           cases.append(el('summary','查看已核实出资'));
           for(const c of coverage.cases){
             const p=el('p','');
-            p.append(link(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+yuan(c.amountFen)+'　'),link(c.source,'来源 ↗'));
+            p.append(link(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),link(c.source,'来源 ↗'));
             cases.append(p);
           }
           section.append(cases);
