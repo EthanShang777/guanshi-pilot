@@ -35,6 +35,27 @@
     }
     return result;
   };
+  function directionLookup(controls, sector, sub, names, apply) {
+    const details=el('details'), input=el('input'), hints=el('datalist'), note=el('small');
+    hints.id='institution-direction-hints';
+    input.setAttribute('list',hints.id);input.setAttribute('aria-label','查找原始细分方向');
+    input.placeholder='输入具体业务方向';note.setAttribute('role','status');
+    details.append(el('summary','查找细分方向'),input,hints,note);
+    controls.append(details);
+    function options(){
+      const word=norm(input.value);
+      const pool=sector.value?names():[];
+      const selected=word?pool.filter(n=>norm(n).includes(word)).slice(0,24):[];
+      hints.replaceChildren(...selected.map(n=>new Option(n,n)));
+      note.textContent=!sector.value?'请先选择赛道':word&&!selected.length?'本赛道无对应方向':'';
+    }
+    input.oninput=options;
+    input.onchange=()=>{
+      if(names().includes(input.value)){sectorFilter.setValue(sub,input.value);apply();}
+    };
+    sector.addEventListener('change',()=>{input.value='';options();});
+    details.addEventListener('toggle',()=>{if(details.open)options();});
+  }
   function directory({types,rows,directions,scopePaths}) {
     document.title='机构总览 · 观势';
     const search=el('input'), nav=el('nav'), letters=el('nav'), results=el('div');
@@ -47,18 +68,19 @@
     sector.append(new Option('全部赛道',''),...Object.keys(directions).sort(compare.compare).map(n=>new Option(n,n)));
     sectorFilter.setValue(sector,initial.sector);
     function showDirections(value=''){
-      const names=sector.value?directions[sector.value]||[]:[...new Set(Object.values(directions).flat())].sort(compare.compare);
+      const names=[...new Set((scopePaths||[]).filter(path=>sector.value && path[0]===sector.value).flatMap(path=>(path[2]||[]).map(sectorFilter.branchLabel)).filter(Boolean))].sort(compare.compare);
+      sub.disabled=!sector.value;
       sub.replaceChildren(new Option('全部方向',''),...names.map(n=>new Option(n,n)));
       sectorFilter.setValue(sub,value);
     }
     showDirections(initial.sub);
     controls.append(search,sector,sub);
-    let type=-1, letter='', limit=24;
+    let type=Number(params.get('type')??-1), letter=params.get('letter')||'', limit=Math.max(24,Number(params.get('limit'))||24);
     rows.sort((a,b)=>compare.compare(a[0],b[0]));
     function render() {
       const query=norm(search.value), scope=sectorFilter.resolve(sector.value,sub.value);
       const target=new URL(location.href);
-      for(const [key,value] of Object.entries({q:search.value.trim(),sector:scope.sector,sub:scope.sub})){
+      for(const [key,value] of Object.entries({q:search.value.trim(),sector:scope.sector,sub:scope.sub,type:type>=0?String(type):'',letter,limit:limit>24?String(limit):''})){
         if(value)target.searchParams.set(key,value);else target.searchParams.delete(key);
       }
       history.replaceState(null,'',target);
@@ -102,6 +124,7 @@
     }
     const update=()=>{letter='';limit=24;render();};
     search.oninput=update;sub.onchange=update;sector.onchange=()=>{showDirections();update();};
+    directionLookup(controls,sector,sub,()=>directions[sector.value]||[],update);
     root.replaceChildren(el('h1','机构总览'),controls,nav,letters,results);render();
   }
   async function profile(id) {
@@ -128,6 +151,13 @@
     const companyCount=list=>new Set(list.map(e=>e[7])).size;
     document.title=name+' · 机构档案 · 观势';
     root.replaceChildren(activeProject?faNavigation.projectBar(activeProject):link('← 机构总览','institutions.html'),el('h1',name));
+    if(typeof watchWork!=='undefined')root.append(await watchWork.button({type:'institution',id,name,href:profileUrl(id)}));
+    if(row.fundDisclosures?.length){
+      const entries=new Map(row.fundDisclosures.map(f=>[f.fundId,f]));
+      const section=el('section','','profile-records');section.append(el('h2','具体基金与出资关系'));
+      for(const f of entries.values()){const p=el('p');p.append(link(f.fundName,'capital.html?kind=fund&id='+f.fundId));section.append(p);}
+      root.append(section);
+    }
     if(activeProject)root.append(faNavigation.institutionSelection(activeProject,id,row,position));
     if (activeProject) {
       const scope=el('section','', 'inst-project-cases');
@@ -348,30 +378,59 @@
       const values=new Set();
       for(const e of events){
         if(selected.value && sector(e)!==selected.value)continue;
-        if(e[6])values.add(e[6]);
+        if(!selected.value)continue;
         for(const branch of e[8]||[])values.add(sectorFilter.branchLabel(branch));
       }
+      sub.disabled=!selected.value;
       sub.replaceChildren(new Option('全部细分方向',''),...[...values].sort(compare.compare).map(n=>new Option(n,n)));
       sectorFilter.setValue(sub,value);
     }
     showDirections(initial.sub);
     selected.onchange=()=>{showDirections();render();};
-    const stage=select('全部参与轮次',options(e=>e[3]));
-    const time=select('全部时间',['近两年']);
+    const stage=select('全部参与轮次',options(e=>e[3]),params.get('stage')||'');
+    const time=select('全部时间',['近两年'],params.get('time')||'');
+    directionLookup(filters,selected,sub,()=>[...new Set(events.filter(e=>sector(e)===selected.value).map(e=>e[6]).filter(Boolean))].sort(compare.compare),render);
     const cutoff=new Date();cutoff.setFullYear(cutoff.getFullYear()-2);
     const earliest=cutoff.toISOString().slice(0,10), today=new Date().toISOString().slice(0,10);
     function render(){
       const scope=sectorFilter.resolve(selected.value,sub.value);
       const filtered=events.filter(e=>(!time.value||(e[2]>=earliest&&e[2]<=today))&&(!stage.value||stage.value===e[3])&&
         (!scope.sector&&!scope.sub||!['股权转让','介绍上市','拟增资'].includes(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
-      layout.replaceChildren(el('h2','赛道布局'));
-      for(const [s,list] of [...groups(filtered,sector)].sort((a,b)=>companyCount(b[1])-companyCount(a[1]))){
-        const line=el('div',null,'inst-sector');
-        line.append(button(s+' · '+companyCount(list)+' 家',()=>{selected.value=s;showDirections();render();}));
-        for(const values of [...groups(list,e=>e[7]).values()].slice(0,3)){
-          const e=values[0];line.append(link(e[1]+(e[6]?' · '+e[6]:''),e[7]));
+      const target=new URL(location.href);
+      for(const [key,value] of Object.entries({sector:scope.sector,sub:scope.sub,stage:stage.value,time:time.value})){
+        if(value)target.searchParams.set(key,value);else target.searchParams.delete(key);
+      }
+      history.replaceState(history.state,'',target);
+      const investments=filtered.filter(e=>!['股权转让','介绍上市','拟增资'].includes(e[3]));
+      layout.replaceChildren(el('h2','历史投资布局'),el('p',(time.value||'全部收录期间')+' · 按事件当时的分类，按公司档案与事件链接分别去重。交叉方向有重叠。','inst-meta'));
+      for(const [s,list] of [...groups(investments,sector)].sort((a,b)=>companyCount(b[1])-companyCount(a[1]))){
+        const group=el('details',null,'inst-case');
+        group.open=Boolean(scope.sector)||investments.length<40;
+        group.append(el('summary',s+'　'+companyCount(list)+' 家公司 / '+new Set(list.map(e=>e[0])).size+' 笔事件'));
+        const branches=new Map();
+        for(const event of list){
+          const names=(event[8]||[]).map(sectorFilter.branchLabel).filter(Boolean);
+          for(const direction of new Set(names.length?names:[event[6]||'细分待归类'])){
+            if(!branches.has(direction))branches.set(direction,[]);
+            branches.get(direction).push(event);
+          }
         }
-        line.append(el('small','最近 '+(list[0][2]||'日期未列明')));layout.append(line);
+        const ordered=[...branches].sort((a,b)=>companyCount(b[1])-companyCount(a[1]));
+        function showBatch(start){
+          for(const [direction,bucket] of ordered.slice(start,start+8)){
+            const line=el('div',null,'inst-sector');
+            const label=direction==='细分待归类'?el('b',direction):button(direction,()=>{
+              selected.value=s;showDirections(direction);render();
+            });
+            line.append(label,el('span',companyCount(bucket)+' 家 / '+new Set(bucket.map(e=>e[0])).size+' 笔'));
+            const latest=bucket[0];line.append(link(latest[1],latest[7]),el('small',latest[2]||'日期未列明'));group.append(line);
+          }
+          if(start+8<ordered.length){
+            const more=button('其他方向（'+(ordered.length-start-8)+'）',()=>{more.remove();showBatch(start+8);});group.append(more);
+          }
+        }
+        showBatch(0);
+        layout.append(group);
       }
       const portfolio=[...groups(filtered,e=>e[7]).values()];
       cases.replaceChildren(el('h2','投资案例 · '+portfolio.length+' 家'));

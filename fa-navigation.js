@@ -6,7 +6,7 @@ const faNavigation = (() => {
   const current = params.get('project') || '';
   const from = params.get('from') === 'saved' ? 'saved' : 'matches';
   const candidate = params.get('candidate') || '';
-  const archiveRoutes = new Set(['company.html','institution.html','deal.html','company-research.html']);
+  const archiveRoutes = new Set(['company.html','institution.html','deal.html','company-research.html','capital.html']);
   const base = new URL('.', location.href);
   let registry, projectPromise;
 

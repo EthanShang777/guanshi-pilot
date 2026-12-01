@@ -154,13 +154,13 @@ const faMatching = (() => {
         const isFit = scopeEvidence.some(entry => entry.wordsMatch);
         checks.push({label:'业务关键词',state:isFit?'fit':'unknown',text:isFit?'案例名称或分类命中':'需核案例业务'});
       }
-      if (filters.ticket ?? project.ticket) checks.push({label:'单家票面',state:'unknown',text:'公开的交易总额无法确认单家出资额或当前票面'});
-      if (filters.region ?? project.region) checks.push({label:'地域与落地',state:'unknown',text:'历史案例所在地无法确认机构当前落地要求'});
+      if (filters.ticket ?? project.ticket) checks.push({label:'单家票面',priority:project.ticketPriority||'',state:'unknown',text:'公开的交易总额无法确认单家出资额或当前票面'});
+      if (filters.region ?? project.region) checks.push({label:'地域与落地',priority:project.regionPriority||'',state:'unknown',text:'历史案例所在地无法确认机构当前落地要求'});
       for (const check of checks) {
         if (check.state === 'unknown') unknownByCondition[check.label] = (unknownByCondition[check.label] || 0) + 1;
       }
       const unknown = !checks.length || checks.some(check => check.state === 'unknown');
-      if (unknown && filters.excludeUnknown) {
+      if ((!checks.length || checks.some(check=>check.state==='unknown' && check.priority!=='偏好')) && filters.excludeUnknown) {
         unknownExcluded++;
         continue;
       }
@@ -651,7 +651,7 @@ const faMatching = (() => {
         const id=group.id, type=group.type, atClick={...applied};
         const orderedVersion=version, revision=project.revision;
         const {sort,...selection}=atClick;
-        Object.assign(selection,{projectRevision:revision,projectStage:project.stage,projectConditionFields:Object.keys(projectKeys).filter(key=>!Object.hasOwn(overrides,key))});
+        Object.assign(selection,{projectRevision:revision,projectStage:project.stage,ticketPriority:project.ticketPriority||'',regionPriority:project.regionPriority||'',projectConditionFields:[...Object.keys(projectKeys).filter(key=>!Object.hasOwn(overrides,key)),'ticketPriority','regionPriority']});
         const existing=saved.get(keyOf(type,id));
         if(existing&&!existing.removedAt){
           try{
@@ -695,7 +695,7 @@ const faMatching = (() => {
 
       function tag(check) {
         const labels={fit:'有依据',different:'案例不同',unknown:'待核'};
-        const el=node('span',check.label+' · '+labels[check.state],'fa-check '+check.state);
+        const el=node('span',check.label+(check.priority?'（'+check.priority+'）':'')+' · '+labels[check.state],'fa-check '+check.state);
         el.title=check.text;
         return el;
       }
@@ -704,10 +704,25 @@ const faMatching = (() => {
         const name=node('th');name.scope='row';
         name.append(contextLink(group.name,recordUrl('institution',group.id),group.id));
         if(group.historical)name.append(node('small','已披露历史参投','fa-case-meta'));
-        if(group.funds.length)name.append(node('small',group.funds.length+' 只具名基金','fa-case-meta'));
+        if(group.funds.length){
+          const fundLink=fund=>contextLink(fund.name,'capital.html?kind=fund&id='+fund.id,group.id);
+          const caption=node('small','具名参投基金 · ','fa-case-meta');
+          caption.append(fundLink(group.funds[0]));name.append(caption);
+          if(group.funds.length>1){
+            const others=node('details');
+            others.append(node('summary','另 '+(group.funds.length-1)+' 只具名基金'));
+            for(const fund of group.funds.slice(1)){const line=node('p');line.append(fundLink(fund));others.append(line);}
+            name.append(others);
+          }
+        }
+        const savedRow=saved.get(keyOf(group.type,group.id));
+        const needsVerification=!group.checks.some(c=>c.state==='fit') || group.checks.some(c=>c.state==='unknown' && c.priority!=='偏好');
+        const disposition=savedRow?.status==='暂缓'||savedRow?.status==='不适配'?savedRow.status:needsVerification?'待核实':'优先研究';
+        name.append(node('small',disposition+' · '+(savedRow?.status||'未跟进'),'fa-case-meta'));
         const match=node('td','','fa-match-basis');
         for(const check of group.checks)match.append(tag(check));
         if(!group.checks.length)match.append(node('span','匹配条件待核','fa-check unknown'));
+        match.append(node('small',savedRow?.nextAction||followUp(group),'fa-case-meta'));
         const proofs=node('td','','latest-case');
         const example=group.relevantCases[0];
         const r=example?.row;

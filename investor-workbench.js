@@ -113,7 +113,7 @@
     if(source){const a=link('来源 · '+source.hostname,source.href,'source-link');a.target='_blank';a.rel='noopener noreferrer';main.append(a);}
     li.append(time,main);return li;
   }
-  let moreChanges=new URLSearchParams(location.search).get('changes')==='all' ? 25 : 7;
+  let moreChanges=new URLSearchParams(location.search).get('changes')==='all' ? 25 : 4;
   function changeGroups(items) {
     const groups=new Map();
     for (const item of items) {
@@ -127,7 +127,7 @@
     const host=$('workbench-changes');
     const personal=investorEvidence.hasRelations(context);
     const heading=$('workbench-change-title');
-    heading.textContent=personal?'与我有关的变化':'公开概览';
+    heading.textContent=personal?'与我有关的变化':'值得留意的变化';
     message(host,'正在读取已发布的变化…');
     const items=await (personal?investorEvidence.loadRelated(context):investorEvidence.loadPublic());
     if(version!==renderVersion)return;
@@ -149,10 +149,11 @@
     else if(!items.items?.length)section.append(el('p',personal?'在已检查的公开证据范围内，暂无与你当前关注相关的变化。':'在已检查的公开证据范围内，暂无可展示的变动。','task-state'));
     else {
       const rows=el('ul','','workbench-list');
-      const groups=personal ? changeGroups(items.items) : [
-        ...items.items.filter(item=>item.kind!=='historical').slice(0,4),
-        ...items.items.filter(item=>item.kind==='historical').slice(0,2)].map(item=>[item]);
-      for (const group of groups.slice(0,personal?moreChanges:6)) {
+      const relevant=items.items.filter(item=>item.kind==='disclosure' ||
+        (personal && item.kind==='correction' && investorEvidence.differenceText(item)));
+      const groups=changeGroups(relevant);
+      if (!groups.length) section.append(el('p','当前覆盖范围内暂无需要重新判断的实质变化。','task-state'));
+      for (const group of groups.slice(0,moreChanges)) {
         if (group.length===1) {rows.append(changeRow(group[0],personal));continue;}
         const li=el('li','','workbench-change-group'), unfold=el('details'), groupRows=el('ul','','workbench-list');
         unfold.append(el('summary',group[0].companyName+' · '+group.length+' 条历史资料补充'),groupRows);
@@ -160,8 +161,8 @@
         li.append(unfold);rows.append(li);
       }
       section.append(rows);
-      if (personal && groups.length>moreChanges) {
-        if (moreChanges===7) section.append(link('查看全部相关变化 · '+groups.length+' 组','index.html?changes=all#workbench-changes'));
+      if (groups.length>moreChanges) {
+        if (moreChanges===4) section.append(link('查看全部相关变化 · '+groups.length+' 组','index.html?changes=all#workbench-changes'));
         else {
           const more=el('button','再显示 25 组 · 剩余 '+(groups.length-moreChanges)+' 组');
           more.type='button';more.onclick=()=>{moreChanges+=25;showChanges(context,version);};
@@ -169,27 +170,23 @@
         }
       }
     }
-    if(!personal){
-      const meta=await load('manifest').catch(()=>null);
-      if(version!==renderVersion)return;
-      const overview=el('div','','workbench-public');
-      if(meta)overview.append(el('p',`${meta.companies.toLocaleString('zh-CN')} 家公司 · ${meta.events.toLocaleString('zh-CN')} 笔融资档案 · ${meta.institutions.toLocaleString('zh-CN')} 家机构与基金`,'tabular'));
-      overview.append(link('浏览融资时间线','discover.html'),link('选择关注方向','#workbench-watch'),link('查找公司','companies.html'));
-      overview.querySelector('a[href^="#"]').dataset.openWorkbench='workbench-watch';
-      section.prepend(overview);
-    }
     host.replaceChildren(section);
   }
   let renderVersion=0;
   async function render(){
     const version=++renderVersion;
     try{
-      const [watches,comparisons,judgments,projects]=await Promise.all([
-        faStore.listResearch('watch'),faStore.listResearch('comparison'),faStore.listResearch('judgment'),faStore.listProjects(),
+      const [watches,comparisons,judgments,projects,draft]=await Promise.all([
+        faStore.listResearch('watch'),faStore.listResearch('comparison'),faStore.listResearch('judgment'),faStore.listProjects(),faStore.getResearch('draft','active-comparison'),
       ]);
       const candidates=(await Promise.all(projects.map(p=>faStore.listCandidates(p.id)))).flat();
       if(version!==renderVersion)return;
-      readWatches(watches);renderContinue(projects,comparisons,judgments,candidates);renderNext(projects,candidates,judgments);
+      readWatches(watches);renderContinue(projects,comparisons,judgments,candidates);
+      if(draft?.companies?.length){
+        const line=el('p');line.append(link('继续未保存的比较 · '+draft.companies.map(c=>c.name).join('、'),'compare.html'));
+        $('workbench-continue').prepend(line);
+      }
+      renderNext(projects,candidates,judgments);
       await showChanges({watches,projects,candidates,judgments,comparisons},version).catch(()=>{
         if(version===renderVersion)message($('workbench-changes'),'证据索引暂时无法读取。','changes.html','查看证据追踪');
       });

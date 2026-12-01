@@ -15,7 +15,7 @@
   const projectFields = [
     ['title', '项目名称或融资目标'], ['stage', '目标轮次'], ['amount', '拟募总额'],
     ['currency', '币种'], ['ticket', '期望单家票面'], ['region', '地域或落地要求'],
-    ['keywords', '业务关键词'], ['notes', '项目备注'],
+    ['ticketPriority','票面条件性质'], ['regionPriority','地域条件性质'], ['keywords', '业务关键词'], ['notes', '项目备注'],
   ];
   const candidateFields = [
     ['status', '推进状态'], ['userReason', '我的入选理由'], ['concerns', '需核实的问题'],
@@ -137,6 +137,7 @@
   function projectControl(key, label, value) {
     return control(key, label, value, {
       wide: key === 'notes' || key === 'title',
+      choices:key.endsWith('Priority')?['','必需','偏好']:undefined,
       multiline: key === 'notes',
       required: key === 'title',
       maxLength: key === 'notes' ? 2000 : 160,
@@ -244,9 +245,9 @@
     const wrap = el('section');
     wrap.append(el('h2', '新建融资项目'));
     const source = el('p', null, 'fa-muted');
-    source.append(link(company.name, companyUrl(id)));
+    if (id) source.append(link(company.name, companyUrl(id)));
     for (const item of [company.primary !== '待归类' && company.primary, company.sub].filter(Boolean)) source.append(' · ' + item);
-    wrap.append(source);
+    if (id) wrap.append(source);
     const financing = (company.events || []).find(event => event[2] && !['股权转让', '介绍上市', '拟增资'].includes(event[2]));
     if (financing) wrap.append(el('p', '最近收录融资 ' + [financing[1], financing[2], financing[3]].filter(Boolean).join(' · '), 'fa-muted'));
     const form = el('form', null, 'fa-form');
@@ -271,7 +272,7 @@
       try {
         const input = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
         const project = await faStore.createProject({
-          ...input, companyId: id, companyName: company.name,
+          ...input, companyId: id, companyName: company.name || input.title,
           sector: company.primary === '待归类' ? '' : (company.primary || ''), sub: company.sub || '',
         });
         message(result, '已保存');
@@ -464,12 +465,13 @@
     }
     setTitle('我的项目');
     const actions = el('div', null, 'fa-toolbar');
-    actions.append(buttonLink('选择公司并建立项目', 'companies.html', true));
+    actions.append(buttonLink('建立项目', 'projects.html?new=1', true),buttonLink('从公司档案建立','companies.html'));
+    if(args.get('new')==='1'){panel.append(createForm({},''));return;}
     panel.append(el('p', '项目保存在当前设备的这个浏览器。', 'fa-muted'), actions);
     if (projects.length) panel.append(await projectList(projects));
     else {
       const empty = el('div', null, 'fa-empty fa-project-empty');
-      empty.append(el('p', '选择一家已收录的公司，在档案中建立融资项目。'));
+      empty.append(el('p', '还没有融资项目。填入项目名称后即可添加候选。'));
       panel.append(empty);
     }
     panel.append(backupSection());
@@ -483,7 +485,7 @@
     const entries = [
       ['目标轮次', project.stage || '待补'], ['拟募总额', project.amount || '待补'],
       ['币种', project.currency || '待补'], ['期望单家票面', project.ticket || '待补'],
-      ['地域或落地', project.region], ['业务关键词', project.keywords],
+      ['票面条件性质',project.ticketPriority], ['地域或落地', project.region], ['地域条件性质',project.regionPriority], ['业务关键词', project.keywords],
     ];
     for (const [label, text] of entries) {
       if (!text) continue;
@@ -519,7 +521,7 @@
     const list = el('ul', null, 'fa-source-list');
     for (const fund of items) {
       const li = el('li');
-      if (publicIdPattern.test(fund.id || '')) li.append(link(fund.name, institutionLink(candidate, project, fund.id)));
+      if (publicIdPattern.test(fund.id || '')) li.append(link(fund.name,route('capital.html',{kind:'fund',id:fund.id,project:project.id,from:'saved',candidate:candidate.entityId})));
       else li.append(el('span', fund.name));
       const source = sourceLink(fund.source, '管理关系原文');
       if (source) li.append(' ', source);
@@ -640,7 +642,8 @@
     const badge = el('span', entry.status);
     const last = el('small', null, 'fa-last');
     const changeLabel = el('small', null, 'fa-change-label');
-    headline.append(entity, badge, last);
+    const review=el('small',null,'fa-change-label');
+    headline.append(entity, badge, last, review);
     summary.append(headline);
     const body = el('div', null, 'fa-candidate-body');
     const first = el('section');
@@ -652,7 +655,7 @@
     const attr = el('details');
     attr.append(el('summary', '入选时的条件'), el('p', selectionText(entry) || '入选时未记录检索条件。'));
     const preview = el('div', null, 'fa-toolbar');
-    preview.append(buttonLink('查看机构档案', institutionLink(entry, project)));
+    preview.append(buttonLink(entry.entityType==='fund'?'查看具体基金':'查看机构档案', entry.entityType==='fund'?route('capital.html',{kind:'fund',id:entry.entityId,project:project.id,from:'saved'}):institutionLink(entry, project)));
     first.append(el('h3', '系统入选理由'), reason, facts, savedEvidence, differences, attr, preview);
     const second = el('section');
     const edit = el('form', null, 'fa-form fa-candidate-form');
@@ -712,6 +715,14 @@
     body.append(feedback, first, second);
     row.append(summary, body);
 
+    function reviewConditions(latestProject){
+      const selection=current.selection?.filters||current.selection||{};
+      const fields=selection.projectConditionFields||[];
+      const labels={sector:'赛道',sub:'细分方向',stage:'目标轮次',keyword:'业务关键词',ticket:'单家票面',region:'地域',ticketPriority:'票面条件性质',regionPriority:'地域条件性质'};
+      const changed=fields.filter(key=>Object.hasOwn(labels,key) && (selection[key]||'')!==(latestProject[key==='keyword'?'keywords':key]||''));
+      review.textContent=changed.length?'项目条件已变，待复核：'+changed.map(key=>labels[key]).join('、'):'';
+    }
+    reviewConditions(project);
     function meta() {
       badge.textContent = current.status;
       last.textContent = current.nextAction ? '下一步 ' + current.nextAction : '更新于 ' + date(current.updatedAt);
@@ -808,7 +819,7 @@
       meta();
       if (evidenceChanged) {paintEvidence();checkPublic();}
     }
-    return {row, checkPublic, receive, dirty:acceptRecord.dirty, refreshTasks:()=>tasks?.refresh()};
+    return {row, checkPublic, receive, reviewConditions, dirty:acceptRecord.dirty, refreshTasks:()=>tasks?.refresh()};
   }
 
   async function projectPage(project) {
@@ -825,7 +836,7 @@
     const actions = el('div', null, 'fa-toolbar');
     const selected = el('span', null, 'fa-muted');
     selected.setAttribute('aria-live', 'polite');
-    introData.append(breadcrumb([['我的项目','projects.html'],[project.companyName,companyUrl(project.companyId, project)]]));
+    introData.append(breadcrumb([['我的项目','projects.html'],[project.companyName,project.companyId?companyUrl(project.companyId, project):'']]));
     const goals = goalSummary(project);
     const notes = el('p', project.notes, 'fa-private-note');
     notes.hidden = !project.notes;
@@ -957,6 +968,7 @@
         if (latest.project.revision>=project.revision) {
           project=latest.project;
           projectEditor.receive(project);
+          for(const part of parts.values())part.editor?.reviewConditions(project);
           setTitle(project.title);
           goals.replaceChildren(...goalSummary(project).childNodes);
           notes.textContent=project.notes;

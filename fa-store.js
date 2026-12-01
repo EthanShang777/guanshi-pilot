@@ -8,7 +8,7 @@ const faStore = (() => {
   const entityTypes = new Set(['institution', 'fund']);
   const researchKinds = new Set(['watch', 'comparison', 'judgment', 'draft', 'task']);
   const projectFields = ['companyId', 'companyName', 'title', 'stage', 'amount', 'currency', 'ticket',
-    'region', 'keywords', 'notes', 'sector', 'sub'];
+    'region', 'keywords', 'notes', 'sector', 'sub', 'ticketPriority', 'regionPriority'];
   const feedbackFields = ['userReason', 'concerns', 'nextAction', 'feedback', 'status'];
   const listeners = new Set();
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(database) : null;
@@ -222,7 +222,7 @@ const faStore = (() => {
   function projectInfo(input) {
     if (!object(input)) throw invalid();
     const info = Object.fromEntries(projectFields.map(key => [key, text(input[key]).trim()]));
-    if (!info.title || !info.companyName || !publicId(info.companyId)) throw invalid('请选择公司并填写项目名称或融资目标。');
+    if (!info.title || !info.companyName || (info.companyId && !publicId(info.companyId))) throw invalid('请填写项目名称或融资目标。');
     return info;
   }
 
@@ -410,11 +410,19 @@ const faStore = (() => {
     const key = researchKey(kind,info.id);
     const row = await transaction(['research'],'readwrite',async ({research}) => {
       const normalized = currentResearch(info,map);
+      let previous;
       if (kind === 'watch') {
         const matches = watchVariants(await value(research.index('kind').getAll(kind)),map,normalized.id);
-        if (matches.length && expectedRevision === null) return matches[0];
+        previous = matches[0];
+        if (previous && expectedRevision === null) return previous;
+        if (previous && previous.id !== normalized.id) {
+          // Keep the raw identity so older tabs and restored backups see the same watch.
+          info.id = previous.id;
+          info.target = previous.target;
+        }
+      } else {
+        previous = await value(research.get(key));
       }
-      const previous = await value(research.get(key));
       if (previous && (previous.originalCompanies || !same(previous.companies, currentResearch(previous,map).companies))) {
         info.originalCompanies = previous.originalCompanies || previous.companies;
       }

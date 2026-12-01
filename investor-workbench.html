@@ -1,9 +1,4 @@
 <section id="investor-workbench" aria-label="个人投资工作台">
-  <div class="workbench-tools">
-    <a class="task-button task-primary" href="compare.html">开始比较</a>
-    <a class="task-button" href="judgments.html">记录研究判断</a>
-    <a class="task-button" href="#workbench-watch" data-open-workbench="workbench-watch">管理关注</a>
-  </div>
   <div class="workbench-layout">
     <section class="workbench-panel workbench-changes" aria-labelledby="workbench-change-title">
       <header><h2 id="workbench-change-title">与我有关的变化</h2><a href="changes.html">查看变化追踪</a></header>
@@ -20,6 +15,9 @@
       </section>
     </div>
   </div>
+  <section class="edition-section"><header><div><h2>本期观察</h2><p id="edition-date"></p></div><div><label><input type="checkbox" id="edition-read"> 显示已读</label> <select id="today-range" aria-label="观察时间范围"><option value="week">本周</option><option value="30">近 30 天</option></select></div></header>
+    <div id="today-edition" aria-live="polite">正在读取公开资料…</div><small id="edition-through"></small></section>
+  <section class="edition-section" aria-label="关注与更新"><h2>关注与更新</h2><div id="today-tracking"></div></section>
   <details class="workbench-panel workbench-settings" id="workbench-watch">
     <summary>管理关注</summary>
     <form id="workbench-watch-form" class="workbench-form">

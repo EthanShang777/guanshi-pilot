@@ -134,3 +134,13 @@ test('a single-investor ticket is never inferred from a financing total',()=>{
   assert.equal(strict.unknownByCondition['单家票面'],groups.length);
   assert.equal(unknownByCondition['单家票面'],groups.length);
 });
+
+test('a ticket preference keeps independently supported candidates while a required unknown stays undecided',()=>{
+  const query=input({ticket:'1,000万元',excludeUnknown:true});
+  query.project.ticketPriority='偏好';
+  const preferred=analyze(query).groups.find(g=>g.name==='机构一');
+  assert.ok(preferred);
+  assert.equal(preferred.checks.find(c=>c.label==='单家票面').state,'unknown');
+  query.project.ticketPriority='必需';
+  assert.equal(analyze(query).groups.length,0);
+});

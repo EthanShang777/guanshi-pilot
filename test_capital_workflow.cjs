@@ -1,0 +1,55 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_BINARY?{executablePath:process.env.CHROME_BINARY}:{channel:'chrome'})});
+ try{
+ const page=await browser.newPage({viewport:{width:1365,height:920}}),base=process.env.GUANSHI_PREVIEW_URL||'http://127.0.0.1:8794/';
+ const capture=async(name,fullPage=true)=>{
+   if(process.env.GUANSHI_SCREENSHOTS)await page.screenshot({path:path.join(process.env.GUANSHI_SCREENSHOTS,name+'.png'),fullPage});
+ };
+ const open=async url=>{await page.goto(base+url);};
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await open('capital.html?kind=fund&id=aff6fcc19f1c6dea89ba01cd');
+ await page.getByText('湖北省潜江市 · 0.8 倍').waitFor({timeout:15000});
+ await capture('基金与返投条款',true);
+ await page.getByRole('link',{name:'潜江市高新技术产业投资开发有限公司'}).first().click();
+ await page.getByRole('heading',{name:'向基金出资'}).waitFor();
+ assert.match(await page.locator('main').innerText(),/790,000,000/);
+ await capture('LP出资',true);
+ await page.goBack();await page.getByText('湖北省潜江市 · 0.8 倍').waitFor();
+ await page.setViewportSize({width:390,height:844});await capture('基金窄屏',true);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.setViewportSize({width:1365,height:920});
+ await open('projects.html?new=1');await page.locator('input[name=title]').fill('隔离验收项目');
+ await page.getByRole('button',{name:'建立项目并找投资方'}).click();
+ await page.waitForURL('**/workspace.html?project=*',{timeout:15000});
+ const project=new URL(page.url()).searchParams.get('project');
+ await page.locator('[name=sector]').selectOption({label:'汽车与出行'});
+ await page.locator('[name=investor]').fill('华文清能一期');
+ const actual=page.locator('tr a[href*="capital.html"]').filter({hasText:'华文清能一期'}).first();
+ await actual.waitFor({timeout:15000});
+ await actual.click();await page.getByRole('heading',{name:'已披露的有限合伙人'}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('id'),'0c50661b471dda63cf8bd450');assert.match(await page.locator('main').innerText(),/49,999,988.25/);
+ await page.goBack();await actual.waitFor();assert.equal(await page.locator('[name=investor]').inputValue(),'华文清能一期');
+ console.log('真实 FA 条件（汽车与出行、华文清能一期）→具名基金→原件金额49,999,988.25元→返回保留条件通过');
+ await open('capital.html?kind=fund&id=aff6fcc19f1c6dea89ba01cd&project='+project);
+ await page.getByLabel('入选理由').fill('复核具体协议');await page.getByRole('button',{name:'将基金加入项目'}).click();
+ await page.getByRole('link',{name:'已存入项目清单'}).click();
+ await page.locator('#candidate-aff6fcc19f1c6dea89ba01cd').waitFor();
+ const before=await page.evaluate(async id=>(await faStore.listCandidates(id))[0],project);
+ assert.equal(before.userReason,'复核具体协议');assert.equal(before.entityType,'fund');assert.equal(before.selection.termVersions.length,1);
+ await page.getByText('编辑项目目标',{exact:true}).click();await page.locator('input[name=ticket]').fill('1000万元');
+ await page.locator('form').filter({has:page.locator('[name=ticket]')}).getByRole('button',{name:/保存/}).click();
+ await page.getByText('项目条件已变，待复核：单家票面').waitFor({timeout:15000});await page.reload();
+ await page.getByText('项目条件已变，待复核：单家票面').waitFor({timeout:15000});
+ const after=await page.evaluate(async id=>(await faStore.listCandidates(id))[0],project);assert.deepEqual(after.selection,before.selection);
+ await open('institution.html?id=8c99b00ea5ebdfc9572b4e95');await page.getByRole('heading',{name:'具体基金与出资关系'}).waitFor();
+ await page.getByRole('link',{name:/华文清能一期/}).first().click();await page.getByRole('heading',{name:'已披露的有限合伙人'}).waitFor();
+ await page.goBack();const sector=page.getByLabel('全部赛道',{exact:true});await sector.waitFor();const value=await sector.locator('option').nth(1).getAttribute('value').catch(()=>null)||await sector.locator('option').nth(1).innerText();await sector.selectOption({label:value});
+ const selected=page.url();const first=page.locator('.inst-sector a').first();await first.click();await page.goBack();assert.equal(page.url(),selected);assert.equal(await sector.inputValue(),value);
+ await capture('机构布局',false);
+ console.log('基金→LP→返回，窄屏无溢出，最低信息创建项目，基金候选持久化、条件修订提示与旧快照，机构→基金→返回、筛选后公司返回：通过');
+ assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -384,7 +384,7 @@ const investorEvidence = (() => {
     render();
   }
 
-  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, isRead, getChange};
+  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, isRead, markRead, getChange};
 })();
 
 const investorEvidenceRoot = typeof document !== 'undefined' && document.getElementById('investor-evidence');

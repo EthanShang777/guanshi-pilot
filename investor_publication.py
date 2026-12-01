@@ -39,14 +39,16 @@ def area_for(path):
 
 
 def header(area):
-    nav = ''.join(f'<a href="{path}"' + (' aria-current="page"' if role == area else '') +
-                  f'>{label}</a>' for path, label, role in NAV)
-    return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势工作台">观势</a>'
-            f'<nav aria-label="主要栏目">{nav}</nav>'
-            '<form class="site-lookup" action="lookup.html" method="get" role="search">'
-            '<label for="site-query" class="sr-only">搜索公司或机构</label>'
-            '<input id="site-query" name="q" type="search" placeholder="公司或机构" required maxlength="120">'
-            '<button type="submit">搜索</button></form></header>')
+    return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日">观势</a>'
+            '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
+            '<label for="site-query" class="sr-only">搜索对象或问题</label>'
+            '<input id="site-query" name="q" type="search" placeholder="搜索公司、资金、方向或研究问题" required maxlength="500">'
+            '<button type="submit">搜索</button></form>'
+            '<nav aria-label="工作导航"><a href="index.html">今日</a><details class="work-switch"><summary>我的工作</summary>'
+            '<div><a href="index.html#today-tracking">关注与更新</a><a href="compare.html">比较清单</a>'
+            '<a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a>'
+            '<section data-work-recent aria-label="最近工作"></section></div></details></nav></header>')
+
 
 
 def script(name):
@@ -85,14 +87,20 @@ def restore_timeline(out):
 
 
 def publish_workspace(out, page):
-    for asset in ASSETS:
+    from capital_work import publish as publish_capital
+    from answer_work import publish as publish_answers
+    from investor_today import publish as publish_today
+    publish_capital(out)
+    publish_today(out)
+    publish_answers(out)
+    for asset in (*ASSETS, 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css'):
         shutil.copyfile(asset,out / asset)
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
     timeline = (out / 'index.html').read_text()
     if WORKBENCH not in timeline:
         (out / 'discover.html').write_text(timeline)
     (out / 'records' / 'investor-sectors.json').write_text(_sector_json())
-    page('index.html','工作台','工作台',Path('investor-workbench.html').read_text(),with_find=False)
+    page('index.html','今日','工作台',Path('investor-workbench.html').read_text(),with_find=False)
     page('lookup.html','查找公司与机构','发现与检索','<section id="investor-lookup" aria-label="搜索结果"></section>',with_find=False)
     page('compare.html','公司比较','研究','<section id="investor-compare" aria-label="公司比较"></section>',with_find=False)
     page('judgments.html','研究判断','研究','<section id="investor-judgments" aria-label="我的研究判断"></section>',with_find=False)
@@ -120,6 +128,8 @@ def publish_workspace(out, page):
         changes.write_text(html)
     for path in out.glob('*.html'):
         html = path.read_text()
+        if path.name == 'answer-work.html':
+            html = re.sub(r'<nav class="aw-bar">.*?</nav>', '<header class="top"></header>', html, count=1, flags=re.S)
         if not HEADER.search(html):
             continue
         area = area_for(path.name)
@@ -130,8 +140,14 @@ def publish_workspace(out, page):
                       r'src="\1.js?v=investor1"', html)
         html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', f'src="master-detail.js?v={detail_version}"', html)
         html = re.sub(r'href="palette\.css(?:\?v=[^"]+)?"', 'href="palette.css?v=investor1"', html)
-        assets = route_assets(path.name,html)
+        assets = route_assets(path.name,html) + script('investor-switch.js') + '<link rel="stylesheet" href="investor-today.css?v=1">'
+        if path.name == 'index.html':
+            assets += script('watch-work.js') + script('answer-work.js') + script('investor-today.js')
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
+        if path.name == 'answer-work.html':
+            rebuilt = re.sub(r'<form class="site-lookup".*?</form>', '', rebuilt, count=1, flags=re.S)
+        if 'name="referrer"' not in html:
+            html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="referrer" content="no-referrer">', 1)
         html = HEADER.sub(lambda _: rebuilt,html,count=1)
         if re.fullmatch(r'index-\d+\.html',path.name):
             html = html.replace('href="index.html">上一页','href="discover.html">上一页')

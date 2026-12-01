@@ -1013,5 +1013,5 @@ const investorCompare = (() => {
 
   const root = qs('#investor-compare');
   if (root) start(root);
-  return Object.freeze({button, mountTray});
+  return Object.freeze({button, mountTray, createEvidence});
 })();
