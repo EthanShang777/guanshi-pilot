@@ -145,7 +145,9 @@ const institutionWork = (() => {
     const openEvents=(item,trigger)=>{
       if(!item?.events?.length)return;
       opener=trigger||document.activeElement;
-      history.pushState({...history.state,iwEvent:true},'',local({companyEvents:item.id,fund:null,lp:null,
+      const cell=opener.closest('td');
+      const origin=cell?{id:item.id,row:cell.parentElement.rowIndex,col:cell.cellIndex}:null;
+      history.pushState({...history.state,iwEvent:true,iwOrigin:origin},'',local({companyEvents:item.id,fund:null,lp:null,
         eventGroup:item.cellEvents?item.group:null,eventRoot:item.cellEvents?item.root:null,eventColumn:item.cellEvents?industryLayout.stageColumn(item.stage):null,eventDirection:null,showEvent:item.selectedEvent?.id||null}));
       syncDrawer();
     };
@@ -222,6 +224,11 @@ const institutionWork = (() => {
       const companyId=p.get('companyEvents'),single=p.get('showEvent');
       if(ID.test(companyId||'')||ID.test(single||'')){
         const body=node('div','','iw-fund-body');dialog.replaceChildren(close,body);dialog.setAttribute('aria-label','机构参与事件');
+        if(!opener&&history.state?.iwOrigin){
+          const origin=history.state.iwOrigin;
+          const cell=main.querySelector('.industry-matrix')?.rows[origin.row]?.cells[origin.col];
+          opener=Array.from(cell?.querySelectorAll('[data-company-id]')||[]).find(b=>b.dataset.companyId===origin.id);
+        }
         if(!dialog.open)dialog.showModal();close.focus();
         const company=companyId||scope.all.find(e=>e.id===single)?.companyId;
         const records=scope.all.filter(e=>e.companyId===company);

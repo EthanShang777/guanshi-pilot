@@ -625,21 +625,18 @@
     }
     if(domain)domain.onchange=()=>{group.value='';direction.value='';filters.requestSubmit();};
     group.onchange=()=>{direction.value='';filters.requestSubmit();};basis.onchange=()=>filters.requestSubmit();direction.onchange=()=>filters.requestSubmit();
-    layout.append(filters);
-    const matrix=make('div');layout.append(matrix);
-    let stages={};
-    if(c.basis==='historical'){
-      stages=Object.assign({},...await Promise.all([...new Set(rows.map(r=>r.id[0]))].map(prefix=>record('industry-latest-'+prefix))));
-    }else{
-      const byCompany=new Map();
-      for(const {e} of events){
-        if(!byCompany.has(e[8]))byCompany.set(e[8],[]);
-        byCompany.get(e[8]).push(e);
-      }
-      for(const [key,list] of byCompany)stages[key]=industryLayout.latestStage(list);
+    const advanced=make('details',null,'industry-advanced');
+    const active=[c.basis==='historical'?'事件记录':'',c.dir,c.tech,c.scene].filter(Boolean);
+    advanced.append(make('summary','更多筛选'+(active.length?' · '+active.join(' / '):'')));
+    for(const field of ['basis','dir','tech','scene']){
+      const control=filters.elements.namedItem(field);if(control)advanced.append(control.closest('label'));
     }
+    filters.append(advanced);layout.append(filters);
+    const matrix=make('div');layout.append(matrix);
+    const stages=Object.assign({},...await Promise.all([...new Set(rows.map(r=>r.id[0]))]
+      .map(prefix=>record('industry-latest-'+prefix))));
     const matrixRows=rows.map(r=>({...r,stage:stages[r.id]?.[1],noFinancing:!stages[r.id]}));
-    industryLayout.render(matrix,{rows:matrixRows,scopeKey:'sector:'+id,sortLabel:'公司按最近一次融资分列，同一公司只出现一次。单元格内按名称排序。',onEvents:sectorHistory});
+    industryLayout.render(matrix,{rows:matrixRows,scopeKey:'sector:'+id,sortLabel:'最近已收录融资阶段',onEvents:sectorHistory});
     function syncHistory(){
       const companyId=new URL(location.href).searchParams.get('companyHistory');
       if(!companyId){document.querySelector('dialog.industry-history')?.close();return;}
