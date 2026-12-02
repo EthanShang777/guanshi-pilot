@@ -56,7 +56,10 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
             by_name[name_key(name)].add(key)
 
     # Partial legal-name hits are review candidates. They never establish identity.
-    known_names = list(by_name.items())
+    aliases_by_trigram = defaultdict(list)
+    for alias in by_name:
+        for trigram in {alias[index:index + 3] for index in range(len(alias) - 2)}:
+            aliases_by_trigram[trigram].append(alias)
     mapped = {}
     audit = {'items': [], 'redirects': {}}
     for profile in profiles:
@@ -68,10 +71,18 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
         choices = set().union(*(by_name.get(key, ()) for key in keys))
         possible = set()
         if not choices:
-            for alias, ids in known_names:
-                if any((len(key) >= 3 if re.search(r'[\u4e00-\u9fff]', key) else len(key) >= 5) and
-                       (key in alias or (len(alias) >= len(key) - 2 and alias in key)) for key in keys):
-                    possible.update(ids)
+            for key in keys:
+                minimum = 3 if re.search(r'[\u4e00-\u9fff]', key) else 5
+                if len(key) < minimum:
+                    continue
+                for alias in aliases_by_trigram.get(key[:3], ()):
+                    if key in alias:
+                        possible.update(by_name[alias])
+                # Equal-length hits were checked above. The shorter valid aliases
+                # must occur among the two lengths considered here.
+                for length in (len(key) - 2, len(key) - 1):
+                    for start in range(len(key) - length + 1):
+                        possible.update(by_name.get(key[start:start + length], ()))
         if confirmed := review.get('confirmed',{}).get(name):
             if confirmed in companies:
                 choices = {confirmed}
