@@ -1,5 +1,9 @@
 from contextlib import closing
 from copy import deepcopy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import sqlite3
 import unittest
 
@@ -61,6 +65,36 @@ class InstitutionEvidenceTests(unittest.TestCase):
         _, resolved, reverse = project(compile_evidence([HOLDING | {'companyId': 'a'*24}]), companies, institutions, redirects)
         self.assertEqual(resolved[INSTITUTION][0]['href'], 'company.html?id='+COMPANY)
         self.assertIn(COMPANY, reverse)
+
+    def test_publishes_relationship_for_a_documented_holder_without_a_financing_role(self):
+        import publish_master
+
+        company_key = 'co:full_legal_name:' + 'a' * 32
+        company_id = token('company' + company_key)
+        holder = '示例持股载体'
+        sponsor = '示例管理机构'
+        holder_id, sponsor_id = [token('institution' + name) for name in (holder, sponsor)]
+        review = HOLDING | {'institution': holder, 'companyId': company_id}
+        relationship = {'participant': holder, 'affiliate': sponsor, 'source': review['source'],
+                        'role': '最终控制方'}
+        rules = {'version': 1, 'events': [], 'companies': [], 'relationships': [relationship]}
+        row = dict(event_id='fixture', company_id=company_key, company_name='某科技有限公司',
+                   raw_company_key='某科技有限公司', date='2026-10-21', date_key='2026-10-21',
+                   date_kind='披露日', round='A轮', primary_sector='软件与企业服务',
+                   secondary_sector='数据库', amount='', valuation='', sources_json='[]', investors_json='[]')
+        is_file = Path.is_file
+        with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+              patch.object(publish_master, 'reviewed_company_registrations', return_value={}),
+              patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path))):
+            publish_master.build([row], institution_facts=compile_evidence([review]), identity_rules=rules)
+            records = Path(folder) / 'records'
+            def institution(identity):
+                return json.loads((records / f'institution-{identity[:2]}.json').read_text())[identity]
+            carrier, controller = institution(holder_id), institution(sponsor_id)
+            self.assertEqual(carrier['relatedInstitutions'][0],
+                             [sponsor, 'institution.html?id=' + sponsor_id, review['source'], '最终控制方'])
+            self.assertEqual(controller['relatedInstitutions'][0][1], 'institution.html?id=' + holder_id)
+            self.assertFalse(carrier['events'] or controller['events'])
 
     def test_separates_undated_registry_observations_from_publication(self):
         observed = {key: value for key, value in HOLDING.items() if key != 'publishedOn'} | {

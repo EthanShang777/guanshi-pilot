@@ -354,15 +354,6 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     relationships[inst['key']] = (n, inst['href'], fund_manager['source'], '关联投资主体')
                     inst.setdefault('relatedInstitutions', {})[brand['key']] = (
                         manager, brand['href'], fund_manager['source'], '管理或品牌关系')
-        for relationship in rules.get('relationships', ()):
-            direct = token('institution' + relationship['participant'])
-            if direct not in deal_institutions:
-                continue
-            fund = deal_institutions[direct]
-            affiliate = entity(institutions, 'institution', relationship['affiliate'], relationship['affiliate'])
-            source, role = relationship['source'], relationship['role']
-            fund.setdefault('relatedInstitutions', {})[affiliate['key']] = (affiliate['name'], affiliate['href'], source, role)
-            affiliate.setdefault('relatedInstitutions', {})[direct] = (fund['name'], fund['href'], source, '旗下披露参与方')
         for inst_id, institution in deal_institutions.items():
             institution['events'].append(d)
             values = disclosed_allocations[inst_id]
@@ -441,6 +432,18 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 label = reviewed_names.setdefault(company_id, {'name': company_name, 'registeredName': company_name,
                                                                 'aliases': [], 'sources': []})
                 reviewed_names[company_id] = label | {'sources': list(dict.fromkeys([*label['sources'], evidence['source']]))}
+    for relationship in rules.get('relationships', ()):
+        participant_id = token('institution' + relationship['participant'])
+        if participant_id not in institutions:
+            continue
+        participant_record = institutions[participant_id]
+        affiliate = entity(institutions, 'institution', relationship['affiliate'], relationship['affiliate'])
+        source = relationship['source']
+        participant_record.setdefault('relatedInstitutions', {})[affiliate['key']] = (
+            affiliate['name'], affiliate['href'], source, relationship['role'])
+        affiliate.setdefault('relatedInstitutions', {})[participant_id] = (
+            participant_record['name'], participant_record['href'], source,
+            relationship.get('reverseRole', '旗下披露参与方'))
     from research_projection import load_projection
     research_coverage, research_mapping = load_projection(companies, reviewed_names, filename, stable_id)
     company_redirects = flatten(research_mapping.pop('redirects') | company_redirects, companies.keys())
