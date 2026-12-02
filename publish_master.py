@@ -440,6 +440,21 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 label = reviewed_names.setdefault(company_id, {'name': company_name, 'registeredName': company_name,
                                                                 'aliases': [], 'sources': []})
                 reviewed_names[company_id] = label | {'sources': list(dict.fromkeys([*label['sources'], evidence['source']]))}
+    for company_id, registration in company_registrations.items():
+        if registration.get('archiveOnly') is not True:
+            continue
+        company_key = 'co:cn_uscc:' + registration['creditCode']
+        company_name = registration['registeredName']
+        name_key = normalized_name(company_name)
+        if stable_id('company', company_key) != company_id or not name_key:
+            raise ValueError(f'Invalid standalone company registration: {company_id}')
+        if company_id in companies:
+            continue
+        if company_id in company_redirects or entity_names[name_key]:
+            raise ValueError(f'Reviewed standalone registration conflicts with a company profile: {company_id}')
+        archive = entity(companies, 'company', company_key, company_name)
+        entity_names[name_key].add(archive['href'])
+        names[company_name].add(archive['href'])
     for relationship in rules.get('relationships', ()):
         participant_id = token('institution' + relationship['participant'])
         if participant_id not in institutions:
