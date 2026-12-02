@@ -173,6 +173,29 @@ const institutionWork = (() => {
       if(allocations.length)more(layout,allocations,(h,[label,vs])=>recordLine(h,node('b',label),vs[0].fundName,vs.length+' 只基金'),'更多配置',3);
       else managedRows(layout,relatedFunds.slice(0,3));
     }else layout.remove();
+    const disclosureGroups=[
+      {id:'disclosed-holdings',heading:'披露的持股',entries:row?.shareholdingDisclosures,expand:'更多持股'},
+      {id:'disclosed-portfolio',heading:'披露的投资案例',entries:row?.portfolioDisclosures,expand:'更多投资案例'},
+    ].filter(group=>group.entries?.length);
+    if(disclosureGroups.length){
+      const title=disclosureGroups.length===1?disclosureGroups[0].heading:'披露的持股与投资';
+      const evidence=card(grid,title,'disclosed-investments');
+      for(const group of disclosureGroups){
+        const list=node('div');
+        list.id=group.id;
+        if(disclosureGroups.length>1)list.append(node('h3',group.heading));
+        evidence.append(list);
+        more(list,group.entries,(host,item)=>{
+          const date=item.observedOn
+            ? [item.asOf&&'截至 '+item.asOf,item.observedOn+' 页面核验'].filter(Boolean).join(' · ')
+            : item.asOf?'截至 '+item.asOf:item.publishedOn+' 披露';
+          const amount=item.reportedAmount?[item.amountBasis,item.reportedAmount,
+            item.reportedCurrency==='CNY'?'元人民币':item.reportedCurrency].filter(Boolean).join(' '):'';
+          const terms=[item.percent&&item.percent+'%',amount,date].filter(Boolean).join(' · ');
+          recordLine(host,anchor(item.name,item.href),terms,anchor('来源',item.source));
+        },group.expand);
+      }
+    }
     const observations=[...scoped.map(e=>({date:e.date,name:e.name,label:[e.root,e.direction||e.group,e.stage||'轮次待核'].filter(Boolean).join(' · '),event:e})),
       ...(!hasLayout?deposits.map(v=>({date:v.source.date,name:v.fundName,label:'出资披露',fund:v.fundId,lp:v.lpId,href:v.partner.source||v.source.url})):[])].sort((a,b)=>dayCompare(a.date,b.date));
     if(observations.length)more(recent,observations,(h,e)=>{
