@@ -11575,5 +11575,55 @@
     },
     "company_id": "co:full_legal_name:299f3b93f9c09de61b93fc75def544d0",
     "day": "2016-10-28"
+  },
+  {
+    "event_id": "public:historical-disclosure:233e05e0748ce4efe77f2c",
+    "company_id": "co:full_legal_name:3e3cd9a5b986a00f3dc49912891a792f",
+    "source": "https://m.indexvc.com/service/trade/8132.html",
+    "day": "2021-09-01",
+    "additional_sources": [
+      "https://m.allsenseww.com/about"
+    ],
+    "expected": {
+      "date": "2021-09-01",
+      "date_key": "2021-09-01",
+      "date_kind": "财务顾问披露日",
+      "round": "B轮",
+      "amount": "数亿元",
+      "investors_json": "[{\"name\":\"博华资本\",\"role\":\"领投\"},{\"name\":\"明势资本\",\"role\":\"跟投\"},{\"name\":\"线性资本\",\"role\":\"跟投\"},{\"name\":\"高瓴创投\",\"role\":\"投资方\"}]"
+    },
+    "corrected": {
+      "date": "2021-09-01",
+      "date_key": "2021-09-01",
+      "date_kind": "独家财务顾问披露 9 月 1 日公司公告；另一联合领投产业方未具名",
+      "round": "B轮",
+      "amount": "数亿元",
+      "investors_json": "[{\"name\":\"博华资本\",\"role\":\"联合领投\",\"source\":\"https://m.indexvc.com/service/trade/8132.html\"},{\"name\":\"明势资本\",\"role\":\"跟投\"},{\"name\":\"线性资本\",\"role\":\"跟投\"},{\"name\":\"高瓴创投\",\"role\":\"超额认购\",\"source\":\"https://m.indexvc.com/service/trade/8132.html\"},{\"name\":\"指数资本\",\"role\":\"独家财务顾问\",\"source\":\"https://m.indexvc.com/service/trade/8132.html\"}]"
+    }
+  },
+  {
+    "event_id": "financing_event:42db3cd843dca984fb8743735b41d305ebf8c35f577d74bd332264cc6d0aa11c",
+    "company_id": "co:full_legal_name:57b8f20b397f2f473993da8462f63d09",
+    "source": "https://www.sec.gov/Archives/edgar/data/1651562/000119312521071525/d65490ds1.htm",
+    "day": "2019-04-25",
+    "additional_sources": [
+      "https://blog.coursera.org/coursera-raises-103-million-in-series-e-round-of-financing/"
+    ],
+    "expected": {
+      "date": "2019-04-25",
+      "date_key": "2019-04-25",
+      "date_kind": "公告披露日",
+      "round": "E轮",
+      "amount": "1.03亿美元",
+      "investors_json": "[{\"name\":\"SEEKGroup\",\"role\":\"领投\",\"amount\":null},{\"name\":\"FutureFund\",\"role\":\"跟投\",\"amount\":null},{\"name\":\"NEA\",\"role\":\"跟投\",\"amount\":null},{\"name\":\"NEA恩颐投资\",\"role\":null,\"amount\":null}]"
+    },
+    "corrected": {
+      "date": "2019-04-25",
+      "date_key": "2019-04-25",
+      "date_kind": "2019-04-25 发行人公告；SEC S-1 列 2019-04-23 至 2019-08-01 分批发行并售股",
+      "round": "E轮",
+      "amount": "1.03亿美元（公司公告）；约1.055亿美元（SEC S-1区间售股总额）",
+      "investors_json": "[{\"name\":\"SEEKGroup\",\"role\":\"领投\",\"amount\":null},{\"name\":\"Future Fund Investment Company No. 4 Pty Ltd\",\"role\":\"受益投资方，Northern Trust Company 以托管人身份代购\",\"amount\":\"30000000美元（S-1售股对价）\",\"source\":\"https://www.sec.gov/Archives/edgar/data/1651562/000119312521071525/d65490ds1.htm\",\"contribution\":{\"amountUsdCents\":3000000000,\"basis\":\"认购金额\",\"source\":\"https://www.sec.gov/Archives/edgar/data/1651562/000119312521071525/d65490ds1.htm\"}},{\"name\":\"New Enterprise Associates 13, Limited Partnership\",\"role\":\"跟投\",\"amount\":\"9999996美元（S-1售股对价）\",\"source\":\"https://www.sec.gov/Archives/edgar/data/1651562/000119312521071525/d65490ds1.htm\",\"contribution\":{\"amountUsdCents\":999999600,\"basis\":\"认购金额\",\"source\":\"https://www.sec.gov/Archives/edgar/data/1651562/000119312521071525/d65490ds1.htm\"}}]"
+    }
   }
 ]
