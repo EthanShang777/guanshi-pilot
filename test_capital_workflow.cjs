@@ -73,15 +73,15 @@ const assert=require('node:assert/strict');
  await sector.selectOption(selection);await page.locator('.industry-company').first().waitFor();
  const selected=page.url(),panel=page.locator('td .industry-detail'),toggle=page.locator('.industry-toggle').first();
  await toggle.click();await panel.waitFor();
- assert.equal(await panel.locator('xpath=ancestor::tr').locator('td.is-column').count(),1);
+ assert.equal(await panel.locator('xpath=ancestor::td').getAttribute('colspan'),'7');
  const appearance=await panel.evaluate(el=>{
-   const tr=el.closest('tr'),link=tr.querySelector('.industry-company'),button=tr.querySelector('.industry-toggle');
+   const tr=el.closest('tr').previousElementSibling,link=tr.querySelector('.industry-company'),button=tr.querySelector('.industry-toggle');
    const main=document.querySelector('#layout').getBoundingClientRect(),aside=document.querySelector('.iw-side').getBoundingClientRect();
    const header=el.closest('table').tHead.querySelector('.is-column');
    return {color:getComputedStyle(link).color,button:getComputedStyle(button).backgroundColor,sticky:getComputedStyle(header).position,
      right:aside.left>=main.right,ratio:main.width/(main.width+aside.width)};
  });
- assert.equal(appearance.color,'rgb(255, 255, 255)');assert.equal(appearance.button,'rgba(0, 0, 0, 0)');
+ assert.equal(appearance.color,'rgb(18, 25, 34)');assert.equal(appearance.button,'rgba(0, 0, 0, 0)');
  assert.equal(appearance.sticky,'sticky');assert.ok(appearance.right&&appearance.ratio>=.76&&appearance.ratio<=.80);
 
  await capture('机构-参与事件',false);await page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});

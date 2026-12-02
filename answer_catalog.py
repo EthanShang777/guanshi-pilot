@@ -60,7 +60,11 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
                   for group in event_groups.values() for e in group if belongs(e[5]) or e[8] in sourced_companies]
         member_ids = {p[0] for p in population}
         current_events = [e[:7]+[[],e[8],e[9]] for group in event_groups.values() for e in group if e[8] in member_ids]
-        save('concept-'+topic, {'currentEvents':sorted(current_events,key=lambda e:(e[2],e[0]),reverse=True),'name':name, 'subjects':SUBJECTS[topic], 'labels':CONCEPT_LABELS[topic],
+        extra = {}
+        if topic == 'embodied-intelligence':
+            from embodied_taxonomy import build
+            extra['classifications'] = build(records,population,briefs)
+        save('concept-'+topic, {**extra,'currentEvents':sorted(current_events,key=lambda e:(e[2],e[0]),reverse=True),'name':name, 'subjects':SUBJECTS[topic], 'labels':CONCEPT_LABELS[topic],
             'players':sorted(population,key=lambda p:(p[2],p[1])), 'events':sorted(events,key=lambda e:(e[2],e[0]),reverse=True),
             'reports':report_ids, 'linked':sorted(matched)})
     latest = defaultdict(dict)

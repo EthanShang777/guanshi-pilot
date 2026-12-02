@@ -187,16 +187,22 @@ jobs:
           run-id: ${{ inputs.published_run }}
           github-token: ${{ github.token }}
           path: snapshot
-      - name: Refresh published views
+      - name: Check restored identity version and refresh compatible views
+        id: restored
         if: steps.mode.outputs.dots != 'true' && inputs.published_run != ''
         run: |
           mkdir public
           tar -xf snapshot/artifact.tar -C public
           curl -fsSL "https://ethanshang777.github.io/guanshi-pilot/records/manifest.json?v=$GITHUB_RUN_ID" -o /tmp/live-manifest
           cmp public/records/manifest.json /tmp/live-manifest
-          python refresh_public_views.py
+          if python -c "import json; from record_identity import reviewed_rules; raise SystemExit(json.load(open('public/records/identity.json')).get('version') != reviewed_rules()['version'])"; then
+            python refresh_public_views.py
+          else
+            mv public "$RUNNER_TEMP/prior-public-snapshot"
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish full D1 financing snapshot
-        if: (steps.mode.outputs.dots != 'true' && inputs.published_run == '') || steps.dots.outputs.has_records == 'true'
+        if: (steps.mode.outputs.dots != 'true' && inputs.published_run == '') || steps.dots.outputs.has_records == 'true' || steps.restored.outputs.rebuild == 'true'
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

@@ -42,6 +42,22 @@ REVIEWED_ALIASES = {
         'aliases': ('Prosperity7', 'Prosperity7 Ventures'),
         'source': 'https://www.aramco.com/en/news-media/news/2022/aramco-announces-prosperity7-ventures',
     },
+    'Sea Limited': {
+        'aliases': ('SeaLimited',),
+        'source': 'https://www.noematrix.ai/news/Noematrix-A%20series%202026',
+    },
+    '璞跃中国': {
+        'aliases': ('PlugandPlayChina', 'Plug and Play China', '璞跃中国（Plug and Play China）'),
+        'source': 'https://www.noematrix.ai/news/noematrix_pre-a%2B',
+    },
+    '无限基金SEE Fund': {
+        'aliases': ('SEEFund无限基金',),
+        'source': 'https://www.noematrix.ai/news/noematrix_pre-a',
+    },
+    '上海交通大学AI未来基金（创业基金）': {
+        'aliases': ('上海交通大学AI未来基金创业基金',),
+        'source': 'https://www.noematrix.ai/news/Noematrix-A%2B%2B',
+    },
     '清流资本': {
         'aliases': ('Crystal Stream Capital',),
         'source': 'https://www.crystalstreamcap.com/',

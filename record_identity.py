@@ -136,7 +136,8 @@ def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
         originals.sort(key=lambda row: (row["event_id"] != event_id, row["event_id"]))
         if decision.get("disclosure") and any(row["round"] != decision["disclosure"]["round"] for row in originals):
             raise ValueError(f"Reviewed transaction no longer has the expected round: {event_id}")
-        urls = list(dict.fromkeys(url for row in originals for url in source_urls(row)))
+        urls = list(dict.fromkeys([*decision.get('primarySources', []),
+                                  *(url for row in originals for url in source_urls(row))]))
         active[event_id] = {**preferred, "sources_json": json.dumps(urls, ensure_ascii=False),
                             "observations": originals, "identityDecision": decision}
     return active, company_redirects, event_redirects

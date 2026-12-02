@@ -1,5 +1,6 @@
 """Generate the public Pages artifact from the synchronized D1 financing master."""
 from collections import defaultdict, Counter
+from dataclasses import replace
 from hashlib import sha256
 from html import escape as esc
 from itertools import chain
@@ -277,11 +278,16 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         reviewed_ids = defaultdict(set)
         disclosures = ((item, original) for original in originals
                        for item in json.loads(original['investors_json'] or '[]'))
-        for item, original in disclosures:
+        supplements = ((item, row) for item in decision.get('additionalParticipants', ()))
+        for item, original in chain(disclosures, supplements):
             identity = participant(item, protected_names)
             n, raw = identity.name, identity.raw_name
             if raw and (n != raw or identity.status == '非投资参与方'):
                 d['identityAdjusted'] = True
+            verified_role = decision.get('participationRoles', {}).get(n)
+            if verified_role:
+                identity = replace(identity, roles=(verified_role,))
+                item = {**(item if isinstance(item, dict) else {}), 'source': decision['primarySources'][0]}
             attributed = decision.get('participants', {}).get(raw)
             observation_sources = public_urls(original)
             if isinstance(item, dict) and item.get('side') == 'seller':

@@ -82,6 +82,25 @@ def publish(out):
                 company_id = item[11].partition('?id=')[2]
                 sub = event_direction(key,sub)
                 event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])
+    # Only dated operating disclosures explicitly tied to a reviewed company are eligible.
+    # Taxonomy migrations, identity corrections and research publication dates are excluded.
+    business_changes = json.loads(Path('industry-business-changes.json').read_bytes())
+    reports_for_changes = json.loads(Path('research-index.json').read_bytes())
+    active = {p[0] for group in players.values() for p in group}
+    current_changes = defaultdict(list)
+    for cid, changes in business_changes.items():
+        if cid not in active:
+            shard = records/('company-'+cid[:2]+'.json')
+            cid = json.loads(shard.read_bytes()).get(cid,{}).get('redirect') if shard.exists() else None
+        if cid not in active:
+            continue
+        for change in changes:
+            report = reports_for_changes[change['report']]
+            sources = {s['url'] for event in report['events'] for s in event.get('sources', []) if s.get('url')}
+            if change['href'] not in sources:
+                raise ValueError('Business update source missing from published research: '+change['href'])
+        current_changes[cid].extend(changes)
+    (records/'industry-business-changes.json').write_text(json.dumps(current_changes,ensure_ascii=False,separators=(',',':')))
     industry = publish_industry(records, players, event_groups)
     save('companies', companies)
     for root in ROOTS:

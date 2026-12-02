@@ -153,12 +153,15 @@ const institutionWork = (() => {
       if(scope.requested.sub)layout.append(anchor(scope.requested.sub+' ×',local({sub:null})));
       const host=node('div','','iw-grouped');layout.append(host);
       if(scope.rows.length){
-        industryLayout.render(host,{rows:scope.rows,mode:scope.mode,scopeKey:'institution:'+id,byRoot:!scope.requested.sector,
+        const rows=scope.rows.map(r=>({...r,changes:r.events.map(e=>({date:e.date,kind:'具名参与',label:e.stage||'阶段未披露',href:e.eventHref}))}));
+        industryLayout.render(host,{rows,startDate:scope.start,endDate:scope.end,mode:scope.mode,scopeKey:'institution:'+id,byRoot:!scope.requested.sector,
           sortLabel:scope.mode==='event'?'各笔具名参与事件的融资阶段':'按本主体首次已知参与阶段归列',detail:(panel,item)=>{
             const history=scope.all.filter(event=>event.companyId===item.id);
             const first=scope.rows.find(row=>row.id===item.id);
             panel.append(node('p','首次已知参与　'+(first?.firstDate||'日期待核')+' · '+(first?.stage||'轮次未披露')),
               anchor('查看公司档案',item.href));
+            const origin=history.filter(e=>first?.firstDate&&e.date===first.firstDate);
+            for(const e of origin)panel.append(anchor('参与事件与来源 · '+e.date,e.eventHref));
             const list=node('details');list.append(node('summary','参与历史 · '+history.length+' 笔'));panel.append(list);
             list.ontoggle=()=>{if(list.open&&list.childElementCount===1){const content=node('div');list.append(content);eventPanel(content,history,item.cellEvents.length?{ids:new Set(item.cellEvents.map(e=>e.id))}:null,true);}};
           }});
