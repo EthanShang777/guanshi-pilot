@@ -45,7 +45,10 @@ const capitalWork = (() => {
       const label = /未区分/.test(basis)?'披露出资（口径待核）':/拟/.test(basis)?'拟出资':/认缴|承诺/.test(basis)?'认缴':/实缴/.test(basis)&&!/未区分/.test(basis)?'实缴':'披露出资';
       amounts.push(label+' '+yuan(p.disclosedContributionCny));
     }
-    if (Number.isFinite(p.disclosedCommitmentUsd)) amounts.push('承诺 '+usd(p.disclosedCommitmentUsd));
+    if (Number.isFinite(p.disclosedCommitmentUsd)) {
+      amounts.push((p.signedOn?p.signedOn+' 认缴 ':'承诺 ')+usd(p.disclosedCommitmentUsd));
+      if(p.commitmentReview)amounts.push(p.commitmentReview.date+' 复核 · '+(p.paidUsd==null?'实际缴付未披露':'实缴 '+usd(p.paidUsd)));
+    }
     return amounts.join(' / ')||'认缴或实缴金额待披露';
   }
   function participation(parent,p,version,anchor) {
@@ -53,6 +56,7 @@ const capitalWork = (() => {
     if (p.disclosedPercent!=null) description.append(element('small',' · '+p.disclosedPercent+'%'));
     const evidence=element('div');
     evidence.append(link('出资依据 ↗',p.source||version.source.url));
+    if(p.commitmentReview)evidence.append(link(p.commitmentReview.date+' 季报复核 ↗',p.commitmentReview.url));
     const paid=p.disclosedPaidCny??p.paidCny;
     if (Number.isFinite(paid)) {
       evidence.append(element('p',(p.paidBasis||'披露实缴')+' '+yuan(paid)+' · '+(p.paidKnownBy||version.source.date)),link('实缴依据 ↗',p.paidEvidence||p.source||version.source.url));
@@ -164,6 +168,18 @@ const capitalWork = (() => {
     if(typeof watchWork!=='undefined')tools.append(watchWork.button({type:'fund',id,name:record.name,href:route('fund',id)}));
     tools.append(source(v.source));parent.append(tools);
     const t=record.terms.at(-1);if(t)parent.append(element('p',[t.strategy,t.investmentPeriod,t.stage].filter(Boolean).join(' · ')));
+    const facts=record.statusFacts||[];
+    if(facts.length){
+      const history=element('details');history.append(element('summary','状态与披露时间线'));
+      for(const f of facts){
+        const line=element('p');line.append(link(f.date+' · '+f.label,f.originalSource||f.source));
+        if(f.paymentTerms)line.append(' · '+f.paymentTerms);
+        if(f.asOf!==f.date)line.append('　',link(f.asOf+' 再次披露',f.source));
+        history.append(line);
+      }
+      const current=facts[0];
+      parent.append(element('p',[current.label,current.paidStatus].filter(Boolean).join(' · ')),history);
+    }
     const cash=element('div');cash.id='fund-cash';parent.append(cash);
     if(window.capitalCash)await capitalCash.mount(cash,{kind:'fund',id,name:record.name,record}).catch(()=>{cash.append(element('small','资金资料暂时无法读取。'));});
     const focus=element('section','','iw-relation');focus.hidden=true;focus.tabIndex=-1;

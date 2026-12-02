@@ -104,6 +104,7 @@ const watchWork = (() => {
       const detail=(await file.json())[target.id];
       if (!detail) return null;
       const facts={};
+      for(const fact of detail.statusFacts||[])facts[fact.date+' · '+fact.label]=[fact.asOf,fact.paidStatus,fact.source].filter(Boolean).join(' · ');
       const amounts={sizeCny:'披露规模（人民币元）',sizeUsd:'披露规模（美元）',disclosedContributionCny:'披露出资（人民币元）',
         disclosedPaidCny:'披露实缴（人民币元）',disclosedCommitmentUsd:'披露承诺出资（美元）',disclosedPercent:'披露比例（%）',
         paidCny:'实缴（人民币元）',fundedCny:'到位资金（人民币元）',investedCny:'已投成本（人民币元）'};
@@ -112,6 +113,7 @@ const watchWork = (() => {
         facts[label+' · 口径']=v.capitalBasis||v.basis;
         for (const [key,title] of Object.entries(amounts)) if (v[key]!=null) facts[label+' · '+title]=v[key];
         for (const p of v.partners || [v.partner].filter(Boolean)) {
+          if(p.commitmentReview)facts[label+' · '+p.name+' · 认缴复核']=p.commitmentReview.date+' · '+p.commitmentReview.url;
           facts[label+' · '+p.name+' · 出资披露']='已披露';
           for (const [key,title] of Object.entries(amounts)) if (p[key]!=null) facts[label+' · '+p.name+' · '+title]=p[key];
         }
@@ -141,13 +143,26 @@ const watchWork = (() => {
     const data=await investorEvidence.loadRelated({watches:[{target}]});
     if (!['ready','empty'].includes(data.status) || !data.coverage?.snapshotAt) return null;
     if ([data.coverage.ledgerCheck,data.coverage.dotsCheck].some(check=>['failed','partial','error','unavailable'].includes(check?.status))) return null;
-    return {version:data.coverage.snapshotAt,complete:true,windowStart:data.coverage.from,
-      rows:data.items.filter(item=>!['text','historical'].includes(item.kind)).map(item=>({
+    const fundRows=[];
+    if(target.type==='institution'){
+      const response=await fetch('records/institution-roles-'+target.id.slice(0,2)+'.json');
+      if(!response.ok)return null;
+      const roles=(await response.json())[target.id]||{};
+      for(const fund of [...(roles.managed||[]),...(roles.related||[])]){
+        for(const fact of fund.statusFacts||[]){
+          fundRows.push({id:'fund:'+fund.id+':'+fact.id,eventKey:'fund:'+fund.id+':'+fact.id,
+            label:fund.name+' · '+fact.label,date:fact.date,href:'capital.html?kind=fund&id='+fund.id,
+            facts:{'最新核对日期':fact.asOf,'披露状态':fact.paidStatus||fact.label,'来源':fact.source}});
+        }
+      }
+    }
+    return {version:fundRows.length?data.coverage.snapshotAt+':'+stable(fundRows):data.coverage.snapshotAt,complete:true,windowStart:data.coverage.from,
+      rows:fundRows.concat(data.items.filter(item=>!['text','historical'].includes(item.kind)).map(item=>({
         id:item.signalId,eventKey:item.id ? 'deal:'+item.id+':'+item.changeDate : 'signal:'+item.signalId,label:item.title,href:investorEvidence.detailUrl(item),date:item.changeDate,changeKind:item.kind,
         reason:[investorEvidence.differenceText(item)||item.impact||'请核对来源',...(item.sources||[]).slice(0,1).flatMap(source=>{
           try{return [new URL(source.url).hostname];}catch{return [];}
         })].join(' · '),
-        facts:Object.fromEntries((item.differences||[]).map(diff=>[diff.field,diff.after]))}))};
+        facts:Object.fromEntries((item.differences||[]).map(diff=>[diff.field,diff.after]))})))};
   }
   function capitalReader(){
     let promise;
@@ -239,6 +254,7 @@ const watchWork = (() => {
       return;
     }
     if(host.watchToken!==token)return;
+    const displayName = w => (w.target.type==='company' && globalThis.companyDisplayNames?.[w.target.id]) || w.target.name;
     const updates=groupChanges(watches);
     const list=node('ul'),details=node('details'),status=node('p');
     details.open=!!host.querySelector(':scope > details[open]');
@@ -252,7 +268,7 @@ const watchWork = (() => {
         li.className='watch-notice';
         copy.append(title);
         for(const reason of new Set(members.map(m=>m.change.reason)))copy.append(node('p',reason));
-        const labels=[...new Set(members.map(({w})=>(w.spec?'保存的问题 · ':'关注 · ')+w.target.name))];
+        const labels=[...new Set(members.map(({w})=>(w.spec?'保存的问题 · ':'关注 · ')+displayName(w)))];
         copy.append(node('small',[...labels,change.date].filter(Boolean).join('　/　')));
         const proofs=new Map(members.filter(m=>m.change.href && m.change.href!==change.href).map(m=>[m.change.href,m.change.label]));
         if(proofs.size){
@@ -280,7 +296,7 @@ const watchWork = (() => {
     const ul=node('ul');details.append(ul);
     for(const w of watches){
       if (!w.target?.name) continue;
-      const li=node('li');li.append(anchor(w.target.name,w.target.href));
+      const li=node('li');li.append(anchor(displayName(w),w.target.href));
       if(w.tracking?.lastSuccess)li.append(node('small',' · 上次成功核对 '+day(w.tracking.lastSuccess)));
       const prefs=node('details'),label=node('label','我主要关心什么'),input=node('input');
       prefs.append(node('summary',w.focus?'关注重点 · '+w.focus:'添加关注重点'));

@@ -126,3 +126,23 @@ body .site-lookup button:hover{background:#11584b;color:white}
 body .site-lookup button:active{background:#0c483d}
 #investor-workbench .workbench-feed>.workbench-list:first-child>li:first-child{border-top:0}
 #investor-workbench .edition-section:has(#today-tracking details ul:empty):not(:has(#today-tracking:target)){display:none}
+
+#today-edition:has(.edition-financing){grid-template-columns:repeat(2,minmax(0,1fr))}
+#today-edition #edition-deals:has(.edition-financing){grid-column:1/-1}
+#today-edition #edition-research{padding-left:0;border-left:0}
+.edition-financing{width:100%;table-layout:fixed;border-collapse:collapse;color:var(--ink)}
+.edition-financing th,.edition-financing td{background:transparent;text-align:left;vertical-align:top;overflow-wrap:anywhere;padding:9px 10px;border:0;border-bottom:1px solid var(--line)}
+.edition-financing th{font-size:13px;color:var(--muted);font-weight:500}
+.edition-financing th:nth-child(1){width:23%}.edition-financing th:nth-child(2){width:29%}
+.edition-financing td{font-size:15px}.edition-financing td:first-child>a{font-weight:650}
+.edition-financing td small,.edition-financing details{display:block;margin-top:3px;color:var(--muted);font-size:12px}
+.edition-financing td:nth-last-child(-n+2),.edition-financing th:nth-last-child(-n+2){text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+  #today-edition:has(.edition-financing){grid-template-columns:minmax(0,1fr)}
+  .edition-financing,.edition-financing tbody{display:block}
+  .edition-financing thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .edition-financing tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .edition-financing td,.edition-financing td:nth-last-child(-n+2){padding:0;border:0;text-align:left}
+  .edition-financing td:first-child,.edition-financing td:nth-child(2){grid-column:1/-1}
+  .edition-financing td:not(:first-child)::before{content:attr(data-label) "　";font-size:12px;color:var(--muted)}
+}

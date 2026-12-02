@@ -20,6 +20,42 @@
     }).catch(error=>{cache.delete(path);throw error;}));
     return cache.get(path);
   }
+  function financingRows(list, rows, refresh, isRead) {
+    const table=element('table');table.className='edition-financing';
+    const head=table.createTHead().insertRow();
+    const fields=['公司','细分赛道','轮次','本轮融资额','披露日'];
+    for(const label of fields){const th=element('th',label);th.scope='col';head.append(th);}
+    const body=table.createTBody();
+    for(const row of rows){
+      const tr=body.insertRow();
+      function cell(index, content){
+        const td=tr.insertCell();td.dataset.label=fields[index];td.append(content);return td;
+      }
+      const name=cell(0,link(row.title,row.objectHref));
+      const details=element('details');details.append(element('summary','事件与来源'),link('融资档案',row.href));
+      for(const [index,url] of row.sources.entries()){
+        try{const source=new URL(url);if(!['http:','https:'].includes(source.protocol))continue;
+          const a=link('来源 '+(index+1)+' · '+source.hostname,source.href);a.target='_blank';a.rel='noreferrer';details.append(a);
+        }catch{}
+      }
+      if(row.business)details.append(element('p',row.business));
+      if(!isRead(row)){
+        const button=element('button','标为已读');button.onclick=()=>{investorEvidence.markRead('today-'+row.kind+'-'+row.id);refresh();};details.append(button);
+      }
+      name.append(details);
+      const taxonomy=row.industry||{};
+      const direction=[taxonomy.root||row.section,taxonomy.group||'待细分',taxonomy.direction].filter(Boolean);
+      cell(1,link([...new Set(direction)].join(' / '),row.industryHref||row.href));
+      cell(2,row.stage||'未披露');cell(3,row.amount||'未披露');
+      const date=cell(4,'');
+      if(/^(?:原始|公开|公司|主体|公告|融资|发行人)?(?:公开)?(?:披露|报道)(?:日期|日)?$|^公告(?:日|（来源当地）)?$/.test(row.dateKind||'')){
+        date.append(element('time',row.day));
+      }else{
+        date.append('未单列',element('small',(row.dateKind||'原档日期')+' '+row.day));
+      }
+    }
+    list.append(table);
+  }
   function renderGroup(list, rows, type, showRead) {
     let limit = 3;
     const read = row => investorEvidence.isRead('today-'+row.kind+'-'+row.id);
@@ -31,7 +67,9 @@
         return;
       }
       let last = '';
-      for (const row of filtered.slice(0,limit)) {
+      if(type==='融资'){
+        financingRows(list,filtered.slice(0,limit),draw,read);
+      }else for (const row of filtered.slice(0,limit)) {
         const group = [row.section,row.sub].filter(Boolean).join(' / ');
         if (group !== last) { list.append(element('h4',group)); last=group; }
         const item=element('article'), meta=element('small',[row.day,row.dateKind,row.related?'与你的关注相关':'',read(row)?'已读':'未读'].filter(Boolean).join(' · '));
@@ -85,6 +123,7 @@
       document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':'本周速览';
       for(const [kind,title] of [['融资','融资事件'],['研究','研究与产品进展'],['资金','基金与 LP 披露']]){
         const selected=rows.filter(row=>row.kind===kind);
+        if(kind==='融资')selected.sort((a,b)=>b.day.localeCompare(a.day)||a.title.localeCompare(b.title,'zh'));
         const col=element('section'),list=element('div');
         col.id='edition-'+({'融资':'deals','研究':'research','资金':'funds'}[kind]);
         col.dataset.empty=String(selected.length===0);

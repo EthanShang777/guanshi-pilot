@@ -103,7 +103,8 @@
     const meta=el('span',item.label,'state-label');
     const title=el('strong');
     const id=item.signalId ? investorEvidence.detailUrl(item) : '';
-    const name=(item.title||'').split(' · ').filter(part=>part!==item.label).join(' · ');
+    const name=(item.title||'').split(' · ').filter(part=>part!==item.label)
+      .map(part=>part===item.companyName ? globalThis.companyDisplayNames?.[item.companyId]||part : part).join(' · ');
     title.append(id?link(name,id):document.createTextNode(name));
     if (item.signalId && investorEvidence.isRead(item.signalId)) meta.append(' · 已读');
     main.append(meta,title);

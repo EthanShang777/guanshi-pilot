@@ -638,6 +638,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 parts[k[:2]][k].update(
                     name=label['name'], registeredName=label['registeredName'],
                     aliases=label['aliases'], nameSources=label['sources'],
+                    formerNames=label.get('formerNames', []),
                 )
             if kind == 'company' and (registration := company_registrations.get(k)):
                 public_company = parts[k[:2]][k]

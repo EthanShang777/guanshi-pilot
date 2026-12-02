@@ -7,6 +7,8 @@ from pathlib import Path
 from shutil import copyfile
 
 from reader import TOPICS
+from industry_disclosures import company_direction, event_direction
+from industry_taxonomy import publish as publish_industry
 from answer_catalog import build_relations
 from sector_taxonomy import ROOTS, CHILDREN, DIRECTION_ALIASES
 
@@ -41,7 +43,7 @@ def publish(out):
         for row, lookup_row in zip(read('company-summary-' + str(i // 30)), lookup[i:i+30], strict=True):
             key, name, location, direction, day, stage = row[:6]
             memberships[key] = lookup_row[3]
-            label = briefs.get(key, {}).get('name', name)
+            label = name
             aliases = sorted(set([name, *lookup_row[1]]) - {label})
             companies.append([key, label, aliases, location, direction])
     for path in sorted(records.glob('company-??.json')):
@@ -54,12 +56,13 @@ def publish(out):
                         'name':document['name'], 'href':document['href'], 'date':document.get('date',''),
                         'question':document.get('question',''), 'claims':document.get('claims',[])})
             root = row.get('primaryId', 'unknown')
-            direction = row.get('sub') or ''
+            direction = company_direction(key,row.get('sub') or '')
             branches = sorted({b for sector, sub, bs in memberships.get(key, []) if sector == row.get('primary') and sub == direction for b in bs})
-            players[root].append([key, briefs.get(key, {}).get('name', row['name']), direction, row.get('location', ''), branches])
+            players[root].append([key, row['name'], direction, row.get('location', ''), branches, root])
             if direction:
                 facet = FACET_EQUIVALENTS.get(root, {}).get(direction, direction)
                 facets[root][facet] = facets[root].get(facet, 0) + 1
+    names = {r[0]:r[1] for r in companies}
     root_ids = {v:k for k,v in ROOTS.items()}
     years = set(read('manifest')['years'])
     for path in sorted(records.glob('search-*.json')):
@@ -68,7 +71,10 @@ def publish(out):
         for item in json.loads(path.read_bytes()):
             key, name, _, day, sector, stage, amount, investors, _, sub = item[:10]
             if stage not in {'股权转让','拟增资','介绍上市'}:
-                event_groups[root_ids.get(sector,'unknown')].append([key,name,day,stage,amount,sub,item[12],investors,item[11].partition('?id=')[2]])
+                company_id = item[11].partition('?id=')[2]
+                sub = event_direction(key,sub)
+                event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])
+    industry = publish_industry(records, players, event_groups)
     save('companies', companies)
     for root in ROOTS:
         save('events-' + root, sorted(event_groups[root], key=lambda e:(e[2],e[0]), reverse=True))
@@ -104,11 +110,22 @@ def publish(out):
     from urllib.parse import urlencode
     for key,(parent,label) in CHILDREN.items():
         suggest(label, [key], 'sector',parent,ROOTS[parent], 'answer-work.html?' + urlencode({'type':'sector','id':parent,'sub':key,'scope':'branch'}))
-    for root, directions in facets.items():
-        for direction in directions:
-            if direction not in [label for parent,label in CHILDREN.values() if parent == root]:
-                aliases = [raw for raw, canonical in FACET_EQUIVALENTS.get(root, {}).items() if canonical == direction]
-                suggest(direction, aliases, 'sector',root,ROOTS[root], 'answer-work.html?' + urlencode({'type':'sector','id':root,'sub':direction}))
+    for root, raw_paths in industry.items():
+        choices = {}
+        for raw, path in raw_paths.items():
+            sector, group, leaf = path[:3]
+            if group == '待细分':
+                continue
+            choices.setdefault((group, ''), set())
+            if leaf:
+                aliases = choices.setdefault((group, leaf), set())
+                if raw != leaf:
+                    aliases.add(raw)
+        for (group, leaf), aliases in sorted(choices.items()):
+            label = leaf or group
+            args = {'type':'sector','id':root,'group':group}
+            if leaf: args['dir'] = leaf
+            suggest(label, sorted(aliases), 'sector',root, ROOTS[root]+' · '+group, 'answer-work.html?'+urlencode(args))
     for key, report in reports.items():
         suggest(report['title'],[], 'research',key,report.get('published') or report.get('week',''),'')
     for doc in profiles:
@@ -123,3 +140,5 @@ def publish(out):
     save('version', {'version': 'facet2-' + digest.hexdigest()})
     for ext in ('js','html','css'):
         copyfile('answer-work.' + ext, out / ('answer-work.' + ext))
+    for ext in ('js','css'):
+        copyfile('industry-layout.' + ext, out / ('industry-layout.' + ext))

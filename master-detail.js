@@ -37,6 +37,7 @@
       registration.append(source);
       identity.append(registration);
     }
+    if(row.formerNames?.length)identity.append(el('p','曾用工商名称　'+row.formerNames.join('、')));
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);
     }

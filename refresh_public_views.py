@@ -14,6 +14,9 @@ manifest = json.loads((data / 'manifest.json').read_text())
 if manifest.get('taxonomyVersion') != 1:
     raise ValueError('The current Pages artifact predates the shared taxonomy. Run the full financing snapshot first.')
 
+from company_names import refresh_snapshot
+refresh_snapshot(data)
+
 rows = [entry for year in manifest['years']
         for entry in json.loads((data / f'search-{year}.json').read_text())]
 deals = dict.fromkeys(entry[0] for entry in rows)

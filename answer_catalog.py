@@ -58,7 +58,9 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
         population = [p for group in players.values() for p in group if belongs(p[2]) or p[0] in matched or p[0] in sourced_companies]
         events = [e + ['事件业务标签' if belongs(e[5]) else '已核实主营']
                   for group in event_groups.values() for e in group if belongs(e[5]) or e[8] in sourced_companies]
-        save('concept-'+topic, {'name':name, 'subjects':SUBJECTS[topic], 'labels':CONCEPT_LABELS[topic],
+        member_ids = {p[0] for p in population}
+        current_events = [e[:7]+[[],e[8],e[9]] for group in event_groups.values() for e in group if e[8] in member_ids]
+        save('concept-'+topic, {'currentEvents':sorted(current_events,key=lambda e:(e[2],e[0]),reverse=True),'name':name, 'subjects':SUBJECTS[topic], 'labels':CONCEPT_LABELS[topic],
             'players':sorted(population,key=lambda p:(p[2],p[1])), 'events':sorted(events,key=lambda e:(e[2],e[0]),reverse=True),
             'reports':report_ids, 'linked':sorted(matched)})
     latest = defaultdict(dict)

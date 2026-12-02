@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
+from capital_cash import capital_status, fund_budget
 from fund_master import token, seed_facts
 
 BASE = Path(__file__).resolve().parent
@@ -39,23 +40,12 @@ def publish_institution_roles(records, funds, lps, index):
     def summary(key, relation, source):
         versions=funds[key]['versions']
         latest=versions[-1]
-        stages=[]
-        for version in versions:
-            for stat in version.get('publishedStatistics',[]):
-                if stat.get('firstSaleYetToOccur'):
-                    stages.append((stat['asOf'],'申报时尚未首次销售'))
-                if stat.get('firstSaleOn'):
-                    stages.append((stat['asOf'],'已披露首次销售'))
-                if stat.get('scope')=='首次募集实缴完成':
-                    stages.append((stat['asOf'],'已完成首次募集实缴'))
-        if funds[key]['terms']:
-            for clause in funds[key]['terms']:
-                if clause.get('stage'):
-                    stages.append((clause['asOf'],clause['stage']))
-        stage=max(stages)[1] if stages else ''
+        status=funds[key]['statusFacts']
+        head=status[0] if status else {}
+        stage=' · '.join(filter(None,[head.get('label'),head.get('paidStatus')]))
         return {'id':key,'name':latest['fundName'],'currency':by_fund[key]['currency'],
                 'basis':latest['capitalBasis'],'sizeCny':latest.get('sizeCny'),'sizeUsd':latest.get('sizeUsd'),
-                'stage':stage,
+                'stage':stage,'statusFacts':status,'stageDate':head.get('date'),'stageAsOf':head.get('asOf'),'stageSource':head.get('source'),
                 'date':latest['source']['date'],'relation':relation,'source':source}
     for row in index:
         key=row['id']
@@ -139,6 +129,15 @@ def publish(out):
         assert term['source'].startswith('https://') and term['asOf'] and term['version']
         funds[fid]['terms'].append(term)
         lps[lid]['terms'].append(term)
+    cash_rows=json.loads((BASE/'capital-cash-sources.json').read_text())
+    cash={r['id']:r for r in sorted(cash_rows,key=lambda row:row['asOf']) if r['kind']=='fund'}
+    for fid, fund in funds.items():
+        fund['statusFacts']=capital_status(fund)
+        fund['budget']=fund_budget(fid,fund,cash.get(fid))
+    from collections import Counter
+    coverage=dict(funds=len(funds),status=dict(Counter(f['budget']['status'] for f in funds.values())),
+                  withMonetaryFacts=sum(bool(f['budget']['facts'] or f['budget'].get('cash')) for f in funds.values()))
+    (records/'capital-budget-coverage.json').write_text(encode(coverage))
     index = []
     for kind, entities in [('fund',funds),('lp',lps)]:
         shards = defaultdict(dict)
@@ -148,6 +147,7 @@ def publish(out):
             fields = {}
             if kind=='fund':
                 dates.extend(s['asOf'] for v in record['versions'] for s in v.get('publishedStatistics',[]))
+                dates.extend(f['asOf'] for f in record['statusFacts'])
                 fields.update(managerId=latest['managerId'],managerName=latest['managerName'])
                 currencies = {code for v in record['versions'] for col,code in [('sizeUsd','USD'),('sizeCny','CNY')] if v.get(col) is not None}
                 fields['currency'] = next(iter(currencies)) if len(currencies)==1 else ''
@@ -158,6 +158,7 @@ def publish(out):
                 aliases = {s for v in record['versions'] for s in v['source'].get('aliases',[]) if isinstance(s,str)}
                 context = latest['managerName']
             else:
+                dates.extend(v['partner']['commitmentReview']['date'] for v in record['versions'] if v['partner'].get('commitmentReview'))
                 aliases = {s for v in record['versions'] for s in v['partner'].get('aliases',[]) if isinstance(s,str)}
                 context = latest['fundName']
             href = f'capital.html?kind={kind}&id={key}'
@@ -168,7 +169,7 @@ def publish(out):
             (records/f'capital-{kind}-{prefix}.json').write_text(encode(shard))
     publish_institution_roles(records, funds, lps, index)
     (records/'capital-index.json').write_text(encode(index))
-    for filename in ['capital.html','capital-work.js','institution-work.js','capital-work.css','institution-views.js','institution-views.css',
+    for filename in ['capital.html','capital-work.js','institution-work.js','institution-portfolio.js','capital-work.css','institution-views.js','institution-views.css',
                      'fa-navigation.js','fa-match.js','fa-projects.js','fa-store.js']:
         shutil.copyfile(BASE/filename,out/filename)
     institution = out/'institution.html'
@@ -177,6 +178,8 @@ def publish(out):
         anchor = '<script defer src="institution-views.js'
         if 'src="institution-work.js' not in html:
             html = html.replace(anchor,'<link rel="stylesheet" href="capital-work.css"><script defer src="watch-work.js"></script><script defer src="capital-cash.js"></script><script defer src="capital-work.js"></script><script defer src="institution-work.js"></script>'+anchor)
+        if 'src="institution-portfolio.js' not in html:
+            html=html.replace('<script defer src="institution-work.js','<script defer src="institution-portfolio.js"></script><script defer src="institution-work.js')
         # The new object header owns its actions; the directory keeps its existing controller.
         html = html.replace('id="inst-app" data-mode="profile"','id="inst-app" data-mode="institution"')
         institution.write_text(html)

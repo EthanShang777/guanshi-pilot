@@ -1,6 +1,9 @@
 """Build the public daily reading list from the same snapshot as the object pages."""
 from collections import defaultdict
 from datetime import date, timedelta
+from urllib.parse import urlencode
+from industry_taxonomy import classify
+from industry_disclosures import event_direction
 import json
 from pathlib import Path
 
@@ -21,7 +24,13 @@ def publish(out):
                 continue
             cid = row.get('companyHref','').split('=')[-1]
             brief = briefs.get(cid,{})
-            days[day].append(dict(kind='融资', id=key, title=brief.get('name') or row['company'],
+            industry = classify(row.get('sectorId') or row.get('sector'), event_direction(key, row.get('sub')))
+            params = {'type':'sector','id':row.get('sectorId') or 'unknown','basis':'historical'}
+            if industry['group']:
+                params['group'] = industry['group']
+            if industry['direction']:
+                params['dir'] = industry['direction']
+            days[day].append(dict(industry=industry, industryHref='answer-work.html?'+urlencode(params)+'#financing', kind='融资', id=key, title=row['company'], stage=row.get('stage'), amount=row.get('amount'), sectorId=row.get('sectorId'),
                                   business=brief.get('business'), objectHref='answer-work.html?type=company&id='+cid, section=row.get('sector'),
                                   sub=row.get('sub'), detail=' · '.join(filter(None, [
                                       row.get('stage'), row.get('amount') or '金额未披露',
