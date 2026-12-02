@@ -18,6 +18,25 @@ class ResearchProjectionTest(unittest.TestCase):
         self.assertEqual(companies['new-id']['events'], [])
         self.assertNotIn('commercial', mapped['one']['fields'])
 
+    def test_published_research_id_survives_new_financing_name_candidates(self):
+        name = '松灵机器人 / AgileX'
+        companies = {'generic': {'name': '机器人', 'events': []},
+                     'exact': {'name': 'AgileX', 'events': []}}
+        claim = {'text': '原档陈述', 'sources': [{'url': 'https://example.org/original'}]}
+        profile = {'name': name, 'asof': '2026-11', 'question': '主体待核', 'claims': [claim]}
+        review = {'independent': {name: 'published'}}
+        for only in ('generic', 'exact'):
+            with self.subTest(candidate=only):
+                rows = {only: companies[only]}
+                mapped, audit = project_profiles(rows, [profile], {}, lambda _: 'archive',
+                                                 lambda *_: 'published', review=review)
+                self.assertEqual(mapped['published']['documents'][0]['claims'], [claim])
+                self.assertEqual(audit['items'][0]['candidates'], [only])
+                self.assertTrue(rows['published']['researchOnly'])
+                self.assertEqual(rows['published']['events'], [])
+                self.assertEqual(audit['redirects'], {})
+                self.assertNotIn(only, mapped)
+
 
 if __name__ == '__main__':
     unittest.main()

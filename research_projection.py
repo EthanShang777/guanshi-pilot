@@ -93,6 +93,12 @@ def project_profiles(companies, profiles, reviewed_names, archive_url, stable_id
         document = {'name': name, 'href': href, 'date': profile['asof'], 'question': profile['question'],
                     'claims': [claim for claim in profile['claims'] if claim['text'] and claim['sources']]}
         record = {'name': name, 'archive': href, 'date': document['date'], 'companyId': None}
+        # A published standalone archive keeps its stable URL until its financing
+        # identity has been explicitly confirmed. Similar names remain audit clues.
+        if review.get('independent', {}).get(name) == research_id and confirmed not in companies:
+            record['candidates'] = sorted((choices | possible) - {research_id})
+            choices.clear()
+            possible.clear()
         if len(choices) > 1 or (not choices and possible) or not document['claims']:
             candidates = choices or possible
             record.update(mapping='待核' if candidates else '原文', candidates=sorted(candidates),
