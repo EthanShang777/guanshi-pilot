@@ -105,6 +105,9 @@ const institutionWork = (() => {
       if(project){extra.append(faNavigation.projectBar(project));if(row)extra.append(faNavigation.institutionSelection(project,id,row,sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'')));}
     }
     if(extra.childElementCount>1)actions.append(extra);
+    const dialog=node('dialog','','iw-dialog');dialog.setAttribute('aria-label','具体基金与出资关系');
+    const close=button('关闭',closeDialog,'iw-dismiss');dialog.append(close);main.append(dialog);
+    let sequence=0;
     const grid=node('div','','iw-grid research-grid');main.append(grid);
     const layout=card(grid,events.length?'投资布局':'基金配置','layout');
     const capital=card(grid,'基金与资金','capital');
@@ -195,9 +198,6 @@ const institutionWork = (() => {
     for(const [text] of findings.slice(0,3))research.append(node('p',text));
     citations(research,findings.slice(0,3).map(v=>v.slice(1)));
     if(!findings.length)research.remove();
-    const dialog=node('dialog','','iw-dialog');dialog.setAttribute('aria-label','具体基金与出资关系');
-    const close=button('关闭',closeDialog,'iw-dismiss');dialog.append(close);main.append(dialog);
-    let sequence=0;
     function closeDialog(){
       if(history.state?.iwFund)history.back();
       else{history.replaceState(history.state,'',local({fund:null,lp:null}));syncDrawer();}
