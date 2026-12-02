@@ -577,7 +577,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for key, institution in institutions.items():
         if (institution.get('advisoryEvents') and not institution['events']
                 and not any(key in evidence for evidence in active_institution_evidence)):
-            institution['evidenceOnly'] = '财务顾问'
+            roles = (event['role'] for event in institution['advisoryEvents'].values())
+            institution['evidenceOnly'] = '财务顾问' if all('顾问' in role for role in roles) else '历史披露'
 
     def add_investment_evidence(record, observations):
         holdings = [row for row in observations if row.get('kind') != 'portfolio']

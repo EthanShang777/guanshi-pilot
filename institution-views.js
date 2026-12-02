@@ -219,7 +219,9 @@
     }
     if(row.advisoryEvents?.length){
       const section=el('details','', 'profile-records');
-      section.append(el('summary','披露的财务顾问记录'));
+      const heading = row.advisoryEvents.every(event => event.role.includes('顾问'))
+        ? '披露的财务顾问记录' : '历史披露记录';
+      section.append(el('summary',heading));
       for(const event of row.advisoryEvents){
         const line=el('p','');
         const label=[event.company,event.day,event.role].filter(Boolean).join(' · ');
