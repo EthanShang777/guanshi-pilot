@@ -37,6 +37,8 @@
       registration.append(source);
       identity.append(registration);
     }
+    if(row.legalCandidates?.length)identity.append(el('p','披露涉及主体（归属待核）　'+row.legalCandidates.join('、')));
+    if(row.nameReviewedOn)identity.append(el('small','名称核对　'+row.nameReviewedOn));
     if(row.formerNames?.length)identity.append(el('p','曾用工商名称　'+row.formerNames.join('、')));
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);

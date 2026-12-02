@@ -91,14 +91,15 @@ const faStore = (() => {
   function currentProject(row, map) {
     if (!row) return null;
     const companyId = currentId(map,'company',row.companyId);
-    const companyName = map.names?.company?.[companyId] || row.companyName;
+    const companyName = map.names?.company?.[companyId] || globalThis.companyDisplayNames?.[companyId] || row.companyName;
     return companyId === row.companyId && companyName === row.companyName ? row : {...row, companyId, companyName};
   }
 
   function currentTarget(target, map) {
     if (!target) return target;
     const id = currentId(map,target.type,target.id);
-    if (id === target.id) return target;
+    const name=map.names?.[target.type]?.[id] || (target.type==='company' && globalThis.companyDisplayNames?.[id]) || target.name;
+    if (id === target.id) return name===target.name ? target : {...target,name};
     const url = new URL(target.type+'.html',location.href);
     try {
       const original = new URL(target.href,location.href);
@@ -108,7 +109,7 @@ const faStore = (() => {
       }
     } catch { /* The original reference is still kept in the saved record. */ }
     url.searchParams.set('id',id);
-    return {...target,id,name:map.names?.[target.type]?.[id] || target.name,href:url.href};
+    return {...target,id,name,href:url.href};
   }
 
   function currentResearch(row, map) {
@@ -122,7 +123,7 @@ const faStore = (() => {
       const companies = new Map();
       for (const item of row.companies) {
         const id = currentId(map,'company',item.id);
-        const name = map.names?.company?.[id] || item.name;
+        const name = map.names?.company?.[id] || globalThis.companyDisplayNames?.[id] || item.name;
         if (!companies.has(id) || item.id === id) companies.set(id,{...item,id,name});
       }
       next.companies = [...companies.values()];

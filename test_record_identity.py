@@ -64,3 +64,31 @@ class RecordIdentityTests(unittest.TestCase):
         self.assertEqual(company_redirects, {stable_id('company', 'first'): stable_id('company', key)})
         self.assertFalse(deal_redirects)
         self.assertEqual(events[0]['company_id'], '')
+
+    def test_archived_robotics_companies_retain_event_ids_and_disclosures(self):
+        from record_identity import reviewed_rules
+        groups={r['name']:r for r in reviewed_rules()['companies']}
+        keys={'星尘智能':'883b621e7c90c61582978a51','Agility Robotics':'4bf3e6e060fc07e104c70b0f',
+              '松延动力':'f0c14f88d954fb99909988f8'}
+        for name,cid in keys.items():
+            group=groups[name]
+            self.assertEqual(stable_id('company',group['id']),cid)
+            rows=[dict(event_id='tx-'+str(i),company_id=key,company_name=name,round='独立轮次',
+                       amount='',date_kind='披露',date_key='2026-01-01',sources_json=json.dumps(group['sources'][:1]))
+                  for i,key in enumerate([group['id'],*group['memberIds']])]
+            active,redirects,transactions=normalize_rows(rows)
+            self.assertEqual(set(active),{r['event_id'] for r in rows})
+            self.assertEqual({r['company_id'] for r in active.values()},{group['id']})
+            self.assertEqual(len(redirects),len(rows)-1)
+            self.assertFalse(transactions)
+            self.assertEqual([r['sources_json'] for r in active.values()],[r['sources_json'] for r in rows])
+
+    def test_homonym_needs_issuer_evidence_and_explicit_child_is_preserved(self):
+        from record_identity import reviewed_company_id
+        base=dict(event_id='future-issuer',company_id='',company_name='星尘智能',round='C轮',amount='',
+                  date_kind='披露',date_key='2026-12-02',sources_json='[]')
+        self.assertFalse(reviewed_company_id(base))
+        official=base|{'sources_json':'["https://www.astribot.com/about/"]'}
+        self.assertEqual(stable_id('company',reviewed_company_id(official)),'883b621e7c90c61582978a51')
+        self.assertEqual(reviewed_company_id(official|{'company_id':'co:other:explicit'}),'co:other:explicit')
+        self.assertNotEqual(reviewed_company_id(official|{'company_name':'北京星尘纪元智能科技有限公司'}),reviewed_company_id(official))

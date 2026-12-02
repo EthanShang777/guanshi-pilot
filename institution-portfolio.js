@@ -3,6 +3,23 @@ const institutionPortfolio = (() => {
   const excluded=new Set(['股权转让','介绍上市','拟增资']);
   const keyOf=href=>/[?&]id=([a-f0-9]{24})(?:&|$)/.exec(href||'')?.[1]||'';
   const validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'');
+  function dateBounds(date){
+    if(validDate(date))return [date,date];
+    if(/^\d{4}-\d{2}$/.test(date||'')){
+      const [year,month]=date.split('-').map(Number);
+      if(month>=1&&month<=12)return [date+'-01',new Date(Date.UTC(year,month,0)).toISOString().slice(0,10)];
+    }
+    if(/^\d{4}$/.test(date||''))return [date+'-01-01',date+'-12-31'];
+    return ['','9999-12-31'];
+  }
+  function firstParticipation(history,end){
+    const eligible=history.filter(e=>dateBounds(e.date)[0]<=end);
+    if(!eligible.length)return {};
+    const earliestEnd=eligible.map(e=>dateBounds(e.date)[1]).sort()[0];
+    const possible=eligible.filter(e=>dateBounds(e.date)[0]<=earliestEnd);
+    const dates=new Set(possible.map(e=>e.date)),stages=new Set(possible.map(e=>e.stage||''));
+    return {firstDate:dates.size===1?[...dates][0]:'',stage:stages.size===1?[...stages][0]:''};
+  }
   function daysEarlier(day,count){
     const time=new Date(day+'T00:00:00Z');time.setUTCDate(time.getUTCDate()-count);
     return time.toISOString().slice(0,10);
@@ -37,50 +54,67 @@ const institutionPortfolio = (() => {
     const historic=params.get('classification')==='historical';
     const [paths,map]=all.length?await Promise.all([industryLayout.companyPaths(ids),industryLayout.mapping()]):[new Map(),null];
     const today=currentShanghaiDay();
+    const mode=params.get('mode')==='event'?'event':'company';
+    const end=validDate(params.get('end'))&&params.get('end')<today?params.get('end'):today;
     const range=params.get('time')||'';
     const days=({'90':90,'365':365,'730':730,'近两年':730})[range];
     const invalidPeriod=Boolean(range&&!days);
-    const start=days?daysEarlier(today,days-1):'';
+    const start=validDate(params.get('start'))?params.get('start'):days?daysEarlier(end,days-1):'';
     const requested=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'');
     const stage=params.get('stage')||'';
-    const roots=new Set(), rows=new Map(), scoped=[];
+    const roots=new Set(), rows=new Map(), histories=new Map(),scoped=[];
     for(const event of all){
       const current=paths.get(event.companyId)||{};
       event.historicSub ||= map?.eventDirections?.[event.id]||'';
-      const path=historic?industryLayout.classify(map,event.historicRoot,event.historicSub):current;
+      const past=industryLayout.classify(map,event.historicRoot,event.historicSub);
+      const path=historic?past:current;
       const root=path?.root||'待归类', group=path?.group||'待细分',direction=path?.direction||'';
       event.name=current.name||event.name;
       Object.assign(event,{root,group,direction,raw:path?.raw||'',tags:path?.tags||[]});
-      if(invalidPeriod||start&&(!validDate(event.date)||event.date<start||event.date>today)||stage&&stage!==event.stage)continue;
+      const [dateStart,dateEnd]=dateBounds(event.date);
+      if(dateStart>end)continue;
+      if(!histories.has(event.companyId))histories.set(event.companyId,[]);
+      histories.get(event.companyId).push(event);
+      if(invalidPeriod||start&&dateStart<start||(start||params.has('end'))&&dateEnd>end||stage&&stage!==event.stage)continue;
       roots.add(root);
       if(requested.sector&&requested.sector!==root)continue;
       if(requested.sub&&![group,direction,event.raw,...event.tags].includes(requested.sub)&&
         !(historic&&sectorFilter.matches(requested,event.historicRoot,event.historicSub,event.historicBranches)))continue;
       scoped.push(event);
-      // Historical classification may differ across the same company's financing events.
-      const key=[event.companyId,root,group,direction].join('|');
+      const key=event.companyId;
       if(!rows.has(key))rows.set(key,{id:event.companyId,name:event.name,href:event.href,root,group,direction,
         events:[],latest:event.date,stage:event.stage});
       rows.get(key).events.push(event);
     }
+    for(const row of rows.values()){
+      const history=histories.get(row.id);
+      row.history=history;
+      Object.assign(row,firstParticipation(history,end));
+      if(historic){
+        const paths=new Set(row.events.map(e=>[e.root,e.group,e.direction].join('|')));
+        if(paths.size>1){row.root=new Set(row.events.map(e=>e.root)).size===1?row.root:'待归类';row.group='主方向待定位';row.direction='';}
+      }
+    }
     return {funds,selected,legalId,legalName:fund?.name||archive?.name||roles.name,unsupported,missingFund:!!fund&&!raw,
-      requested,historic,range,start,today,stage,roots:[...roots].sort(),all,scoped,rows:[...rows.values()],fund};
+      requested,historic,range,start,end,today,mode,stage,roots:[...roots].sort(),all,scoped,rows:[...rows.values()],fund};
   }
   function filters(host,s,local){
     const fields=document.createElement('div');fields.className='iw-portfolio-filters';
-    function select(label,key,items,selected,clear={}){
+    const advanced=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent='更多筛选'+([s.historic?'事件发生时':'',s.selected?s.legalName:''].filter(Boolean).map(v=>' · '+v).join(''));advanced.append(summary);
+    function select(label,key,items,selected,clear={},parent=fields){
       const box=document.createElement('label');box.textContent=label;
       const input=document.createElement('select');input.setAttribute('aria-label',label);
       if(selected&&!items.some(([v])=>v===selected))items.push([selected,selected]);
       for(const [v,name] of items)input.add(new Option(name,v));
       input.value=selected;input.onchange=()=>location.assign(local({...clear,[key]:input.value,companyEvents:null,showEvent:null}));
-      box.append(input);fields.append(box);
+      box.append(input);parent.append(box);
     }
-    select('分类口径','classification',[['','当前业务'],['historical','事件发生时']],s.historic?'historical':'',{sub:null,sector:null});
-    select('投资时间','time',[['','全部时间'],['90','近90天'],['365','近一年'],['730','近两年']],s.range==='近两年'?'730':s.range);
-    if(s.funds.length||s.selected)select('参与主体','vehicle',[['','本机构具名'],...s.funds.map(f=>[f.id,f.name])],s.selected);
+    select('分类口径','classification',[['','当前业务'],['historical','事件发生时']],s.historic?'historical':'',{sub:null,sector:null},advanced);
+    select('投资时间','time',[['','全部时间'],['90','近90天'],['365','近一年'],['730','近两年']],s.range==='近两年'?'730':s.range,{start:null,end:null});
+    if(s.funds.length||s.selected)select('参与主体','vehicle',[['','本机构具名'],...s.funds.map(f=>[f.id,f.name])],s.selected,{},advanced);
     select('赛道','sector',[['','全部赛道'],...s.roots.map(n=>[n,n])],s.requested.sector,{sub:null});
-    host.append(fields);
+    fields.append(advanced);host.append(fields);
   }
   function formatAllocation(deal,id){
     if((deal.allocationConflicts||[]).includes(id))return '来源口径冲突，待核实';

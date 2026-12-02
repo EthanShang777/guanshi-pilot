@@ -36,6 +36,16 @@ class SyncFinancingTest(unittest.TestCase):
     def query(self, db, sql, params=()):
         return [dict(row) for row in db.execute(sql, params)]
 
+    def test_new_reviewed_issuer_reuses_company_without_changing_source_event(self):
+        row=event('new-astr','星尘智能','C轮',urls=['https://www.astribot.com/about/'])
+        separate=event('new-other','星尘智能','D轮',urls=['https://example.invalid/other'],day='2025-09-15')
+        self.assertEqual(financing.sync_rows(self.db,[row,separate]),(2,0,0))
+        self.assertEqual(financing.sync_rows(self.db,[row,separate]),(0,0,0))
+        ids={r['event_id']:r['company_id'] for r in self.query(self.db,'SELECT event_id,company_id FROM financing_events')}
+        self.assertEqual(ids[row['event_id']],financing.reviewed_company_id(row))
+        self.assertFalse(ids[separate['event_id']])
+        self.assertFalse(row['company_id'])
+
     def test_reviewed_country_correction_updates_only_the_matching_issuer_and_replays(self):
         rows = [event('old', '示例上市主体有限公司', 'A轮', company_id='co:registered:issuer'),
                 event('blank', '示例上市主体有限公司', 'B轮', company_id='co:registered:issuer'),

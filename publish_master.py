@@ -423,7 +423,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         entity_names[normalized_name(group_name)].update(links)
     for key, label in reviewed_names.items():
         if key in companies:
-            for label_name in (label['name'], label['registeredName'], *label['aliases']):
+            for label_name in filter(None,(label['name'], label['registeredName'], *label['aliases'])):
                 entity_names[normalized_name(label_name)].add(companies[key]['href'])
     for evidence in observations:
         name = evidence['institution']
@@ -639,6 +639,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     name=label['name'], registeredName=label['registeredName'],
                     aliases=label['aliases'], nameSources=label['sources'],
                     formerNames=label.get('formerNames', []),
+                    **{field:label[field] for field in ('nameReviewedOn','legalCandidates') if label.get(field)},
                 )
             if kind == 'company' and (registration := company_registrations.get(k)):
                 public_company = parts[k[:2]][k]

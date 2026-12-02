@@ -66,21 +66,46 @@ def event_decision(row, rules=None):
     return None
 
 
+def company_indexes(rules):
+    members, legal, disclosures = {}, defaultdict(set), defaultdict(set)
+    for group in rules['companies']:
+        for key in [group['id'], *group['memberIds']]:
+            previous=members.setdefault(key,group)
+            if previous['id']!=group['id']:
+                raise ValueError(f'Company identity belongs to two reviewed groups: {key}')
+        if name:=group.get('registeredName'):
+            legal[normalized_name(name)].add(group['id'])
+        for url in group.get('issuerEvidence', []):
+            for alias in (group['name'], *group.get('aliases',[])):
+                disclosures[(normalized_name(alias),url)].add(group['id'])
+    return members,legal,disclosures
+
+
+@lru_cache(maxsize=1)
+def current_company_indexes():
+    return company_indexes(reviewed_rules())
+
+
+def company_rule(row, indexes, decision=None):
+    members,legal,disclosures=indexes
+    key=(decision or {}).get('companyId') or row['company_id'] or row['event_id']
+    if key in members:return members[key]
+    if row['company_id']:return None
+    name=normalized_name(row['company_name'])
+    matches=set(legal.get(name,()))
+    for url in source_urls(row):
+        matches.update(disclosures.get((name,url),()))
+    return members[next(iter(matches))] if len(matches)==1 else None
+
+
 def reviewed_company_id(row):
-    decision = event_decision(row)
-    if decision and decision.get('companyId'):
-        return decision['companyId']
-    key = row['company_id'] or row['event_id']
-    for group in reviewed_rules()['companies']:
-        if key == group['id'] or key in group['memberIds']:
-            return group['id']
-    return row['company_id']
+    group=company_rule(row,current_company_indexes(),event_decision(row))
+    return group['id'] if group else row['company_id']
 
 
 def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
     rules = reviewed_rules() if rules is None else rules
-    company_groups = {row_id: rule for rule in rules["companies"]
-                      for row_id in (rule["id"], *rule["memberIds"])}
+    indexes=company_indexes(rules)
     sourced_keys = {normalized_name(name): key for name, key in (sourced_company_keys or {}).items()}
     active, company_redirects, event_redirects = {}, {}, {}
     observations = defaultdict(list)
@@ -88,8 +113,7 @@ def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
         raw_company_id = original["company_id"] or original["event_id"]
         decision = event_decision(original, rules)
         event_id = decision["id"] if decision else original["event_id"]
-        group_id = decision.get("companyId") if decision else None
-        identity = company_groups.get(group_id or raw_company_id)
+        identity = company_rule(original,indexes,decision)
         current = original
         company_key = identity["id"] if identity else None
         if not company_key and not original["company_id"]:

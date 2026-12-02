@@ -159,7 +159,11 @@ def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
             possible = [(status, candidate) for candidate in candidates
                         if (status := match_status(row, candidate, reviewed_ids, distinct_events)) != 'different']
             if not possible:
-                if query(db, insert, [row[field] for field in FIELDS]):
+                # A new, unassigned observation can reuse a reviewed issuer. Preserve explicit source IDs.
+                new_row=row
+                if not row['company_id'] and (company_id:=reviewed_company_id(row)):
+                    new_row=row|{'company_id':company_id}
+                if query(db, insert, [new_row[field] for field in FIELDS]):
                     additions += 1
                     continue
                 existing = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [event_id])

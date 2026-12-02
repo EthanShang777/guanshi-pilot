@@ -93,20 +93,37 @@ def publish(records,players,events):
             shards[key[0]][key]=[root,raw,name]
     current={k:v for shard in shards.values() for k,v in shard.items()}
     current_events=defaultdict(list)
+    latest={}
+    undated=defaultdict(set)
     for root,rows in events.items():
         for row in rows:
             seen[root].add(row[5] or '')
             company=current.get(row[8])
             if company:
+                date,stage=row[2:4]
+                company_id=row[8]
+                if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',date or ''):
+                    undated[company_id].add(stage or '未披露')
+                previous=latest.get(company_id)
+                if re.fullmatch(r'\d{4}-\d{2}-\d{2}',date or '') and (previous is None or date>previous[0]):
+                    latest[row[8]]=[date,stage]
+                elif previous and date==previous[0] and stage!=previous[1]:
+                    previous[1]='未披露'
                 current_events[company[0]].append([row[0],company[2],*row[2:7],[],row[8],root])
 
+    for company_id,stages in undated.items():
+        day,stage=latest.get(company_id,('',None))
+        if stage is not None:stages.add(stage or '未披露')
+        latest[company_id]=[day,next(iter(stages)) if len(stages)==1 else '未披露']
     mapped={root:{raw:pack(classify(root,raw)) for raw in sorted(seen[root]|{''})} for root in ROOTS}
     data={'version':VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,'rows':mapped}
     def save(name,value):
         (records/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')))
     save('industry-taxonomy',data)
     for root in ROOTS:save('industry-current-events-'+root,sorted(current_events[root],key=lambda e:(e[2],e[0]),reverse=True))
-    for prefix in '0123456789abcdef':save('industry-company-'+prefix,shards[prefix])
+    for prefix in '0123456789abcdef':
+        save('industry-company-'+prefix,shards[prefix])
+        save('industry-latest-'+prefix,{key:latest[key] for key in shards[prefix] if key in latest})
     return mapped
 
 def audit(before, after, output):

@@ -24,11 +24,12 @@ def refresh_snapshot(records):
         row = rows.get(key)
         if not row or row.get('redirect'):
             continue
-        if row['name']==label['name'] and set(label['aliases'])<=set(row.get('aliases',[])) and row.get('formerNames',[])==label.get('formerNames',[]):
+        if row['name']==label['name'] and set(label['aliases'])<=set(row.get('aliases',[])) and row.get('formerNames',[])==label.get('formerNames',[]) and all(row.get(f)==label.get(f) for f in ('nameReviewedOn','legalCandidates')):
             continue
         changed[key] = label
         row.update(name=label['name'], registeredName=label['registeredName'],
                    aliases=list(dict.fromkeys([*row.get('aliases', []), *label['aliases']])), formerNames=label.get('formerNames',[]), nameSources=label['sources'])
+        row.update({f:label[f] for f in ('nameReviewedOn','legalCandidates') if label.get(f)})
         save(path, rows)
     if not changed:
         return
@@ -65,7 +66,7 @@ def refresh_snapshot(records):
             if row[0] in changed:
                 label = changed[row[0]]
                 summary = lookup[offset+i]
-                summary[1] = list(dict.fromkeys([summary[0], *label['aliases'], *summary[1]]))
+                summary[1] = list(dict.fromkeys([summary[0], *filter(None,[label['registeredName']]), *label['aliases'], *summary[1]]))
                 row[1] = summary[0] = label['name']
                 dirty = True
         if dirty:
