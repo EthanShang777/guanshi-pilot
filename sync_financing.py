@@ -383,7 +383,7 @@ def sync_company_corrections(db, corrections):
             raise ValueError('Expected a verified company identity and list of investors')
     return sync_reviewed_metadata(db, corrections, company_fields + REVIEWED_DATE_FIELDS + ('investors_json',),
                                   ('event_id', 'round'), 'company',
-                                  ('primary_sector', 'secondary_sector', 'sector', 'sector_source'))
+                                  ('amount', 'primary_sector', 'secondary_sector', 'sector', 'sector_source'))
 
 
 def sync_country_corrections(db, corrections):

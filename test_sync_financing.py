@@ -396,8 +396,8 @@ class SyncFinancingTest(unittest.TestCase):
         unrelated = event('2', '原始快讯误挂公司', 'A轮', company_id='wrong-company')
         self.assertEqual(financing.sync_rows(self.db, [original, unrelated], reviewed=True), (2, 0, 0))
         corrected = dict(company_id='verified-company',company_name='核实后的实际融资方',raw_company_key='已核品牌; 核实后的实际融资方',
-                         date='2025-07-31',date_key='2025-07-31',date_kind='公开披露日',
-                         investors_json=financing.packed([dict(name='实际出资主体',role=None,amount='26.5亿元')]))
+                         date='2025-07-31',date_key='2025-07-31',date_kind='公开披露日',amount='未披露',
+                         investors_json=financing.packed([dict(name='实际出资主体',role=None,amount=None)]))
         expected = {field:original[field] for field in corrected}
         review = dict(event_id=original['event_id'],round=original['round'],
                       source='https://example.com/issuer',expected=expected,corrected=corrected)
