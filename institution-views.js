@@ -332,8 +332,10 @@
         p.append(hrefLink('institution.html?id='+f.fundId,f.fundName+' →'),
                  el('span','　'+[Number.isFinite(f.disclosedCommitmentUsd)?'认缴 '+dollars(f.disclosedCommitmentUsd):'',
                    Number.isFinite(f.disclosedCommitmentCny)?'认缴 '+yuan(f.disclosedCommitmentCny*100):'',
-                   Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.signedOn||f.source.date].filter(Boolean).join(' · ')));
+                   Number.isFinite(f.disclosedPaidCny)?'实缴 '+yuan(f.disclosedPaidCny*100):'',
+                   Number.isFinite(f.disclosedPercent)?f.disclosedPercent+'%':'',f.paidKnownBy||f.signedOn||f.source.date].filter(Boolean).join(' · ')));
         if(f.commitmentSource) p.append(' ',hrefLink(f.commitmentSource,'来源 ↗'));
+        if(f.paidEvidence&&f.paidEvidence!==f.commitmentSource) p.append(' ',hrefLink(f.paidEvidence,'实缴依据 ↗'));
         details.append(p);
       }
       section.append(details);
@@ -364,6 +366,9 @@
         const line=el('p','');
         line.append(link(gp.fundName+' →',profileUrl(gp.fundId)),' · '+(gp.role||'普通合伙人')+' · ',
                     gp.establishedOn?'成立 '+gp.establishedOn+' · ':'',link('来源 ↗',gp.source));
+        if(Number.isFinite(gp.disclosedPaidCny)) {
+          line.append(' · 认缴 '+yuan(gp.disclosedContributionCny*100)+' · 实缴 '+yuan(gp.disclosedPaidCny*100)+' ',link(gp.paidKnownBy+' 实缴依据 ↗',gp.paidEvidence));
+        }
         section.append(line);
       }
       root.append(section);
@@ -439,13 +444,13 @@
     function render(){
       const scope=sectorFilter.resolve(selected.value,sub.value);
       const filtered=events.filter(e=>(!time.value||(e[2]>=earliest&&e[2]<=today))&&(!stage.value||stage.value===e[3])&&
-        (!scope.sector&&!scope.sub||!['股权转让','介绍上市','拟增资'].includes(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
+        (!scope.sector&&!scope.sub||!['股权转让','介绍上市','拟增资', '股改折股'].includes(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
       const target=new URL(location.href);
       for(const [key,value] of Object.entries({sector:scope.sector,sub:scope.sub,stage:stage.value,time:time.value})){
         if(value)target.searchParams.set(key,value);else target.searchParams.delete(key);
       }
       history.replaceState(history.state,'',target);
-      const investments=filtered.filter(e=>!['股权转让','介绍上市','拟增资'].includes(e[3]));
+      const investments=filtered.filter(e=>!['股权转让','介绍上市','拟增资', '股改折股'].includes(e[3]));
       layout.replaceChildren(el('h2','历史投资布局'),el('p',(time.value||'全部收录期间')+' · 按事件当时的分类，按公司档案与事件链接分别去重。交叉方向有重叠。','inst-meta'));
       for(const [s,list] of [...groups(investments,sector)].sort((a,b)=>companyCount(b[1])-companyCount(a[1]))){
         const group=el('details',null,'inst-case');
@@ -528,6 +533,7 @@
                           ' · '+[amount,gp.disclosedPercent==null?'':gp.disclosedPercent+'%'].filter(Boolean).join(' · ')+' ',
                           gp.establishedOn?'成立 '+gp.establishedOn+' · ':'',link('来源 ↗',gp.source));
               if(gp.contributionSource) line.append(' ',link('认缴来源 ↗',gp.contributionSource));
+              if(Number.isFinite(gp.disclosedPaidCny)) line.append(' · 实缴 '+yuan(gp.disclosedPaidCny*100)+' ',link(gp.paidKnownBy+' 实缴依据 ↗',gp.paidEvidence));
               details.append(line);
             }
           }
@@ -543,6 +549,7 @@
               amounts.push(fund.capitalBasis+' '+amount+' 万元');
             }
             if(Number.isFinite(partner.disclosedCommitmentUsd)) amounts.push('认缴 '+dollars(partner.disclosedCommitmentUsd));
+            if(Number.isFinite(partner.disclosedPaidCny)) amounts.push('实缴 '+yuan(partner.disclosedPaidCny*100));
             if(partner.signedOn) amounts.push('签署 '+partner.signedOn);
             if(partner.role==='合伙人类别待核') amounts.push(partner.role);
             if(partner.disclosedPercent)amounts.push(partner.disclosedPercent+'%');

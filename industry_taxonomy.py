@@ -157,7 +157,7 @@ def audit(before, after, output):
             counts[(root,e[5] or '')]['历史事件']+=1;history.add(e[0])
         for e in load(after/('industry-current-events-'+root+'.json')):projected.add(e[0])
     report['当前公司布局']=compare(original['公司'],ids)
-    eligible={key for key,row in records(before,'deal') if not row.get('redirect') and row.get('stage') not in {'股权转让','拟增资','介绍上市'}}
+    eligible={key for key,row in records(before,'deal') if not row.get('redirect') and row.get('stage') not in {'股权转让','拟增资','介绍上市', '股改折股'}}
     report['历史融资投影']=compare(eligible,history)
     report['当前业务融资投影']=compare(eligible,projected)
     output.mkdir(parents=True,exist_ok=True)

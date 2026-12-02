@@ -24,7 +24,7 @@ NAV = [('index.html','融资事件'),('companies.html','公司档案'),('institu
        ('reports.html','研究周报'),('landscape.html','赛道画布'),('changes.html','变化追踪'),
        ('projects.html','我的项目')]
 DECKS = {}
-OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资'}
+OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股'}
 SECTOR_SCRIPT = '<script src="sector-filter.js?v=1"></script>'
 CSS = Path('site.css').read_text()
 BAR = Path('index.html').read_text().split('<div id="local-find"',1)[1].split('</div>',1)[0]
@@ -527,6 +527,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             entity(institutions, 'institution', name, name)
             relation = {field: partner.get(field) for field in
                         ('name', 'existingInstitution', 'role', 'source', 'disclosedContributionCny', 'disclosedPercent')}
+            if 'disclosedPaidCny' in partner:
+                relation.update({field:partner[field] for field in ('disclosedPaidCny','paidKnownBy','paidEvidence')})
             if partner.get('establishedOn'):
                 relation['establishedOn'] = partner['establishedOn']
             if https(partner.get('contributionSource', '')):
@@ -561,6 +563,10 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 if 'disclosedCommitmentUsd' in partner:
                     value.update(disclosedCommitmentUsd=partner['disclosedCommitmentUsd'], signedOn=partner['signedOn'],
                                  commitmentSource=partner['source'])
+                if 'disclosedPaidCny' in partner:
+                    value.update(disclosedCommitmentCny=partner['disclosedContributionCny'],
+                                 disclosedPaidCny=partner['disclosedPaidCny'], paidKnownBy=partner['paidKnownBy'],
+                                 commitmentSource=partner.get('source', fund['source']['url']), paidEvidence=partner['paidEvidence'])
                 if partner.get('role') == '合伙人类别待核':
                     pending_partner_fund_relations[partner_id].append(value | {
                         'disclosedCommitmentCny': partner['disclosedContributionCny'],

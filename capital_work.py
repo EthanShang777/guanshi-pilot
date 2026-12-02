@@ -25,7 +25,7 @@ def publish_portfolio_classes(records):
     for file in records.glob('institution-??.json'):
         shard = {}
         for key, institution in json.loads(file.read_bytes()).items():
-            hrefs = {event[7] for event in institution.get('events',[]) if event[3] not in {'股权转让','介绍上市','拟增资'}}
+            hrefs = {event[7] for event in institution.get('events',[]) if event[3] not in {'股权转让','介绍上市','拟增资', '股改折股'}}
             if hrefs:
                 shard[key] = {href:classifications[href] for href in sorted(hrefs) if href in classifications}
         (records/file.name.replace('institution-', 'portfolio-class-')).write_text(encode(shard))

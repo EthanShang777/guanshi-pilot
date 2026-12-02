@@ -78,7 +78,7 @@ def publish(out):
             continue
         for item in json.loads(path.read_bytes()):
             key, name, _, day, sector, stage, amount, investors, _, sub = item[:10]
-            if stage not in {'股权转让','拟增资','介绍上市'}:
+            if stage not in {'股权转让','拟增资','介绍上市', '股改折股'}:
                 company_id = item[11].partition('?id=')[2]
                 sub = event_direction(key,sub)
                 event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])

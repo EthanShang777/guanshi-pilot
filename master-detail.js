@@ -13,7 +13,7 @@
     if(sub)target.searchParams.set('sub',sub);
     return activeProject?faNavigation.contextHref(target.href,activeProject):target.href;
   }
-  const nonFinancing = new Set(['股权转让','拟增资','介绍上市']);
+  const nonFinancing = new Set(['股权转让','拟增资','介绍上市', '股改折股']);
   function companyLead(row,id){
     const lead=el('section','');
     lead.className='fa-company-lead';

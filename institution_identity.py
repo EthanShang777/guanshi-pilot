@@ -6,6 +6,10 @@ import re
 # The brand explicitly identifies itself as 高瓴创投（GL Ventures） in its recruitment
 # material published by Xidian University. Hillhouse funds and managers keep their own IDs.
 REVIEWED_ALIASES = {
+    '上海村华中景投资合伙企业（有限合伙）': {
+        'aliases': ('村华中景',),
+        'source': 'https://10585731.s21i.faiusr.com/61/ABUIABA9GAAggaTDiAYowL2i1QI.pdf#page=18',
+    },
     '高瓴创投': {
         'aliases': ('GL Ventures', '高瓴创投（GL Ventures）', '高瓴创投(GL Ventures)'),
         'source': 'https://job.xidian.edu.cn/company/view/id/816512',

@@ -93,6 +93,12 @@ def seed_facts(seed):
         for p in fund['partners']:
             identity = token('institution'+p['name'])
             validate_counts(p, ('disclosedCommitmentUsd',))
+            if 'disclosedPaidCny' in p and (
+                    type(p['disclosedPaidCny']) not in (int, float)
+                    or not 0 <= p['disclosedPaidCny'] <= (2**53 - 1) / 100
+                    or not iso_date(p.get('paidKnownBy'))
+                    or not https(p.get('paidEvidence', ''))):
+                raise ValueError('Expected a dated source for disclosed LP payments')
             if 'disclosedCommitmentUsd' in p and (not iso_date(p.get('signedOn')) or not https(p.get('source', ''))):
                 raise ValueError('Expected a dated source for LP commitment')
             role = p.get('role')
@@ -184,7 +190,8 @@ def snapshot(rows):
             allocations[subject_id][fund_id] = p
     published = []
     partner_fields = ('name', 'disclosedContributionCny', 'disclosedPercent', 'existingInstitution',
-                      'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases', 'role')
+                      'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases', 'role',
+                      'disclosedPaidCny', 'paidKnownBy', 'paidEvidence')
     for fund_id, fund in funds.items():
         observed_partners = partners[(fund_id, fund['source']['date'], fund['source']['url'])]
         observed_partners.sort(key=lambda p: (p['disclosedContributionCny'] is None,

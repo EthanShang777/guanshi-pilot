@@ -76,7 +76,7 @@ const faNavigation = (() => {
     return bar;
   }
 
-  const visibleStages=new Set(['股权转让','介绍上市','拟增资']);
+  const visibleStages=new Set(['股权转让','介绍上市','拟增资', '股改折股']);
 
   async function evidenceFrom(rows, scope, fund) {
     const eligible = rows.filter(r=>!visibleStages.has(r[3]));

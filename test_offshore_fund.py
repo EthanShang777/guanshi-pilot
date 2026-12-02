@@ -120,6 +120,19 @@ class OffshoreFundTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             seed_facts([fund])
 
+    def test_historical_partner_cash_keeps_amount_source_and_cents(self):
+        fund = deepcopy(FUND)
+        member = {'name': LP, 'role': '有限合伙人', 'disclosedContributionCny': 400_000_000,
+                  'disclosedPercent': 99.75, 'source': PUBLIC, 'disclosedPaidCny': 224_266_695.20,
+                  'paidKnownBy': '2015-05-31', 'paidEvidence': PUBLIC}
+        fund['partners'] = [member]
+        observed, = snapshot(seed_facts([fund]))[0]
+        self.assertEqual(observed['partners'], [member])
+        for invalid in ({'paidEvidence': 'http://invalid.example'},
+                        {'disclosedPaidCny': True}, {'disclosedPaidCny': -1}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                seed_facts([fund | {'partners': [member | invalid]}])
+
     def test_rejects_misidentified_adviser_and_invalid_usd_values(self):
         bad_identity = deepcopy(FUND)
         bad_identity['adviser']['id']='a'*24

@@ -18,7 +18,7 @@
   const institutions=new Map(Object.entries(JSON.parse(studyContract.institutions)).flatMap(([name,aliases])=>
     aliases.map(alias=>[nameKey(alias),nameKey(name)])));
   const institutionKey=name=>institutions.get(nameKey(name))||nameKey(name);
-  const nonFinancing=new Set(['股权转让','介绍上市','拟增资']);
+  const nonFinancing=new Set(['股权转让','介绍上市','拟增资', '股改折股']);
   const gaps={
     '市场规模':'现有研究档案缺少已核对的产品边界、地区、期间及可复算的成交或测算依据。',
     '市场痛点':'现有研究档案缺少按具体买方、工作场景和原流程核对的痛点证据。',
