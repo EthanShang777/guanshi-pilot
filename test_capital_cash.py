@@ -1,5 +1,8 @@
+import json
+import tempfile
 import unittest
-from capital_cash import calculate
+from pathlib import Path
+from capital_cash import calculate, publish_cash
 
 
 def entry(role, amount, key=None, **other):
@@ -38,6 +41,18 @@ class CashTest(unittest.TestCase):
         self.assertEqual(calculate(inputs)['value'],4000)
         inputs['entries'][3]['amount']=-65
         with self.assertRaises(ValueError):calculate(inputs)
+
+    def test_real_source_boundaries_and_publication(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out=Path(temp)
+            publish_cash(Path(__file__).parent,out)
+            records=json.loads((out/'records/capital-cash.json').read_text())
+        by_id={r['id']:r for r in records}
+        self.assertNotIn('isolated-fixture',by_id)
+        keli=by_id['4229f74b388c52f11eb53879']
+        self.assertEqual((keli['level'],keli['currency'],keli['value']),('cash','CNY',718868298))
+        self.assertEqual(by_id['226c19cb0200e58250143238']['value'],131316000000)
+        self.assertIsNone(by_id['75c7f6e9f01640f3ccbb4724']['value'])
 
     def test_scope_unknown_and_unrealized_items(self):
         for wrong in [{'currency':'USD'},{'asOf':'2026-06-29'},{'id':'another'},{'kind':'institution'}]:

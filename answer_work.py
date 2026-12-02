@@ -96,6 +96,9 @@ def publish(out):
         href = 'institution.html?id='+identity+'&view=capital&role=lp' if is_lp else item['href']
         suggest(item['name'],item['aliases'],'institution' if is_lp else item['kind'],identity,
                 '基金出资方 · '+item['context'] if is_lp else item['context'],href)
+    if (records/'capital-partner-candidates.json').is_file():
+        for item in read('capital-partner-candidates'):
+            suggest(item['name'], item['aliases'], 'institution', item['id'], item['context'], item['href'])
     for key, name in ROOTS.items():
         suggest(name, [key], 'sector',key,'主赛道','')
     from urllib.parse import urlencode
@@ -114,7 +117,7 @@ def publish(out):
                     'answer-work.html?type=company&id='+doc['companyId']+'#business')
     for bucket in range(128):
         save('suggest-'+str(bucket),suggestions[bucket])
-    for path in [records/'capital-index.json', records/'institution-directory.json', records/'manifest.json']:
+    for path in [records/'capital-index.json', records/'capital-partner-candidates.json', records/'institution-directory.json', records/'manifest.json']:
         if path.exists():
             digest.update(path.read_bytes())
     save('version', {'version': 'facet2-' + digest.hexdigest()})

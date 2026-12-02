@@ -124,9 +124,18 @@ const institutionWork = (() => {
       const out=node('div');out.id='outbound';out.tabIndex=-1;out.append(node('h3','出资的基金'));capital.append(out);
       more(out,deposits,(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.lpId),v.managerName||'管理人待核',capitalWork.contribution(v.partner,v.basis)),'更多出资',3);
     }
+    const pending=roles.pending||[];
+    if(pending.length||row?.fundPartnerRelations?.length){
+      const pendingSection=node('div');pendingSection.id='partner-relations';pendingSection.tabIndex=-1;
+      pendingSection.append(node('h3','合伙人类别待核'));capital.append(pendingSection);
+      const listed=new Set(pending.map(v=>v.fundId));
+      const retained=(row?.fundPartnerRelations||[]).filter(v=>!listed.has(v.fundId)).map(v=>({
+        fundId:v.fundId,fundName:v.fundName,date:v.source.date,partner:{id,disclosedContributionCny:v.disclosedCommitmentCny},basis:'认缴'}));
+      more(pendingSection,[...pending,...retained],(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.partner.id),v.date,capitalWork.contribution(v.partner,v.basis)),'更多待核关系');
+    }
     const cash=node('div');cash.id='institution-cash';capital.append(cash);
     if(window.capitalCash)await capitalCash.mount(cash,{kind:'institution',id,name,record:lpRecords[0]||row}).catch(()=>{cash.append(node('small','资金资料暂时无法读取。'));});
-    if(!managed.length&&!affiliated.length&&!deposits.length&&!ownedFund)capital.append(node('p','尚无可关联到具体基金的出资披露。','iw-muted'));
+    if(!managed.length&&!affiliated.length&&!deposits.length&&!ownedFund&&!pending.length&&!row?.fundPartnerRelations?.length)capital.append(node('p','尚无可关联到具体基金的出资披露。','iw-muted'));
     const top=groups(events,e=>e[5]||'待归类').sort((a,b)=>b[1].length-a[1].length);
     const scope=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'');
     const scoped=events.filter(e=>sectorFilter.matches(scope,e[5],e[6],e[8]||[])&&(!params.get('stage')||e[3]===params.get('stage')));
@@ -211,7 +220,7 @@ const institutionWork = (() => {
     }
     window.addEventListener('popstate',syncDrawer);syncDrawer();
     if(!params.has('fund')&&(params.get('view')==='capital'||scope.sub||scope.sector))requestAnimationFrame(()=>{
-      const target=params.get('view')==='capital'?(params.get('role')==='lp'?document.getElementById('outbound')||capital:capital):layout;
+      const target=params.get('view')==='capital'?(params.get('role')==='partner'?document.getElementById('partner-relations')||capital:params.get('role')==='lp'?document.getElementById('outbound')||capital:capital):layout;
       target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
     });
   }

@@ -69,7 +69,7 @@ const capitalWork = (() => {
     }
   }
   const statFields={
-    fundedCny:'已募集',investedCny:'已投',targetCny:'目标规模',subscribedCny:'认缴',committedCny:'承诺',
+    paidInCny:'实缴规模',fundedCny:'已募集',investedCny:'已投',targetCny:'目标规模',subscribedCny:'认缴',committedCny:'承诺',
     plannedFirstPaidCny:'拟首期实缴',grossAssetsUsd:'总资产',minimumCommitmentUsd:'最低认缴',offeredUsd:'发售总额',
     soldUsd:'已售',offeringRemainingUsd:'尚未售出',minimumAcceptedUsd:'已接受最低额'
   };
@@ -98,12 +98,15 @@ const capitalWork = (() => {
     const balance=v.reportedBalance;
     if (balance) row(block,'可用于新投资的额度',yuan(balance.amountCny),link(balance.asOf+' ↗',balance.source));
     else if(!window.capitalCash)block.append(element('p','可用于新投资的额度未披露。','cap-meta'));
-    const partners=section(parent,'已披露的有限合伙人');
+    const hasPending=v.partners.some(p=>p.role==='合伙人类别待核');
+    const partners=section(parent,hasPending?'已披露的合伙人':'已披露的有限合伙人');
     partners.append(element('p',e.lpScope||'仅列本次来源中可对应的出资关系。','cap-meta'));
     for (const p of v.partners) {
       const button=element('button',p.name,'iw-inline');button.type='button';button.dataset.lp=p.id;
       button.onclick=()=>selectPartner(p,v,button);
-      participation(partners,p,v,button);
+      const identity=element('div');identity.append(button);
+      if(hasPending)identity.append(element('small',' · '+(p.role||'有限合伙人')));
+      participation(partners,p,v,identity);
     }
     if (!v.partners.length) partners.append(element('p','本次披露未列具名 LP。'));
   }
@@ -166,10 +169,10 @@ const capitalWork = (() => {
     const focus=element('section','','iw-relation');focus.hidden=true;focus.tabIndex=-1;
     parent.append(focus);
     function show(p,version,button,move=true){
-      focus.hidden=false;focus.replaceChildren(element('small','本基金出资关系'),element('h3',p.name));
+      focus.hidden=false;focus.replaceChildren(element('small',p.role==='合伙人类别待核'?'合伙人类别待核':'本基金出资关系'),element('h3',p.name));
       const who=p.existingInstitution||p.id;
       const pieces=[contribution(p,version.capitalBasis),p.disclosedPercent!=null?'占比 '+p.disclosedPercent+'%':'',p.signedOn?'签署 '+p.signedOn:''].filter(Boolean);
-      focus.append(element('p',pieces.join(' · ')),link('出资依据 ↗',p.source||version.source.url),'　',link('查看机构档案','institution.html?id='+who+'&view=capital&role=lp'));
+      focus.append(element('p',pieces.join(' · ')),link('出资依据 ↗',p.source||version.source.url),'　',link('查看机构档案','institution.html?id='+who+'&view=capital&role='+(p.role==='合伙人类别待核'?'partner':'lp')));
       for(const term of record.terms.filter(x=>x.lpId===p.id))showTerms(focus,[term]);
       if(move){onSelect(p.id,button);focus.focus();focus.scrollIntoView({block:'nearest'});}
     }

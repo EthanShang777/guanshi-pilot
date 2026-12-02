@@ -73,6 +73,19 @@ def publish_institution_roles(records, funds, lps, index):
             if manager!=key:
                 role(manager,row['managerName'])['managed'].append(summary(key,'管理基金',funds[key]['versions'][-1]['source']['url']))
             row['href']=f'institution.html?id={manager}&view=capital&fund={key}'
+    pending_candidates={}
+    for fund_id, record in funds.items():
+        for v in record['versions']:
+            for p in v['partners']:
+                if p.get('role')!='合伙人类别待核':
+                    continue
+                key=p.get('existingInstitution') or p['id']
+                entry=role(key,p['name'])
+                entry.setdefault('pending',[]).append({'fundId':fund_id,'fundName':v['fundName'],'partner':p,
+                    'basis':v['capitalBasis'],'date':v['source']['date'],'source':p.get('source') or v['source']['url']})
+                pending_candidates[key]={'kind':'institution','id':key,'name':p['name'],'aliases':p.get('aliases') or [],
+                    'href':f'institution.html?id={key}&view=capital&role=partner','context':'基金合伙人 · 类别待核'}
+    (records/'capital-partner-candidates.json').write_text(encode(list(pending_candidates.values())))
     # The public archive distinguishes a brand affiliation, GP and registered manager.
     for path in records.glob('institution-??.json'):
         for key, obj in json.loads(path.read_bytes()).items():
@@ -111,8 +124,10 @@ def publish(out):
         partners = []
         for partner in row['partners']:
             lid = token('institution'+partner['name'])
-            lp = lps.setdefault(lid, {'name':partner['name'], 'versions':[], 'terms':[]})
             partners.append(dict(partner, id=lid))
+            if partner.get('role')=='合伙人类别待核':
+                continue
+            lp = lps.setdefault(lid, {'name':partner['name'], 'versions':[], 'terms':[]})
             source = row['source']
             lp['versions'].append({'fundId':fid,'fundName':row['fundName'],'managerId':row['managerId'],
                 'managerName':row['managerName'],'basis':row['capitalBasis'], 'partner':partner,
