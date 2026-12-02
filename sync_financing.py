@@ -64,6 +64,17 @@ def investor_names(row):
 def event_identity(row):
     return row['event_id'], row['company_id']
 
+
+def disclosed_sellers(row):
+    if not row['event_id'].startswith('public:historical-disclosure:'):
+        return set()
+    sources = set(json.loads(row['sources_json'] or '[]'))
+    return {normalize(actor.name) for item in json.loads(row['investors_json'] or '[]')
+            if isinstance(item, dict) and item.get('side') == 'seller'
+            and item.get('source') in sources and urlsplit(item['source']).scheme == 'https'
+            and (actor := participant(item)).name}
+
+
 def match_status(incoming, existing, reviewed_ids, distinct_events=frozenset()):
     relation = company_relation(incoming, existing)
     if relation == 'different':
@@ -79,6 +90,10 @@ def match_status(incoming, existing, reviewed_ids, distinct_events=frozenset()):
         stage != old_stage or incoming['date_key'] != existing['date_key'])
     if reviewed_pair and relation == 'same' and separate_transfer:
         return 'different'
+    if reviewed_pair and relation == 'same' and stage == old_stage == '股权转让':
+        incoming_sellers, existing_sellers = disclosed_sellers(incoming), disclosed_sellers(existing)
+        if incoming_sellers and existing_sellers and incoming_sellers.isdisjoint(existing_sellers):
+            return 'different'
     if reviewed_pair and relation in ('same', 'conflict') and (
             different_rounds or not (shared_source or shared_investor)):
         return 'different'

@@ -467,6 +467,29 @@ class SyncFinancingTest(unittest.TestCase):
         self.assertEqual(self.query(self.db, 'SELECT * FROM financing_events ORDER BY event_id'),
                          [first, second])
 
+    def test_reviewed_same_day_transfers_require_distinct_named_sellers(self):
+        company_id = 'co:cn_uscc:issuer'
+        first = event('first', '示例航天', '股权转让', company_id=company_id)
+        second = event('second', '示例航天', '股权转让', company_id=company_id)
+        first['event_id'] = 'public:historical-disclosure:' + '1' * 22
+        second['event_id'] = 'public:historical-disclosure:' + '2' * 22
+        for row, seller in ((first, '甲方企业'), (second, '乙方企业')):
+            row['investors_json'] = financing.packed([
+                {'name': '示例基金', 'role': '股权受让方'},
+                {'name': seller, 'role': '出让方', 'side': 'seller', 'source': SOURCE},
+            ])
+        reviews = {(financing.event_identity(second), financing.event_identity(first))}
+        self.assertEqual(financing.sync_rows(self.db, [first], reviewed=True), (1, 0, 0))
+        self.assertEqual(financing.sync_rows(self.db, [second], reviewed=True), (0, 0, 1))
+        for same_seller in (first['investors_json'], financing.packed([{'name': '示例基金'}])):
+            unresolved = dict(second, investors_json=same_seller)
+            self.assertEqual(financing.match_status(unresolved, first, {second['event_id']}, reviews),
+                             'uncertain')
+        self.assertEqual(financing.sync_rows(self.db, [second], reviewed=True, distinct_events=reviews),
+                         (1, 0, 0))
+        self.assertEqual(financing.sync_rows(self.db, [first, second], reviewed=True,
+                                             distinct_events=reviews), (0, 0, 0))
+
 
 if __name__ == '__main__':
     unittest.main()
