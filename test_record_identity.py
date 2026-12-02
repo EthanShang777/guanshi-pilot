@@ -2,10 +2,30 @@ import json
 import unittest
 
 from institution_identity import participant
-from record_identity import flatten, normalize_rows, stable_id
+from record_identity import flatten, normalize_rows, reviewed_rules, stable_id
 
 
 class RecordIdentityTests(unittest.TestCase):
+    def test_noematrix_reviewed_disclosures_replay_in_either_order(self):
+        rules = reviewed_rules()
+        group = next(g for g in rules['companies'] if g['name'] == '穹彻智能')
+        decisions = [d for d in rules['events'] if d.get('companyId') == group['id']]
+        rows = []
+        for decision in decisions:
+            for key in [decision['id'], *decision['members']]:
+                rows.append(dict(event_id=key, company_id='' if key in group['memberIds'] else group['id'],
+                                 company_name=group['name'], round='', date_kind='', date_key='',
+                                 amount='', sources_json=json.dumps([decision['sources'][0]])))
+        active, companies, events = normalize_rows(rows)
+        self.assertEqual((active, companies, events), normalize_rows(reversed(rows)))
+        self.assertEqual((len(rows), len(active), len(companies), len(events)), (9, 7, 2, 2))
+        for record in active.values():
+            self.assertTrue(record['observations'])
+            self.assertTrue(set(record['identityDecision']['primarySources']).issubset(json.loads(record['sources_json'])))
+        round_a = next(d for d in decisions if stable_id('event', d['id']) == '1b072dc560ee90c30f6f919a')
+        self.assertEqual(round_a['participants']['投中资本']['role'], '独家财务顾问')
+        self.assertEqual(round_a['participationRoles']['C资本'], '领投')
+
     def test_roles_and_unidentified_participants(self):
         p = participant("红杉中国（老股东跟投）")
         self.assertEqual((p.name, p.roles), ("红杉中国", ("老股东跟投",)))

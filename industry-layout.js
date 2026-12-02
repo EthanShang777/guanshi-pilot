@@ -125,14 +125,21 @@ const industryLayout = (() => {
             const r=cell.bucket.get(id);r.changes.push(...updates);r.changes.sort((a,b)=>b.date.localeCompare(a.date));
             const entry=cell.td.querySelector('[data-company-id="'+id+'"]')?.closest('.industry-entry');entry?.classList.add('has-changes');
           }
-          if(id===activeId&&active){panelRow?.remove();panelRow=showPanel(active,active.bucket.get(id));}
+          if(id===activeId&&active&&panelRow){
+            const panel=panelRow.querySelector('.industry-detail');
+            const existing=panel.querySelector('.industry-changes');
+            const list=existing||node('details',null,'industry-changes');
+            if(!existing){list.append(node('summary'));panel.append(list);}
+            list.querySelector('summary').textContent='期间变化 · '+active.bucket.get(id).changes.length+' 笔';
+            updates.forEach(e=>appendChange(list,e));
+          }
         }
         updateRecent();
       }).catch(()=>{businessRead=false;if(box.classList.contains('show-changes'))period.textContent+=' · 业务披露暂不可用';});
     }
     function updateRecent(){
       const on=new URL(location.href).searchParams.get('recent')==='1';box.classList.toggle('show-changes',on);
-      toggleRecent.setAttribute('aria-pressed',String(on));period.textContent=on?start+' — '+end+' · '+recentIds.size+' 家':'';if(on)addBusinessChanges();
+      toggleRecent.setAttribute('aria-pressed',String(on));period.textContent=start+' — '+end+' · '+recentIds.size+' 家';period.style.visibility=on?'visible':'hidden';if(on)addBusinessChanges();
     }
     const scroller=node('div',null,'industry-scroll'),table=node('table',null,'industry-matrix');
     table.setAttribute('aria-label','业务方向与融资阶段矩阵');
@@ -148,24 +155,26 @@ const industryLayout = (() => {
       else{url.searchParams.delete('selected');url.searchParams.delete('cell');}
       history.pushState({...history.state},'',url);sync(true);
     }
+    function appendChange(list,e){
+      const line=node('div'),link=node('a',e.date+' · '+e.kind+' · '+e.label);link.href=e.href;line.append(link);list.append(line);
+      if(e.report){const research=node('a','研究依据');research.href='answer-work.html?type=research&id='+encodeURIComponent(e.report);line.append(document.createTextNode('　'),research);}
+    }
     function showPanel(cell,r){
       const tr=node('tr',null,'industry-detail-row'),td=node('td');td.colSpan=columns.length+1;tr.append(td);
       const panel=node('section',null,'industry-detail');td.append(panel);
       const close=command('关闭详情',()=>change(null,cell),'industry-close');
       panel.setAttribute('aria-label',r.name+'详情');panel.append(close,node('h3',r.name));
-      const description=node('p',[r.group,r.direction].filter(Boolean).join(' · ')||'业务资料待补','industry-description');panel.append(description);
+      const reviewedBusiness=r.topicClassification?.status==='产品资料已核'?r.topicClassification.basis:'';
+      const description=node('p',reviewedBusiness||[r.group,r.direction].filter(Boolean).join(' · ')||'业务资料待补','industry-description');panel.append(description);
       Promise.all([load('company-'+r.id.slice(0,2)),load('answer-briefs')]).then(([shard,briefs])=>{
         const archive=shard[r.id],business=archive?.research?.fields?.business?.[0]?.text||briefs[r.id]?.business;
         if(business)description.textContent=business.split(/(?<=[。！？])\s*/u)[0];
-        else if(archive)description.textContent=[archive.sub||archive.primary,archive.location].filter(Boolean).join(' · ')||'业务资料待补';
+        else if(archive&&!reviewedBusiness)description.textContent=[archive.sub||archive.primary,archive.location].filter(Boolean).join(' · ')||'业务资料待补';
       }).catch(()=>{description.textContent+=' · 公司资料暂时无法读取';});
       detail?.(panel,r);
       if(r.changes.length){
         const list=node('details',null,'industry-changes');list.append(node('summary','期间变化 · '+r.changes.length+' 笔'));
-        for(const e of r.changes){
-          const line=node('div'),a=node('a',e.date+' · '+e.kind+' · '+e.label);a.href=e.href;line.append(a);list.append(line);
-          if(e.report){const research=node('a','研究依据');research.href='answer-work.html?type=research&id='+encodeURIComponent(e.report);line.append(document.createTextNode('　'),research);}
-        }
+        r.changes.forEach(e=>appendChange(list,e));
         list.open=box.classList.contains('show-changes');
         panel.append(list);
       }

@@ -671,7 +671,7 @@
     }
     const matrixRows=rows.map(r=>({...r,stage:stages[r.id]?.[1],latest:stages[r.id]?.[0],stageMeta:stages[r.id]?.[2],noFinancing:!stages[r.id],changes:changes.get(r.id)||[]}));
     industryLayout.render(matrix,{rows:matrixRows,scopeKey:'sector:'+id,sortLabel:'按最新可定位融资事件的阶段归列',detail:sectorHistory});
-    const tools=make('div',null,'industry-controls');layout.insertBefore(tools,filters);tools.append(filters,matrix.querySelector('.industry-toolbar'));
+    const tools=make('div',null,'industry-controls industry-layout');layout.insertBefore(tools,filters);tools.append(filters,matrix.querySelector('.industry-toolbar'));
     const g=grid(),fin=card(g,'financing','最新融资'),research=card(g,'research','研究进展',false);
     const pageSize=10,limit=Math.max(pageSize,Number(history.state?.industryEvents)||pageSize);
     const eventRows=items=>items.map(({e,path,name})=>{
