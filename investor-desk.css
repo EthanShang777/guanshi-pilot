@@ -9,7 +9,9 @@ html:root {
 body:has([data-investor-shell]) {box-sizing:border-box;max-width:1392px;margin:0 auto;padding:0 clamp(16px,3vw,36px) 56px;background:var(--paper);color:var(--ink);font:inherit}
 body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell] {display:grid;grid-template-columns:auto minmax(200px,560px) auto;justify-content:space-between;gap:24px;align-items:center;min-height:64px;padding:9px 0;box-sizing:border-box;border-bottom:1px solid #d9dfe7}
 body .top[data-investor-shell] .brand {display:flex;align-items:center;gap:9px;font:720 23px/1 var(--desk-font);letter-spacing:.025em}
-.desk-mark {display:inline-grid;place-items:center;inline-size:30px;block-size:30px;border-radius:8px;background:var(--accent);color:#fff;font:600 18px/1 "Songti SC",serif}
+.desk-mark {display:inline-grid;align-content:center;gap:4px;inline-size:24px;block-size:28px;transform:skewY(-14deg)}
+.desk-mark::before,.desk-mark::after {content:"";display:block;height:6px;background:var(--accent)}
+.desk-mark::before {width:17px;margin-left:5px}.desk-mark::after {width:21px}
 body .top[data-investor-shell] .site-lookup {display:flex;align-items:center;gap:4px;height:44px;padding:3px 4px 3px 12px;box-sizing:border-box;background:var(--surface);border:1px solid #c4ccda;border-radius:5px}
 body .top[data-investor-shell] .site-lookup:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px #233bff24}
 body .site-lookup input#site-query {width:100%;background:transparent;outline:0;border:0;box-shadow:none;padding:0;min-height:35px;line-height:1.5;font:inherit}

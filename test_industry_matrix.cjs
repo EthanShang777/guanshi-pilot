@@ -16,3 +16,9 @@ test('无日期和同日不同轮次不能推断最近轮',()=>{
 const {latestStage}=require('./industry-layout'),events=[['','','2026-01-01','A轮'],['','','','B轮']];
 assert.equal(latestStage(events)[1],'未披露');events[1][2]='2026-01-01';assert.equal(latestStage(events.reverse())[1],'未披露');events[0][2]='2026-01-02';assert.equal(latestStage(events)[1],'B轮');
 });
+test('同一矩阵内按独立档案消歧，唯一名与同一公司多次参与无副标签',()=>{
+  const {identityHints}=require('./industry-layout');
+  const rows=[{id:'a1111',name:'甲',registeredName:'公司甲',location:'上海市'},{id:'a1112',name:'甲'},
+    {id:'b1111',name:'乙'},{id:'b1111',name:'乙'},{id:'c1111',name:'丙'},{id:'c1112',name:'丙'}];
+  assert.deepEqual([...identityHints(rows)],[['a1111','公司甲 · 上海市'],['a1112','主体待核'],['c1111','主体待核 · 档案 c1111'],['c1112','主体待核 · 档案 c1112']]);
+});

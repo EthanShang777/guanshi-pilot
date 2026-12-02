@@ -90,7 +90,8 @@ def publish(records,players,events):
     for root,rows in players.items():
         for row in rows:
             key,name,raw=row[:3];seen[root].add(raw)
-            shards[key[0]][key]=[root,raw,name]
+            identity = [row[6], row[3]] if len(row)>6 and (row[6] or row[3]) else []
+            shards[key[0]][key]=[root,raw,name,*identity]
     current={k:v for shard in shards.values() for k,v in shard.items()}
     current_events=defaultdict(list)
     latest={}

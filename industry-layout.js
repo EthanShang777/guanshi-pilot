@@ -22,7 +22,7 @@ const industryLayout = (() => {
     const output=new Map(),map=await mapping();
     await Promise.all([...groups].map(async ([prefix,keys])=>{
       const shard=await load('industry-company-'+prefix);
-      for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name]=tuple;output.set(key,{...classify(map,root,raw),name});}}
+      for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name,registeredName,location]=tuple;output.set(key,{...classify(map,root,raw),name,registeredName,location});}}
     }));return output;
   }
   const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
@@ -67,6 +67,29 @@ const industryLayout = (() => {
     }
     return [...(mode==='event'?entries:companies).values()];
   }
+  function identityHints(rows){
+    const groups=new Map(),result=new Map();
+    for(const row of rows){
+      const name=String(row.name||'').normalize('NFKC').trim().toLowerCase();
+      if(!groups.has(name))groups.set(name,new Map());
+      groups.get(name).set(row.id,row);
+    }
+    for(const entities of groups.values()){
+      if(entities.size<2)continue;
+      const labels=new Map();
+      for(const row of entities.values()){
+        const text=[row.registeredName,row.location].filter(Boolean).join(' · ')||'主体待核';
+        if(!labels.has(text))labels.set(text,[]);
+        labels.get(text).push(row.id);
+      }
+      for(const [label,ids] of labels){
+        let length=4;
+        while(new Set(ids.map(id=>id.slice(0,length))).size<ids.length)length++;
+        for(const id of ids)result.set(id,ids.length===1?label:label+' · 档案 '+id.slice(0,length));
+      }
+    }
+    return result;
+  }
   function render(host,{rows,scopeKey='industry',sortLabel,mode='company',detail,byRoot=false}){
     mounts.get(host)?.abort();
     const controller=new AbortController(),signal=controller.signal;
@@ -75,8 +98,8 @@ const industryLayout = (() => {
     filters.delete('selected');filters.delete('cell');
     const key=scopeKey+'|'+mode+'|'+filters,state={...(history.state?.industryMatrix?.[key]||{})};
     function remember(){history.replaceState({...history.state,industryMatrix:{...history.state?.industryMatrix,[key]:state}},'');}
-    const groups=new Map();
-    for(const r of prepare(rows,mode)){
+    const entries=prepare(rows,mode),hints=identityHints(entries),groups=new Map();
+    for(const r of entries){
       const path=JSON.stringify([r.root||'待归类',byRoot?'':r.group||'待细分']);
       if(!groups.has(path))groups.set(path,columns.map(()=>new Map()));
       const cell=groups.get(path)[columns.indexOf(stageColumn(r.stage))];
@@ -125,7 +148,15 @@ const industryLayout = (() => {
             profile.href=r.href||'answer-work.html?type=company&id='+encodeURIComponent(r.id);profile.dataset.companyId=r.id;
             const toggle=command(r.id===selected?'−':'+',()=>change(r.id===selected?null:r,cell),'industry-toggle');
             toggle.dataset.expandId=r.id;toggle.setAttribute('aria-expanded',String(r.id===selected));toggle.setAttribute('aria-label',(r.id===selected?'收起':'展开')+r.name);
-            entry.append(profile,toggle);td.append(entry);
+            entry.append(profile,toggle);
+            const hint=hints.get(r.id);
+            if(hint){
+              entry.classList.add('has-identity');
+              const note=node('small',hint,'industry-identity');entry.append(note);
+              profile.setAttribute('aria-label',r.name+'，'+hint);
+              toggle.setAttribute('aria-label',toggle.getAttribute('aria-label')+'，'+hint);
+            }
+            td.append(entry);
             if(r.id===selected){
               cell.selectedId=r.id;
               const panel=node('section',null,'industry-detail'),close=command('收起',()=>change(null,cell),'industry-close');
@@ -156,7 +187,7 @@ const industryLayout = (() => {
     },{signal});
     window.addEventListener('popstate',()=>{if(box.isConnected)sync(true);},{signal});
   }
-  return {mapping,classify,companyPaths,render,stageColumn,latestStage,prepare,columns};
+  return {mapping,classify,companyPaths,render,stageColumn,latestStage,prepare,columns,identityHints};
 })();
 if(typeof window!=='undefined')window.industryLayout=industryLayout;
 if(typeof module!=='undefined')module.exports=industryLayout;

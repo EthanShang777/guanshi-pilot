@@ -95,7 +95,7 @@
         else if(canonicalDirection(tax,id,path.raw)!==canonicalDirection(tax,id,sub))return false;}
       return !deep||(!domain||path.root===domain)&&(!group||path.group===group)&&(!dir||path.direction===dir)&&(!tech||path.technology.includes(tech))&&(!scene||path.scenarios.includes(scene));
     }
-    const current=new Map(players.map(p=>[p[0],{...industryLayout.classify(map,p[5]||id,p[2]),id:p[0],name:p[1],branches:p[4]}]));
+    const current=new Map(players.map(p=>[p[0],{...industryLayout.classify(map,p[5]||id,p[2]),id:p[0],name:p[1],location:p[3],registeredName:p[6],branches:p[4]}]));
     const available=[],rows=[],selected=new Map(),seenEvents=new Set(),filtered=[];
     if(basis==='current'){
       for(const r of current.values())if(included(r,r.branches,false)){
@@ -110,7 +110,7 @@
         available.push(history);if(!included(history,e[6]))continue;
         const k=company+'|'+history.root+'|'+history.group+'|'+history.direction;
         if(company&&!selected.has(k)){
-          const r={...history,id:company,name:current.get(company)?.name||e[1]};rows.push(r);selected.set(k,r);
+          const r={...history,id:company,name:current.get(company)?.name||e[1],location:current.get(company)?.location,registeredName:current.get(company)?.registeredName};rows.push(r);selected.set(k,r);
         }
         shown=history;
       }else{

@@ -83,7 +83,7 @@ const institutionPortfolio = (() => {
       scoped.push(event);
       const key=event.companyId;
       if(!rows.has(key))rows.set(key,{id:event.companyId,name:event.name,href:event.href,root,group,direction,
-        events:[],latest:event.date,stage:event.stage});
+        registeredName:current.registeredName,location:current.location,events:[],latest:event.date,stage:event.stage});
       rows.get(key).events.push(event);
     }
     for(const row of rows.values()){

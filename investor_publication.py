@@ -40,13 +40,13 @@ def area_for(path):
 
 
 def header(area):
-    return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true">观</span>观势</a>'
+    return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
             '<label for="site-query" class="sr-only">搜索对象或问题</label>'
             '<input id="site-query" name="q" type="search" placeholder="搜索公司、资金、方向或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
-            '<nav aria-label="工作导航"><a href="index.html">今日</a><details class="work-switch"><summary>我的工作</summary>'
-            '<div><a href="index.html#today-tracking">关注与更新</a><a href="compare.html">比较清单</a>'
+            '<nav aria-label="工作导航"><a href="index.html">今日</a><a href="index.html#today-tracking">我的关注</a><details class="work-switch"><summary>我的工作</summary>'
+            '<div><a href="compare.html">比较清单</a>'
             '<a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a>'
             '<section data-work-recent aria-label="最近工作"></section></div></details></nav></header>')
 

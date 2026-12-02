@@ -83,6 +83,26 @@ class RecordIdentityTests(unittest.TestCase):
             self.assertFalse(transactions)
             self.assertEqual([r['sources_json'] for r in active.values()],[r['sources_json'] for r in rows])
 
+    def test_csdn_linear_round_preserves_both_observations_and_old_links(self):
+        legal = 'co:full_legal_name:4e9ab9be3a10e9d2402d147003af5841'
+        brand = 'co:disclosed_subject:61eb3f9f54b87bc7c6c603a204d5885d'
+        rows = [dict(company_id=company, event_id=event, company_name='CSDN', round=stage,
+                     date_kind='公开', date_key=date, amount='', sources_json=json.dumps(urls))
+                for company, event, stage, date, urls in [
+                    (legal, 'financing_event:ef38d516ab10b5ef54ff663aa011101d1f1c19d2ec29fcb4bb7cbbe21c45ebc2',
+                     'A+轮', '2014-12-01', []),
+                    (brand, 'financing_event:39f31973d02736f41e81d9699a2b0892339f6249c5316a244b497b04136860a1',
+                     'A+轮', '2014-12-01', ['https://vc.pedaily.cn/company/615751.html']),
+                    (legal, 'financing_event:adb78e090287f2b79fbd3eb75ec3f8f399a0355b4f247aee169e2a3b810e013a',
+                     'B轮', '2021-06-04', [])]]
+        active, companies, deals = normalize_rows(rows)
+        self.assertEqual(companies['f974babe8bd79d675a469d2d'], '94d0aec855ccd36b944101fa')
+        self.assertEqual(deals['919ff62d9ea602ae181366d5'], '7a4d7e89616d5c3dcd85c92e')
+        combined = next(r for r in active.values() if 'observations' in r)
+        self.assertEqual(len(combined['observations']), 2)
+        self.assertIn('https://vc.pedaily.cn/company/615751.html', json.loads(combined['sources_json']))
+        self.assertEqual(len(active), len(rows) - 1)
+
     def test_homonym_needs_issuer_evidence_and_explicit_child_is_preserved(self):
         from record_identity import reviewed_company_id
         base=dict(event_id='future-issuer',company_id='',company_name='星尘智能',round='C轮',amount='',

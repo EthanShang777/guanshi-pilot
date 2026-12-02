@@ -1,5 +1,5 @@
 """Public search projections. Read only published entity shards and the editorial report index."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from hashlib import sha256
 import json
 import unicodedata
@@ -46,6 +46,7 @@ def publish(out):
             label = name
             aliases = sorted(set([name, *lookup_row[1]]) - {label})
             companies.append([key, label, aliases, location, direction])
+    registered = {}
     for path in sorted(records.glob('company-??.json')):
         for key, row in json.loads(path.read_bytes()).items():
             if row.get('redirect'):
@@ -55,6 +56,8 @@ def publish(out):
                     profiles.append({'companyId':key, 'company':row['name'], 'domain':row.get('sub') or row.get('primary',''),
                         'name':document['name'], 'href':document['href'], 'date':document.get('date',''),
                         'question':document.get('question',''), 'claims':document.get('claims',[])})
+            if row.get('registeredName') and row['registeredName'] != row['name']:
+                registered[key] = row['registeredName']
             root = row.get('primaryId', 'unknown')
             direction = company_direction(key,row.get('sub') or '')
             branches = sorted({b for sector, sub, bs in memberships.get(key, []) if sector == row.get('primary') and sub == direction for b in bs})
@@ -62,6 +65,11 @@ def publish(out):
             if direction:
                 facet = FACET_EQUIVALENTS.get(root, {}).get(direction, direction)
                 facets[root][facet] = facets[root].get(facet, 0) + 1
+    counts = Counter(unicodedata.normalize('NFKC', p[1]).strip().lower() for group in players.values() for p in group)
+    for group in players.values():
+        for p in group:
+            if counts[unicodedata.normalize('NFKC', p[1]).strip().lower()] > 1:
+                p.append(registered.get(p[0], ''))
     names = {r[0]:r[1] for r in companies}
     root_ids = {v:k for k,v in ROOTS.items()}
     years = set(read('manifest')['years'])
