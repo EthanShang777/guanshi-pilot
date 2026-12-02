@@ -23,7 +23,7 @@
   function financingRows(list, rows, refresh, isRead) {
     const table=element('table');table.className='edition-financing';
     const head=table.createTHead().insertRow();
-    const fields=['公司','细分赛道','轮次','本轮融资额','披露日'];
+    const fields=['公司','细分赛道','轮次','本轮融资额','投资方','披露日'];
     for(const label of fields){const th=element('th',label);th.scope='col';head.append(th);}
     const body=table.createTBody();
     for(const row of rows){
@@ -47,7 +47,8 @@
       const direction=[taxonomy.root||row.section,taxonomy.group||'待细分',taxonomy.direction].filter(Boolean);
       cell(1,link([...new Set(direction)].join(' / '),row.industryHref||row.href));
       cell(2,row.stage||'未披露');cell(3,row.amount||'未披露');
-      const date=cell(4,'');
+      cell(4,row.investors?.join('、')||'未披露');
+      const date=cell(5,'');
       if(/^(?:原始|公开|公司|主体|公告|融资|发行人)?(?:公开)?(?:披露|报道)(?:日期|日)?$|^公告(?:日|（来源当地）)?$/.test(row.dateKind||'')){
         date.append(element('time',row.day));
       }else{

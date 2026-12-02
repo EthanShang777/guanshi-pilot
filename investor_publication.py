@@ -94,11 +94,13 @@ def publish_workspace(out, page):
     publish_capital(out)
     publish_answers(out)
     publish_today(out)
-    from company_names import reviewed_names
-    names = reviewed_names()
-    (out / "company-names.js").write_text("window.companyDisplayNames=Object.freeze(" +
-        json.dumps({key: row["name"] for key, row in names.items()}, ensure_ascii=False, separators=(",", ":")) + ");")
-
+    # Match the existing two-character company shards without shipping profile payloads.
+    records = out / 'records'
+    for profile in records.glob('company-??.json'):
+        names = {key: row['name'] for key, row in json.loads(profile.read_bytes()).items()
+                 if row.get('name') and not row.get('redirect')}
+        (records / profile.name.replace('company-', 'display-names-')).write_text(
+            json.dumps(names, ensure_ascii=False, separators=(',', ':')))
     for asset in (*ASSETS, 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
         shutil.copyfile(asset,out / asset)
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
@@ -134,7 +136,7 @@ def publish_workspace(out, page):
         html = html[:anchor]+'<section id="investor-evidence" aria-label="公开证据变动"></section>'+html[anchor:]
         changes.write_text(html)
     # Immutable revisions prevent an old object renderer from running against new markup.
-    revisioned = ('company-names.js','industry-layout.js','industry-layout.css','investor-compare.js','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+    revisioned = ('industry-layout.js','industry-layout.css','investor-compare.js','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
@@ -154,12 +156,16 @@ def publish_workspace(out, page):
                       r'src="\1.js?v=investor1"', html)
         html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', f'src="master-detail.js?v={detail_version}"', html)
         html = re.sub(r'href="palette\.css(?:\?v=[^"]+)?"', 'href="palette.css?v=investor1"', html)
-        shared = script('company-names.js')
+        shared = ''
         if path.name in {'institution.html','answer-work.html','index.html'} and 'src="industry-layout.js' not in html:
             shared += script('industry-layout.js') + '<link rel="stylesheet" href="industry-layout.css">'
         assets = shared + route_assets(path.name,html) + script('investor-switch.js') + '<link rel="stylesheet" href="investor-today.css?v=1">'
         if path.name == 'index.html':
-            assets += script('watch-work.js') + script('answer-work.js') + script('investor-today.js')
+            assets += script('watch-work.js')
+        if 'src="answer-work.js' not in html:
+            assets += script('answer-work.js')
+        if path.name == 'index.html':
+            assets += script('investor-today.js')
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)
         html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)

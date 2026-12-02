@@ -3,3 +3,60 @@
 .industry-scroll{overflow:auto;max-height:min(72vh,840px);min-width:0;isolation:isolate;border:1px solid #dce5e3;overscroll-behavior:contain;scroll-padding:48px 0 0 128px}.industry-layout .industry-matrix{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:800px;font-size:13px;line-height:1.4}.industry-matrix th,.industry-matrix td{padding:9px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;border:0;border-bottom:1px solid #e5ebe8;border-right:1px solid #eff2ef;background:white}.industry-matrix thead th{position:sticky;top:0;background:#eaf2ee;color:#205b4d;z-index:2}.industry-matrix th:first-child{position:sticky;left:0;background:#f6f8f5;width:15%;z-index:1}.industry-matrix thead th:first-child{z-index:3;background:#eaf2ee}.industry-root-start th,.industry-root-start td{border-top:1px solid #a4bdb2}.industry-matrix th small,.industry-matrix th strong,.industry-entry a,.industry-entry small{display:block}.industry-matrix th small{color:#63736d;font-weight:400;margin-bottom:3px}.industry-empty{color:#bdc9c4}.industry-entry+.industry-entry{margin-top:6px}.industry-layout .industry-entry .industry-events{font-size:12px;line-height:1.4}.industry-history{position:fixed;inset:0 0 0 auto;margin:0;width:min(460px,100vw);max-height:100dvh;height:100%;padding:24px;border:0;border-left:1px solid #d5e2db;box-sizing:border-box;color:#19382e}.industry-history::backdrop{background:#17392b42}.industry-history article{border-top:1px solid #dce5e3;padding:12px 0}.industry-history article p{margin:3px 0}.industry-history button{float:right}@media(max-width:620px){.industry-layout .industry-matrix{min-width:785px}.industry-matrix th:first-child{width:103px}}
 .industry-layout button.industry-company{display:inline;background:none;border:0;border-radius:0;box-shadow:none;padding:0;color:#165e50;font:inherit;font-weight:500;line-height:1.5;text-align:left;overflow-wrap:anywhere}.industry-entry .industry-count{display:inline;margin-left:4px;color:#66746d;font-size:11px}
 .industry-advanced summary{cursor:pointer;font-size:13px;color:#496159}.industry-advanced[open] label{display:block;margin:6px 0}
+
+#inst-app .iw-grid:has(.iw-side){grid-template-columns:minmax(0,3.8fr) minmax(215px,1fr);align-items:start;gap:24px}
+#inst-app .iw-grid>.iw-layout-wide{grid-column:auto}
+.iw-side{min-width:0;display:grid;gap:16px}
+#inst-app .iw-side .iw-card,#inst-app #layout{border-radius:0;box-shadow:none;padding:16px;background:#fff;border:1px solid #d9dfe7}
+.iw-side .iw-line{flex-wrap:wrap}.iw-side .iw-line>div{min-width:0}
+.industry-layout .industry-matrix{min-width:740px;font-size:14px;color:#121922}
+.industry-scroll{border:1px solid #d9dfe7;max-height:none;overscroll-behavior:auto}
+.industry-matrix thead th,.industry-matrix thead th:first-child{background:#f7f8fa;color:#5f6976}
+.industry-matrix th:first-child{width:15%;background:#fafbfc}
+.industry-matrix th,.industry-matrix td{padding:13px 9px;border-color:#d9dfe7}
+.industry-entry{display:flex;align-items:baseline;gap:4px;justify-content:space-between}
+.industry-entry .industry-company{color:inherit;font-weight:500;text-decoration:none}
+.industry-entry .industry-company:hover{text-decoration:underline}
+.industry-layout .industry-toggle,.industry-layout .industry-close{background:transparent;box-shadow:none;color:inherit;border:0;cursor:pointer;padding:3px 5px;min-height:24px;font:inherit;line-height:1}
+.industry-layout .industry-toggle{color:#5f6976}
+.industry-layout .is-column{box-shadow:inset 1px 0 #233bff,inset -1px 0 #233bff}
+.industry-matrix thead .is-column{background:#233bff;color:white}
+.industry-layout .is-selected>td,.industry-layout .is-selected>th{background:#233bff;color:#fff;border-color:#6273ff}
+.industry-layout .is-selected .industry-toggle,.industry-layout .is-selected .industry-expand{color:#fff}
+.industry-detail{background:white;color:#121922;border-radius:2px;padding:10px;margin:7px -5px;overflow-wrap:anywhere;animation:matrix-in .18s ease-out}
+.industry-detail>strong{display:block;line-height:1.5;font-size:16px}.industry-detail p{font-size:13px;line-height:1.55;margin:7px 0}
+.industry-detail a,.industry-detail summary,.industry-layout .industry-close,.industry-layout button.industry-expand{color:#233bff}
+.industry-detail summary{cursor:pointer;font-size:12px;margin-top:8px}.industry-detail .industry-close{float:right;font-size:11px}.industry-detail section{border-top:1px solid #d9dfe7;margin:6px 0}
+.industry-period{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:14px 0 0;color:#5f6976;font-size:13px}.industry-period select{margin-left:8px}
+.industry-layout :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@keyframes matrix-in{from{opacity:.5}to{opacity:1}}@media(prefers-reduced-motion:reduce){.industry-detail{animation:none}}
+@media(max-width:960px){#inst-app .iw-grid:has(.iw-side){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.industry-layout .industry-matrix{display:block;min-width:0}.industry-matrix thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.industry-matrix tbody,.industry-matrix tbody tr{display:block}.industry-matrix tbody th:first-child{display:block;position:static;width:auto}.industry-matrix td{display:block;border-right:0}.industry-matrix td.is-empty{display:none}.industry-matrix td:before{content:attr(data-stage);font-size:12px;font-weight:600;display:block;margin-bottom:5px}.industry-detail{margin:7px 0}.industry-layout .is-column{box-shadow:none}.industry-entry{justify-content:flex-start;gap:10px}}
+#inst-app .iw-side:only-child{grid-column:1/-1}
+
+#inst-app.iw-shell .iw-grid>.iw-layout-wide{grid-column:1}
+#inst-app.iw-shell .industry-entry>a.industry-company,#aw-result .industry-entry>a.industry-company{color:#121922}
+#inst-app.iw-shell tr.is-selected .industry-entry>a.industry-company,#aw-result tr.is-selected .industry-entry>a.industry-company{color:white}
+#inst-app.iw-shell .industry-entry>button.industry-toggle,#aw-result .industry-entry>button.industry-toggle{border:0;background:transparent;padding:2px 4px;min-width:22px;color:inherit}
+#inst-app.iw-shell .industry-detail a,#aw-result .industry-detail a{color:#233bff}
+@media(min-width:961px){.industry-scroll{max-height:clamp(380px,58vh,760px);overflow:auto}#inst-app.iw-shell .iw-grid:has(.iw-side){display:grid;grid-template-columns:minmax(0,3.8fr) minmax(215px,1fr)}}
+/* Institution archive controls also serve legacy views; scope the matrix overrides. */
+body:has(#inst-app.iw-shell),body:has(.industry-main){max-width:1920px}
+body #inst-app.iw-shell{--iw-ink:var(--ink,#121922);--iw-accent:var(--accent,#233bff);--iw-border:var(--line,#d9dfe7);max-width:none;padding-inline:0}
+#inst-app.iw-shell .iw-identity h1{font:600 clamp(36px,3.2vw,54px)/1.2 var(--object-serif,serif)!important}
+#inst-app.iw-shell .iw-side{display:flex;flex-direction:column;gap:14px}
+#inst-app.iw-shell .industry-entry>a.industry-company{color:#121922!important}
+#inst-app.iw-shell tr.is-selected .industry-entry>a.industry-company{color:#fff!important}
+#inst-app.iw-shell .industry-layout :is(.industry-toggle,.industry-expand,.industry-close){background:transparent!important;border:0!important;padding:2px 4px!important;color:inherit!important;border-radius:2px!important}
+#inst-app.iw-shell .industry-layout tr.is-selected .industry-entry,#inst-app.iw-shell .industry-layout tr.is-selected .industry-expand{color:white!important}
+#inst-app.iw-shell .industry-detail a{color:#233bff!important}
+@media(min-width:961px){
+  #inst-app.iw-shell #layout.iw-layout-wide{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+  #inst-app.iw-shell #layout.iw-layout-wide>h2{grid-column:1;margin:0}
+  #inst-app.iw-shell #layout.iw-layout-wide>.iw-layout-modes{grid-column:2;grid-row:1;margin:0;justify-self:end;background:transparent}
+  #inst-app.iw-shell #layout.iw-layout-wide>.iw-portfolio-filters{grid-column:1;grid-row:2;margin:0}
+  #inst-app.iw-shell #layout.iw-layout-wide>.iw-metrics{grid-column:2;grid-row:2;justify-self:end;margin:0}
+  #inst-app.iw-shell #layout.iw-layout-wide>:is(.iw-grouped,.iw-scope-note,.industry-period){grid-column:1/-1}
+  #inst-app.iw-shell #layout.iw-layout-wide>.iw-scope-note{margin:0}
+  #inst-app.iw-shell .industry-caption{margin:0 0 8px}
+}

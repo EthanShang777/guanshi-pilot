@@ -10,10 +10,17 @@ const event = {old:'245bbcac4adbc84f1a11b5bc', next:'21dab846f3104447e0b943a4'};
   const browser = await chromium.launch({channel:'chrome'});
   try {
     const context = await browser.newContext();
-    let migrated = false, fail = false;
+    let migrated = false, fail = false, currentNameReads = 0;
     await context.route(root+'**', route => {
       const url = route.request().url();
       if (url.endsWith('/fa-store.js')) return route.fulfill({path:path.join(__dirname,'fa-store.js'),contentType:'text/javascript; charset=utf-8'});
+      if (url.includes('/records/display-names-')) {
+        if (migrated && url.endsWith('/display-names-08.json')) {
+          currentNameReads++;
+          return route.fulfill({json:{[company.next]:'灵生科技（已核惯用名）'}});
+        }
+        return route.fulfill({status:503});
+      }
       if (url.includes('/records/identity.json')) return fail ? route.fulfill({status:503}) : route.fulfill(
         migrated ? {json:{version:1, company:{[company.old]:company.next}, institution:{[institution.old]:institution.next},
           deal:{[event.old]:event.next}}} : {status:404});
@@ -63,6 +70,10 @@ const event = {old:'245bbcac4adbc84f1a11b5bc', next:'21dab846f3104447e0b943a4'};
     assert.equal(one.candidates[0].evidence[0].id,event.old);
     assert.deepEqual(new Set(one.candidates[0].identityHistory.map(row => row.feedback)),new Set(['原反馈','新反馈']));
     assert.equal(one.watches.length,1);
+    assert.equal(one.watches[0].target.name,'灵生科技（已核惯用名）');
+    assert.equal(one.comparisons[0].companies[0].name,'灵生科技（已核惯用名）');
+    assert.ok(one.projects.every(row=>row.companyName==='灵生科技（已核惯用名）'));
+    assert.equal(currentNameReads,1);
     assert.equal(one.judgments.length,2);
     assert.ok(one.judgments.every(row => row.targets[0].id === company.next && row.evidence[0].id === event.old));
     assert.equal(one.comparisons[0].companies.length,1);

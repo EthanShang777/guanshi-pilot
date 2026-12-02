@@ -1,4 +1,5 @@
 """Apply reviewed display identities to an existing public snapshot without changing identifiers."""
+from collections import defaultdict
 import json
 from pathlib import Path
 
@@ -18,21 +19,32 @@ def refresh_snapshot(records):
     def save(path, obj):
         path.write_text(json.dumps(obj, ensure_ascii=False, separators=(',', ':')))
     changed = {}
+    by_shard = defaultdict(list)
     for key, label in labels.items():
-        path = records / f'company-{key[:2]}.json'
+        by_shard[key[:2]].append((key, label))
+    for prefix, entries in by_shard.items():
+        path = records / f'company-{prefix}.json'
         rows = load(path)
-        row = rows.get(key)
-        if not row or row.get('redirect'):
-            continue
-        if row['name']==label['name'] and set(label['aliases'])<=set(row.get('aliases',[])) and row.get('formerNames',[])==label.get('formerNames',[]) and all(row.get(f)==label.get(f) for f in ('nameReviewedOn','legalCandidates')):
-            continue
-        changed[key] = label
-        row.update(name=label['name'], registeredName=label['registeredName'],
-                   aliases=list(dict.fromkeys([*row.get('aliases', []), *label['aliases']])), formerNames=label.get('formerNames',[]), nameSources=label['sources'])
-        row.update({f:label[f] for f in ('nameReviewedOn','legalCandidates') if label.get(f)})
-        save(path, rows)
-    if not changed:
-        return
+        dirty = False
+        for key, label in entries:
+            row = rows.get(key)
+            if not row or row.get('redirect'):
+                continue
+            fields = {
+                'name': label['name'],
+                'registeredName': label['registeredName'],
+                'aliases': list(dict.fromkeys([*row.get('aliases', []), *label['aliases']])),
+                'formerNames': label.get('formerNames', []),
+                'nameSources': label['sources'],
+            }
+            fields.update({field: label[field] for field in ('nameReviewedOn', 'legalCandidates', 'archiveEvidence') if label.get(field)})
+            if all(row.get(field) == value for field, value in fields.items()):
+                continue
+            row.update(fields)
+            changed[key] = label
+            dirty = True
+        if dirty:
+            save(path, rows)
     years=set(load(records/'manifest.json')['years'])
     for pattern in ['deal-??.json', 'institution-??.json', 'search-*.json']:
         for path in records.glob(pattern):
@@ -52,7 +64,15 @@ def refresh_snapshot(records):
                 entries = rows if isinstance(rows,list) else (e for obj in rows.values() for e in obj.get('events', []))
                 for e in entries:
                     key = e[11 if isinstance(rows,list) else 7].partition('?id=')[2]
-                    if key in changed:
+                    if key in labels and isinstance(rows, list):
+                        label = labels[key]
+                        aliases = list(dict.fromkeys(alias for alias in
+                            [*e[2], e[1], label['registeredName'], *label['aliases'], *label.get('formerNames', [])]
+                            if alias and alias != label['name']))
+                        if aliases != e[2] or e[1] != label['name']:
+                            e[1], e[2] = label['name'], aliases
+                            dirty = True
+                    elif key in changed:
                         e[1] = changed[key]['name']
                         dirty = True
             if dirty:

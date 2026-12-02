@@ -30,7 +30,7 @@ def publish(out):
                 params['group'] = industry['group']
             if industry['direction']:
                 params['dir'] = industry['direction']
-            days[day].append(dict(industry=industry, industryHref='answer-work.html?'+urlencode(params)+'#financing', kind='融资', id=key, title=row['company'], stage=row.get('stage'), amount=row.get('amount'), sectorId=row.get('sectorId'),
+            days[day].append(dict(industry=industry, industryHref='answer-work.html?'+urlencode(params)+'#financing', kind='融资', id=key, title=row['company'], stage=row.get('stage'), amount=row.get('amount'), investors=row.get('investors', []), sectorId=row.get('sectorId'),
                                   business=brief.get('business'), objectHref='answer-work.html?type=company&id='+cid, section=row.get('sector'),
                                   sub=row.get('sub'), detail=' · '.join(filter(None, [
                                       row.get('stage'), row.get('amount') or '金额未披露',

@@ -376,9 +376,22 @@
       try {
         const result=await resolve(question);
         if(input.value.trim()!==question)return;
-        location.assign(result.mode==='direct'?result.options[0].href:url({q:question}));
-      }catch{location.assign(url({q:question}));}
+        if(result.mode==='direct')location.assign(result.options[0].href);
+        else if(['collection','topic'].includes(result.mode))location.assign(url({q:question}));
+        else show(result.options||[],'未找到匹配对象');
+      }catch{show([],'搜索数据暂不可用，请重试');}
     });
+    function show(options,message=''){
+      list.replaceChildren();
+          for(const {name,kind,id,context,href} of options.slice(0,5)){
+            const li=document.createElement('li'),a=document.createElement('a'),meta=document.createElement('small');
+            a.href=href||(kind==='institution'?'institution.html?id='+id:route(kind,id));a.textContent=name;
+            meta.textContent=[kindLabels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
+          }
+
+      if(!list.childElementCount&&message){const li=document.createElement('li');li.textContent=message;li.setAttribute('role','status');list.append(li);}
+      list.hidden=!list.childElementCount;
+    }
     function close(){generation++;list.hidden=true;list.replaceChildren();}
     input.addEventListener('input',()=>{
       clearTimeout(timer);close();const q=normalize(input.value);if(!q)return;
@@ -389,12 +402,7 @@
           if(current!==generation||document.activeElement!==input)return;
           const matches=items.filter(([name,aliases])=>[name,...aliases].some(v=>normalize(v).startsWith(q))).sort((a,b)=>Number(normalize(b[0])===q)-Number(normalize(a[0])===q));
           const options=uniqueOptions(matches.map(option)).sort((a,b)=>Number(b.id.startsWith('topic-')&&normalize(b.name)===q)-Number(a.id.startsWith('topic-')&&normalize(a.name)===q));
-          for(const {name,kind,id,context,href} of options.slice(0,8)){
-            const li=document.createElement('li'),a=document.createElement('a'),meta=document.createElement('small');
-            a.href=href||(kind==='institution'?'institution.html?id='+id:route(kind,id));a.textContent=name;
-            meta.textContent=[kindLabels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
-          }
-          list.hidden=!list.childElementCount;
+          show(options);
         }catch{/* Full search retains explicit error/retry feedback. */}
       },160);
     });
@@ -561,21 +569,11 @@
     jump();
   }
   function rowLabel(name,desc){const wrapper=make('div',null,'record-label');wrapper.append(name);if(desc)wrapper.append(make('small',desc));return wrapper;}
-  async function sectorHistory(company,trigger,restore=false){
-    if(document.querySelector('dialog.industry-history'))return;
-    const here=new URL(location.href);
-    if(!restore){here.searchParams.set('companyHistory',company.id);history.pushState({...history.state,sectorHistory:true},'',here);}
-    const dialog=make('dialog',null,'industry-history'),close=make('button','关闭'),title=make('h2',company.name),body=make('div');
-    dialog.setAttribute('aria-label',company.name+'融资历史');dialog.append(close,title,anchor('公司档案',route('company',company.id)),make('p','全部融资历史'),body);
-    document.body.append(dialog);close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{
-      dialog.remove();const current=new URL(location.href);
-      if(current.searchParams.has('companyHistory')){
-        if(history.state?.sectorHistory)history.back();
-        else {current.searchParams.delete('companyHistory');history.replaceState(history.state,'',current);}
-      }
-      (trigger||document.querySelector('.industry-scroll'))?.focus({preventScroll:true});
-    },{once:true});
-    dialog.showModal();close.focus();body.textContent='正在读取…';
+  async function sectorHistory(panel,company){
+    panel.append(make('p','最近融资　'+(company.stage||'阶段未披露')),anchor('查看公司档案',route('company',company.id)));
+    const list=make('details'),body=make('div');list.append(make('summary','完整融资历史'),body);panel.append(list);
+    list.ontoggle=async()=>{if(!list.open||body.childNodes.length)return;
+    body.textContent='正在读取…';
     try{
       const archive=(await record('company-'+company.id.slice(0,2)))[company.id];
       if(!archive)throw Error('公司档案暂不可用');
@@ -590,6 +588,7 @@
         body.append(item);
       }
     }catch(error){body.textContent=error.message;}
+    };
   }
   async function sector(id){
     const c={id,domain:params.get('domain')||'',tech:params.get('tech')||'',scene:params.get('scene')||'',group:params.get('group')||'',dir:params.get('dir')||'',sub:params.get('sub')||'',scope:params.get('scope')||'',basis:params.get('basis')==='historical'?'historical':'current'};
@@ -636,14 +635,7 @@
     const stages=Object.assign({},...await Promise.all([...new Set(rows.map(r=>r.id[0]))]
       .map(prefix=>record('industry-latest-'+prefix))));
     const matrixRows=rows.map(r=>({...r,stage:stages[r.id]?.[1],noFinancing:!stages[r.id]}));
-    industryLayout.render(matrix,{rows:matrixRows,scopeKey:'sector:'+id,sortLabel:'最近已收录融资阶段',onEvents:sectorHistory});
-    function syncHistory(){
-      const companyId=new URL(location.href).searchParams.get('companyHistory');
-      if(!companyId){document.querySelector('dialog.industry-history')?.close();return;}
-      const company=matrixRows.find(r=>r.id===companyId);
-      if(company)sectorHistory(company,matrix.querySelector('[data-company-id="'+company.id+'"]'),true);
-    }
-    window.addEventListener('popstate',syncHistory);syncHistory();
+    industryLayout.render(matrix,{rows:matrixRows,scopeKey:'sector:'+id,sortLabel:'最近已收录融资阶段',detail:sectorHistory});
     const g=grid(),fin=card(g,'financing','最新融资'),research=card(g,'research','研究进展',false);
     const pageSize=10,limit=Math.max(pageSize,Number(history.state?.industryEvents)||pageSize);
     const eventRows=items=>items.map(({e,path,name})=>{

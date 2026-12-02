@@ -2,6 +2,7 @@
 const industryLayout = (() => {
   'use strict';
   const requests=new Map();
+  const mounts=new WeakMap();
   function load(key){
     if(!requests.has(key))requests.set(key,fetch('records/'+key+'.json').then(r=>{
       if(!r.ok)throw Error('分类资料暂不可用');return r.json();
@@ -66,64 +67,94 @@ const industryLayout = (() => {
     }
     return [...(mode==='event'?entries:companies).values()];
   }
-  function render(host,{rows,scopeKey='industry',onEvents,onCompany,sortLabel,mode='company'}){
+  function render(host,{rows,scopeKey='industry',sortLabel,mode='company',detail,byRoot=false}){
+    mounts.get(host)?.abort();
+    const controller=new AbortController(),signal=controller.signal;
+    mounts.set(host,controller);
     const filters=new URLSearchParams(location.search);
-    for(const param of ['companyHistory','companyEvents','eventRoot','eventGroup','eventDirection','showEvent','eventStage','eventColumn'])filters.delete(param);
+    filters.delete('selected');filters.delete('cell');
     const key=scopeKey+'|'+mode+'|'+filters,state={...(history.state?.industryMatrix?.[key]||{})};
     function remember(){history.replaceState({...history.state,industryMatrix:{...history.state?.industryMatrix,[key]:state}},'');}
-    const entries=prepare(rows,mode),groups=new Map();
-    for(const r of entries){
-      const root=r.root||'待归类',group=r.group||'待细分';
-      if(!groups.has(root))groups.set(root,new Map());
-      if(!groups.get(root).has(group))groups.get(root).set(group,columns.map(()=>[]));
-      groups.get(root).get(group)[columns.indexOf(stageColumn(r.stage))].push(r);
+    const groups=new Map();
+    for(const r of prepare(rows,mode)){
+      const path=JSON.stringify([r.root||'待归类',byRoot?'':r.group||'待细分']);
+      if(!groups.has(path))groups.set(path,columns.map(()=>new Map()));
+      const cell=groups.get(path)[columns.indexOf(stageColumn(r.stage))];
+      if(!cell.has(r.id))cell.set(r.id,{...r,cellEvents:[]});
+      if(r.selectedEvent)cell.get(r.id).cellEvents.push(r.selectedEvent);
     }
-    const box=node('div',null,'industry-layout'),caption=node('p',sortLabel||'按公司名称排序','industry-caption');
+    const box=node('div',null,'industry-layout'),caption=node('p',sortLabel,'industry-caption');
     const scroller=node('div',null,'industry-scroll');scroller.tabIndex=0;scroller.setAttribute('role','region');scroller.setAttribute('aria-label','业务方向与融资阶段矩阵');
-    const table=node('table',null,'industry-matrix'),thead=table.createTHead(),head=thead.insertRow();
+    const table=node('table',null,'industry-matrix'),head=table.createTHead().insertRow();
     for(const label of ['业务方向',...columns]){const th=node('th',label);th.scope='col';head.append(th);}
-    const body=table.createTBody();
-    const ordered=map=>[...map].sort(([a],[b])=>(a==='待细分')-(b==='待细分')||collate.compare(a,b));
-    for(const [root,sectors] of ordered(groups)){
-      let first=true;
-      for(const [group,cells] of ordered(sectors)){
-        const tr=body.insertRow(),th=node('th');th.scope='row';th.append(node('small',root),node('strong',group));
-        if(first){tr.className='industry-root-start';first=false;}tr.append(th);
-        cells.forEach((items,index)=>{
-          const td=tr.insertCell(),id=JSON.stringify([root,group,index]);
-          if(!items.length){td.append(node('span','—','industry-empty'));return;}
-          if(mode==='event'){
-            const byCompany=new Map();for(const row of items){
-              if(!byCompany.has(row.id))byCompany.set(row.id,{...row,cellEvents:[]});
-              byCompany.get(row.id).cellEvents.push(row.selectedEvent);
-            }items=[...byCompany.values()];
-          }
-          items.sort((a,b)=>collate.compare(a.name,b.name)||a.id.localeCompare(b.id));
-          function draw(focus){
-            td.replaceChildren();const limit=state[id]||2;
-            for(const r of items.slice(0,limit)){
-              const entry=node('div',null,'industry-entry');
-              const open=mode==='event'?onEvents:onCompany||onEvents;
-              const item=mode==='event'?{...r,events:r.cellEvents,selectedEvent:undefined}:r;
-              const link=open?command(r.name,()=>{state.scroll=[scroller.scrollLeft,scroller.scrollTop,window.scrollY];remember();open(item,link);},'industry-company'):node('a',r.name);
-              link.dataset.companyId=r.id;
-              if(!open)link.href=r.href||'answer-work.html?type=company&id='+encodeURIComponent(r.id);
-              entry.append(link);
-              const count=mode==='event'?r.cellEvents.length:r.events?.length;
-              if(count>1)entry.append(node('small',count+'笔','industry-count'));
-              if(r.noFinancing)entry.append(node('small','暂无融资记录','industry-count'));
-              td.append(entry);
-            }
-            if(items.length>2){
-              const rest=items.length-limit,toggle=command(rest>0?'+'+rest+' 家':'收起',()=>{state[id]=rest>0?Math.min(items.length,limit+30):2;remember();draw(true);},'industry-expand');td.append(toggle);if(focus)toggle.focus({preventScroll:true});
-            }
-          }
-          draw(false);
-        });
-      }
+    const body=table.createTBody(),cells=[],lookup=new Map();
+    let active=null;
+    function change(item,cell){
+      const url=new URL(location.href);
+      if(item){url.searchParams.set('selected',item.id);if(mode==='event')url.searchParams.set('cell',cell.key);}
+      else{url.searchParams.delete('selected');url.searchParams.delete('cell');}
+      history.pushState({...history.state},'',url);sync(true);
     }
-    scroller.append(table);box.append(caption,scroller);host.replaceChildren(box);
-    if(state.scroll){requestAnimationFrame(()=>{scroller.scrollLeft=state.scroll[0];scroller.scrollTop=state.scroll[1];window.scrollTo(0,state.scroll[2]);});}
+    function sync(focus=false){
+      const params=new URLSearchParams(location.search),id=params.get('selected');
+      const old=active;active=(lookup.get(id)||[]).find(c=>!params.has('cell')||params.get('cell')===c.key)||null;
+      if(old){old.tr.classList.remove('is-selected');old.draw();}
+
+      for(const c of cells)c.td.classList.toggle('is-column',!!active&&active.index===c.index);
+      for(const [i,h] of [...head.cells].entries()){const current=!!active&&i===active.index+1;h.classList.toggle('is-column',current);if(current)h.setAttribute('aria-current','true');else h.removeAttribute('aria-current');}
+      if(active){active.tr.classList.add('is-selected');active.draw(id);}
+      if(focus){const target=active?.td.querySelector('.industry-close')||old?.td.querySelector('[data-expand-id="'+old.selectedId+'"]');target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',inline:'nearest'});}
+    }
+    const rootCount=new Set([...groups.keys()].map(key=>JSON.parse(key)[0])).size;
+    for(const [path,buckets] of [...groups].sort(([a],[b])=>collate.compare(a,b))){
+      const [root,group]=JSON.parse(path),tr=body.insertRow(),th=node('th');th.scope='row';
+      if(group&&rootCount>1)th.append(node('small',root));
+      th.append(node('strong',group||root));tr.append(th);
+      buckets.forEach((bucket,index)=>{
+        const td=tr.insertCell(),items=[...bucket.values()].sort((a,b)=>collate.compare(a.name,b.name)||a.id.localeCompare(b.id));
+        td.dataset.stage=columns[index];const cell={index,tr,td,key:path+'|'+index,draw};cells.push(cell);
+        for(const item of items){if(!lookup.has(item.id))lookup.set(item.id,[]);lookup.get(item.id).push(cell);}
+        function draw(selected){
+          td.replaceChildren();td.classList.toggle('is-empty',!items.length);
+          if(!items.length)return;
+          const limit=state[cell.key]||3;
+          if(selected)cell.lastVisible=selected;
+          for(const [n,r] of items.entries()){
+            if(n>=limit&&r.id!==cell.lastVisible)continue;
+            const entry=node('div',null,'industry-entry'),profile=node('a',r.name,'industry-company');
+            profile.href=r.href||'answer-work.html?type=company&id='+encodeURIComponent(r.id);profile.dataset.companyId=r.id;
+            const toggle=command(r.id===selected?'−':'+',()=>change(r.id===selected?null:r,cell),'industry-toggle');
+            toggle.dataset.expandId=r.id;toggle.setAttribute('aria-expanded',String(r.id===selected));toggle.setAttribute('aria-label',(r.id===selected?'收起':'展开')+r.name);
+            entry.append(profile,toggle);td.append(entry);
+            if(r.id===selected){
+              cell.selectedId=r.id;
+              const panel=node('section',null,'industry-detail'),close=command('收起',()=>change(null,cell),'industry-close');
+              panel.setAttribute('aria-label',r.name+'详情');panel.append(close,node('strong',r.name));
+              const description=node('p',[r.group,r.direction].filter(Boolean).join(' · ')||'主营业务待核实');panel.append(description);
+              Promise.all([load('company-'+r.id.slice(0,2)),load('answer-briefs')]).then(([shard,briefs])=>{
+                const archive=shard[r.id],business=archive?.research?.fields?.business?.[0]?.text||briefs[r.id]?.business;
+                if(!business&&archive)description.textContent=[archive.sub||archive.primary,archive.location].filter(Boolean).join(' · ')||'主营业务待核实';
+                if(business)description.textContent=business.split(/(?<=[。！？])\s*/u)[0];
+              }).catch(()=>{});
+              detail?.(panel,r);td.append(panel);
+              panel.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();change(null,cell);}};
+            }
+          }
+          const remaining=items.slice(limit).filter(r=>r.id!==cell.lastVisible).length;
+          if(items.length>3){const toggle=command(remaining?'+'+remaining+' 家':'收起列表',()=>{state[cell.key]=remaining?limit+30:3;if(!selected)cell.lastVisible='';remember();draw(selected);td.querySelector('.industry-expand')?.focus({preventScroll:true});},'industry-expand');td.append(toggle);}
+        }
+        draw();
+      });
+    }
+    scroller.append(table);box.append(caption,scroller);host.replaceChildren(box);sync();
+    scroller.scrollLeft=state.scrollLeft||0;
+    scroller.addEventListener('scroll',()=>{state.scrollLeft=scroller.scrollLeft;},{passive:true});
+    box.addEventListener('click',event=>{if(event.target.closest('a'))remember();});
+    window.addEventListener('pagehide',remember,{once:true,signal});
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&box.isConnected&&active&&!document.querySelector('dialog[open]')&&!event.defaultPrevented){event.preventDefault();change(null,active);}
+    },{signal});
+    window.addEventListener('popstate',()=>{if(box.isConnected)sync(true);},{signal});
   }
   return {mapping,classify,companyPaths,render,stageColumn,latestStage,prepare,columns};
 })();

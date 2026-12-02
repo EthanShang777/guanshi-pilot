@@ -104,7 +104,7 @@
     const title=el('strong');
     const id=item.signalId ? investorEvidence.detailUrl(item) : '';
     const name=(item.title||'').split(' · ').filter(part=>part!==item.label)
-      .map(part=>part===item.companyName ? globalThis.companyDisplayNames?.[item.companyId]||part : part).join(' · ');
+      .map(part=>part===item.companyName ? faStore.companyName(item.companyId)||part : part).join(' · ');
     title.append(id?link(name,id):document.createTextNode(name));
     if (item.signalId && investorEvidence.isRead(item.signalId)) meta.append(' · 已读');
     main.append(meta,title);
@@ -164,10 +164,13 @@
       const groups=changeGroups(personal ? relevant : relevant.filter(item=>
         item.disclosureDate>=monday && item.disclosureDate<=today));
       if (!groups.length) section.append(el('p','当前覆盖范围内暂无需要重新判断的实质变化。','task-state'));
-      for (const group of groups.slice(0,moreChanges)) {
+      const visibleGroups=groups.slice(0,moreChanges);
+      await faStore.loadCompanyNames(visibleGroups.flat().map(item=>item.companyId));
+      if(version!==renderVersion)return;
+      for (const group of visibleGroups) {
         if (group.length===1) {rows.append(changeRow(group[0],personal));continue;}
         const li=el('li','','workbench-change-group'), unfold=el('details'), groupRows=el('ul','','workbench-list');
-        unfold.append(el('summary',group[0].companyName+' · '+group.length+' 条历史资料补充'),groupRows);
+        unfold.append(el('summary',(faStore.companyName(group[0].companyId)||group[0].companyName)+' · '+group.length+' 条历史资料补充'),groupRows);
         groupRows.append(...group.map(item=>changeRow(item,personal)));
         li.append(unfold);rows.append(li);
       }

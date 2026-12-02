@@ -88,17 +88,42 @@ const faStore = (() => {
     return currentId(await identityMap(),kind,id);
   }
 
+  const displayNames = new Map(), nameRequests = new Map();
+  async function loadCompanyNames(ids) {
+    const prefixes = new Set(ids.filter(id=>typeof id==='string' && /^[a-f0-9]{24}$/.test(id)).map(id=>id.slice(0,2)));
+    await Promise.all([...prefixes].map(prefix=>{
+      if (!nameRequests.has(prefix)) {
+        const request = fetch('records/display-names-'+prefix+'.json',{cache:'no-cache'}).then(async response=>{
+          if (!response.ok) throw Error();
+          for (const [id,name] of Object.entries(await response.json())) displayNames.set(id,name);
+        }).catch(()=>nameRequests.delete(prefix)); // Keep the stored name when working offline.
+        nameRequests.set(prefix,request);
+      }
+      return nameRequests.get(prefix);
+    }));
+  }
+  async function prepareRecordNames(rows,map) {
+    const ids = [];
+    for (const row of rows) {
+      if (!row) continue;
+      if (row.companyId) ids.push(row.companyId);
+      for (const item of row.companies || []) ids.push(item.id);
+      for (const target of [row.target,...(row.targets || [])]) if (target?.type==='company') ids.push(target.id);
+    }
+    await loadCompanyNames(ids.map(id=>currentId(map,'company',id)));
+  }
+
   function currentProject(row, map) {
     if (!row) return null;
     const companyId = currentId(map,'company',row.companyId);
-    const companyName = map.names?.company?.[companyId] || globalThis.companyDisplayNames?.[companyId] || row.companyName;
+    const companyName = displayNames.get(companyId) || map.names?.company?.[companyId] || row.companyName;
     return companyId === row.companyId && companyName === row.companyName ? row : {...row, companyId, companyName};
   }
 
   function currentTarget(target, map) {
     if (!target) return target;
     const id = currentId(map,target.type,target.id);
-    const name=map.names?.[target.type]?.[id] || (target.type==='company' && globalThis.companyDisplayNames?.[id]) || target.name;
+    const name=(target.type==='company' && displayNames.get(id)) || map.names?.[target.type]?.[id] || target.name;
     if (id === target.id) return name===target.name ? target : {...target,name};
     const url = new URL(target.type+'.html',location.href);
     try {
@@ -123,7 +148,7 @@ const faStore = (() => {
       const companies = new Map();
       for (const item of row.companies) {
         const id = currentId(map,'company',item.id);
-        const name = map.names?.company?.[id] || globalThis.companyDisplayNames?.[id] || item.name;
+        const name = displayNames.get(id) || map.names?.company?.[id] || item.name;
         if (!companies.has(id) || item.id === id) companies.set(id,{...item,id,name});
       }
       next.companies = [...companies.values()];
@@ -327,15 +352,17 @@ const faStore = (() => {
 
   const listProjects = async () => {
     const map = await identityMap();
-    return transaction(['projects'], 'readonly', async ({projects}) =>
-      (await value(projects.getAll())).map(row=>currentProject(row,map))
-        .sort((a,b)=>(b.activityAt || b.updatedAt).localeCompare(a.activityAt || a.updatedAt)));
+    const rows = await transaction(['projects'],'readonly',({projects})=>value(projects.getAll()));
+    await prepareRecordNames(rows,map);
+    return rows.map(row=>currentProject(row,map)).sort((a,b)=>(b.activityAt || b.updatedAt).localeCompare(a.activityAt || a.updatedAt));
   };
 
   async function getProject(id) {
     if (!projectId(id)) return null;
     const map = await identityMap();
-    return transaction(['projects'], 'readonly', async ({projects})=>currentProject(await value(projects.get(id)),map));
+    const row = await transaction(['projects'],'readonly',({projects})=>value(projects.get(id)));
+    await prepareRecordNames([row],map);
+    return currentProject(row,map);
   }
 
   async function requiredProject(projects, id) {
@@ -385,24 +412,25 @@ const faStore = (() => {
   async function listResearch(kind) {
     if (!researchKinds.has(kind)) throw invalid('研究记录类型无效。');
     const map = await identityMap();
-    return transaction(['research'],'readonly',async ({research}) => {
-      const records = (await value(research.index('kind').getAll(kind))).sort((a,b)=>newest(a,b) || a.id.localeCompare(b.id));
-      const projected = records.map(row=>currentResearch(row,map));
-      if (kind !== 'watch') return projected;
-      return projected.filter((row,i)=>projected.findIndex(other=>other.id===row.id)===i);
-    });
+    const records = await transaction(['research'],'readonly',({research})=>value(research.index('kind').getAll(kind)));
+    await prepareRecordNames(records,map);
+    const projected = records.sort((a,b)=>newest(a,b) || a.id.localeCompare(b.id)).map(row=>currentResearch(row,map));
+    if (kind !== 'watch') return projected;
+    return projected.filter((row,i)=>projected.findIndex(other=>other.id===row.id)===i);
   }
 
   async function getResearch(kind,id) {
     const map = await identityMap();
     researchKey(kind,id);
-    return transaction(['research'],'readonly',async ({research}) => {
+    const saved = await transaction(['research'],'readonly',async ({research}) => {
       if (kind !== 'watch') return currentResearch(await value(research.get([kind,id])),map);
       const [type, entityId] = id.split(':');
       const canonical = type+':'+currentId(map,type,entityId);
       const records = await value(research.index('kind').getAll(kind));
       return currentResearch(watchVariants(records,map,canonical)[0],map);
     });
+    await prepareRecordNames([saved],map);
+    return currentResearch(saved,map);
   }
 
   async function saveResearch(kind,input,expectedRevision=null,{trackingOnly=false}={}) {
@@ -960,7 +988,7 @@ const faStore = (() => {
   }
 
   return Object.freeze({
-    statuses, subscribe, resolveIdentity, listProjects, getProject, createProject, updateProject, saveView,
+    statuses, subscribe, loadCompanyNames, companyName:id=>displayNames.get(id), resolveIdentity, listProjects, getProject, createProject, updateProject, saveView,
     listResearch, getResearch, saveResearch, removeResearch, markWatchChangesRead, listTasks, createTask, transitionTask,
     listCandidates, projectSnapshot, saveCandidate, updateCandidate, removeCandidate, restoreCandidate,
     captureLegacy, listPending, assignPending, exportBackup, importBackup,

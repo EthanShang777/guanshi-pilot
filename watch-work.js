@@ -254,7 +254,7 @@ const watchWork = (() => {
       return;
     }
     if(host.watchToken!==token)return;
-    const displayName = w => (w.target.type==='company' && globalThis.companyDisplayNames?.[w.target.id]) || w.target.name;
+    const displayName = w => w.target.name;
     const updates=groupChanges(watches);
     const list=node('ul'),details=node('details'),status=node('p');
     details.open=!!host.querySelector(':scope > details[open]');

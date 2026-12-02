@@ -38,7 +38,18 @@
       identity.append(registration);
     }
     if(row.legalCandidates?.length)identity.append(el('p','披露涉及主体（归属待核）　'+row.legalCandidates.join('、')));
-    if(row.nameReviewedOn)identity.append(el('small','名称核对　'+row.nameReviewedOn));
+    if(row.nameSources?.length || row.archiveEvidence){
+      const proof=el('details','');proof.append(el('summary','名称依据'));
+      for(const url of row.nameSources||[]){
+        if(/^https?:\/\//i.test(url)){const ref=el('p','');ref.append(link(url,new URL(url).hostname));proof.append(ref);}
+      }
+      if(row.archiveEvidence){
+        const {dataset,section,row:line}=row.archiveEvidence;
+        proof.append(el('p','《观势 V2 融资全量总表》 · '+dataset+' / '+section+' · 第 '+line+' 行'));
+      }
+      if(row.nameReviewedOn)proof.append(el('small','名称核对　'+row.nameReviewedOn));
+      identity.append(proof);
+    }
     if(row.formerNames?.length)identity.append(el('p','曾用工商名称　'+row.formerNames.join('、')));
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);

@@ -81,7 +81,7 @@ const investorCompare = (() => {
     const unique = new Map();
     for (const value of Array.isArray(values) ? values : []) {
       if (value && publicId.test(value.id) && typeof value.name === 'string' && !unique.has(value.id)) {
-        unique.set(value.id, {id:value.id, name:globalThis.companyDisplayNames?.[value.id] || value.name.trim() || '公司档案'});
+        unique.set(value.id, {id:value.id, name:value.name.trim() || '公司档案'});
       }
     }
     return [...unique.values()].slice(0, maximum);

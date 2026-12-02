@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
  try{
  const page=await browser.newPage({viewport:{width:1350,height:950}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'index.html');await page.locator('#today-edition article').first().waitFor();
+ await page.goto(base+'index.html');await page.locator('#edition-through').filter({hasText:'公开快照'}).waitFor();
  const timings=await page.evaluate(()=>({elapsedMs:Math.round(performance.now()),requests:performance.getEntriesByType('resource').length,bytes:performance.getEntriesByType('resource').reduce((s,r)=>s+r.encodedBodySize,0)}));
  await page.locator('#site-query').fill('Atomni');await page.locator('.aw-suggestions a').first().click();
  await page.getByRole('heading',{name:'Atomni',exact:true}).waitFor();
