@@ -292,7 +292,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             observation_sources = public_urls(original)
             if isinstance(item, dict) and item.get('side') == 'seller':
                 source = item.get('source', '')
-                if not (row['round'] == '股权转让' and row['event_id'].startswith('public:historical-disclosure:')
+                reviewed_transfer = (row['event_id'].startswith('public:historical-disclosure:')
+                                     or source in decision.get('primarySources', ()))
+                if not (row['round'] == '股权转让' and reviewed_transfer
                         and n and identity.roles and source in urls and https(source)):
                     raise ValueError(f'Reviewed seller lacks verified transfer context: {key}')
                 institution = entity(institutions, 'institution', n, n)

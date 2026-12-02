@@ -96,6 +96,44 @@ class InstitutionEvidenceTests(unittest.TestCase):
             self.assertEqual(controller['relatedInstitutions'][0][1], 'institution.html?id=' + holder_id)
             self.assertFalse(carrier['events'] or controller['events'])
 
+    def test_legacy_transfer_publishes_seller_only_with_reviewed_primary_source(self):
+        import publish_master
+
+        source = 'https://exchange.example/issuer-disclosure.pdf#page=4'
+        other = 'https://exchange.example/other-disclosure.pdf'
+        seller_name = '示例股份转让方'
+        seller_id = token('institution' + seller_name)
+        event_id = 'financing_event:' + 'a' * 64
+        company_key = 'co:full_legal_name:' + 'b' * 32
+        public_event_id = token('event' + event_id)
+        party = {'name': seller_name, 'role': '出让方', 'side': 'seller', 'source': source, 'amount': '2,000元'}
+        row = dict(event_id=event_id, company_id=company_key, company_name='示例股份有限公司',
+                   raw_company_key='示例股份有限公司', date='2022-12', date_key='2022-12-01',
+                   date_kind='协议签署月份', round='股权转让', primary_sector='工业制造',
+                   secondary_sector='3D打印', amount='2,000元', valuation='未披露',
+                   sources_json=json.dumps([source]), investors_json=json.dumps([party]))
+        financing = row | {'event_id': 'fixture-financing', 'round': 'A轮', 'investors_json': '[]',
+                           'date': '2026-10-21', 'date_key': '2026-10-21', 'date_kind': '披露日'}
+        rows = [row, financing]
+        no_review = {'version': 1, 'events': [], 'companies': [], 'relationships': []}
+        decision = {'id': event_id, 'members': [], 'companyId': company_key, 'sources': [source],
+                    'reason': '发行人列明卖方及对价'}
+        is_file = Path.is_file
+        with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+              patch.object(publish_master, 'reviewed_company_registrations', return_value={}),
+              patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path))):
+            with self.assertRaisesRegex(ValueError, 'verified transfer context'):
+                publish_master.build(rows, identity_rules=no_review)
+            with self.assertRaisesRegex(ValueError, 'verified transfer context'):
+                publish_master.build(rows, identity_rules=no_review | {'events': [decision | {'primarySources': [other]}]})
+            publish_master.build(rows, identity_rules=no_review | {'events': [decision | {'primarySources': [source]}]})
+            records = Path(folder) / 'records'
+            deal = json.loads((records / f'deal-{public_event_id[:2]}.json').read_text())[public_event_id]
+            institution = json.loads((records / f'institution-{seller_id[:2]}.json').read_text())[seller_id]
+            self.assertEqual(deal['sellers'][0]['href'], 'institution.html?id=' + seller_id)
+            self.assertEqual(institution['saleEvents'][0]['href'], 'deal.html?id=' + public_event_id)
+            self.assertFalse(deal['parties'] or institution['events'])
+
     def test_separates_undated_registry_observations_from_publication(self):
         observed = {key: value for key, value in HOLDING.items() if key != 'publishedOn'} | {
             'observedOn': '2026-12-01',
