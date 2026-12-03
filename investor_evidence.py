@@ -38,6 +38,18 @@ EVENT_PREFACE = re.compile(r'^(?:发行人|公司|招股书|招股说明书|发�
 CV = re.compile(r'/(?:flash/|news/\d+-)(\d{4})(\d{2})(\d{2})-\d+\.html$')
 TRACKING = {'spm', 'from', 'fbclid', 'gclid', 'wxfrom', 'wx_header'}
 
+# Reviewed first-archive signals from historical batch 613.
+HISTORICAL_ARCHIVE_SIGNAL_MIGRATIONS = frozenset({
+    '3ff847413742afd7db34a934',
+    '42f9b2b945dbacb289623337',
+    '80f3e1592610585e2017b1e0',
+    'c454f7c32e8b766efaf3a9c7',
+    'c8a302f9dccbb9de7ff2d7b0',
+    'cde19e93426466b7ee2bdcff',
+    'cea501dfcc0b472a9fdaa15f',
+    'f2af57b8de5fa2bb21fb8f7a',
+})
+
 
 def identity(kind, value):
     return sha256((kind+value).encode()).hexdigest()[:24]
@@ -252,6 +264,7 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
     if not basis:
         coverage['notes'] += ' 当前为首次快照，跨次补源与字段变化仅在有专门审核或回执时列出。'
     states, items, verified = {}, [], {}
+    reclassified_signals = set()
     historical_through = None
     for deal in deals:
         key = deal['key']
@@ -308,7 +321,24 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
         selected, extra = [], []
         if reviewed:
             verified[key] = identity('correction', json.dumps(reviewed, ensure_ascii=False, sort_keys=True))
-        if reviewed and old_corrections.get(key) != verified[key]:
+        archive_country = (
+            latest_history and not receipt and reviewed and reviewed['differences']
+            and all(change['field'] == FIELD_LABELS['country'] and not change['before']
+                    for change in reviewed['differences'])
+        )
+        previous_archive_signal = (
+            archive_country and not changed and old_item.get('kind') == 'correction'
+            and old_item.get('changeDate') == historical_day
+            and old_item.get('differences') == reviewed['differences']
+            and old_corrections.get(key) == verified[key]
+            and old_item.get('signalId') in HISTORICAL_ARCHIVE_SIGNAL_MIGRATIONS
+            and old_item['signalId']
+        )
+        if archive_country and (not old or previous_archive_signal):
+            # A country supplied at first archival is part of the historical record.
+            kind = 'historical'
+            selected = reviewed['sources']
+        elif reviewed and old_corrections.get(key) != verified[key]:
             kind, changed = ('correction', reviewed['differences'])
             selected = reviewed['sources']
             extra = reviewed['extraInstitutions']
@@ -362,7 +392,9 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
         if kind == 'disclosure':
             signal_id = identity('disclosure', key)
         elif kind == 'historical':
-            signal_id = identity('historical', key+'|'+change_date)
+            signal_id = previous_archive_signal or identity('historical', key+'|'+change_date)
+            if previous_archive_signal:
+                reclassified_signals.add(signal_id)
         else:
             references = sorted(reference_id(url) for url in unique_urls(selected))
             signal_id = identity('evidence', json.dumps([key,kind,changed,references], ensure_ascii=False,sort_keys=True))
@@ -403,7 +435,8 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
         current_signals.setdefault(identity_key,item)
 
     for item in prior_signals:
-        add_signal(item)
+        if item['signalId'] not in reclassified_signals:
+            add_signal(item)
     for item in items:
         add_signal(item)
     for item in dated_baseline:

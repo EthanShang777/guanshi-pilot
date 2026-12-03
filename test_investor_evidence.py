@@ -48,6 +48,63 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNone(row['disclosureDate'])
         self.assertIsNone(row['firstSeenAt'])
 
+    def test_first_historical_archive_with_country_evidence_is_historical(self):
+        item = deal(day='2017-04', dateKind='实际认购月份', sources=[OTHER], country='美国')
+        review = {KEY: {'differences':[{'field':'注册地区', 'before':'', 'after':'美国'}],
+                         'sources':[OTHER], 'extraInstitutions':[]}}
+        asset, basis = build(item, historical={KEY:'2026-11-29'}, corrections=review)
+        row, = asset['items']
+        self.assertEqual(row['kind'], 'historical')
+        self.assertEqual(row['changeDate'], '2026-11-29')
+        self.assertEqual(row['sources'][0]['url'], OTHER)
+        self.assertEqual(basis['signals'], [row])
+
+    def test_previously_mislabeled_archive_keeps_its_signal_id_when_reclassified(self):
+        item = deal(day='2017-04', dateKind='实际认购月份', sources=[OTHER], country='美国')
+        review = {KEY: {'differences':[{'field':'注册地区', 'before':'', 'after':'美国'}],
+                         'sources':[OTHER], 'extraInstitutions':[]}}
+        prior, basis = build(item, corrections=review)
+        previous, = prior['items']
+        self.assertEqual(previous['kind'], 'correction')
+        with patch('investor_evidence.HISTORICAL_ARCHIVE_SIGNAL_MIGRATIONS', {previous['signalId']}):
+            fixed, final_basis = evidence_snapshot(
+                [item], now='2026-11-30T02:00:00Z', historical={KEY:'2026-11-29'},
+                prior=prior, basis=basis, corrections=review,
+            )
+        row, = fixed['items']
+        self.assertEqual((row['kind'], row['signalId'], row['observedAt']),
+                         ('historical', previous['signalId'], previous['observedAt']))
+        self.assertEqual(final_basis['signals'], [row])
+        replay, replay_basis = evidence_snapshot(
+            [item], now='2026-12-01T02:00:00Z', historical={KEY:'2026-11-29'},
+            prior=fixed, basis=final_basis, corrections=review,
+        )
+        self.assertEqual(replay['items'], [row])
+        self.assertEqual(replay_basis['signals'], [row])
+
+    def test_unreviewed_existing_country_signal_is_preserved(self):
+        item = deal(day='2017-04', dateKind='实际认购月份', sources=[OTHER], country='美国')
+        review = {KEY: {'differences':[{'field':'注册地区', 'before':'', 'after':'美国'}],
+                         'sources':[OTHER], 'extraInstitutions':[]}}
+        prior, basis = build(item, corrections=review)
+        rebuilt, next_basis = evidence_snapshot(
+            [item], now='2026-11-30T02:00:00Z', historical={KEY:'2026-11-29'},
+            prior=prior, basis=basis, corrections=review,
+        )
+        self.assertEqual(rebuilt['items'], prior['items'])
+        self.assertEqual(next_basis['signals'], basis['signals'])
+
+    def test_existing_archive_country_correction_retains_its_kind(self):
+        item = deal(day='2017-04', dateKind='实际认购月份', sources=[OTHER], country='中国')
+        history = {KEY:'2026-11-28'}
+        prior, basis = build(item, historical=history)
+        correction = {KEY: {'differences':[{'field':'注册地区', 'before':'中国', 'after':'美国'}],
+                            'sources':[OTHER], 'extraInstitutions':[]}}
+        fresh, _ = evidence_snapshot([item | {'country':'美国'}], now='2026-11-30T02:00:00Z',
+                                     prior=prior, basis=basis, historical=history, corrections=correction)
+        row, = fresh['items']
+        self.assertEqual(row['kind'], 'correction')
+
     def test_existing_event_with_multiple_sources_counts_as_one_source_addition(self):
         previous, basis = build(deal())
         asset, _ = build(deal(sources=[OLD, SAME, OTHER+'?utm_source=newsletter', OTHER]),
