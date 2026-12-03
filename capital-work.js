@@ -97,6 +97,7 @@ const capitalWork = (() => {
   }
   const statFields={
     paidInCny:'实缴规模',fundedCny:'已募集',investedCny:'已投',targetCny:'目标规模',subscribedCny:'认缴',committedCny:'承诺',
+    registeredCapitalCny:'注册资本',reportedContributionCny:'披露出资额',
     plannedFirstPaidCny:'拟首期实缴',grossAssetsUsd:'总资产',minimumCommitmentUsd:'最低认缴',offeredUsd:'发售总额',
     soldUsd:'已售',offeringRemainingUsd:'尚未售出',minimumAcceptedUsd:'已接受最低额'
   };
@@ -115,8 +116,17 @@ const capitalWork = (() => {
     for (const [label,value] of [['基金备案号',e.filingCode||e.fundRegistration||e.registrationCode],['基金备案日期',e.fundFilingDate||e.filingDate],['基金成立日期',e.fundFormationDate||e.fundEstablishedDate],['披露的登记状态',e.registeredOperatingStatus]]){
       if(typeof value==='string' && value) row(block,label,value,link('披露依据 ↗',typeof e.registrationSource==='string' && e.registrationSource.startsWith('https://')?e.registrationSource:e.fundAssociationUrl||e.url));
     }
-    const gp = (e.generalPartners||[]).map(p=>typeof p==='string'?p:p.name).filter(Boolean);
-    if (gp.length) row(block,'普通合伙人',gp.join('、'),source(e));
+    for (const p of e.generalPartners||[]) {
+      const name=typeof p==='string'?p:p.name;
+      if (!name) continue;
+      const holder=p.existingInstitution?link(name,'institution.html?id='+p.existingInstitution):element('span',name);
+      const amounts=element('div');
+      if (Number.isFinite(p.disclosedContributionCny)) amounts.append(element('span',contribution(p,v.capitalBasis)));
+      if (p.disclosedPercent!=null) amounts.append(element('small',' · '+p.disclosedPercent+'%'));
+      const value=element('div');
+      value.append(holder,amounts);
+      row(block,p.role||'普通合伙人',value,p.source?link('关系来源 ↗',p.source):source(e));
+    }
     for (const rel of e.entityRelationships||[]) row(block,rel.name,rel.role+' · '+rel.relatedName,link('关系来源 ↗',rel.source));
     for (const allocation of v.reviewedInvestments||[]) {
       const value=Number.isFinite(allocation.amountFen)?yuan(allocation.amountFen/100):Number.isFinite(allocation.amountUsdCents)?usd(allocation.amountUsdCents/100):'金额未披露';

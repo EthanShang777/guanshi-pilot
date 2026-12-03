@@ -13,6 +13,7 @@ BASES = ('认购金额', '实际出资', '转让对价')
 CONTRIBUTION_AMOUNTS = ('amountFen', 'amountUsdCents')
 USD_STAT_FIELDS = ('grossAssetsUsd', 'minimumCommitmentUsd', 'offeredUsd', 'soldUsd', 'offeringRemainingUsd',
                    'minimumAcceptedUsd', 'approximateBeneficialOwners', 'investorCount')
+CNY_STAT_FIELDS = ('paidInCny', 'registeredCapitalCny', 'reportedContributionCny')
 
 def token(value):
     return sha256(value.encode()).hexdigest()[:24]
@@ -142,8 +143,8 @@ def seed_facts(seed):
             kind = 'partner' if role == '合伙人类别待核' else 'lp'
             records.append(fact(kind, fund_id, identity, as_of, url, p | {'public': True}))
         for s in fund.get('publishedStatistics', []):
-            validate_counts(s, (*USD_STAT_FIELDS, 'paidInCny'))
-            if any(key in s for key in (*USD_STAT_FIELDS, 'paidInCny')) and (
+            validate_counts(s, (*USD_STAT_FIELDS, *CNY_STAT_FIELDS))
+            if any(key in s for key in (*USD_STAT_FIELDS, *CNY_STAT_FIELDS)) and (
                     not iso_date(s.get('asOf')) or not https(s.get('source', ''))):
                 raise ValueError('Expected a dated source for fund statistics')
             records.append(fact('stat', fund_id, fund_id, s['asOf'], s['source'], s))

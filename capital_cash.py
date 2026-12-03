@@ -290,7 +290,7 @@ def fund_budget(fid, record, snapshot=None):
         facts.append(dict(label=label,value=minor,currency=code,date=when,source=url))
     for v in record['versions']:
         for stat in v.get('publishedStatistics',[]):
-            for k,label in [('paidInCny','基金实缴'),('fundedCny',stat.get('fundedBasis') or '披露到位资金'),('investedCny',stat.get('investmentScope') or '披露投资金额'),('subscribedCny','基金认缴'),('committedCny','承诺规模'),('targetCny','目标规模'),('offeredUsd','申报发行规模'),('soldUsd','申报已售金额')]:
+            for k,label in [('paidInCny','基金实缴'),('fundedCny',stat.get('fundedBasis') or '披露到位资金'),('investedCny',stat.get('investmentScope') or '披露投资金额'),('subscribedCny','基金认缴'),('registeredCapitalCny','注册资本'),('reportedContributionCny','披露出资额'),('committedCny','承诺规模'),('targetCny','目标规模'),('offeredUsd','申报发行规模'),('soldUsd','申报已售金额')]:
                 fact(label,stat.get(k),'USD' if k.endswith('Usd') else 'CNY',stat['asOf'],stat['source'])
         for k in ('sizeCny','sizeUsd'):
             fact(v['capitalBasis'],v.get(k),'CNY' if k.endswith('Cny') else 'USD',v['source']['date'],v['source']['url'])
