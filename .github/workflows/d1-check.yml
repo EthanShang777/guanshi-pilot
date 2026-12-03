@@ -30,12 +30,17 @@ jobs:
           import datetime as dt
           import hashlib
           import json
+          import math
           import os
           import re
+          import socket
+          import ssl
           import time
           import urllib.request
           from collections import Counter
-          from urllib.error import HTTPError
+          from email.utils import parsedate_to_datetime
+          from http.client import IncompleteRead
+          from urllib.error import HTTPError, URLError
 
           REPO = 'EthanShang777/guanshi-pilot'
           MANIFEST = 'd1-readback-request.json'
@@ -46,6 +51,128 @@ jobs:
           KINDS = {'fund', 'lp', 'partner', 'stat', 'allocation', 'coverage', 'deal_link'}
           INSTITUTION_KINDS = {'registration', 'holding', 'portfolio'}
           INSTITUTION_TABLE = 'institution_evidence_facts'
+          MAX_RETRIES = 2
+          MAX_RETRY_WAIT_SECONDS = 5
+          RETRYABLE_SERVER_ERRORS = {500, 502, 503, 504, 520, 521, 522, 523, 524}
+
+
+          class ReadbackFailure(ValueError):
+              """Only fixed stages and reason codes may appear in the log."""
+
+              def __init__(self, stage, reason, *, status=None, retryable=False, retry_after=0):
+                  details = f'stage={stage} reason={reason}'
+                  if status is not None:
+                      details += f' http={status}'
+                  super().__init__(details)
+                  self.retryable = retryable
+                  self.retry_after = retry_after
+                  self.retry_status = None
+
+              def __str__(self):
+                  details = super().__str__()
+                  return f'{details} retry={self.retry_status}' if self.retry_status else details
+
+
+          def retry_after_seconds(headers):
+              value = headers.get('Retry-After') if headers is not None else None
+              if not value:
+                  return 0
+              if re.fullmatch(r'[0-9]+', value):
+                  return int(value) if len(value) < 10 else MAX_RETRY_WAIT_SECONDS + 1
+              try:
+                  deadline = parsedate_to_datetime(value)
+                  if deadline.tzinfo is None:
+                      deadline = deadline.replace(tzinfo=dt.timezone.utc)
+                  return max(0, math.ceil((deadline - dt.datetime.now(dt.timezone.utc)).total_seconds()))
+              except (ValueError, TypeError, OverflowError):
+                  return 0
+
+
+          def response_failure(stage, status, envelope=None, headers=None):
+              errors = envelope.get('errors') if isinstance(envelope, dict) else None
+              if isinstance(errors, list) and any(
+                  isinstance(error, dict) and error.get('code') in (7500, '7500') for error in errors
+              ):
+                  return ReadbackFailure(stage, 'daily_row_read_limit', status=status)
+              wait = retry_after_seconds(headers)
+              quota_depleted = bool(headers and headers.get('X-RateLimit-Remaining') == '0')
+              if status == 403 and quota_depleted and not wait:
+                  # Avoid retrying before the reset, or guessing when no reset was supplied.
+                  reset = headers.get('X-RateLimit-Reset', '')
+                  wait = (max(0, math.ceil(int(reset) - time.time()))
+                          if re.fullmatch(r'[0-9]{1,12}', reset) else MAX_RETRY_WAIT_SECONDS + 1)
+              if status == 429 or (status == 403 and headers and (quota_depleted or headers.get('Retry-After'))):
+                  return ReadbackFailure(stage, 'rate_limited', status=status, retryable=True, retry_after=wait)
+              if status == 408 or status in RETRYABLE_SERVER_ERRORS:
+                  return ReadbackFailure(stage, 'upstream_unavailable', status=status, retryable=True, retry_after=wait)
+              reason = {200: 'cloudflare_request_failed', 401: 'access_denied',
+                        403: 'access_denied', 404: 'resource_not_found'}.get(status, 'http_request_failed')
+              return ReadbackFailure(stage, reason, status=status)
+
+
+          def network_failure(stage, error):
+              cause = error.reason if isinstance(error, URLError) else error
+              if isinstance(cause, ssl.SSLCertVerificationError):
+                  return ReadbackFailure(stage, 'tls_certificate_invalid')
+              if isinstance(cause, TimeoutError):
+                  return ReadbackFailure(stage, 'network_timeout', retryable=True)
+              if isinstance(cause, socket.gaierror):
+                  return ReadbackFailure(stage, 'dns_lookup_failed', retryable=cause.errno == socket.EAI_AGAIN)
+              return ReadbackFailure(stage, 'network_error', retryable=True)
+
+
+          class ReadRequests:
+              """Shares a small retry budget across all requests in the job."""
+
+              def __init__(self):
+                  self.retries_used = 0
+
+              def read(self, request, *, stage, cloudflare=False, maximum=None):
+                  while True:
+                      try:
+                          return self.read_once(request, stage, cloudflare, maximum)
+                      except ReadbackFailure as failure:
+                          if not failure.retryable:
+                              raise
+                          if self.retries_used == MAX_RETRIES:
+                              failure.retry_status = 'retry_budget_exhausted'
+                              raise
+                          wait = max(self.retries_used + 1, failure.retry_after)
+                          if wait > MAX_RETRY_WAIT_SECONDS:
+                              failure.retry_status = 'retry_wait_exceeds_limit'
+                              raise
+                          self.retries_used += 1
+                          print(f'D1 readback retry {self.retries_used}/{MAX_RETRIES} in {wait}s {failure}', flush=True)
+                          time.sleep(wait)
+
+              @staticmethod
+              def read_once(request, stage, cloudflare, maximum):
+                  try:
+                      with urllib.request.urlopen(request, timeout=30) as response:
+                          raw = response.read() if maximum is None else response.read(maximum + 1)
+                  except HTTPError as error:
+                      with error:
+                          try:
+                              envelope = json.loads(error.read(16384)) if cloudflare else None
+                          except (ValueError, OSError, IncompleteRead):
+                              envelope = None
+                      raise response_failure(stage, error.code, envelope, error.headers) from None
+                  except (URLError, TimeoutError, ConnectionError, IncompleteRead, ssl.SSLCertVerificationError) as error:
+                      raise network_failure(stage, error) from None
+                  if maximum is not None and len(raw) > maximum:
+                      raise ReadbackFailure(stage, 'response_too_large')
+                  return raw
+
+              def read_json(self, request, *, stage, cloudflare=False, maximum=None):
+                  raw = self.read(request, stage=stage, cloudflare=cloudflare, maximum=maximum)
+                  try:
+                      result = json.loads(raw if cloudflare else raw.decode('utf-8'),
+                                          object_pairs_hook=None if cloudflare else unique_object)
+                  except (ValueError, RecursionError):
+                      raise ReadbackFailure(stage, 'invalid_json_response') from None
+                  if not isinstance(result, dict):
+                      raise ReadbackFailure(stage, 'invalid_response_shape')
+                  return result
 
 
           def digest(value):
@@ -84,9 +211,9 @@ jobs:
               exact(obj['candidate_sha256'], HEX64)
               exact(obj['scope_sha256'], HEX64)
               if obj['base_main_sha'] != base_sha:
-                  raise ValueError('Base main changed')
+                  raise ReadbackFailure('request', 'base_main_changed')
               if digest({k: v for k, v in obj.items() if k != 'scope_sha256'}) != obj['scope_sha256']:
-                  raise ValueError('Scope digest mismatch')
+                  raise ReadbackFailure('request', 'scope_digest_mismatch')
               for key, pattern, maximum in [('batch_digests', HEX64, 4),
                                             ('fund_ids', r'[0-9a-f]{24}', 4), ('event_ids', EVENT, 16),
                                             ('institution_ids', r'[0-9a-f]{24}', 8)]:
@@ -149,120 +276,138 @@ jobs:
           def verify(scope, head, main_head, select):
               exact(head, HEX40)
               if main_head() != head:
-                  raise ValueError('Main changed before read')
+                  raise ReadbackFailure('main_head', 'main_changed_before_read')
               checks = []
               has_institution_table = False
               for query in queries(scope):
-                  if query['template'] == 'institution_facts' and not has_institution_table:
+                  stage = query['template']
+                  if stage == 'institution_facts' and not has_institution_table:
                       query = query | {'sql': 'SELECT NULL WHERE 0', 'params': []}
                   response = select(query)
                   if not isinstance(response, dict) or response.get('success') is not True:
-                      report_cloudflare_failure(query['template'], 200, response)
-                      raise ValueError('D1 query failed')
+                      raise response_failure(stage, 200, response)
                   meta = response.get('meta') or {}
-                  if (type(meta.get('rows_written')) is not int or meta['rows_written'] != 0
+                  if (not isinstance(meta, dict)
+                          or type(meta.get('rows_written')) is not int or meta['rows_written'] != 0
                           or type(meta.get('rows_read')) is not int or meta['rows_read'] < 0
                           or type(meta.get('changed_db')) is not bool or meta['changed_db'] is not False):
-                      raise ValueError('D1 read metrics failed')
+                      raise ReadbackFailure(stage, 'unsafe_read_metrics')
                   rows = response.get('results')
                   if (not isinstance(rows, list) or len(rows) > query['maximum']
                           or any(not isinstance(row, dict) for row in rows)):
-                      raise ValueError('D1 result bounds failed')
-                  if query['template'] == 'institution_schema':
+                      raise ReadbackFailure(stage, 'invalid_result_rows')
+                  if stage == 'institution_schema':
                       if rows and rows != [{'name': INSTITUTION_TABLE}]:
-                          raise ValueError('Unexpected institution table identity')
+                          raise ReadbackFailure(stage, 'unexpected_table_identity')
                       has_institution_table = bool(rows)
                   kinds = {}
-                  permitted_kinds = {'fund_facts': KINDS, 'institution_facts': INSTITUTION_KINDS}.get(query['template'])
+                  permitted_kinds = {'fund_facts': KINDS, 'institution_facts': INSTITUTION_KINDS}.get(stage)
                   if permitted_kinds is not None:
-                      if any(row.get('kind') not in permitted_kinds for row in rows):
-                          raise ValueError('Unexpected evidence kind')
+                      if any(not isinstance(row.get('kind'), str) or row['kind'] not in permitted_kinds for row in rows):
+                          raise ReadbackFailure(stage, 'unexpected_evidence_kind')
                       kinds = dict(sorted(Counter(row['kind'] for row in rows).items()))
-                  checks.append(dict(template=query['template'], key_sha256=query['key_sha256'],
+                  checks.append(dict(template=stage, key_sha256=query['key_sha256'],
                                      count=len(rows), kinds=kinds, rows_sha256=digest(rows),
                                      rows_read=meta['rows_read'], rows_written=0))
               if main_head() != head:
-                  raise ValueError('Main changed after read')
+                  raise ReadbackFailure('main_head', 'main_changed_after_read')
               return dict(version=1, status='verified_read_only', batch=scope['batch'],
                           scope_sha256=scope['scope_sha256'], candidate_sha256=scope['candidate_sha256'],
                           base_main_sha=scope['base_main_sha'], main_sha=head, checks=checks)
 
 
-          def public_text(url, maximum=65536):
-              req = urllib.request.Request(url, headers={'User-Agent': 'guanshi-fixed-readback'})
-              with urllib.request.urlopen(req, timeout=30) as response:
-                  raw = response.read(maximum+1)
-              if len(raw) > maximum:
-                  raise ValueError('Public response too large')
-              return raw.decode('utf-8')
-
-
-          def public_json(url):
-              return json.loads(public_text(url), object_pairs_hook=unique_object)
-
-
-          def report_cloudflare_failure(stage, status, envelope):
-              errors = envelope.get('errors') if isinstance(envelope, dict) else None
-              limited = isinstance(errors, list) and any(
-                  isinstance(error, dict) and error.get('code') == 7500 for error in errors
-              )
-              reason = 'daily_row_read_limit' if limited else 'request_failed'
-              print(f'D1 request failed: stage={stage} http={status} reason={reason}', flush=True)
+          def github_request(url):
+              return urllib.request.Request(url, headers={'User-Agent': 'guanshi-fixed-readback'})
 
 
           def main():
+              event_name = os.environ.get('GITHUB_EVENT_NAME')
+              head = os.environ.get('GITHUB_SHA', '')
               if (os.environ.get('GITHUB_REPOSITORY') != REPO
                       or os.environ.get('GITHUB_REF') != 'refs/heads/main'
                       or os.environ.get('GITHUB_ACTOR_ID') != '110958536'
-                      or os.environ.get('GITHUB_EVENT_NAME') not in ('push', 'workflow_dispatch')):
-                  raise ValueError('Unapproved context')
-              head = os.environ['GITHUB_SHA']; exact(head, HEX40)
-              with open(os.environ['GITHUB_EVENT_PATH']) as stream:
-                  event = json.load(stream)
-              if os.environ['GITHUB_EVENT_NAME'] == 'push':
-                  raw = public_text(f'https://raw.githubusercontent.com/{REPO}/{head}/{MANIFEST}', 8192)
-                  base = event['before']
-              else:
-                  raw = event.get('inputs', {}).get('request', '')
-                  base = head
-              scope = parse_request(raw, base)
+                      or event_name not in ('push', 'workflow_dispatch')
+                      or re.fullmatch(HEX40, head) is None):
+                  raise ReadbackFailure('context', 'unapproved_context')
+              try:
+                  with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as stream:
+                      event = json.load(stream)
+                  base, raw = (event['before'], None) if event_name == 'push' else (
+                      head, event['inputs']['request'])
+              except (KeyError, OSError, TypeError, ValueError, RecursionError):
+                  raise ReadbackFailure('context', 'invalid_event_payload') from None
+              reads = ReadRequests()
+              if event_name == 'push':
+                  manifest = github_request(f'https://raw.githubusercontent.com/{REPO}/{head}/{MANIFEST}')
+                  try:
+                      raw = reads.read(manifest, stage='request_manifest', maximum=8192).decode('utf-8')
+                  except UnicodeError:
+                      raise ReadbackFailure('request_manifest', 'invalid_response_encoding') from None
+              try:
+                  exact(base, HEX40)
+                  scope = parse_request(raw, base)
+              except ReadbackFailure:
+                  raise
+              except (json.JSONDecodeError, RecursionError):
+                  raise ReadbackFailure('request', 'invalid_request_json') from None
+              except ValueError:
+                  raise ReadbackFailure('request', 'invalid_request_scope') from None
+
+              ref_request = github_request(f'https://api.github.com/repos/{REPO}/git/ref/heads/main')
+
               def main_head():
-                  return public_json(f'https://api.github.com/repos/{REPO}/git/ref/heads/main')['object']['sha']
+                  ref = reads.read_json(ref_request, stage='main_head', maximum=65536)
+                  try:
+                      sha = ref['object']['sha']
+                      exact(sha, HEX40)
+                  except (KeyError, TypeError, ValueError):
+                      raise ReadbackFailure('main_head', 'invalid_response_shape') from None
+                  return sha
+
               if main_head() != head:
-                  raise ValueError('Main advanced while queued')
-              account = os.environ['ACCOUNT']; exact(account, r'[0-9a-f]{32}')
+                  raise ReadbackFailure('main_head', 'main_changed_before_read')
+              account = os.environ.get('ACCOUNT', '')
+              if re.fullmatch(r'[0-9a-f]{32}', account) is None:
+                  raise ReadbackFailure('configuration', 'invalid_cloudflare_account')
+              token = os.environ.get('CF_TOKEN')
+              if not token:
+                  raise ReadbackFailure('configuration', 'missing_cloudflare_token')
+
               def api(path, payload=None, *, stage):
                   body = json.dumps(payload).encode() if payload is not None else None
                   req = urllib.request.Request('https://api.cloudflare.com/client/v4/'+path, data=body,
-                        headers={'Authorization': 'Bearer '+os.environ['CF_TOKEN'], 'Content-Type':'application/json'})
-                  try:
-                      with urllib.request.urlopen(req, timeout=30) as response:
-                          envelope = json.load(response)
-                  except HTTPError as error:
-                      try:
-                          with error:
-                              envelope = json.loads(error.read(16384))
-                      except (ValueError, OSError):
-                          envelope = None
-                      report_cloudflare_failure(stage, error.code, envelope)
-                      raise
+                        headers={'Authorization': 'Bearer '+token, 'Content-Type':'application/json'})
+                  envelope = reads.read_json(req, stage=stage, cloudflare=True)
                   if envelope.get('success') is not True:
-                      report_cloudflare_failure(stage, 200, envelope)
-                      raise ValueError('Cloudflare request failed')
+                      raise response_failure(stage, 200, envelope)
+                  if 'result' not in envelope:
+                      raise ReadbackFailure(stage, 'invalid_response_shape')
                   return envelope['result']
-              if api('user/tokens/verify', stage='token_check').get('status') != 'active':
-                  raise ValueError('Token inactive')
+
+              token_state = api('user/tokens/verify', stage='token_check')
+              if not isinstance(token_state, dict) or not isinstance(token_state.get('status'), str):
+                  raise ReadbackFailure('token_check', 'invalid_response_shape')
+              if token_state['status'] != 'active':
+                  raise ReadbackFailure('token_check', 'inactive_token')
               root = f'accounts/{account}/d1/database'
-              matches = [db for db in api(root+'?name=guanshi-financing', stage='database_lookup') if db.get('name') == 'guanshi-financing']
+              databases = api(root+'?name=guanshi-financing', stage='database_lookup')
+              if not isinstance(databases, list) or any(not isinstance(db, dict) for db in databases):
+                  raise ReadbackFailure('database_lookup', 'invalid_response_shape')
+              matches = [db for db in databases if db.get('name') == 'guanshi-financing']
               if len(matches) != 1:
-                  raise ValueError('Database identity failed')
-              exact(matches[0]['uuid'], r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+                  raise ReadbackFailure('database_lookup', 'database_identity_mismatch')
+              database_id = matches[0].get('uuid')
+              try:
+                  exact(database_id, r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+              except ValueError:
+                  raise ReadbackFailure('database_lookup', 'invalid_database_identifier') from None
+
               def select(query):
                   time.sleep(0.32)
-                  results = api(root+'/'+matches[0]['uuid']+'/query',
+                  results = api(root+'/'+database_id+'/query',
                                 {'sql':query['sql'],'params':query['params']}, stage=query['template'])
                   if not isinstance(results, list) or len(results) != 1:
-                      raise ValueError('Unexpected result count')
+                      raise ReadbackFailure(query['template'], 'invalid_result_count')
                   return results[0]
               receipt = verify(scope, head, main_head, select)
               receipt.update(run_id=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATTEMPT'])
@@ -272,7 +417,11 @@ jobs:
           if __name__ == '__main__':
               try:
                   main()
+              except ReadbackFailure as failure:
+                  print(f'::error title=D1 readback failed::{failure}', flush=True)
+                  raise SystemExit(1) from None
               except Exception:
                   # Never publish exception text: it may contain API bodies, URLs or record payloads.
-                  raise SystemExit('D1 readback failed closed; no detailed payload logged') from None
+                  print('::error title=D1 readback failed::stage=runtime reason=unexpected_failure', flush=True)
+                  raise SystemExit(1) from None
           PY

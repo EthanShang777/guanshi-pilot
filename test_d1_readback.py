@@ -1,5 +1,13 @@
 import copy,hashlib,importlib.util,json,sqlite3,unittest
+import contextlib
+import io
+import os
+import ssl
+import tempfile
+from collections import Counter
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from unittest.mock import patch
 P=Path(__file__).parent
 import textwrap,types
 if (P/'readback.py').exists():
@@ -143,20 +151,182 @@ class ReadbackTests(unittest.TestCase):
   s=m.parse_request(request(),BASE)
   for obj in [{'success':False,'results':[],'meta':{'rows_read':0,'rows_written':0,'changed_db':False}},{'success':True,'results':[{}]*201,'meta':{'rows_read':201,'rows_written':0}}]:
    with self.subTest(),self.assertRaises(ValueError):m.verify(s,HEAD,lambda:HEAD,lambda q:obj)
- def test_cloudflare_failure_logs_only_known_reason(self):
-  import contextlib,io
-  output=io.StringIO()
-  with contextlib.redirect_stdout(output):
-   m.report_cloudflare_failure('company_date_window',400,{'errors':[{'code':7500,'message':'PRIVATE'}]})
-   m.report_cloudflare_failure('event_key',429,{'errors':[{'code':'PRIVATE','message':'PRIVATE'}]})
-  self.assertEqual(output.getvalue().splitlines(),[
-   'D1 request failed: stage=company_date_window http=400 reason=daily_row_read_limit',
-   'D1 request failed: stage=event_key http=429 reason=request_failed',
-  ])
+ def test_cloudflare_quota_takes_precedence_over_retryable_http_status(self):
+  failure = m.response_failure('company_date_window', 429, {'errors':[{'code':7500,'message':'PRIVATE'}]})
+  self.assertEqual(str(failure), 'stage=company_date_window reason=daily_row_read_limit http=429')
+  self.assertFalse(failure.retryable)
  def test_main_drift_before_and_after_rejected(self):
   s=m.parse_request(request(),BASE)
   for seq in [['2'*40], [HEAD,'2'*40]]:
    it=iter(seq)
    with self.subTest(seq=seq),self.assertRaises(ValueError):m.verify(s,HEAD,lambda:next(it),lambda q:{'success':True,'results':[],'meta':{'rows_read':0,'rows_written':0,'changed_db':False}})
+
+class ReadbackWorkflowTests(unittest.TestCase):
+    def run_workflow(self, *, failures=None, raw=None, event_name='workflow_dispatch'):
+        head = HEAD if event_name == 'push' else BASE
+        raw = request() if raw is None else raw
+        replies = {
+            'main_head': {'object': {'sha': head}},
+            'request_manifest': raw.encode(),
+            'token_check': {'success': True, 'result': {'status': 'active'}},
+            'database_lookup': {'success': True, 'result': [{
+                'name': 'guanshi-financing', 'uuid': '12345678-1234-1234-1234-123456789012'
+            }]},
+            'fund_facts': {'success': True, 'result': [{
+                'success': True, 'results': [],
+                'meta': {'rows_read': 0, 'rows_written': 0, 'changed_db': False}
+            }]},
+        }
+        failures = {stage: iter(items) for stage, items in (failures or {}).items()}
+        calls = Counter()
+        statements = []
+
+        def urlopen(req, timeout):
+            if req.full_url.endswith('/git/ref/heads/main'):
+                stage = 'main_head'
+            elif req.full_url.endswith(f'/{head}/d1-readback-request.json'):
+                stage = 'request_manifest'
+            elif req.full_url.endswith('/user/tokens/verify'):
+                stage = 'token_check'
+            elif req.full_url.endswith('/query'):
+                stage = 'fund_facts'
+                statements.append(json.loads(req.data))
+            else:
+                self.assertTrue(req.full_url.endswith('?name=guanshi-financing'))
+                stage = 'database_lookup'
+            calls[stage] += 1
+            item = next(failures.get(stage, iter(())), replies[stage])
+            if isinstance(item, Exception):
+                raise item
+            return io.BytesIO(item if isinstance(item, bytes) else json.dumps(item).encode())
+
+        env = {'GITHUB_REPOSITORY': 'EthanShang777/guanshi-pilot',
+               'GITHUB_REF': 'refs/heads/main', 'GITHUB_ACTOR_ID': '110958536',
+               'GITHUB_EVENT_NAME': event_name, 'GITHUB_SHA': head, 'GITHUB_RUN_ID': '123',
+               'GITHUB_RUN_ATTEMPT': '1', 'ACCOUNT': 'a'*32, 'CF_TOKEN': 'PRIVATE_TOKEN'}
+        output = io.StringIO()
+        exit_code = 0
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'event.json'
+            event = {'before': BASE} if event_name == 'push' else {'inputs': {'request': raw}}
+            path.write_text(json.dumps(event))
+            env['GITHUB_EVENT_PATH'] = str(path)
+            with (patch.dict(os.environ, env, clear=True), patch.object(m.urllib.request, 'urlopen', urlopen),
+                  patch.object(m.time, 'sleep') as sleep, contextlib.redirect_stdout(output)):
+                try:
+                    exec(compile(source, 'readback', 'exec'), {'__name__': '__main__'})
+                except SystemExit as error:
+                    exit_code = error.code
+        waits = [call.args[0] for call in sleep.call_args_list if call.args[0] != 0.32]
+        self.assertNotIn('PRIVATE', output.getvalue())
+        self.assertNotIn('https://', output.getvalue())
+        self.assertNotIn(FUND, output.getvalue())
+        return exit_code, output.getvalue(), calls, waits, statements
+
+    def http_failure(self, status, *, error_code=None, headers=None):
+        body = {'success': False, 'errors': [{'code': error_code, 'message': 'PRIVATE_RESPONSE'}]}
+        return HTTPError('https://example.com/PRIVATE_URL', status, 'PRIVATE_DETAIL',
+                         headers or {}, io.BytesIO(json.dumps(body).encode()))
+
+    def test_recovered_transport_and_http_finish_once_with_unchanged_receipt(self):
+        result = self.run_workflow(failures={
+            'main_head': [URLError(TimeoutError('PRIVATE_TIMEOUT'))],
+            'fund_facts': [self.http_failure(503)],
+        })
+        code, log, calls, waits, statements = result
+        self.assertEqual(code, 0)
+        self.assertEqual(waits, [1, 2])
+        self.assertEqual(calls, {'main_head': 4, 'token_check': 1, 'database_lookup': 1, 'fund_facts': 2})
+        self.assertEqual(len(statements), 2)
+        self.assertEqual(statements[0], statements[1])
+        self.assertTrue(statements[0]['sql'].startswith('SELECT '))
+        self.assertEqual(log.count('D1 readback receipt '), 1)
+        self.assertNotIn('::error', log)
+        receipt = json.loads(log.split('D1 readback receipt ', 1)[1])
+        self.assertEqual((receipt['status'], receipt['attempt'], receipt['checks'][0]['rows_written']),
+                         ('verified_read_only', '1', 0))
+
+    def test_transient_failures_exhaust_one_run_wide_budget_and_alert(self):
+        code, log, calls, waits, _ = self.run_workflow(failures={
+            'main_head': [self.http_failure(502)],
+            'fund_facts': [self.http_failure(503), self.http_failure(503)],
+        })
+        self.assertEqual(code, 1)
+        self.assertEqual(waits, [1, 2])
+        self.assertEqual(calls['fund_facts'], 2)
+        self.assertEqual(log.count('::error'), 1)
+        self.assertIn('stage=fund_facts reason=upstream_unavailable http=503', log)
+        self.assertIn('retry_budget_exhausted', log)
+        self.assertNotIn('D1 readback receipt ', log)
+
+    def test_short_retry_after_can_recover_and_long_retry_after_fails_promptly(self):
+        for seconds, status, waits in [('3', 0, [3]), ('120', 1, [])]:
+            with self.subTest(seconds=seconds):
+                code, log, _, actual_waits, _ = self.run_workflow(failures={
+                    'token_check': [self.http_failure(429, headers={'Retry-After': seconds})],
+                })
+                self.assertEqual((code, actual_waits), (status, waits))
+                self.assertEqual('::error' in log, status == 1)
+                if status:
+                    self.assertIn('retry_wait_exceeds_limit', log)
+
+    def test_push_manifest_recovers_with_the_queued_commit_and_expected_base(self):
+        code, log, calls, waits, _ = self.run_workflow(event_name='push', failures={
+            'request_manifest': [self.http_failure(502)],
+        })
+        self.assertEqual((code, calls['request_manifest'], waits), (0, 2, [1]))
+        self.assertNotIn('::error', log)
+        receipt = json.loads(log.split('D1 readback receipt ', 1)[1])
+        self.assertEqual((receipt['base_main_sha'], receipt['main_sha']), (BASE, HEAD))
+
+    def test_report_github_rate_limit_without_repeated_requests_before_reset(self):
+        failure = self.http_failure(403, headers={'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': '460'})
+        with patch.object(m.time, 'time', return_value=400):
+            code, log, calls, waits, _ = self.run_workflow(failures={'main_head': [failure]})
+        self.assertEqual((code, calls['main_head'], waits), (1, 1, []))
+        self.assertIn('stage=main_head reason=rate_limited http=403 retry=retry_wait_exceeds_limit', log)
+
+    def test_access_quota_and_response_errors_alert_without_retry(self):
+        for stage, reply, reason in [
+            ('token_check', self.http_failure(403), 'access_denied'),
+            ('fund_facts', self.http_failure(400, error_code=7500), 'daily_row_read_limit'),
+            ('fund_facts', {'success': False, 'errors': [{'code': 7500}]}, 'daily_row_read_limit'),
+            ('fund_facts', b'{PRIVATE_INVALID_JSON', 'invalid_json_response'),
+            ('token_check', {'success': True, 'result': {'status': 'disabled'}}, 'inactive_token'),
+            ('main_head', URLError(ssl.SSLCertVerificationError('PRIVATE_CERT')), 'tls_certificate_invalid'),
+        ]:
+            with self.subTest(stage=stage, reason=reason):
+                code, log, calls, waits, _ = self.run_workflow(failures={stage: [reply]})
+                self.assertEqual((code, calls[stage], waits), (1, 1, []))
+                self.assertIn(f'::error title=D1 readback failed::stage={stage} reason={reason}', log)
+                self.assertNotIn('D1 readback receipt ', log)
+
+    def test_invalid_request_and_main_drift_fail_before_d1(self):
+        unknown_sha = '9' * 40
+        for kwargs, reason in [
+            ({'raw': '{PRIVATE_INVALID_REQUEST'}, 'invalid_request_json'),
+            ({'raw': request(fund_ids=['PRIVATE_INVALID_KEY'])}, 'invalid_request_scope'),
+            ({'failures': {'main_head': [{'object': {'sha': unknown_sha}}]}}, 'main_changed_before_read'),
+        ]:
+            with self.subTest(reason=reason):
+                code, log, calls, waits, _ = self.run_workflow(**kwargs)
+                self.assertEqual((code, calls['token_check'], waits), (1, 0, []))
+                self.assertIn(f'reason={reason}', log)
+
+    def test_read_metrics_or_main_drift_after_queries_stop_without_receipt(self):
+        main_reply = {'object': {'sha': BASE}}
+        for stage, replies, reason in [
+            ('fund_facts', [{'success': True, 'result': [{
+                'success': True, 'results': [], 'meta': {'rows_read': 0, 'rows_written': 1, 'changed_db': True}
+            }]}], 'unsafe_read_metrics'),
+            ('main_head', [main_reply, main_reply, {'object': {'sha': '9' * 40}}],
+             'main_changed_after_read'),
+        ]:
+            with self.subTest(reason=reason):
+                code, log, _, waits, _ = self.run_workflow(failures={stage: replies})
+                self.assertEqual((code, waits), (1, []))
+                self.assertIn(f'reason={reason}', log)
+                self.assertNotIn('D1 readback receipt ', log)
+
 
 if __name__=='__main__':unittest.main()
