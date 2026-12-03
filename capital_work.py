@@ -45,6 +45,7 @@ def publish_institution_roles(records, funds, lps, index):
         stage=' · '.join(filter(None,[head.get('label'),head.get('paidStatus')]))
         return {'id':key,'name':latest['fundName'],'currency':by_fund[key]['currency'],
                 'basis':latest['capitalBasis'],'sizeCny':latest.get('sizeCny'),'sizeUsd':latest.get('sizeUsd'),
+                **({'sizeJpy':latest['sizeJpy']} if 'sizeJpy' in latest else {}),
                 'stage':stage,'statusFacts':status,'stageDate':head.get('date'),'stageAsOf':head.get('asOf'),'stageSource':head.get('source'),
                 'date':latest['source']['date'],'relation':relation,'source':source}
     for row in index:
@@ -150,7 +151,9 @@ def publish(out):
                 dates.extend(s['asOf'] for v in record['versions'] for s in v.get('publishedStatistics',[]))
                 dates.extend(f['asOf'] for f in record['statusFacts'])
                 fields.update(managerId=latest['managerId'],managerName=latest['managerName'])
-                currencies = {code for v in record['versions'] for col,code in [('sizeUsd','USD'),('sizeCny','CNY')] if v.get(col) is not None}
+                currencies = {code for v in record['versions']
+                              for col,code in [('sizeUsd','USD'),('sizeCny','CNY'),('sizeJpy','JPY')]
+                              if v.get(col) is not None}
                 fields['currency'] = next(iter(currencies)) if len(currencies)==1 else ''
                 sales = [s['firstSaleOn'] for v in record['versions'] for s in v.get('publishedStatistics',[]) if s.get('firstSaleOn')]
                 sales.extend(s['asOf'] for v in record['versions'] for s in v.get('publishedStatistics',[]) if s.get('scope')=='首次募集实缴完成')

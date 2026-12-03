@@ -14,6 +14,7 @@ CONTRIBUTION_AMOUNTS = ('amountFen', 'amountUsdCents')
 USD_STAT_FIELDS = ('grossAssetsUsd', 'minimumCommitmentUsd', 'offeredUsd', 'soldUsd', 'offeringRemainingUsd',
                    'minimumAcceptedUsd', 'approximateBeneficialOwners', 'investorCount')
 CNY_STAT_FIELDS = ('paidInCny', 'registeredCapitalCny', 'reportedContributionCny')
+JPY_STAT_FIELDS = ('initialCapitalJpy', 'targetJpy')
 
 def token(value):
     return sha256(value.encode()).hexdigest()[:24]
@@ -94,11 +95,13 @@ def seed_facts(seed):
             raise ValueError('Fund seed requires an exact legal identity and HTTPS source')
         header = {key: fund[key] for key in ('fundId','fundName','managerId','managerName',
             'sizeCny','capitalBasis','otherLpCount','source')}
-        validate_counts(fund, ('sizeUsd',))
-        if 'sizeUsd' in fund:
-            if not fund['sizeUsd'] or fund['sizeCny'] is not None:
+        foreign_sizes = [key for key in ('sizeUsd', 'sizeJpy') if key in fund]
+        validate_counts(fund, foreign_sizes)
+        if foreign_sizes:
+            if len(foreign_sizes) != 1 or not fund[foreign_sizes[0]] or fund['sizeCny'] is not None:
                 raise ValueError('Expected one positively stated fund size')
-            header['sizeUsd'] = fund['sizeUsd']
+            field, = foreign_sizes
+            header[field] = fund[field]
         if adviser := fund.get('adviser'):
             if (not adviser.get('name') or adviser.get('id') != token('institution'+adviser['name'])
                     or not iso_date(adviser.get('filedOn')) or not https(adviser.get('source', ''))
@@ -143,8 +146,9 @@ def seed_facts(seed):
             kind = 'partner' if role == '合伙人类别待核' else 'lp'
             records.append(fact(kind, fund_id, identity, as_of, url, p | {'public': True}))
         for s in fund.get('publishedStatistics', []):
-            validate_counts(s, (*USD_STAT_FIELDS, *CNY_STAT_FIELDS))
-            if any(key in s for key in (*USD_STAT_FIELDS, *CNY_STAT_FIELDS)) and (
+            stat_fields = (*USD_STAT_FIELDS, *CNY_STAT_FIELDS, *JPY_STAT_FIELDS)
+            validate_counts(s, stat_fields)
+            if any(key in s for key in stat_fields) and (
                     not iso_date(s.get('asOf')) or not https(s.get('source', ''))):
                 raise ValueError('Expected a dated source for fund statistics')
             records.append(fact('stat', fund_id, fund_id, s['asOf'], s['source'], s))
@@ -260,7 +264,7 @@ def register_coverage(funds, institutions):
                      else '已披露合伙人，LP待核' if fund['partners'] else '待核验')
         output[i] = dict(totalEvents=len(items), disclosedEvents=len(indexed), cases=cases,
             totalsFen=totals, missingEventIds=[d['key'] for d in items if d['key'] not in indexed],
-            sizeStatus='已核验' if fund['sizeCny'] or fund.get('sizeUsd') else '待核验',
+            sizeStatus='已核验' if fund['sizeCny'] or fund.get('sizeUsd') or fund.get('sizeJpy') else '待核验',
             lpStatus=lp_status,
             balanceStatus='已核验公开披露' if fund.get('reportedBalance') else '缺当前可投余额披露')
     return output

@@ -120,8 +120,11 @@ const institutionWork = (() => {
     const relatedFunds=[...managed,...affiliated];
     function managedRows(owner,items){
       more(owner,[...items].sort((a,b)=>dayCompare(a.date,b.date)),(host,f)=>{
-        const value=Number.isFinite(f.sizeCny)?capitalWork.yuan(f.sizeCny):Number.isFinite(f.sizeUsd)?capitalWork.usd(f.sizeUsd):'规模未披露';
-        recordLine(host,fundLink(f.name,f.id),[f.relation,f.currency==='USD'?'美元':f.currency==='CNY'?'人民币':'币种待核',f.stage?(f.stageDate||f.date)+' '+f.stage:'募资状态待核'].filter(Boolean).join(' · '),[f.basis,value].filter(Boolean).join(' '));
+        const value=Number.isFinite(f.sizeCny)?capitalWork.yuan(f.sizeCny)
+          : Number.isFinite(f.sizeUsd)?capitalWork.usd(f.sizeUsd)
+          : Number.isFinite(f.sizeJpy)?capitalWork.yen(f.sizeJpy):'规模未披露';
+        const currency={USD:'美元',CNY:'人民币',JPY:'日元'}[f.currency]||'币种待核';
+        recordLine(host,fundLink(f.name,f.id),[f.relation,currency,f.stage?(f.stageDate||f.date)+' '+f.stage:'募资状态待核'].filter(Boolean).join(' · '),[f.basis,value].filter(Boolean).join(' '));
       },'更多基金',3);
     }
     if(ownedFund&&!relatedFunds.some(f=>f.id===ownedFund))capital.append(fundLink('查看本基金的出资与条款',ownedFund));

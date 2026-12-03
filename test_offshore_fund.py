@@ -37,6 +37,19 @@ FUND = {'fundId':institution_id(NAME),'fundName':NAME,'managerId':'','managerNam
 
 
 class OffshoreFundTests(unittest.TestCase):
+    def test_yen_fund_scale_and_target_keep_distinct_original_amounts(self):
+        statement = {'asOf': '2026-04-20', 'source': ADV, 'initialCapitalJpy': 13_500_000_000,
+                     'targetJpy': 50_000_000_000}
+        seed = FUND | {'capitalBasis': '期末运用额', 'sizeJpy': 36_700_000_000,
+                       'publishedStatistics': [statement]}
+        fund, = snapshot(seed_facts([seed]))[0]
+        self.assertEqual(fund['sizeJpy'], 36_700_000_000)
+        self.assertEqual(fund['publishedStatistics'], [statement])
+        self.assertIsNone(fund['sizeCny'])
+        self.assertEqual(register_coverage([fund], {})[fund['fundId']]['sizeStatus'], '已核验')
+        with self.assertRaisesRegex(ValueError, 'Expected one positively stated fund size'):
+            seed_facts([seed | {'sizeUsd': 1}])
+
     def test_explicit_zero_transfer_is_known_without_counting_as_paid_capital(self):
         price = {'amountFen': 0, 'basis': '转让对价', 'source': PUBLIC}
         self.assertEqual(contribution(price, [PUBLIC]), price)

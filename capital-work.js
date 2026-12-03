@@ -101,15 +101,24 @@ const capitalWork = (() => {
     plannedFirstPaidCny:'拟首期实缴',grossAssetsUsd:'总资产',minimumCommitmentUsd:'最低认缴',offeredUsd:'发售总额',
     soldUsd:'已售',offeringRemainingUsd:'尚未售出',minimumAcceptedUsd:'已接受最低额'
   };
+  const yen = amount => amount.toLocaleString('zh-CN')+' 日元';
+  function fundSize(version) {
+    if(Number.isFinite(version.sizeCny)) return yuan(version.sizeCny);
+    if(Number.isFinite(version.sizeUsd)) return usd(version.sizeUsd);
+    if(Number.isFinite(version.sizeJpy)) return yen(version.sizeJpy);
+    return '金额未披露';
+  }
   function fundVersion(parent,v,selectPartner) {
     const block=section(parent,'募集与投资证据');
-    const values = [Number.isFinite(v.sizeCny)?yuan(v.sizeCny):'',Number.isFinite(v.sizeUsd)?usd(v.sizeUsd):''].filter(Boolean);
-    row(block,v.capitalBasis||'规模口径待核',values.join(' / ')||'金额未披露',source(v.source));
+    row(block,v.capitalBasis||'规模口径待核',fundSize(v),source(v.source));
     for (const s of v.publishedStatistics||[]) {
       if (s.firstSaleOn) row(block,'首次销售',s.firstSaleOn,link('申报原件 ↗',s.source));
       if (s.scope) row(block,'披露事项',s.scope,link(s.asOf+' ↗',s.source));
       for (const [key,label] of Object.entries(statFields)) {
         if (Number.isFinite(s[key])) row(block,key==='fundedCny'?s.fundedBasis||label:label,key.endsWith('Usd')?usd(s[key]):yuan(s[key]),link((s.asOf||'日期待核')+' ↗',s.source));
+      }
+      for(const [key,label] of [['initialCapitalJpy','启动披露出资'],['targetJpy','目标规模']]){
+        if(Number.isFinite(s[key])) row(block,label,yen(s[key]),link(s.asOf+' ↗',s.source));
       }
     }
     const e=v.source;
@@ -200,7 +209,7 @@ const capitalWork = (() => {
     const v=record.versions.at(-1);
     const header=element('div','','iw-fund-head');
     header.append(element('small','具体基金'),element('h2',record.name),element('p',[
-      v.capitalBasis,Number.isFinite(v.sizeCny)?yuan(v.sizeCny):Number.isFinite(v.sizeUsd)?usd(v.sizeUsd):'金额未披露',v.source.date].filter(Boolean).join(' · ')));
+      v.capitalBasis,fundSize(v),v.source.date].filter(Boolean).join(' · ')));
     parent.append(header);
     const tools=element('div','','cap-actions');
     if(typeof watchWork!=='undefined')tools.append(watchWork.button({type:'fund',id,name:record.name,href:route('fund',id)}));
@@ -255,5 +264,5 @@ const capitalWork = (() => {
     main.replaceChildren(element('h1','资金链接暂时无法打开'),element('p',error.message),link('返回今日','index.html'));
     const retry=element('button','重试');retry.onclick=()=>location.reload();main.append(retry);
   });
-  return {renderFund,contribution,registeredInterest,partnerIdentity,source,yuan,usd};
+  return {renderFund,contribution,registeredInterest,partnerIdentity,source,yuan,usd,yen};
 })();

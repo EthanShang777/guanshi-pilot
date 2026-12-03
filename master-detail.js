@@ -322,7 +322,8 @@
         section.className='profile-records';
         section.append(el('h2','基金规模与出资'));
         const size=Number.isSafeInteger(fund.sizeUsd) ? contributionAmount({amountUsdCents:fund.sizeUsd*100})
-          : Number.isFinite(fund.sizeCny) ? yuan(fund.sizeCny*100) : '';
+          : Number.isFinite(fund.sizeCny) ? yuan(fund.sizeCny*100)
+          : Number.isFinite(fund.sizeJpy) ? fund.sizeJpy.toLocaleString('zh-CN')+' 日元' : '';
         const basis=el('p',fund.capitalBasis+(size?' '+size+' · '+fund.source.date:' · 待披露'));
         if(size)basis.append(el('span','　'),link(fund.source.url,'来源 ↗'));
         section.append(basis,el('p','已收录 '+coverage.totalEvents+' 笔投资，'+coverage.disclosedEvents+' 笔有本基金出资金额'));
@@ -331,6 +332,8 @@
         }
         for(const stat of fund.publishedStatistics){
           const metrics=[];
+          if(Number.isFinite(stat.targetJpy)) metrics.push('目标规模 '+stat.targetJpy.toLocaleString('zh-CN')+' 日元');
+          if(Number.isFinite(stat.initialCapitalJpy)) metrics.push('启动披露出资 '+stat.initialCapitalJpy.toLocaleString('zh-CN')+' 日元');
           if(Number.isFinite(stat.fundedCny)) metrics.push('已募集 '+yuan(stat.fundedCny*100));
           if(Number.isFinite(stat.investedCny)) metrics.push('已投放 '+yuan(stat.investedCny*100));
           if(Number.isInteger(stat.investments)) metrics.push('已投 '+stat.investments+' 个项目');

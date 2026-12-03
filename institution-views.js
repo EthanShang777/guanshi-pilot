@@ -234,6 +234,7 @@
     const detail=shard[id];
     const yuan=fen=>(fen/100).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元';
     const dollars=amount=>amount.toLocaleString('zh-CN',{maximumFractionDigits:2})+' 美元';
+    const yen=amount=>amount.toLocaleString('zh-CN')+' 日元';
     const contributionAmount=value=>(value.amountIsApproximate?'约 ':'')+(Number.isSafeInteger(value.amountUsdCents)
       ? dollars(value.amountUsdCents/100) : yuan(value.amountFen));
     const hrefLink=(url,label)=>link(label,url);
@@ -244,7 +245,8 @@
       section.className='profile-records';
       section.append(el('h2','基金规模与出资'));
       const size = Number.isFinite(fund.sizeUsd) ? dollars(fund.sizeUsd)
-        : Number.isFinite(fund.sizeCny) ? yuan(fund.sizeCny*100) : '';
+        : Number.isFinite(fund.sizeCny) ? yuan(fund.sizeCny*100)
+        : Number.isFinite(fund.sizeJpy) ? yen(fund.sizeJpy) : '';
       const basis=el('p',fund.capitalBasis+(size ? ' '+size+' · '+fund.source.date : ' · 待披露'));
       if(size) basis.append(el('span','　'),hrefLink(fund.source.url,'来源 ↗'));
       section.append(basis,el('p','已收录 '+coverage.totalEvents+' 笔投资，'+coverage.disclosedEvents+' 笔有本基金出资金额'));
@@ -278,6 +280,8 @@
       for(const stat of fund.publishedStatistics){
         const metrics=[];
         if(Number.isFinite(stat.targetCny)) metrics.push('协议规模 '+yuan(stat.targetCny*100));
+        if(Number.isFinite(stat.targetJpy)) metrics.push('目标规模 '+yen(stat.targetJpy));
+        if(Number.isFinite(stat.initialCapitalJpy)) metrics.push('启动披露出资 '+yen(stat.initialCapitalJpy));
         if(Number.isFinite(stat.subscribedCny) && stat.subscribedCny!==stat.targetCny)
           metrics.push('协议认缴 '+yuan(stat.subscribedCny*100));
         if(Number.isFinite(stat.plannedFirstPaidCny)) metrics.push('计划首期实缴 '+yuan(stat.plannedFirstPaidCny*100));
