@@ -1,6 +1,6 @@
 /* Institution participation stays keyed to the named legal investor and independent deal ID. */
 const institutionPortfolio = (() => {
-  const excluded=new Set(['股权转让','介绍上市','拟增资', '股改折股']);
+  const excluded=new Set(['股权转让','介绍上市','拟增资', '股改折股', '资产作价']);
   const keyOf=href=>/[?&]id=([a-f0-9]{24})(?:&|$)/.exec(href||'')?.[1]||'';
   const validDate=date=>/^\d{4}-\d{2}-\d{2}$/.test(date||'');
   function dateBounds(date){

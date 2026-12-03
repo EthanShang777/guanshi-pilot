@@ -74,7 +74,7 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
             if row.get('evidenceOnly') or row.get('redirect'):
                 continue
             for e in row.get('events', []):
-                if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', e[2]) or e[3] in {'股权转让','拟增资','介绍上市', '股改折股'}:
+                if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', e[2]) or e[3] in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价'}:
                     continue
                 root = root_ids.get(e[5], 'unknown')
                 identity = (inst,e[6],tuple(e[8]))

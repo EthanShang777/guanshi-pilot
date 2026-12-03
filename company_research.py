@@ -19,7 +19,7 @@ RESEARCH_SECTIONS = {
     '机构类似布局': '机构类似布局',
     '新增潜在机构': '新增潜在机构',
 }
-NON_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股'}
+NON_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价'}
 
 
 def render_sample(sample):

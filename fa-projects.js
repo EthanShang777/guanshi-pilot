@@ -248,7 +248,7 @@
     if (id) source.append(link(company.name, companyUrl(id)));
     for (const item of [company.primary !== '待归类' && company.primary, company.sub].filter(Boolean)) source.append(' · ' + item);
     if (id) wrap.append(source);
-    const financing = (company.events || []).find(event => event[2] && !['股权转让', '介绍上市', '拟增资', '股改折股'].includes(event[2]));
+    const financing = (company.events || []).find(event => event[2] && !['股权转让', '介绍上市', '拟增资', '股改折股', '资产作价'].includes(event[2]));
     if (financing) wrap.append(el('p', '最近收录融资 ' + [financing[1], financing[2], financing[3]].filter(Boolean).join(' · '), 'fa-muted'));
     const form = el('form', null, 'fa-form');
     const name = projectControl(...projectFields[0], '');

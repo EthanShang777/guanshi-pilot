@@ -6,7 +6,7 @@ const investorCompare = (() => {
   const maximum = 5;
   const publicId = /^[0-9a-f]{24}$/;
   const savedId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-  const nonFinancing = new Set(['股权转让', '介绍上市', '拟增资', '股改折股']);
+  const nonFinancing = new Set(['股权转让', '介绍上市', '拟增资', '股改折股', '资产作价']);
   const fields = [
     ['business', '业务与目标客户', '公开材料所述业务和目标使用场景'],
     ['technology', '产品与技术路线', '公开产品说明、技术资料及其验证边界'],

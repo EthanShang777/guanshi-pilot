@@ -1,7 +1,7 @@
 /* Project matching uses public financing evidence and keeps work in the browser. */
 const faMatching = (() => {
   const recordId = /^[a-f0-9]{24}$/;
-  const clientStageExcluded = new Set(['股权转让', '介绍上市', '拟增资', '股改折股']);
+  const clientStageExcluded = new Set(['股权转让', '介绍上市', '拟增资', '股改折股', '资产作价']);
   const cohorts = {new:'新增机构', follow:'历史资方追加', all:'全部'};
   const nameKey = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const stageKey = value => nameKey(value).replace(/series|[\s—-]|轮|融资/g, '');
