@@ -6,6 +6,10 @@ import re
 # The brand explicitly identifies itself as 高瓴创投（GL Ventures） in its recruitment
 # material published by Xidian University. Hillhouse funds and managers keep their own IDs.
 REVIEWED_ALIASES = {
+    '每日互动': {
+        'aliases': ('每日互动股份有限公司', '浙江每日互动网络科技股份有限公司', '浙江每日互动网络科技有限公司'),
+        'source': 'https://static.cninfo.com.cn/finalpage/2026-04-29/1225238403.PDF#page=3',
+    },
     '宁波华强睿哲投资合伙企业（有限合伙）': {
         'aliases': ('宁波华强睿哲创业投资合伙企业（有限合伙）',),
         'source': 'https://disc.static.szse.cn/download/disc/disk03/finalpage/2025-09-27/c4ab61fe-80a2-458d-b4e0-83905468c662.pdf#page=46',
