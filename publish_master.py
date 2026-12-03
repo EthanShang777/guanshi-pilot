@@ -443,10 +443,13 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for company_id, registration in company_registrations.items():
         if registration.get('archiveOnly') is not True:
             continue
-        company_key = 'co:cn_uscc:' + registration['creditCode']
         company_name = registration['registeredName']
         name_key = normalized_name(company_name)
-        if stable_id('company', company_key) != company_id or not name_key:
+        registration_key = 'co:cn_uscc:' + registration['creditCode']
+        legacy_key = 'co:full_legal_name:' + sha256(name_key.encode()).hexdigest()[:32]
+        company_key = next((key for key in (registration_key, legacy_key)
+                            if stable_id('company', key) == company_id), None)
+        if not company_key or not name_key:
             raise ValueError(f'Invalid standalone company registration: {company_id}')
         if company_id in companies:
             continue
