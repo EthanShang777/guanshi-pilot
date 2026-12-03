@@ -53,6 +53,19 @@ def validate_counts(record, fields):
             raise ValueError(f'Invalid fund disclosure value: {key}')
 
 
+def validate_partner_identity(identity):
+    if identity is None:
+        return
+    fields = (('region', 'regionSource'), ('stateCapital', 'stateCapitalSource'), ('affiliation', 'affiliationSource'))
+    if not isinstance(identity, dict) or not identity or not identity.keys() <= {key for pair in fields for key in pair}:
+        raise ValueError('Invalid partner identity evidence')
+    for name, source in fields:
+        if (name in identity or source in identity) and (
+                not isinstance(identity.get(name), str) or not identity[name].strip()
+                or not isinstance(identity.get(source), str) or not https(identity[source])):
+            raise ValueError('Expected individual evidence for partner identity')
+
+
 def validate_registered_interest(interest):
     if interest is None:
         return
@@ -122,6 +135,7 @@ def seed_facts(seed):
             if 'disclosedCommitmentUsd' in p and (not iso_date(p.get('signedOn')) or not https(p.get('source', ''))):
                 raise ValueError('Expected a dated source for LP commitment')
             validate_registered_interest(p.get('registeredInterest'))
+            validate_partner_identity(p.get('partnerIdentity'))
             role = p.get('role')
             if role not in (None, '有限合伙人', '合伙人类别待核'):
                 raise ValueError('Invalid disclosed partner role')
@@ -212,7 +226,7 @@ def snapshot(rows):
     published = []
     partner_fields = ('name', 'disclosedContributionCny', 'disclosedPercent', 'existingInstitution',
                       'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases', 'role',
-                      'disclosedPaidCny', 'paidKnownBy', 'paidEvidence', 'registeredInterest')
+                      'disclosedPaidCny', 'paidKnownBy', 'paidEvidence', 'registeredInterest', 'partnerIdentity')
     for fund_id, fund in funds.items():
         observed_partners = partners[(fund_id, fund['source']['date'], fund['source']['url'])]
         observed_partners.sort(key=lambda p: (p['disclosedContributionCny'] is None,

@@ -129,7 +129,10 @@ const institutionWork = (() => {
     if(affiliated.length){capital.append(node('h3','关联基金与投资主体'));managedRows(capital,affiliated);}
     if(deposits.length){
       const out=node('div');out.id='outbound';out.tabIndex=-1;out.append(node('h3','出资的基金'));capital.append(out);
-      more(out,deposits,(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.lpId),v.managerName||'管理人待核',capitalWork.contribution(v.partner,v.basis)),'更多出资',3);
+      more(out,deposits,(host,v)=>{
+        recordLine(host,fundLink(v.fundName,v.fundId,v.lpId),v.managerName||'管理人待核',capitalWork.contribution(v.partner,v.basis));
+        if(v.partner.partnerIdentity)host.append(capitalWork.partnerIdentity(v.partner.partnerIdentity));
+      },'更多出资',3);
     }
     const pending=roles.pending||[];
     if(pending.length||row?.fundPartnerRelations?.length){

@@ -59,6 +59,19 @@ const capitalWork = (() => {
     if (interest.stateCapital) evidence.append(' · ',link(interest.stateCapital+' ↗',interest.stateCapitalSource));
     return evidence;
   }
+  function partnerIdentity(identity) {
+    const evidence=element('div','','cap-meta');
+    const links=[
+      [identity.region && '登记地 '+identity.region,identity.regionSource],
+      [identity.stateCapital,identity.stateCapitalSource],
+      [identity.affiliation,identity.affiliationSource],
+    ].filter(([label,href])=>label&&href);
+    links.forEach(([label,href],index)=>{
+      if(index)evidence.append(' · ');
+      evidence.append(link(label+' ↗',href));
+    });
+    return evidence;
+  }
   function participation(parent,p,version,anchor) {
     const description = element('div',contribution(p,version.basis||version.capitalBasis));
     if (p.disclosedPercent!=null) description.append(element('small',' · '+p.disclosedPercent+'%'));
@@ -70,6 +83,7 @@ const capitalWork = (() => {
       evidence.append(element('p',(p.paidBasis||'披露实缴')+' '+yuan(paid)+' · '+(p.paidKnownBy||version.source.date)),link('实缴依据 ↗',p.paidEvidence||p.source||version.source.url));
     }
     if(p.registeredInterest)description.append(registeredInterest(p.registeredInterest));
+    if(p.partnerIdentity)description.append(partnerIdentity(p.partnerIdentity));
     row(parent,anchor,description,evidence);
   }
   function showTerms(parent,terms) {
@@ -204,6 +218,7 @@ const capitalWork = (() => {
       const pieces=[contribution(p,version.capitalBasis),p.disclosedPercent!=null?'占比 '+p.disclosedPercent+'%':'',p.signedOn?'签署 '+p.signedOn:''].filter(Boolean);
       focus.append(element('p',pieces.join(' · ')),link('出资依据 ↗',p.source||version.source.url),'　',link('查看机构档案','institution.html?id='+who+'&view=capital&role='+(p.role==='合伙人类别待核'?'partner':'lp')));
       if(p.registeredInterest)focus.append(registeredInterest(p.registeredInterest));
+      if(p.partnerIdentity)focus.append(partnerIdentity(p.partnerIdentity));
       for(const term of record.terms.filter(x=>x.lpId===p.id))showTerms(focus,[term]);
       if(move){onSelect(p.id,button);focus.focus();focus.scrollIntoView({block:'nearest'});}
     }
@@ -230,5 +245,5 @@ const capitalWork = (() => {
     main.replaceChildren(element('h1','资金链接暂时无法打开'),element('p',error.message),link('返回今日','index.html'));
     const retry=element('button','重试');retry.onclick=()=>location.reload();main.append(retry);
   });
-  return {renderFund,contribution,registeredInterest,source,yuan,usd};
+  return {renderFund,contribution,registeredInterest,partnerIdentity,source,yuan,usd};
 })();

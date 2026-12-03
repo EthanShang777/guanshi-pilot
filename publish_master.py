@@ -585,8 +585,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     value.update(disclosedCommitmentCny=partner['disclosedContributionCny'],
                                  disclosedPaidCny=partner['disclosedPaidCny'], paidKnownBy=partner['paidKnownBy'],
                                  commitmentSource=partner.get('source', fund['source']['url']), paidEvidence=partner['paidEvidence'])
-                if registered_interest := partner.get('registeredInterest'):
-                    value['registeredInterest'] = registered_interest
+                for evidence_key in ('registeredInterest', 'partnerIdentity'):
+                    if evidence := partner.get(evidence_key):
+                        value[evidence_key] = evidence
                 if partner.get('role') == '合伙人类别待核':
                     pending_partner_fund_relations[partner_id].append(value | {
                         'disclosedCommitmentCny': partner['disclosedContributionCny'],

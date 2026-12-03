@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from capital_work import publish
-from fund_master import seed_facts, snapshot, token, validate_registered_interest
+from fund_master import seed_facts, snapshot, token, validate_partner_identity, validate_registered_interest
 
 
 class CapitalPublicationTest(unittest.TestCase):
@@ -31,6 +31,32 @@ class CapitalPublicationTest(unittest.TestCase):
             self.assertEqual(reverse['date'], registered['observedOn'])
             self.assertEqual(reverse['partner']['registeredInterest'], registered)
             self.assertEqual(roles[partner_id]['lpKeys'], [])
+
+    def test_partner_identity_does_not_change_the_committed_interest(self):
+        rows = json.loads(Path('institution-fund-lps.json').read_text())
+        fund_id = '096240f9ad05091c9bf48fac'
+        lp_id = '533348867c4e0f72e8f6240f'
+        vintages = [row for row in rows if row['fundId'] == fund_id]
+        older, newer = sorted(vintages, key=lambda row: row['source']['date'])
+        _, partner = [next(p for p in row['partners'] if p['existingInstitution'] == lp_id) for row in (older, newer)]
+        profile = partner['partnerIdentity']
+        self.assertEqual(profile['region'], '浙江省杭州市')
+        self.assertIn('国家级引导基金', profile['stateCapital'])
+        self.assertEqual(partner['disclosedContributionCny'], 66460000)
+        self.assertNotIn('registeredInterest', partner)
+        with self.assertRaises(ValueError):
+            validate_partner_identity(profile | {'stateCapitalSource': ''})
+        funds, _ = snapshot(seed_facts(vintages))
+        published = next(p for p in funds[0]['partners'] if p['existingInstitution'] == lp_id)
+        self.assertEqual(published['partnerIdentity'], profile)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            publish(out)
+            result = json.loads((out / 'records' / f'capital-lp-{lp_id[:2]}.json').read_text())[lp_id]
+            same_fund = [v for v in result['versions'] if v['fundId'] == fund_id]
+            self.assertEqual(len(same_fund), 2)
+            self.assertNotIn('partnerIdentity', same_fund[0]['partner'])
+            self.assertEqual(same_fund[1]['partner']['partnerIdentity'], profile)
 
     def test_reviewed_terms_link_the_disclosed_lp_and_preserve_the_amount_basis(self):
         with tempfile.TemporaryDirectory() as tmp:
