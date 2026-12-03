@@ -191,7 +191,8 @@
       details.append(el('summary','公司登记'));
       for (const registration of row.registrationDisclosures) {
         const line = el('p','');
-        line.append([registration.jurisdiction,'公司注册编号 '+registration.registrationNumber,'成立 '+registration.date].join(' · '),' ',link('来源 ↗',registration.source));
+        const date=registration.observedOn?'页面核验 '+registration.observedOn:'成立 '+registration.date;
+        line.append([registration.jurisdiction,'公司注册编号 '+registration.registrationNumber,date].join(' · '),' ',link('来源 ↗',registration.source));
         details.append(line);
       }
       root.append(details);

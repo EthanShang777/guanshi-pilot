@@ -548,9 +548,12 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 relation['establishedOn'] = partner['establishedOn']
             if https(partner.get('contributionSource', '')):
                 relation['contributionSource'] = partner['contributionSource']
+            if registered_interest := partner.get('registeredInterest'):
+                relation['registeredInterest'] = registered_interest
             fund.setdefault('gpPartners', []).append(relation)
             gp_fund_relations[partner_id].append(relation | {
-                'fundId': fund['fundId'], 'fundName': fund['fundName'], 'date': source['date'],
+                'fundId': fund['fundId'], 'fundName': fund['fundName'],
+                'date': partner.get('registeredInterest', {}).get('observedOn', source['date']),
                 'capitalBasis': fund['capitalBasis'],
             } | ({'jurisdiction':source['jurisdiction']} if source.get('jurisdiction') else {}))
         for partner in fund['partners']:
@@ -582,6 +585,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     value.update(disclosedCommitmentCny=partner['disclosedContributionCny'],
                                  disclosedPaidCny=partner['disclosedPaidCny'], paidKnownBy=partner['paidKnownBy'],
                                  commitmentSource=partner.get('source', fund['source']['url']), paidEvidence=partner['paidEvidence'])
+                if registered_interest := partner.get('registeredInterest'):
+                    value['registeredInterest'] = registered_interest
                 if partner.get('role') == '合伙人类别待核':
                     pending_partner_fund_relations[partner_id].append(value | {
                         'disclosedCommitmentCny': partner['disclosedContributionCny'],

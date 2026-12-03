@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
+import re
 
 SEED = Path('institution-fund-lps.json')
 FIELDS = ('record_id', 'kind', 'fund_id', 'subject_id', 'as_of', 'source', 'payload')
@@ -52,6 +53,23 @@ def validate_counts(record, fields):
             raise ValueError(f'Invalid fund disclosure value: {key}')
 
 
+def validate_registered_interest(interest):
+    if interest is None:
+        return
+    if not isinstance(interest, dict):
+        raise ValueError('Invalid registered interest')
+    percent = interest.get('percent', '')
+    if (not isinstance(percent, str) or not re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,8})?', percent)
+            or float(percent) > 100 or not iso_date(interest.get('observedOn'))
+            or not https(interest.get('source', ''))):
+        raise ValueError('Expected a dated and sourced registered interest')
+    for name, evidence in (('region', 'regionSource'), ('stateCapital', 'stateCapitalSource')):
+        if (name in interest or evidence in interest) and (
+                not isinstance(interest.get(name), str) or not interest[name].strip()
+                or not https(interest.get(evidence, ''))):
+            raise ValueError('Expected individual evidence for partner region or state capital')
+
+
 def seed_facts(seed):
     records = []
     for fund in seed:
@@ -89,6 +107,8 @@ def seed_facts(seed):
             if not https(balance['source']) or not balance['asOf'] or balance['amountCny'] < 0:
                 raise ValueError('Reported balance requires a date, non-negative amount, and source')
             header['reportedBalance'] = balance
+        for gp in fund['source'].get('generalPartners') or fund['source'].get('gpList', ()):
+            validate_registered_interest(gp.get('registeredInterest'))
         records.append(fact('fund', fund_id, fund['managerId'], as_of, url, header))
         for p in fund['partners']:
             identity = token('institution'+p['name'])
@@ -101,6 +121,7 @@ def seed_facts(seed):
                 raise ValueError('Expected a dated source for disclosed LP payments')
             if 'disclosedCommitmentUsd' in p and (not iso_date(p.get('signedOn')) or not https(p.get('source', ''))):
                 raise ValueError('Expected a dated source for LP commitment')
+            validate_registered_interest(p.get('registeredInterest'))
             role = p.get('role')
             if role not in (None, '有限合伙人', '合伙人类别待核'):
                 raise ValueError('Invalid disclosed partner role')
@@ -191,7 +212,7 @@ def snapshot(rows):
     published = []
     partner_fields = ('name', 'disclosedContributionCny', 'disclosedPercent', 'existingInstitution',
                       'disclosedCommitmentUsd', 'signedOn', 'source', 'aliases', 'role',
-                      'disclosedPaidCny', 'paidKnownBy', 'paidEvidence')
+                      'disclosedPaidCny', 'paidKnownBy', 'paidEvidence', 'registeredInterest')
     for fund_id, fund in funds.items():
         observed_partners = partners[(fund_id, fund['source']['date'], fund['source']['url'])]
         observed_partners.sort(key=lambda p: (p['disclosedContributionCny'] is None,

@@ -4,10 +4,34 @@ import unittest
 from pathlib import Path
 
 from capital_work import publish
-from fund_master import token
+from fund_master import seed_facts, snapshot, token, validate_registered_interest
 
 
 class CapitalPublicationTest(unittest.TestCase):
+    def test_registered_interest_preserves_role_source_and_registered_region(self):
+        fund_id = 'f213a60a0f2dbbb9960332e5'
+        partner_id = '8bff6c85236f737070d772f1'
+        rows = json.loads(Path('institution-fund-lps.json').read_text())
+        raw, = [row for row in rows if row['fundId'] == fund_id]
+        funds, _ = snapshot(seed_facts([raw]))
+        funds, = funds
+        partner = next(row for row in funds['partners'] if row.get('existingInstitution') == partner_id)
+        registered = partner['registeredInterest']
+        self.assertEqual(registered['region'], '广东省深圳市')
+        self.assertEqual(registered['percent'], '29.0206')
+        self.assertIsNone(partner['disclosedContributionCny'])
+        self.assertIsNone(partner['disclosedPercent'])
+        with self.assertRaises(ValueError):
+            validate_registered_interest(registered | {'regionSource': ''})
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / 'records'
+            publish(Path(tmp))
+            roles = json.loads((folder / f'institution-roles-{partner_id[:2]}.json').read_text())
+            reverse = next(row for row in roles[partner_id]['pending'] if row['fundId'] == fund_id)
+            self.assertEqual(reverse['date'], registered['observedOn'])
+            self.assertEqual(reverse['partner']['registeredInterest'], registered)
+            self.assertEqual(roles[partner_id]['lpKeys'], [])
+
     def test_reviewed_terms_link_the_disclosed_lp_and_preserve_the_amount_basis(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)

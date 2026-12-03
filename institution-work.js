@@ -138,7 +138,10 @@ const institutionWork = (() => {
       const listed=new Set(pending.map(v=>v.fundId));
       const retained=(row?.fundPartnerRelations||[]).filter(v=>!listed.has(v.fundId)).map(v=>({
         fundId:v.fundId,fundName:v.fundName,date:v.source.date,partner:{id,disclosedContributionCny:v.disclosedCommitmentCny},basis:'认缴'}));
-      more(pendingSection,[...pending,...retained],(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.partner.id),v.date,capitalWork.contribution(v.partner,v.basis)),'更多待核关系');
+      more(pendingSection,[...pending,...retained],(host,v)=>{
+        recordLine(host,fundLink(v.fundName,v.fundId,v.partner.id),v.date,capitalWork.contribution(v.partner,v.basis));
+        if(v.partner.registeredInterest)host.append(capitalWork.registeredInterest(v.partner.registeredInterest));
+      },'更多待核关系');
     }
     const cash=node('div');cash.id='institution-cash';capital.append(cash);
     if(window.capitalCash)await capitalCash.mount(cash,{kind:'institution',id,name,record:lpRecords[0]||row}).catch(()=>{cash.append(node('small','资金资料暂时无法读取。'));});

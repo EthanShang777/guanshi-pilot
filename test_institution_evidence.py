@@ -68,6 +68,16 @@ class InstitutionEvidenceTests(unittest.TestCase):
             self.assertEqual(prepare_cloud(db, query, [REGISTER, corrected]), compile_evidence([REGISTER, corrected]))
             self.assertEqual(db.total_changes, changes + 1)
 
+    def test_registry_observation_does_not_become_a_founding_date(self):
+        observed = REGISTER | {'asOf': '', 'observedOn': '2026-12-03'}
+        regs, _, _ = project(compile_evidence([REGISTER, observed]), {}, {INSTITUTION: {'name': NAME}})
+        current, founding = regs[INSTITUTION]
+        self.assertEqual(current['observedOn'], '2026-12-03')
+        self.assertNotIn('date', current)
+        self.assertEqual(founding['date'], REGISTER['asOf'])
+        with self.assertRaises(ValueError):
+            compile_evidence([REGISTER | {'observedOn': observed['observedOn']}])
+
     def test_reads_only_seeded_facts_and_retains_the_other_snapshot(self):
         later = HOLDING | {'asOf': '2026-09-14', 'publishedOn': '2026-09-23', 'percent': '14.41'}
         with closing(sqlite3.connect(':memory:')) as db:

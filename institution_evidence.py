@@ -43,8 +43,11 @@ def compile_evidence(entries):
             raise ValueError('Institution evidence requires an exact name and HTTPS source')
         institution_id = token('institution'+name)
         if kind == 'registration':
-            if (set(item) != REGISTRATION or not valid_date(as_of) or not item['jurisdiction'].strip()
-                    or not item['registrationNumber'].strip()):
+            observed_on = item.get('observedOn')
+            valid_registration_date = (as_of == '' and valid_date(observed_on)
+                                       if 'observedOn' in item else valid_date(as_of))
+            if (set(item) - {'observedOn'} != REGISTRATION or not valid_registration_date
+                    or not item['jurisdiction'].strip() or not item['registrationNumber'].strip()):
                 raise ValueError('Invalid registration evidence')
         elif kind in {'holding', 'portfolio'}:
             required = CASE | ({'percent'} if kind == 'holding' else set())
@@ -131,8 +134,9 @@ def project(facts, companies, institutions, company_redirects=None):
         if not person or person['name'] != observation['institution']:
             raise ValueError(f'Unknown institution in evidence: {key}')
         if kind == 'registration':
-            registrations[institution_id].append({
-                'date': as_of, 'source': source, 'jurisdiction': observation['jurisdiction'],
+            timing = {'observedOn': observation['observedOn']} if 'observedOn' in observation else {'date': as_of}
+            registrations[institution_id].append(timing | {
+                'source': source, 'jurisdiction': observation['jurisdiction'],
                 'registrationNumber': observation['registrationNumber'],
             })
             continue
@@ -150,5 +154,5 @@ def project(facts, companies, institutions, company_redirects=None):
         for observations in group.values():
             observations.sort(key=lambda item: (item['asOf'] or item.get('publishedOn', item.get('observedOn', '')), item['name'], item['source']), reverse=True)
     for observations in registrations.values():
-        observations.sort(key=lambda item: (item['date'], item['source']), reverse=True)
+        observations.sort(key=lambda item: (item.get('observedOn', item.get('date', '')), item['source']), reverse=True)
     return registrations, holdings, shareholders

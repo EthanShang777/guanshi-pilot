@@ -51,6 +51,14 @@ const capitalWork = (() => {
     }
     return amounts.join(' / ')||'认缴或实缴金额待披露';
   }
+  function registeredInterest(interest) {
+    const evidence=element('div','','cap-meta');
+    if (!interest) return evidence;
+    evidence.append(link('登记出资比例 '+interest.percent+'% · '+interest.observedOn+' ↗',interest.source));
+    if (interest.region) evidence.append(' · ',link('登记地 '+interest.region+' ↗',interest.regionSource));
+    if (interest.stateCapital) evidence.append(' · ',link(interest.stateCapital+' ↗',interest.stateCapitalSource));
+    return evidence;
+  }
   function participation(parent,p,version,anchor) {
     const description = element('div',contribution(p,version.basis||version.capitalBasis));
     if (p.disclosedPercent!=null) description.append(element('small',' · '+p.disclosedPercent+'%'));
@@ -61,6 +69,7 @@ const capitalWork = (() => {
     if (Number.isFinite(paid)) {
       evidence.append(element('p',(p.paidBasis||'披露实缴')+' '+yuan(paid)+' · '+(p.paidKnownBy||version.source.date)),link('实缴依据 ↗',p.paidEvidence||p.source||version.source.url));
     }
+    if(p.registeredInterest)description.append(registeredInterest(p.registeredInterest));
     row(parent,anchor,description,evidence);
   }
   function showTerms(parent,terms) {
@@ -102,6 +111,11 @@ const capitalWork = (() => {
     const balance=v.reportedBalance;
     if (balance) row(block,'可用于新投资的额度',yuan(balance.amountCny),link(balance.asOf+' ↗',balance.source));
     else if(!window.capitalCash)block.append(element('p','可用于新投资的额度未披露。','cap-meta'));
+    const registeredGps=(e.generalPartners||[]).filter(p=>p.registeredInterest);
+    if(registeredGps.length){
+      const gpBlock=section(parent,'执行事务合伙人');
+      for(const p of registeredGps)row(gpBlock,link(p.name,'institution.html?id='+p.existingInstitution),registeredInterest(p.registeredInterest));
+    }
     const hasPending=v.partners.some(p=>p.role==='合伙人类别待核');
     const partners=section(parent,hasPending?'已披露的合伙人':'已披露的有限合伙人');
     partners.append(element('p',e.lpScope||'仅列本次来源中可对应的出资关系。','cap-meta'));
@@ -189,6 +203,7 @@ const capitalWork = (() => {
       const who=p.existingInstitution||p.id;
       const pieces=[contribution(p,version.capitalBasis),p.disclosedPercent!=null?'占比 '+p.disclosedPercent+'%':'',p.signedOn?'签署 '+p.signedOn:''].filter(Boolean);
       focus.append(element('p',pieces.join(' · ')),link('出资依据 ↗',p.source||version.source.url),'　',link('查看机构档案','institution.html?id='+who+'&view=capital&role='+(p.role==='合伙人类别待核'?'partner':'lp')));
+      if(p.registeredInterest)focus.append(registeredInterest(p.registeredInterest));
       for(const term of record.terms.filter(x=>x.lpId===p.id))showTerms(focus,[term]);
       if(move){onSelect(p.id,button);focus.focus();focus.scrollIntoView({block:'nearest'});}
     }
@@ -215,5 +230,5 @@ const capitalWork = (() => {
     main.replaceChildren(element('h1','资金链接暂时无法打开'),element('p',error.message),link('返回今日','index.html'));
     const retry=element('button','重试');retry.onclick=()=>location.reload();main.append(retry);
   });
-  return {renderFund,contribution,source,yuan,usd};
+  return {renderFund,contribution,registeredInterest,source,yuan,usd};
 })();

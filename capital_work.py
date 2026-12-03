@@ -72,7 +72,8 @@ def publish_institution_roles(records, funds, lps, index):
                 key=p.get('existingInstitution') or p['id']
                 entry=role(key,p['name'])
                 entry.setdefault('pending',[]).append({'fundId':fund_id,'fundName':v['fundName'],'partner':p,
-                    'basis':v['capitalBasis'],'date':v['source']['date'],'source':p.get('source') or v['source']['url']})
+                    'basis':v['capitalBasis'],'date':p.get('registeredInterest', {}).get('observedOn', v['source']['date']),
+                    'source':p.get('source') or v['source']['url']})
                 pending_candidates[key]={'kind':'institution','id':key,'name':p['name'],'aliases':p.get('aliases') or [],
                     'href':f'institution.html?id={key}&view=capital&role=partner','context':'基金合伙人 · 类别待核'}
     (records/'capital-partner-candidates.json').write_text(encode(list(pending_candidates.values())))
