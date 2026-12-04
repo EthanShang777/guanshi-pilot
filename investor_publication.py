@@ -47,7 +47,7 @@ def header(area):
             '<button type="submit">搜索</button></form>'
             '<nav aria-label="工作导航"><a href="index.html">今日</a><a href="index.html#today-tracking">我的关注</a><details class="work-switch"><summary>我的工作</summary>'
             '<div><a href="compare.html">比较清单</a>'
-            '<a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a>'
+            '<a href="judgments.html">研究判断</a><a href="investor-knowhow.html">知识画布</a><a href="projects.html">融资项目</a>'
             '<section data-work-recent aria-label="最近工作"></section></div></details></nav></header>')
 
 
@@ -116,6 +116,7 @@ def publish_workspace(out, page):
     links = (
         ('company-research.html','公司研究台','打开公司已有研究、资料缺口和证据。'),
         ('compare.html','公司比较','选取多家公司，按统一字段比较和保存。'),
+        ('investor-knowhow.html','知识画布','自由整理研究判断、证据与关联。'),
         ('reports.html','研究周报','查看历期判断、覆盖区间与来源。'),
         ('landscape.html','赛道画布','从关系图或列表定位公司、机构与融资依据。'),
         ('changes.html','变化追踪','回看公开证据变化和历期研究复核。'),
@@ -179,6 +180,7 @@ def publish_workspace(out, page):
         html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)
+    shutil.copyfile("investor-knowhow.html", out / "investor-knowhow.html")
 
 
 def _sector_json():
