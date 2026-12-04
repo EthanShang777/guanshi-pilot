@@ -449,13 +449,13 @@
     function render(){
       const scope=sectorFilter.resolve(selected.value,sub.value);
       const filtered=events.filter(e=>(!time.value||(e[2]>=earliest&&e[2]<=today))&&(!stage.value||stage.value===e[3])&&
-        (!scope.sector&&!scope.sub||!['股权转让','介绍上市','拟增资', '股改折股'].includes(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
+        (!scope.sector&&!scope.sub||!['股权转让','介绍上市','拟增资', '股改折股', '资产作价'].includes(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
       const target=new URL(location.href);
       for(const [key,value] of Object.entries({sector:scope.sector,sub:scope.sub,stage:stage.value,time:time.value})){
         if(value)target.searchParams.set(key,value);else target.searchParams.delete(key);
       }
       history.replaceState(history.state,'',target);
-      const investments=filtered.filter(e=>!['股权转让','介绍上市','拟增资', '股改折股'].includes(e[3]));
+      const investments=filtered.filter(e=>!['股权转让','介绍上市','拟增资', '股改折股', '资产作价'].includes(e[3]));
       layout.replaceChildren(el('h2','历史投资布局'),el('p',(time.value||'全部收录期间')+' · 按事件当时的分类，按公司档案与事件链接分别去重。交叉方向有重叠。','inst-meta'));
       for(const [s,list] of [...groups(investments,sector)].sort((a,b)=>companyCount(b[1])-companyCount(a[1]))){
         const group=el('details',null,'inst-case');

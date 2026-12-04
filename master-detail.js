@@ -13,7 +13,7 @@
     if(sub)target.searchParams.set('sub',sub);
     return activeProject?faNavigation.contextHref(target.href,activeProject):target.href;
   }
-  const nonFinancing = new Set(['股权转让','拟增资','介绍上市', '股改折股']);
+  const nonFinancing = new Set(['股权转让','拟增资','介绍上市', '股改折股', '资产作价']);
   function companyLead(row,id){
     const lead=el('section','');
     lead.className='fa-company-lead';
@@ -185,7 +185,9 @@
       const summary=el('section','');summary.className='deal-summary';
       const summaryItems=row.stage==='股权转让'
         ? [['转让对价',row.amount],['交易类型',row.stage]]
-        : [['披露金额',row.amount],['融资轮次',row.stage],['估值',row.valuation]];
+        : row.stage==='资产作价'
+          ? [['作价金额',row.amount],['交易类型',row.stage]]
+          : [['披露金额',row.amount],['融资轮次',row.stage],['估值',row.valuation]];
       for(const [label,value] of summaryItems){
         
         const cell=el('div','');cell.append(el('small',label),el('strong',value||'未列明'));summary.append(cell);

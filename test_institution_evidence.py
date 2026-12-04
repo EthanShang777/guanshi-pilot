@@ -1,5 +1,6 @@
 from contextlib import closing
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -33,26 +34,28 @@ class InstitutionEvidenceTests(unittest.TestCase):
 
         credit_code = '91310115MA1K3EPG1M'
         company_name = '登记核对样本公司'
-        company_key = stable_id('company', 'co:cn_uscc:' + credit_code)
+        keys = ('co:cn_uscc:' + credit_code, 'co:full_legal_name:' + sha256(company_name.encode()).hexdigest()[:32])
         source = 'https://example.com/registry.pdf#page=4'
         record = {'registeredName': company_name, 'creditCode': credit_code,
                   'source': source, 'archiveOnly': True}
         rules = {'version': 1, 'events': [], 'companies': [], 'relationships': []}
         is_file = Path.is_file
-        with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
-              patch.object(publish_master, 'research_pages'),
-              patch('investor_publication.publish_workspace'),
-              patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path)),
-              patch.object(publish_master, 'reviewed_company_registrations', return_value={company_key: record})):
-            publish_master.build([], identity_rules=rules)
-            records = Path(folder) / 'records'
-            company = json.loads((records / f'company-{company_key[:2]}.json').read_text())[company_key]
-            manifest = json.loads((records / 'manifest.json').read_text())
-            self.assertEqual(company['name'], company_name)
-            self.assertEqual(company['events'], [])
-            self.assertEqual(company['registration']['source'], source)
-            self.assertEqual(company['registration']['creditCode'], credit_code)
-            self.assertEqual((manifest['events'], manifest['institutions']), (0, 0))
+        for key in keys:
+            company_key = stable_id('company', key)
+            with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+                  patch.object(publish_master, 'research_pages'),
+                  patch('investor_publication.publish_workspace'),
+                  patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path)),
+                  patch.object(publish_master, 'reviewed_company_registrations', return_value={company_key: record})):
+                publish_master.build([], identity_rules=rules)
+                records = Path(folder) / 'records'
+                company = json.loads((records / f'company-{company_key[:2]}.json').read_text())[company_key]
+                manifest = json.loads((records / 'manifest.json').read_text())
+                self.assertEqual(company['name'], company_name)
+                self.assertEqual(company['events'], [])
+                self.assertEqual(company['registration']['source'], source)
+                self.assertEqual(company['registration']['creditCode'], credit_code)
+                self.assertEqual((manifest['events'], manifest['institutions']), (0, 0))
 
     def test_evidence_has_separate_ids_and_a_stable_replay(self):
         evidence = compile_evidence([HOLDING, REGISTER])

@@ -47,6 +47,7 @@ class CompanyResearchTest(unittest.TestCase):
         url = ['https://example.org/disclosure']
         parties = [['甲机构', 'institution.html?id=甲']]
         records = research_topics([
+            deal('甲公司', '资产作价', url, parties, '2026-08-06'),
             deal('甲公司', '股权转让', url, parties, '2026-08-05'),
             deal('甲公司', 'A轮', [], parties, '2026-08-04'),
             deal('甲公司', 'A轮', url, [], '2026-08-03'),

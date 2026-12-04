@@ -549,7 +549,7 @@
     if(row.sub&&row.primaryId)footer(comp.body,'查看同方向公司',route('sector',row.primaryId,{sub:row.sub})+'#players');
     refs(biz.h,[...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[])]);
     refs(comp.h,diff.flatMap(c=>c.sources||[]));if(docs.length)footer(biz.body,'深入阅读',reading);
-    const events=[...new Map(row.events.filter(e=>!['股权转让','拟增资','介绍上市', '股改折股'].includes(e[2])).map(e=>[e[0],e])).values()];
+    const events=[...new Map(row.events.filter(e=>!['股权转让','拟增资','介绍上市', '股改折股', '资产作价'].includes(e[2])).map(e=>[e[0],e])).values()];
     if(events.length){
       const latest=(await record('industry-latest-'+id[0]))[id];
       if(latest){
@@ -605,7 +605,7 @@
       const archive=(await record('company-'+company.id.slice(0,2)))[company.id];
       if(!archive)throw Error('公司档案暂不可用');
       const seen=new Set(),history=(archive.events||[]).filter(e=>{
-        if(!e[0]||seen.has(e[0])||['股权转让','拟增资','介绍上市', '股改折股'].includes(e[2]))return false;
+        if(!e[0]||seen.has(e[0])||['股权转让','拟增资','介绍上市', '股改折股', '资产作价'].includes(e[2]))return false;
         seen.add(e[0]);return true;
       }).sort((a,b)=>(b[1]||'').localeCompare(a[1]||''));
       body.replaceChildren();if(!history.length)body.append(make('p','暂无已收录融资记录。'));

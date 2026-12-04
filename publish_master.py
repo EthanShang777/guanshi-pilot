@@ -24,7 +24,7 @@ NAV = [('index.html','融资事件'),('companies.html','公司档案'),('institu
        ('reports.html','研究周报'),('landscape.html','赛道画布'),('changes.html','变化追踪'),
        ('projects.html','我的项目')]
 DECKS = {}
-OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股'}
+OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价'}
 SECTOR_SCRIPT = '<script src="sector-filter.js?v=1"></script>'
 CSS = Path('site.css').read_text()
 BAR = Path('index.html').read_text().split('<div id="local-find"',1)[1].split('</div>',1)[0]
@@ -443,10 +443,13 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for company_id, registration in company_registrations.items():
         if registration.get('archiveOnly') is not True:
             continue
-        company_key = 'co:cn_uscc:' + registration['creditCode']
         company_name = registration['registeredName']
         name_key = normalized_name(company_name)
-        if stable_id('company', company_key) != company_id or not name_key:
+        registration_key = 'co:cn_uscc:' + registration['creditCode']
+        legacy_key = 'co:full_legal_name:' + sha256(name_key.encode()).hexdigest()[:32]
+        company_key = next((key for key in (registration_key, legacy_key)
+                            if stable_id('company', key) == company_id), None)
+        if not company_key or not name_key:
             raise ValueError(f'Invalid standalone company registration: {company_id}')
         if company_id in companies:
             continue
