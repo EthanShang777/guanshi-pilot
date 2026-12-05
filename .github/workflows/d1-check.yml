@@ -16,12 +16,15 @@ concurrency:
   queue: max
 jobs:
   verify:
+    permissions:
+      contents: read
     if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.actor_id == '110958536'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Verify fixed production readback
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -336,6 +339,9 @@ jobs:
                       head, event['inputs']['request'])
               except (KeyError, OSError, TypeError, ValueError, RecursionError):
                   raise ReadbackFailure('context', 'invalid_event_payload') from None
+              github_token = os.environ.get('GITHUB_TOKEN')
+              if not github_token:
+                  raise ReadbackFailure('configuration', 'missing_github_token')
               reads = ReadRequests()
               if event_name == 'push':
                   manifest = github_request(f'https://raw.githubusercontent.com/{REPO}/{head}/{MANIFEST}')
@@ -354,6 +360,7 @@ jobs:
                   raise ReadbackFailure('request', 'invalid_request_scope') from None
 
               ref_request = github_request(f'https://api.github.com/repos/{REPO}/git/ref/heads/main')
+              ref_request.add_unredirected_header('Authorization', f'Bearer {github_token}')
 
               def main_head():
                   ref = reads.read_json(ref_request, stage='main_head', maximum=65536)

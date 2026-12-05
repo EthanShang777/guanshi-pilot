@@ -131,7 +131,7 @@ class ReadbackTests(unittest.TestCase):
  def test_manual_dispatch_reads_event_not_step_env(self):
   import contextlib,io,os,tempfile
   from unittest.mock import patch
-  env={'GITHUB_REPOSITORY':'EthanShang777/guanshi-pilot','GITHUB_REF':'refs/heads/main','GITHUB_ACTOR_ID':'110958536','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_SHA':BASE,'GITHUB_RUN_ID':'123','GITHUB_RUN_ATTEMPT':'1','ACCOUNT':'a'*32,'CF_TOKEN':'NEVER_LOG_THIS_TOKEN'}
+  env={'GITHUB_REPOSITORY':'EthanShang777/guanshi-pilot','GITHUB_REF':'refs/heads/main','GITHUB_ACTOR_ID':'110958536','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_SHA':BASE,'GITHUB_RUN_ID':'123','GITHUB_RUN_ATTEMPT':'1','ACCOUNT':'a'*32,'CF_TOKEN':'NEVER_LOG_THIS_TOKEN','GITHUB_TOKEN':'NEVER_LOG_GITHUB_TOKEN'}
   def urlopen(req,timeout):
    url=req.full_url
    if url.endswith('/git/ref/heads/main'):obj={'object':{'sha':BASE}}
@@ -162,7 +162,8 @@ class ReadbackTests(unittest.TestCase):
    with self.subTest(seq=seq),self.assertRaises(ValueError):m.verify(s,HEAD,lambda:next(it),lambda q:{'success':True,'results':[],'meta':{'rows_read':0,'rows_written':0,'changed_db':False}})
 
 class ReadbackWorkflowTests(unittest.TestCase):
-    def run_workflow(self, *, failures=None, raw=None, event_name='workflow_dispatch'):
+    def run_workflow(self, *, failures=None, raw=None, event_name='workflow_dispatch',
+                     github_token='PRIVATE_GITHUB_TOKEN'):
         head = HEAD if event_name == 'push' else BASE
         raw = request() if raw is None else raw
         replies = {
@@ -184,6 +185,10 @@ class ReadbackWorkflowTests(unittest.TestCase):
         def urlopen(req, timeout):
             if req.full_url.endswith('/git/ref/heads/main'):
                 stage = 'main_head'
+                self.assertEqual(req.full_url,
+                                 'https://api.github.com/repos/EthanShang777/guanshi-pilot/git/ref/heads/main')
+                self.assertEqual(req.get_header('Authorization'), f'Bearer {github_token}')
+                self.assertNotIn('Authorization', req.headers)
             elif req.full_url.endswith(f'/{head}/d1-readback-request.json'):
                 stage = 'request_manifest'
             elif req.full_url.endswith('/user/tokens/verify'):
@@ -194,6 +199,10 @@ class ReadbackWorkflowTests(unittest.TestCase):
             else:
                 self.assertTrue(req.full_url.endswith('?name=guanshi-financing'))
                 stage = 'database_lookup'
+            if stage == 'request_manifest':
+                self.assertIsNone(req.get_header('Authorization'))
+            elif stage != 'main_head':
+                self.assertEqual(req.get_header('Authorization'), 'Bearer PRIVATE_TOKEN')
             calls[stage] += 1
             item = next(failures.get(stage, iter(())), replies[stage])
             if isinstance(item, Exception):
@@ -204,6 +213,8 @@ class ReadbackWorkflowTests(unittest.TestCase):
                'GITHUB_REF': 'refs/heads/main', 'GITHUB_ACTOR_ID': '110958536',
                'GITHUB_EVENT_NAME': event_name, 'GITHUB_SHA': head, 'GITHUB_RUN_ID': '123',
                'GITHUB_RUN_ATTEMPT': '1', 'ACCOUNT': 'a'*32, 'CF_TOKEN': 'PRIVATE_TOKEN'}
+        if github_token is not None:
+            env['GITHUB_TOKEN'] = github_token
         output = io.StringIO()
         exit_code = 0
         with tempfile.TemporaryDirectory() as tmp:
@@ -279,6 +290,14 @@ class ReadbackWorkflowTests(unittest.TestCase):
         receipt = json.loads(log.split('D1 readback receipt ', 1)[1])
         self.assertEqual((receipt['base_main_sha'], receipt['main_sha']), (BASE, HEAD))
 
+    def test_missing_github_token_stops_before_main_and_d1(self):
+        for event_name in ('workflow_dispatch', 'push'):
+            with self.subTest(event_name=event_name):
+                code, log, calls, waits, _ = self.run_workflow(event_name=event_name, github_token=None)
+                self.assertEqual((code, calls, waits), (1, {}, []))
+                self.assertIn('stage=configuration reason=missing_github_token', log)
+                self.assertNotIn('D1 readback receipt ', log)
+
     def test_report_github_rate_limit_without_repeated_requests_before_reset(self):
         failure = self.http_failure(403, headers={'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': '460'})
         with patch.object(m.time, 'time', return_value=400):
@@ -288,6 +307,7 @@ class ReadbackWorkflowTests(unittest.TestCase):
 
     def test_access_quota_and_response_errors_alert_without_retry(self):
         for stage, reply, reason in [
+            ('main_head', self.http_failure(401), 'access_denied'),
             ('token_check', self.http_failure(403), 'access_denied'),
             ('fund_facts', self.http_failure(400, error_code=7500), 'daily_row_read_limit'),
             ('fund_facts', {'success': False, 'errors': [{'code': 7500}]}, 'daily_row_read_limit'),
