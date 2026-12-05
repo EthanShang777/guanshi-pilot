@@ -126,7 +126,8 @@ class SyncFinancingTest(unittest.TestCase):
 
     def test_reviewed_additional_report_survives_source_replay(self):
         from record_identity import reviewed_rules, normalize_rows
-        decision = reviewed_rules()['events'][0]
+        decision = next(row for row in reviewed_rules()['events']
+                        if 'Livsyn Robotics' in row.get('disclosure', {}).get('companyNames', []))
         primary = event('primary', '北京灵生科技有限公司', 'A轮', company_id=decision['companyId'],
                         day='2026-10-08')
         primary['event_id'] = decision['id']
@@ -438,6 +439,20 @@ class SyncFinancingTest(unittest.TestCase):
         self.assertEqual(financing.sync_rows(self.db, [june, july], reviewed=True, distinct_events=reviews), (0, 0, 0))
         self.assertEqual(self.query(self.db, 'SELECT * FROM financing_events ORDER BY event_id'), [july, june])
 
+
+    def test_same_day_employee_subscription_and_external_round(self):
+        external = event('external', '示例科技', '2025年6月外部股权融资', company_id='co:cn_uscc:issuer')
+        external['amount'] = '6000万元'
+        employee = external | dict(event_id='employee', round='员工持股增资', amount='10万元',
+                                   investors_json=financing.packed([{'name': '员工持股合伙企业'}]))
+        pair = {(financing.event_identity(employee), financing.event_identity(external))}
+        self.assertEqual(financing.sync_rows(self.db, [external], reviewed=True), (1, 0, 0))
+        self.assertEqual(financing.sync_rows(self.db, [employee], reviewed=True), (0, 0, 1))
+        for field in ('amount', 'investors_json'):
+            overlapping = employee | {field: external[field]}
+            self.assertNotEqual(financing.match_status(overlapping, external, {'employee'}, pair), 'different')
+        self.assertEqual(financing.sync_rows(self.db, [employee], reviewed=True, distinct_events=pair), (1, 0, 0))
+        self.assertEqual(financing.sync_rows(self.db, [employee], reviewed=True, distinct_events=pair), (0, 0, 0))
 
     def test_reviewed_transfer_and_capital_increase_share_a_source(self):
         company_id = 'co:cn_uscc:issuer'

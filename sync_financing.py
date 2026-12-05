@@ -88,6 +88,14 @@ def match_status(incoming, existing, reviewed_ids, distinct_events=frozenset()):
     reviewed_pair = (event_identity(incoming), event_identity(existing)) in distinct_events
     separate_transfer = '股权转让' in (stage, old_stage) and (
         stage != old_stage or incoming['date_key'] != existing['date_key'])
+    if (reviewed_pair and relation == 'same' and shared_source
+            and stage == '员工持股增资' and old_stage.endswith('外部股权融资')
+            and incoming['event_id'] in reviewed_ids
+            and incoming['company_id'] == existing['company_id']
+            and incoming['date_key'] == existing['date_key']
+            and investor_names(incoming) and investor_names(existing) and not shared_investor
+            and incoming['amount'] and existing['amount'] and incoming['amount'] != existing['amount']):
+        return 'different'
     if reviewed_pair and relation == 'same' and separate_transfer:
         return 'different'
     if reviewed_pair and relation == 'same' and stage == old_stage == '股权转让':
