@@ -531,9 +531,11 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             name, related_name = relation['name'], relation['relatedName']
             first = entity(institutions, 'institution', name, name)
             second = entity(institutions, 'institution', related_name, related_name)
-            first.setdefault('relatedInstitutions', {})[second['key']] = (
+            first_key = (second['key'], relation['source'], relation['role'])
+            first.setdefault('relatedInstitutions', {})[first_key] = (
                 second['name'], second['href'], relation['source'], relation['role'])
-            second.setdefault('relatedInstitutions', {})[first['key']] = (
+            second_key = (first['key'], relation['source'], relation['reverseRole'])
+            second.setdefault('relatedInstitutions', {})[second_key] = (
                 first['name'], first['href'], relation['source'], relation['reverseRole'])
         for partner in source.get('generalPartners') or source.get('gpList', ()):
             name = partner.get('name', '')
@@ -657,7 +659,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 if advisory := entity_row.get('advisoryEvents'):
                     parts[k[:2]][k]['advisoryEvents'] = sorted(advisory.values(), key=lambda item: (item['day'], item['href']), reverse=True)
                 if relations := entity_row.get('relatedInstitutions'):
-                    parts[k[:2]][k]['relatedInstitutions'] = sorted(relations.values())
+                    parts[k[:2]][k]['relatedInstitutions'] = sorted(set(relations.values()))
                 if aliases := institution_aliases.get(entity_row['name']):
                     parts[k[:2]][k]['aliases'] = sorted(aliases)
                 if k in lp_disclosures:
