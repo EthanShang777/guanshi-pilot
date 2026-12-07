@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       request:
-        description: Strict JSON readback request with batch, keys and scope digest
+        description: Strict legacy JSON or compressed grouped production readback
         type: string
         required: true
 permissions: {}
@@ -18,9 +18,12 @@ jobs:
   verify:
     permissions:
       contents: read
-    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.actor_id == '110958536'
+    if: >-
+      github.repository == 'EthanShang777/guanshi-pilot' && github.actor_id == '110958536' &&
+      (github.ref == 'refs/heads/main' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/d1-batched-readback'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: Verify fixed production readback
         env:
@@ -30,8 +33,12 @@ jobs:
         run: |
           python3 - <<'PY'
           """Fixed, bounded D1 readback. No SQL or database identifiers from callers."""
+          import base64
+          import binascii
           import datetime as dt
+          import gzip
           import hashlib
+          import io
           import json
           import math
           import os
@@ -47,6 +54,10 @@ jobs:
 
           REPO = 'EthanShang777/guanshi-pilot'
           MANIFEST = 'd1-readback-request.json'
+          GROUP_REF = 'refs/heads/codex/d1-batched-readback'
+          MAX_GROUP_ENCODED = 60000
+          MAX_GROUP_DECODED = 524288
+          MAX_PACKETS = 96
           HEX40 = r'[0-9a-f]{40}'
           HEX64 = r'[0-9a-f]{64}'
           EVENT = r'(?:public:historical-disclosure:[0-9a-f]{22,23}|financing_event:[0-9a-f]{64}|cv:flash:[1-9][0-9]{0,23})'
@@ -246,6 +257,43 @@ jobs:
               return obj
 
 
+          def parse_group(raw):
+              if not isinstance(raw, str) or not raw.startswith('v2:') or len(raw) > MAX_GROUP_ENCODED:
+                  raise ValueError('Invalid grouped request size')
+              try:
+                  compressed = base64.b64decode(raw[3:], validate=True)
+                  with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as stream:
+                      expanded = stream.read(MAX_GROUP_DECODED + 1)
+              except (binascii.Error, OSError, EOFError):
+                  raise ValueError('Invalid grouped request encoding') from None
+              if len(expanded) > MAX_GROUP_DECODED:
+                  raise ValueError('Invalid expanded request size')
+              result = json.loads(expanded.decode('utf-8'), object_pairs_hook=unique_object,
+                                  parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Invalid JSON number')))
+              fields = {'version', 'phase', 'base_main_sha', 'candidate_sha256', 'batch', 'packets', 'scope_sha256'}
+              if not isinstance(result, dict) or set(result) != fields:
+                  raise ValueError('Invalid grouped request fields')
+              if type(result['version']) is not int or result['version'] != 2 or result['phase'] not in ('pre', 'post'):
+                  raise ValueError('Invalid grouped request version or phase')
+              if type(result['batch']) is not int or not 1 <= result['batch'] <= 999999:
+                  raise ValueError('Invalid grouped batch')
+              for key, pattern in [('base_main_sha', HEX40), ('candidate_sha256', HEX64), ('scope_sha256', HEX64)]:
+                  exact(result[key], pattern)
+              if digest({key: value for key, value in result.items() if key != 'scope_sha256'}) != result['scope_sha256']:
+                  raise ReadbackFailure('request', 'group_digest_mismatch')
+              if not isinstance(result['packets'], list) or not 1 <= len(result['packets']) <= MAX_PACKETS:
+                  raise ValueError('Invalid grouped packet count')
+              scopes = set()
+              for packet in result['packets']:
+                  parsed = parse_request(json.dumps(packet, ensure_ascii=True, separators=(',', ':')), result['base_main_sha'])
+                  if (parsed['batch'], parsed['candidate_sha256']) != (result['batch'], result['candidate_sha256']):
+                      raise ValueError('Grouped packet has a different batch or candidate')
+                  if parsed['scope_sha256'] in scopes:
+                      raise ValueError('Duplicate grouped packet')
+                  scopes.add(parsed['scope_sha256'])
+              return result
+
+
           def queries(scope):
               out = []
               def add(name, key, sql, params, maximum):
@@ -276,9 +324,9 @@ jobs:
               return out
 
 
-          def verify(scope, head, main_head, select):
+          def verify(scope, head, main_head, select, *, check_head=True):
               exact(head, HEX40)
-              if main_head() != head:
+              if check_head and main_head() != head:
                   raise ReadbackFailure('main_head', 'main_changed_before_read')
               checks = []
               has_institution_table = False
@@ -312,11 +360,33 @@ jobs:
                   checks.append(dict(template=stage, key_sha256=query['key_sha256'],
                                      count=len(rows), kinds=kinds, rows_sha256=digest(rows),
                                      rows_read=meta['rows_read'], rows_written=0))
-              if main_head() != head:
+              if check_head and main_head() != head:
                   raise ReadbackFailure('main_head', 'main_changed_after_read')
               return dict(version=1, status='verified_read_only', batch=scope['batch'],
                           scope_sha256=scope['scope_sha256'], candidate_sha256=scope['candidate_sha256'],
                           base_main_sha=scope['base_main_sha'], main_sha=head, checks=checks)
+
+
+          def verify_group(group, workflow_sha, main_head, select, run_id, attempt, emit):
+              head = group['base_main_sha']
+              if main_head() != head:
+                  raise ReadbackFailure('main_head', 'main_changed_before_read')
+              started = time.monotonic()
+              receipts = []
+              for part, packet in enumerate(group['packets'], 1):
+                  receipt = verify(packet, head, main_head, select, check_head=False)
+                  receipt.update(part=part, run_id=run_id, attempt=attempt)
+                  receipts.append(receipt)
+                  emit('D1 grouped packet ', receipt)
+              if main_head() != head:
+                  raise ReadbackFailure('main_head', 'main_changed_after_read')
+              return dict(version=2, status='verified_read_only', batch=group['batch'], phase=group['phase'],
+                          main_sha=head, base_main_sha=head, workflow_sha=workflow_sha, run_id=run_id, attempt=attempt,
+                          candidate_sha256=group['candidate_sha256'], scope_sha256=group['scope_sha256'],
+                          packet_sha256=[packet['scope_sha256'] for packet in group['packets']],
+                          receipts_sha256=digest(receipts), checks=sum(len(receipt['checks']) for receipt in receipts),
+                          rows_written=sum(check['rows_written'] for receipt in receipts for check in receipt['checks']),
+                          read_seconds=round(time.monotonic()-started, 3))
 
 
           def github_request(url):
@@ -326,8 +396,10 @@ jobs:
           def main():
               event_name = os.environ.get('GITHUB_EVENT_NAME')
               head = os.environ.get('GITHUB_SHA', '')
+              ref = os.environ.get('GITHUB_REF')
+              grouped = event_name == 'workflow_dispatch' and ref == GROUP_REF
               if (os.environ.get('GITHUB_REPOSITORY') != REPO
-                      or os.environ.get('GITHUB_REF') != 'refs/heads/main'
+                      or (ref != 'refs/heads/main' and not grouped)
                       or os.environ.get('GITHUB_ACTOR_ID') != '110958536'
                       or event_name not in ('push', 'workflow_dispatch')
                       or re.fullmatch(HEX40, head) is None):
@@ -351,7 +423,7 @@ jobs:
                       raise ReadbackFailure('request_manifest', 'invalid_response_encoding') from None
               try:
                   exact(base, HEX40)
-                  scope = parse_request(raw, base)
+                  scope = parse_group(raw) if grouped else parse_request(raw, base)
               except ReadbackFailure:
                   raise
               except (json.JSONDecodeError, RecursionError):
@@ -371,7 +443,8 @@ jobs:
                       raise ReadbackFailure('main_head', 'invalid_response_shape') from None
                   return sha
 
-              if main_head() != head:
+              read_head = scope['base_main_sha'] if grouped else head
+              if main_head() != read_head:
                   raise ReadbackFailure('main_head', 'main_changed_before_read')
               account = os.environ.get('ACCOUNT', '')
               if re.fullmatch(r'[0-9a-f]{32}', account) is None:
@@ -416,9 +489,17 @@ jobs:
                   if not isinstance(results, list) or len(results) != 1:
                       raise ReadbackFailure(query['template'], 'invalid_result_count')
                   return results[0]
-              receipt = verify(scope, head, main_head, select)
-              receipt.update(run_id=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATTEMPT'])
-              print('D1 readback receipt '+json.dumps(receipt, sort_keys=True, separators=(',', ':')), flush=True)
+              def emit(prefix, data):
+                  print(prefix+json.dumps(data, sort_keys=True, separators=(',', ':')), flush=True)
+
+              run_id, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']
+              if grouped:
+                  receipt = verify_group(scope, head, main_head, select, run_id, attempt, emit)
+                  emit('D1 grouped readback receipt ', receipt)
+              else:
+                  receipt = verify(scope, head, main_head, select)
+                  receipt.update(run_id=run_id, attempt=attempt)
+                  emit('D1 readback receipt ', receipt)
 
 
           if __name__ == '__main__':

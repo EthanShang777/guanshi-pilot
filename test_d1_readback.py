@@ -349,4 +349,68 @@ class ReadbackWorkflowTests(unittest.TestCase):
                 self.assertNotIn('D1 readback receipt ', log)
 
 
+class GroupedReadbackTests(unittest.TestCase):
+    @staticmethod
+    def payload():
+        packets = [
+            json.loads(request(fund_ids=[FUND])),
+            json.loads(request(fund_ids=[],event_ids=['cv:flash:90291'])),
+        ]
+        return dict(version=2,phase='pre',base_main_sha=BASE,candidate_sha256=packets[0]['candidate_sha256'],
+                    batch=231,packets=packets)
+
+    @staticmethod
+    def wire(group):
+        import base64
+        import gzip
+        data=group|dict(scope_sha256=m.digest(group))
+        return 'v2:'+base64.b64encode(gzip.compress(json.dumps(data).encode(),mtime=0)).decode('ascii')
+
+    def test_group_runs_the_same_ordered_scopes_on_a_read_only_database(self):
+        group=m.parse_group(self.wire(self.payload()))
+        with contextlib.closing(sqlite3.connect(':memory:')) as db:
+            db.row_factory=sqlite3.Row
+            db.executescript("""
+                CREATE TABLE fund_master_facts(record_id,kind,fund_id,subject_id,as_of,source,payload);
+                CREATE TABLE financing_events(event_id,company_id,company_name,date,date_key,round,amount,valuation,investors_json,sources_json);
+            """)
+            db.execute('INSERT INTO fund_master_facts VALUES (?,?,?,?,?,?,?)',
+                       ('one','fund',FUND,'subject','2025-01-01','https://example.com/source','{}'))
+            db.execute('PRAGMA query_only=ON')
+            before=db.total_changes
+            def select(query):
+                rows=[dict(row) for row in db.execute(query['sql'],query['params'])]
+                return dict(success=True,results=rows,meta=dict(rows_read=len(rows),rows_written=0,changed_db=False))
+            legacy=[m.verify(scope,BASE,lambda:BASE,select)['checks'] for scope in group['packets']]
+            emitted=[]
+            receipt=m.verify_group(group,HEAD,lambda:BASE,select,'1','1',lambda prefix,row:emitted.append(row))
+            self.assertEqual([part['checks'] for part in emitted],legacy)
+            self.assertEqual(receipt['receipts_sha256'],m.digest(emitted))
+            self.assertEqual(receipt['checks'],2)
+            self.assertEqual(receipt['rows_written'],0)
+            self.assertEqual(db.total_changes,before)
+
+    def test_group_rejects_empty_duplicate_or_cross_commit_packets(self):
+        group=self.payload()
+        wrong_head_group=group|dict(packets=[group['packets'][0],json.loads(request(base_main_sha=HEAD))])
+        for invalid in (group|{'packets':[]},group|{'packets':[group['packets'][0]]*2},
+                        wrong_head_group,group|{'phase':'other'},group|{'sql':'SELECT anything'}):
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                m.parse_group(self.wire(invalid))
+        with self.assertRaises(ValueError):
+            m.parse_group('v2:??')
+
+    def test_group_does_not_finish_after_unsafe_d1_metrics_or_main_drift(self):
+        group=m.parse_group(self.wire(self.payload()))
+        def unsafe(_):
+            return dict(success=True,results=[],meta=dict(rows_read=0,rows_written=1,changed_db=True))
+        with self.assertRaisesRegex(m.ReadbackFailure,'unsafe_read_metrics'):
+            m.verify_group(group,HEAD,lambda:BASE,unsafe,'1','1',lambda prefix,row:None)
+        def safe(_):
+            return dict(success=True,results=[],meta=dict(rows_read=0,rows_written=0,changed_db=False))
+        main_refs=iter([BASE,HEAD])
+        with self.assertRaisesRegex(m.ReadbackFailure,'main_changed_after_read'):
+            m.verify_group(group,HEAD,lambda:next(main_refs),safe,'1','1',lambda prefix,row:None)
+
+
 if __name__=='__main__':unittest.main()
