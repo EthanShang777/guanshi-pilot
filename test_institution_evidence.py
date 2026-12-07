@@ -174,6 +174,49 @@ class InstitutionEvidenceTests(unittest.TestCase):
             self.assertEqual(institution['saleEvents'][0]['href'], 'deal.html?id=' + public_event_id)
             self.assertFalse(deal['parties'] or institution['events'])
 
+    def test_manager_exit_requires_named_role_and_linked_exit_source(self):
+        import publish_master
+
+        manager = 'https://www.qcc.com/privatefund_manager/' + 'a' * 32 + '.html'
+        exit_source = manager + '#exitprojects'
+        seller = '示例股权投资有限公司'
+        seller_id = token('institution' + seller)
+        document = {'version': 1, 'events': [], 'companies': [], 'relationships': []}
+        row = dict(company_id='co:full_legal_name:' + 'b' * 32, company_name='示例项目有限公司',
+                   raw_company_key='示例项目有限公司', date='2026-08-01', date_key='2026-08-01',
+                   date_kind='日期', primary_sector='工业制造', secondary_sector='3D打印',
+                   amount='未披露', valuation='未披露')
+        cases = [
+            ('股权转让', '出让方', exit_source, exit_source, True),
+            ('股权转让', '列名，转让方向未披露', exit_source, exit_source, False),
+            ('股权转让', '出让方', manager + '#investEvent', manager + '#investEvent', False),
+            ('股权转让', '出让方', exit_source, manager, False),
+            ('A轮', '出让方', exit_source, exit_source, False),
+        ]
+        events = []
+        for number, (stage, role, actor_source, recorded_source, _) in enumerate(cases):
+            event_id = 'public:historical-disclosure:' + f'{number:022x}'
+            actor = {'name': seller, 'role': role, 'source': actor_source}
+            events.append(row | dict(event_id=event_id, round=stage, investors_json=json.dumps([actor]),
+                                     sources_json=json.dumps([recorded_source])))
+        is_file = Path.is_file
+        with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+              patch.object(publish_master, 'reviewed_company_registrations', return_value={}),
+              patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path))):
+            publish_master.build(events, identity_rules=document)
+            records = Path(folder) / 'records'
+            expected_links = []
+            for event, (*_, expected) in zip(events, cases, strict=True):
+                event_id = token('event' + event['event_id'])
+                deal = json.loads((records / f'deal-{event_id[:2]}.json').read_text())[event_id]
+                self.assertEqual(bool(deal.get('sellers')), expected)
+                if expected:
+                    self.assertEqual(deal['sellers'][0]['href'], 'institution.html?id=' + seller_id)
+                    self.assertEqual(deal['sellers'][0]['source'], exit_source)
+                    expected_links.append('deal.html?id=' + event_id)
+            profile = json.loads((records / f'institution-{seller_id[:2]}.json').read_text())[seller_id]
+            self.assertEqual([sale['href'] for sale in profile['saleEvents']], expected_links)
+
     def test_separates_undated_registry_observations_from_publication(self):
         observed = {key: value for key, value in HOLDING.items() if key != 'publishedOn'} | {
             'observedOn': '2026-12-01',

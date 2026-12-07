@@ -222,6 +222,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     protected_names.update(v['brand'] for v in fund_managers.values())
     protected_names.update(n for v in fund_managers.values() for n in v.get('coManagers', ()))
     groups=defaultdict(list); buckets=defaultdict(dict); names=defaultdict(set)
+    manager_sales = []
     def entity(groups,kind,key,name):
         k=token(kind+key)
         return groups.setdefault(k,dict(key=k,name=name,href=kind+'.html?id='+k,events=[]))
@@ -290,19 +291,27 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 item = {**(item if isinstance(item, dict) else {}), 'source': decision['primarySources'][0]}
             attributed = decision.get('participants', {}).get(raw)
             observation_sources = public_urls(original)
-            if isinstance(item, dict) and item.get('side') == 'seller':
-                source = item.get('source', '')
+            source = item.get('source', '') if isinstance(item, dict) else ''
+            side = item.get('side') if isinstance(item, dict) else None
+            manager_exit = (isinstance(item, dict) and not side and item.get('role') == '出让方'
+                            and row['round'] == '股权转让'
+                            and row['event_id'].startswith('public:historical-disclosure:')
+                            and source in observation_sources
+                            and re.fullmatch(r'https://www\.qcc\.com/privatefund_manager/[0-9a-f]{32}\.html#exitprojects', source))
+            if side == 'seller' or manager_exit:
                 reviewed_transfer = (row['event_id'].startswith('public:historical-disclosure:')
                                      or source in decision.get('primarySources', ()))
                 if not (row['round'] == '股权转让' and reviewed_transfer
                         and n and identity.roles and source in urls and https(source)):
                     raise ValueError(f'Reviewed seller lacks verified transfer context: {key}')
-                institution = entity(institutions, 'institution', n, n)
                 seller = {'name': n, 'roles': identity.roles, 'source': source,
-                          'href': institution['href'], 'amount': item.get('amount')}
+                          'href': 'institution.html?id='+token('institution'+n), 'amount': item.get('amount')}
                 d.setdefault('sellers', []).append(seller)
-                institution.setdefault('sales', []).append((d, seller))
-                continue
+                if side == 'seller':
+                    institution = entity(institutions, 'institution', n, n)
+                    institution.setdefault('sales', []).append((d, seller))
+                    continue
+                manager_sales.append((d, seller))
             detail = item.get('contribution') if isinstance(item, dict) else None
             if raw:
                 legacy_parties.add(raw)
@@ -602,6 +611,10 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     lp_fund_relations[partner_id].append(value)
         for key in {fund_id, manager_id} & institutions.keys():
             lp_disclosures[key].append(fund)
+    for deal, seller in manager_sales:
+        name = seller['name']
+        institution = entity(institutions, 'institution', name, name)
+        institution.setdefault('sales', []).append((deal, seller))
     active_institution_evidence = (
         registrations, holdings, coverage, lp_disclosures, lp_fund_relations, pending_partner_fund_relations,
         gp_fund_relations, adviser_fund_relations,
