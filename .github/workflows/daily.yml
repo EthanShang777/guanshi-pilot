@@ -5,7 +5,6 @@ on:
     paths:
       - 'historical-financing/*.csv'
       - 'historical-financing/*.json'
-      - '.github/workflows/daily.yml'
       - 'publish_master.py'
       - 'fund_master.py'
       - 'master-*.js'
@@ -84,8 +83,12 @@ on:
         description: Recheck all pilot disclosures against the cloud master
         type: boolean
         default: false
+      history_queue_check:
+        description: Read the next scheduled historical snapshot and verify its D1 preflight without publishing
+        type: boolean
+        default: false
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '0 8 * * *'
       timezone: 'Asia/Shanghai'
 permissions:
   actions: read
@@ -102,11 +105,12 @@ env:
 jobs:
   update:
     if: >-
-      github.event_name != 'issue_comment' ||
-      (github.event.issue.number == 1 && !github.event.issue.pull_request &&
-       github.event.comment.user.id == 110958536)
+      inputs.history_queue_check != true &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.number == 1 && !github.event.issue.pull_request &&
+        github.event.comment.user.id == 110958536))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     environment:
       name: github-pages
     steps:
@@ -114,6 +118,14 @@ jobs:
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 0
+      - name: Freeze the scheduled history queue
+        id: history_snapshot
+        if: github.event_name == 'schedule' && github.run_attempt == 1
+        continue-on-error: true
+        run: |
+          git fetch --no-tags origin refs/heads/codex/history-daily-queue
+          git worktree add --quiet --detach "$RUNNER_TEMP/history-queue" FETCH_HEAD
+          git -C "$RUNNER_TEMP/history-queue" rev-parse HEAD
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -161,6 +173,14 @@ jobs:
             git commit -m 'Refresh financing timeline from ChinaVenture'
             git push
           fi
+      - name: Precheck frozen history and stage reviewed data
+        id: history_prepare
+        if: steps.history_snapshot.outcome == 'success'
+        continue-on-error: true
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: python history_queue.py prepare "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
       - name: Identify historical data changes
         id: batches
         if: github.event_name == 'push'
@@ -231,6 +251,27 @@ jobs:
       - name: Retry Pages deployment
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+      - name: Read back frozen history from D1 and Pages
+        if: steps.history_prepare.outputs.ready == 'true'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: python history_queue.py verify "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
+      - name: Read back frozen history in Chrome
+        if: steps.history_prepare.outputs.ready == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/history-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs" \
+            node history_queue_browser.mjs "$RUNNER_TEMP/history-receipt/browser-scope.json" "$RUNNER_TEMP/history-receipt/browser.json"
+      - name: Acknowledge verified history versions
+        if: steps.history_prepare.outputs.ready == 'true'
+        run: python history_queue.py ack "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
+      - name: Save historical queue verification and recovery evidence
+        if: always() && steps.history_snapshot.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: history-daily-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/history-receipt/
       - name: Read back Dots records from Pages
         if: steps.mode.outputs.dots == 'true'
         run: |
@@ -247,3 +288,29 @@ jobs:
         with:
           name: dots-receipt
           path: ${{ runner.temp }}/dots-receipt.json
+  history-queue-check:
+    if: github.event_name == 'workflow_dispatch' && inputs.history_queue_check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read the next queued snapshot without altering production
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          git fetch --no-tags origin refs/heads/codex/history-daily-queue
+          git worktree add --quiet --detach "$RUNNER_TEMP/history-queue" FETCH_HEAD
+          python history_queue.py prepare "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt" --read-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-queue-check-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/history-receipt/
