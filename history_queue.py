@@ -183,23 +183,36 @@ def fixed_query(template, key):
             [key['company_id'], low.isoformat(), high.isoformat(), partial, partial], 200)
 
 
+def fixed_results(queries, select=None):
+    if select is not None:
+        yield from (select(sql, parameters) for sql, parameters, _ in queries)
+        return
+
+    from d1 import api, database
+    endpoint = database() + '/query'
+    group_size = 16
+    for start in range(0, len(queries), group_size):
+        group = queries[start:start + group_size]
+        result = api(endpoint, {'batch': [
+            {'sql': sql, 'params': parameters} for sql, parameters, _ in group
+        ]})
+        if not isinstance(result, list) or len(result) != len(group):
+            raise ValueError(f'D1 returned an incomplete readback for checks {start + 1}–{start + len(group)}')
+        yield from result
+    print(f'D1 verified {len(queries)} SELECT statements in {(len(queries) + group_size - 1) // group_size} query requests')
+
+
 def read_database(checks, phase, select=None, pre=None):
     if not checks:
         return []
-    if select is None:
-        from d1 import api, database
-        db = database()
-
-        def select(sql, params):
-            return api(db + '/query', {'sql': sql, 'params': params})[0]
-
+    queries = [fixed_query(check['template'], check['key']) for check in checks]
     observed = []
     event_ids = set()
     journals = {}
-    for check in checks:
+    for check, (_, _, maximum), result in zip(checks, queries, fixed_results(queries, select), strict=True):
         template, key, states = check['template'], check['key'], check['states']
-        sql, parameters, maximum = fixed_query(template, key)
-        result = select(sql, parameters)
+        if not isinstance(result, dict):
+            raise ValueError(f'D1 returned an invalid readback for {check_key(check)}')
         meta = result.get('meta') or {}
         if (result.get('success') is not True or type(meta.get('rows_written')) is not int
                 or meta['rows_written'] != 0 or meta.get('changed_db') is not False):

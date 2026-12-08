@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
 import tempfile
+import sys
+from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 
 import history_queue as queue
@@ -74,6 +77,40 @@ class HistoryQueueTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'zero-write'):
             queue.read_database([check], 'post', read([first, second], writes=1))
         self.assertTrue(queue.read_database([check], 'post', read([first, second]))[0]['final'])
+
+    def test_remote_d1_checks_are_batched_and_each_result_is_validated(self):
+        rows = [self.d1_row | {'event_id': f'event-{number}'} for number in range(19)]
+        entries = [dict(template='event_key', key=row['event_id'],
+                        states=[{}, {row['event_id']: queue.digest(row)}]) for row in rows]
+        by_id = {row['event_id']: row for row in rows}
+        calls = []
+
+        def reply(path, payload):
+            self.assertEqual(path, '/database/query')
+            statements = payload['batch']
+            self.assertTrue(all(query['sql'].startswith('SELECT ') for query in statements))
+            calls.append(len(statements))
+            return [dict(success=True, results=[by_id[q['params'][0]]],
+                         meta=dict(changed_db=False, rows_written=0, rows_read=1)) for q in statements]
+
+        d1 = SimpleNamespace(database=lambda: '/database', api=reply)
+        with patch.dict(sys.modules, {'d1': d1}):
+            proof = queue.read_database(entries, 'post')
+            self.assertEqual(calls, [16, 3])
+            self.assertEqual([entry['key'] for entry in proof], list(by_id))
+            self.assertTrue(all(entry['final'] and not entry['writes'] for entry in proof))
+            d1.api = lambda *args: reply(*args)[:-1]
+            with self.assertRaisesRegex(ValueError, 'incomplete readback'):
+                queue.read_database(entries, 'post')
+
+            def writes(*args):
+                response = reply(*args)
+                response[-1]['meta']['rows_written'] = 1
+                return response
+
+            d1.api = writes
+            with self.assertRaisesRegex(ValueError, 'zero-write'):
+                queue.read_database(entries, 'post')
 
     def test_journal_records_only_rows_missing_after_partial_write(self):
         other = self.d1_row | {'event_id': self.raw_key + 'b'}
