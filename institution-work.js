@@ -55,6 +55,11 @@ const institutionWork = (() => {
   }
   async function open(main,id){
     const params=new URLSearchParams(location.search);
+    const legacyTarget=location.hash.slice(1);
+    const capitalPage=params.get('view')==='capital'||['capital','outbound','partner-relations'].includes(legacyTarget);
+    const layoutPage=params.get('mode')==='company'||params.has('selected')||['layout','disclosed-investments','disclosed-holdings','disclosed-portfolio'].includes(legacyTarget);
+    const page=capitalPage?'capital':layoutPage?'company':'event';
+    params.set('mode',page==='company'?'company':'event');
     const [archiveRead,rolesRead]=await Promise.allSettled([load('institution-'+id.slice(0,2)),load('institution-roles-'+id.slice(0,2))]);
     const missing=[];
     if(archiveRead.status==='rejected')missing.push('投资记录');
@@ -72,7 +77,6 @@ const institutionWork = (() => {
     const deposits=groups(permissions,v=>v.fundId).map(([,versions])=>versions[0]);
     const scope=await institutionPortfolio.scope(id,row,roles,params);
     const events=scope.all,scoped=scope.scoped;
-    const hasLayout=events.length||scope.selected||roles.managed?.length||roles.related?.length&&row?.events?.length;
 
     let ownedFund=roles.fund;
     const showFund=(fund,lp='')=>local({detail:'',view:'capital',fund,lp:lp||null});
@@ -110,52 +114,46 @@ const institutionWork = (() => {
     const dialog=node('dialog','','iw-dialog');dialog.setAttribute('aria-label','具体基金与出资关系');
     const close=button('关闭',closeDialog,'iw-dismiss');dialog.append(close);main.append(dialog);
     let sequence=0;
-    const grid=node('div','','iw-grid research-grid');main.append(grid);
-    const layout=card(grid,hasLayout?'投资布局':'基金配置','layout');
-    if(hasLayout)layout.classList.add('iw-layout-wide');
-    const side=node('div','','iw-side');grid.append(side);
-    const capital=card(side,'基金与 LP','capital');
-    const recent=card(side,'最新变化','activity');side.prepend(recent);
-    const research=card(side,'投资动向','insights');
-    const relatedFunds=[...managed,...affiliated];
-    function managedRows(owner,items){
-      more(owner,[...items].sort((a,b)=>dayCompare(a.date,b.date)),(host,f)=>{
-        const value=Number.isFinite(f.sizeCny)?capitalWork.yuan(f.sizeCny)
-          : Number.isFinite(f.sizeUsd)?capitalWork.usd(f.sizeUsd)
-          : Number.isFinite(f.sizeJpy)?capitalWork.yen(f.sizeJpy):'规模未披露';
-        const currency={USD:'美元',CNY:'人民币',JPY:'日元'}[f.currency]||'币种待核';
-        recordLine(host,fundLink(f.name,f.id),[f.relation,currency,f.stage?(f.stageDate||f.date)+' '+f.stage:'募资状态待核'].filter(Boolean).join(' · '),[f.basis,value].filter(Boolean).join(' '));
-      },'更多基金',3);
+    const sections=node('nav','','iw-section-links');sections.setAttribute('aria-label','机构页面');
+    for(const [key,label] of [['event','投资事件'],['capital','基金与 LP'],['company','投资布局']]){
+      const link=anchor(label,local({mode:key==='capital'?null:key,view:key==='capital'?'capital':null,
+        showEvent:null,companyEvents:null,fund:null,lp:null,role:null,selected:null,cell:null}));
+      if(key===page)link.setAttribute('aria-current','page');
+      sections.append(link);
     }
-    if(ownedFund&&!relatedFunds.some(f=>f.id===ownedFund))capital.append(fundLink('查看本基金的出资与条款',ownedFund));
-    if(managed.length){capital.append(node('h3','管理的基金'));managedRows(capital,managed);}
-    if(affiliated.length){capital.append(node('h3','关联基金与投资主体'));managedRows(capital,affiliated);}
-    if(deposits.length){
-      const out=node('div');out.id='outbound';out.tabIndex=-1;out.append(node('h3','出资的基金'));capital.append(out);
-      more(out,deposits,(host,v)=>{
-        recordLine(host,fundLink(v.fundName,v.fundId,v.lpId),v.managerName||'管理人待核',capitalWork.contribution(v.partner,v.basis));
-        if(v.partner.partnerIdentity)host.append(capitalWork.partnerIdentity(v.partner.partnerIdentity));
-      },'更多出资',3);
-    }
-    const pending=roles.pending||[];
-    if(pending.length||row?.fundPartnerRelations?.length){
-      const pendingSection=node('div');pendingSection.id='partner-relations';pendingSection.tabIndex=-1;
-      pendingSection.append(node('h3','合伙人类别待核'));capital.append(pendingSection);
-      const listed=new Set(pending.map(v=>v.fundId));
-      const retained=(row?.fundPartnerRelations||[]).filter(v=>!listed.has(v.fundId)).map(v=>({
-        fundId:v.fundId,fundName:v.fundName,date:v.source.date,partner:{id,disclosedContributionCny:v.disclosedCommitmentCny},basis:'认缴'}));
-      more(pendingSection,[...pending,...retained],(host,v)=>{
-        recordLine(host,fundLink(v.fundName,v.fundId,v.partner.id),v.date,capitalWork.contribution(v.partner,v.basis));
-        if(v.partner.registeredInterest)host.append(capitalWork.registeredInterest(v.partner.registeredInterest));
-      },'更多待核关系');
-    }
-    const cash=node('div');cash.id='institution-cash';capital.append(cash);
-    if(window.capitalCash)await capitalCash.mount(cash,{kind:'institution',id,name,record:lpRecords[0]||row}).catch(()=>{cash.append(node('small','资金资料暂时无法读取。'));});
-    if(!managed.length&&!affiliated.length&&!deposits.length&&!ownedFund&&!pending.length&&!row?.fundPartnerRelations?.length)capital.append(node('p','尚无可关联到具体基金的出资披露。','iw-muted'));
-    if(hasLayout){
-      const modes=node('nav','','iw-layout-modes');modes.setAttribute('aria-label','布局视图');
-      for(const [value,label] of [['company','公司布局'],['event','投资事件']]){const link=anchor(label,local({mode:value==='event'?value:null,companyEvents:null,showEvent:null}));if(scope.mode===value)link.setAttribute('aria-current','page');modes.append(link);}
-      layout.append(modes);institutionPortfolio.filters(layout,scope,local);
+    const grid=node('div','','iw-grid research-grid iw-page');main.append(sections,grid);
+    const panel=card(grid,sections.querySelector('[aria-current]').textContent,page==='capital'?'capital':'layout');
+    if(page==='capital'){
+      const capital=panel;
+      const relatedFunds=[...managed,...affiliated];
+      function managedRows(owner,items){
+        more(owner,[...items].sort((a,b)=>dayCompare(a.date,b.date)),(host,f)=>{
+          const value=Number.isFinite(f.sizeCny)?capitalWork.yuan(f.sizeCny):Number.isFinite(f.sizeUsd)?capitalWork.usd(f.sizeUsd):'规模未披露';
+          recordLine(host,fundLink(f.name,f.id),[f.relation,f.currency==='USD'?'美元':f.currency==='CNY'?'人民币':'币种待核',f.stage?(f.stageDate||f.date)+' '+f.stage:'募资状态待核'].filter(Boolean).join(' · '),[f.basis,value].filter(Boolean).join(' '));
+        },'更多基金',3);
+      }
+      if(ownedFund&&!relatedFunds.some(f=>f.id===ownedFund))capital.append(fundLink('查看本基金的出资与条款',ownedFund));
+      if(managed.length){capital.append(node('h3','管理的基金'));managedRows(capital,managed);}
+      if(affiliated.length){capital.append(node('h3','关联基金与投资主体'));managedRows(capital,affiliated);}
+      if(deposits.length){
+        const out=node('div');out.id='outbound';out.tabIndex=-1;out.append(node('h3','出资的基金'));capital.append(out);
+        more(out,deposits,(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.lpId),v.managerName||'管理人待核',capitalWork.contribution(v.partner,v.basis)),'更多出资',3);
+      }
+      const pending=roles.pending||[];
+      if(pending.length||row?.fundPartnerRelations?.length){
+        const pendingSection=node('div');pendingSection.id='partner-relations';pendingSection.tabIndex=-1;
+        pendingSection.append(node('h3','合伙人类别待核'));capital.append(pendingSection);
+        const listed=new Set(pending.map(v=>v.fundId));
+        const retained=(row?.fundPartnerRelations||[]).filter(v=>!listed.has(v.fundId)).map(v=>({
+          fundId:v.fundId,fundName:v.fundName,date:v.source.date,partner:{id,disclosedContributionCny:v.disclosedCommitmentCny},basis:'认缴'}));
+        more(pendingSection,[...pending,...retained],(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.partner.id),v.date,capitalWork.contribution(v.partner,v.basis)),'更多待核关系');
+      }
+      const cash=node('div');cash.id='institution-cash';capital.append(cash);
+      if(window.capitalCash)await capitalCash.mount(cash,{kind:'institution',id,name,record:lpRecords[0]||row}).catch(()=>{cash.append(node('small','资金资料暂时无法读取。'));});
+      if(!managed.length&&!affiliated.length&&!deposits.length&&!ownedFund&&!pending.length&&!row?.fundPartnerRelations?.length)capital.append(node('p','尚无可关联到具体基金的出资披露。','iw-muted'));
+    }else{
+      const layout=panel;layout.classList.add('iw-layout-wide');
+      institutionPortfolio.filters(layout,scope,local);
       metrics(layout,[[uniq(scoped.map(e=>e.companyId)).length,'被投公司'],[scoped.length,'具名参与事件']]);
       const range=scope.start?' · '+scope.start+' 至 '+scope.end:'';
       layout.append(node('p',(scope.historic?'事件发生时分类':'当前业务分类')+' · '+scope.legalName+range,'iw-scope-note'));
@@ -196,19 +194,14 @@ const institutionWork = (() => {
         const empty=scope.unsupported?'此主体没有该基金的已核实关联。':scope.missingFund?'此基金尚无可对应的企业投资档案。':'当前范围暂无具名投资事件。';
         host.append(node('p',empty,'iw-muted'),anchor('查看本机构全部记录',local({sector:null,sub:null,stage:null,time:null,vehicle:null,classification:null})));
       }
-    }else if(deposits.length||managed.length||affiliated.length){
-      metrics(layout,[[deposits.length||relatedFunds.length,deposits.length?'已披露出资基金':'已关联基金'],[deposits.length?uniq(deposits.map(v=>v.managerId)).length:relatedFunds.length,deposits.length?'已识别管理主体':'可查基金档案']]);
-      const allocations=groups(deposits,v=>v.managerName||'管理人待核').sort((a,b)=>b[1].length-a[1].length);
-      if(allocations.length)more(layout,allocations,(h,[label,vs])=>recordLine(h,node('b',label),vs[0].fundName,vs.length+' 只基金'),'更多配置',3);
-      else managedRows(layout,relatedFunds.slice(0,3));
-    }else layout.remove();
+    }
     const disclosureGroups=[
       {id:'disclosed-holdings',heading:'披露的持股',entries:row?.shareholdingDisclosures,expand:'更多持股'},
       {id:'disclosed-portfolio',heading:'披露的投资案例',entries:row?.portfolioDisclosures,expand:'更多投资案例'},
     ].filter(group=>group.entries?.length);
-    if(disclosureGroups.length){
+    if(page==='company'&&disclosureGroups.length){
       const title=disclosureGroups.length===1?disclosureGroups[0].heading:'披露的持股与投资';
-      const evidence=card(grid,title,'disclosed-investments');
+      const evidence=card(panel,title,'disclosed-investments');
       for(const group of disclosureGroups){
         const list=node('div');
         list.id=group.id;
@@ -225,34 +218,6 @@ const institutionWork = (() => {
         },group.expand);
       }
     }
-    const observations=[...scoped.map(e=>({date:e.date,name:e.name,label:[e.root,e.direction||e.group,e.stage||'轮次待核'].filter(Boolean).join(' · '),event:e})),
-      ...(!hasLayout?deposits.map(v=>({date:v.source.date,name:v.fundName,label:'出资披露',fund:v.fundId,lp:v.lpId,href:v.partner.source||v.source.url})):[])].sort((a,b)=>dayCompare(a.date,b.date));
-    if(observations.length)more(recent,observations,(h,e)=>{
-      const entry=e.event?button(e.name,ev=>{opener=ev.currentTarget;history.pushState({...history.state,iwEvent:true},'',local({showEvent:e.event.id,companyEvents:null,fund:null,lp:null}));syncDrawer();},'iw-inline'):fundLink(e.name,e.fund,e.lp);
-      recordLine(h,entry,e.label,e.date||'日期待核');
-    },'更早记录');
-    else recent.remove();
-    const sections=node('nav','','iw-section-links');
-    sections.setAttribute('aria-label','机构页目录');main.insertBefore(sections,grid);
-    function addSection(section){
-      if(!section?.isConnected)return;
-      const link=node('a',section.querySelector('h2').textContent);
-      link.href='#'+section.id;sections.append(link);
-    }
-    for(const section of [layout,recent,capital,grid.querySelector('#disclosed-investments')])addSection(section);
-    research.hidden=true;
-    institutionPortfolio.signals(scope,relatedFunds).then(signals=>{
-      if(!signals.length){research.remove();return;}
-      for(const item of signals){
-        const article=node('article','','iw-signal');
-        article.append(node('small',item.date),node('h3',item.title),node('p',item.fact));
-        const meaning=node('p');meaning.append(node('b','解读　'),item.meaning);article.append(meaning);
-        const next=node('p');next.append(node('b','跟进　'),item.next);article.append(next);
-        if(item.fundId)article.append(fundLink('查看这只基金',item.fundId));
-        citations(article,item.links);research.append(article);
-      }
-      research.hidden=false;addSection(research);
-    }).catch(()=>{research.remove();});
     function eventPanel(body,records,cell,inline=false){
       const first=records[0];
       const visibleIds=new Set(scoped.map(e=>e.id));
@@ -311,8 +276,8 @@ const institutionWork = (() => {
       }).catch(()=>{if(token===sequence)body.replaceChildren(node('p','该基金披露暂时无法读取。'),button('重试',syncDrawer));});
     }
     window.addEventListener('popstate',syncDrawer);syncDrawer();
-    if(!params.has('fund')&&(params.get('view')==='capital'||scope.requested.sub||scope.requested.sector))requestAnimationFrame(()=>{
-      const target=params.get('view')==='capital'?(params.get('role')==='partner'?document.getElementById('partner-relations')||capital:params.get('role')==='lp'?document.getElementById('outbound')||capital:capital):layout;
+    if(!params.has('fund')&&(params.has('role')||scope.requested.sub||scope.requested.sector))requestAnimationFrame(()=>{
+      const target=params.get('view')==='capital'?(params.get('role')==='partner'?document.getElementById('partner-relations')||panel:params.get('role')==='lp'?document.getElementById('outbound')||panel:panel):panel;
       target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
     });
   }
