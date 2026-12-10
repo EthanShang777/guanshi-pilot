@@ -91,6 +91,10 @@ on:
         description: Read the next scheduled historical snapshot and verify its D1 preflight without publishing
         type: boolean
         default: false
+      history_queue_snapshot:
+        description: Publish this exact reviewed history queue commit through the daily serial entry
+        type: string
+        required: false
   schedule:
     - cron: '0 8 * * *'
       timezone: 'Asia/Shanghai'
@@ -122,12 +126,25 @@ jobs:
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 0
+      - name: Require a fresh manual historical run
+        if: github.event_name == 'workflow_dispatch' && inputs.history_queue_snapshot != '' && github.run_attempt != 1
+        run: exit 1
       - name: Freeze the scheduled history queue
         id: history_snapshot
-        if: github.event_name == 'schedule' && github.run_attempt == 1
-        continue-on-error: true
+        if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.history_queue_snapshot != '')) && github.run_attempt == 1
+        continue-on-error: ${{ github.event_name == 'schedule' }}
+        env:
+          EXPECTED_QUEUE: ${{ inputs.history_queue_snapshot }}
+          PUBLISHED_RUN: ${{ inputs.published_run }}
+          DOTS_COMMENT: ${{ inputs.dots_comment_id }}
+          ASSETS_ONLY: ${{ inputs.institution_assets_only }}
         run: |
+          if [ -n "$EXPECTED_QUEUE" ]; then
+            [[ "$EXPECTED_QUEUE" =~ ^[0-9a-f]{40}$ ]]
+            [[ -z "$PUBLISHED_RUN" && -z "$DOTS_COMMENT" && "$ASSETS_ONLY" != true ]] || exit 1
+          fi
           git fetch --no-tags origin refs/heads/codex/history-daily-queue
+          [ -z "$EXPECTED_QUEUE" ] || [ "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_QUEUE" ]
           git worktree add --quiet --detach "$RUNNER_TEMP/history-queue" FETCH_HEAD
           git -C "$RUNNER_TEMP/history-queue" rev-parse HEAD
       - uses: actions/setup-python@v5
@@ -180,7 +197,7 @@ jobs:
       - name: Precheck frozen history and stage reviewed data
         id: history_prepare
         if: steps.history_snapshot.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
