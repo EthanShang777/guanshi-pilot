@@ -79,6 +79,14 @@ def classify(company, body):
     matches = [sector for sector,terms in BUSINESS_TERMS.items() if any(word in body for word in terms)]
     return matches[0] if len(matches)==1 else "待归类"
 
+def headline_amount(title):
+    # Only an amount explicitly attached to the current financing in the headline.
+    if re.search(r'累计|估值|两轮|多轮|及.*轮|总计|首关|首次交割', title):
+        return ''
+    match = re.search(r'(?:完成|获得|再获|获)(近|约|超|逾|超过)?([0-9,.]+|数千|数百|数十|数|千|百|千万)?(亿|万)(美元|港元|欧元|元人民币|元)(?:的)?(?:[A-Za-z0-9+＋ -]+轮|天使轮|种子轮|战略)?\s*融资', title)
+    return ''.join(part or '' for part in match.groups()) if match else ''
+
+
 def apply(state, rows):
     events = state["events"]
     before = len(events)
@@ -101,7 +109,10 @@ def apply(state, rows):
                            and abs(date.fromisoformat(e["day"])-date.fromisoformat(day))<=timedelta(days=7))]
             if len(candidates)==1:
                 existing = candidates[0]
+        amount = headline_amount(title)
         if existing:
+            if amount and not existing.get("amount_display"):
+                existing["amount_display"] = amount
             if existing.get("sector","待归类")=="待归类":
                 existing["sector"]=classify(company,body)
             if url not in existing["sources"]:
@@ -111,6 +122,7 @@ def apply(state, rows):
         else:
             events.append(dict(id=path.split('-')[-1][:-5],day=day,company=company,title=title,sector=classify(company,body),
                                round=stage,first_close=('首次交割' in body or '首关' in body),investors=parties,sources=[url]))
+            if amount: events[-1]["amount_display"] = amount
     state["through"] = max([state.get("through","")]+[r[1] for r in rows])
     print(f"扫描 {len(rows)} 条，新增 {len(events)-before} 笔，已有事件追加 {linked} 个来源，未收录 {skipped} 条")
 

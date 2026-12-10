@@ -257,8 +257,8 @@ const watchWork = (() => {
     const displayName = w => w.target.name;
     const updates=groupChanges(watches);
     const list=node('ul'),details=node('details'),status=node('p');
-    details.open=!!host.querySelector(':scope > details[open]');
-    details.append(node('summary','管理关注 · '+watches.length));
+    details.open=host.querySelector(':scope > details')?.open??true;
+    details.append(node('summary','关注对象 · '+watches.length));
     function render(includeRead=false,limit=5){
       host.replaceChildren();list.replaceChildren();
       const visible=updates.filter(({change})=>includeRead||!change.read);
@@ -291,13 +291,13 @@ const watchWork = (() => {
       if(visible.length>limit)host.append(control('查看其余 '+(visible.length-limit)+' 条',()=>render(includeRead,limit+25)));
       if(updates.some(row=>row.change.read))host.append(control(includeRead?'收起已读':'查看已读',()=>render(!includeRead)));
       if(failed.length){status.textContent=failed.length+' 项暂未获得完整结果，保留上次成功基准。';host.append(status,control('重新检查',()=>panel(host)));}
-      host.append(details);
+      if(watches.length)host.prepend(details);
     }
     const ul=node('ul');details.append(ul);
     for(const w of watches){
       if (!w.target?.name) continue;
       const li=node('li');li.append(anchor(displayName(w),w.target.href));
-      if(w.tracking?.lastSuccess)li.append(node('small',' · 上次成功核对 '+day(w.tracking.lastSuccess)));
+
       const prefs=node('details'),label=node('label','我主要关心什么'),input=node('input');
       prefs.append(node('summary',w.focus?'关注重点 · '+w.focus:'添加关注重点'));
       input.value=w.focus||'';input.maxLength=240;label.append(input);

@@ -179,6 +179,8 @@ def publish_workspace(out, page):
         html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)
+    from ledger_amounts import publish_amounts
+    publish_amounts(out / "records")
     publish_company_entry(out)
 
 
