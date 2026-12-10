@@ -113,7 +113,7 @@ const institutionWork = (() => {
     const grid=node('div','','iw-grid research-grid');main.append(grid);
     const layout=card(grid,hasLayout?'投资布局':'基金配置','layout');
     if(hasLayout)layout.classList.add('iw-layout-wide');
-    const side=node('aside','','iw-side');grid.append(side);
+    const side=node('div','','iw-side');grid.append(side);
     const capital=card(side,'基金与 LP','capital');
     const recent=card(side,'最新变化','activity');side.prepend(recent);
     const research=card(side,'投资动向','insights');
@@ -161,7 +161,19 @@ const institutionWork = (() => {
       layout.append(node('p',(scope.historic?'事件发生时分类':'当前业务分类')+' · '+scope.legalName+range,'iw-scope-note'));
       if(scope.requested.sub)layout.append(anchor(scope.requested.sub+' ×',local({sub:null})));
       const host=node('div','','iw-grouped');layout.append(host);
-      if(scope.rows.length){
+      if(scope.mode==='event' && scoped.length){
+        const ledger=node('div','','iw-event-ledger');ledger.id='event-ledger';
+        const header=node('div','','iw-event-head');
+        for(const title of ['披露日期','被投公司','轮次','本轮融资额'])header.append(node('span',title));
+        ledger.append(header);host.append(ledger);
+        more(ledger,[...scoped].sort((a,b)=>dayCompare(a.date,b.date)),(list,event)=>{
+          const line=node('article','','iw-event-row');
+          const company=node('div');
+          company.append(anchor(event.name,event.eventHref),node('small',[event.root,event.direction||event.group].filter(Boolean).join(' · ')));
+          line.append(node('time',event.date||'日期未披露'),company,node('span',event.stage||'轮次未披露'),node('span',event.total||'金额未披露'));
+          list.append(line);
+        },'更多投资事件',20);
+      }else if(scope.rows.length){
         const rows=scope.rows.map(r=>({...r,changes:r.events.map(e=>({date:e.date,kind:'具名参与',label:e.stage||'阶段未披露',href:e.eventHref}))}));
         industryLayout.render(host,{rows,startDate:scope.start,endDate:scope.end,mode:scope.mode,scopeKey:'institution:'+id,byRoot:!scope.requested.sector,
           sortLabel:scope.mode==='event'?'各笔具名参与事件的融资阶段':'按本主体首次已知参与阶段归列',detail:(panel,item)=>{
@@ -174,6 +186,8 @@ const institutionWork = (() => {
             const list=node('details');list.append(node('summary','参与历史 · '+history.length+' 笔'));panel.append(list);
             list.ontoggle=()=>{if(list.open&&list.childElementCount===1){const content=node('div');list.append(content);eventPanel(content,history,item.cellEvents.length?{ids:new Set(item.cellEvents.map(e=>e.id))}:null,true);}};
           }});
+        }
+      if(scope.rows.length){
         const period=node('footer','','industry-period');
         const timeControl=layout.querySelector('select[aria-label="投资时间"]')?.closest('label');
         if(timeControl)period.append(timeControl);
@@ -218,6 +232,14 @@ const institutionWork = (() => {
       recordLine(h,entry,e.label,e.date||'日期待核');
     },'更早记录');
     else recent.remove();
+    const sections=node('nav','','iw-section-links');
+    sections.setAttribute('aria-label','机构页目录');main.insertBefore(sections,grid);
+    function addSection(section){
+      if(!section?.isConnected)return;
+      const link=node('a',section.querySelector('h2').textContent);
+      link.href='#'+section.id;sections.append(link);
+    }
+    for(const section of [layout,recent,capital,grid.querySelector('#disclosed-investments')])addSection(section);
     research.hidden=true;
     institutionPortfolio.signals(scope,relatedFunds).then(signals=>{
       if(!signals.length){research.remove();return;}
@@ -229,7 +251,7 @@ const institutionWork = (() => {
         if(item.fundId)article.append(fundLink('查看这只基金',item.fundId));
         citations(article,item.links);research.append(article);
       }
-      research.hidden=false;
+      research.hidden=false;addSection(research);
     }).catch(()=>{research.remove();});
     function eventPanel(body,records,cell,inline=false){
       const first=records[0];
