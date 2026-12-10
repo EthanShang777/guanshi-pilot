@@ -44,7 +44,13 @@ def scan(state):
         if rows[-1][0] == last:
             raise ValueError("分页未前进")
         page += 1
-    return [row for row in rows if row[1] >= cutoff]
+    selected = []
+    for path, day, title, excerpt in rows:
+        if day < cutoff:
+            continue
+        body = article_body(fetch(BASE + path)) if COMPANY.search(title) and re.search(r'融资|投资', title) else excerpt
+        selected.append((path, day, title, body))
+    return selected
 
 def investors(body):
     # Historical rounds and advisers are outside this disclosure's investor list.
@@ -79,12 +85,48 @@ def classify(company, body):
     matches = [sector for sector,terms in BUSINESS_TERMS.items() if any(word in body for word in terms)]
     return matches[0] if len(matches)==1 else "待归类"
 
-def headline_amount(title):
-    # Only an amount explicitly attached to the current financing in the headline.
-    if re.search(r'累计|估值|两轮|多轮|及.*轮|总计|首关|首次交割', title):
+def article_body(raw):
+    match = re.search(r'<div[^>]+class="[^"]*\bfastinfo_slice_pc\b[^"]*"[^>]*>(.*?)</div>', raw, re.S)
+    if not match or not clean(match[1]):
+        raise ValueError("投中快讯正文结构异常")
+    return clean(match[1])
+
+
+MONEY = r'(?:人民币)?(?:超过|突破|近|约|超|逾)?(?:[\d,]+(?:\.\d+)?|数千|数百|数十|数|千|百)?(?:亿|万)(?:美元|港元|欧元|元人民币|元)'
+STAGE = r'(?:(?:Pre-?)?[A-H][0-9+＋]*轮|种子[+＋]*轮|天使[+＋]*轮|战略|新一轮)'
+AMOUNT_PATTERNS = [
+    rf'(?:完成了?|获得|再获|获)(?:总金额)?(?:{STAGE})?(?P<amount>{MONEY})(?:的)?(?:{STAGE})?(?:融资|投资)',
+    rf'(?:本轮融资(?:金额|规模)?|融资金额|融资规模|本次交割)(?:约为|为|达)?(?P<amount>{MONEY})',
+    rf'(?:完成了?){STAGE}融资(?P<amount>{MONEY})资金交割',
+]
+
+
+def financing_amount(title, body):
+    normalized = lambda text: re.sub(r'\s+', '', text)
+    # A series total requires explicit attribution; leave it for reviewed entry.
+    if re.search(r'累计|连续|[两二三多]轮融资|轮(?:和|及|、).*轮|系列融资|轮及|[A-Z][+＋]*/[A-Z]', normalized(title)):
+        if not re.search(r'完成新一轮', normalized(body)):
+            return ''
+    if re.search(r'首批交割|首次交割|首关', normalized(body)):
         return ''
-    match = re.search(r'(?:完成|获得|再获|获)(近|约|超|逾|超过)?([0-9,.]+|数千|数百|数十|数|千|百|千万)?(亿|万)(美元|港元|欧元|元人民币|元)(?:的)?(?:[A-Za-z0-9+＋ -]+轮|天使轮|种子轮|战略)?\s*融资', title)
-    return ''.join(part or '' for part in match.groups()) if match else ''
+    for text in (body, title):
+        results = set()
+        for sentence in re.split(r'[。！？；\n]', normalized(text)):
+            if re.search(r'此前|曾于|曾获|此前已|去年|上一轮|上轮|历史上|此前曾|计划融资|拟融资|拟完成|目标融资|寻求融资', sentence):
+                continue
+            for clause in re.split('[，；]', sentence):
+                if re.search(r'累计|合计|估值|系列融资|两轮|三轮|多轮|轮及|轮和|分别|首关|首批交割|首次交割|拟融资|计划|意向|目标|预计|拟募|不超过', clause):
+                    continue
+                for pattern in AMOUNT_PATTERNS:
+                    for match in re.finditer(pattern, clause, re.I):
+                        amount = match['amount']
+                        if amount and amount not in {'万元','万美元','万港元','万欧元'}:
+                            results.add(amount)
+        if results:
+            return results.pop() if len(results) == 1 else ''
+        if text==body and re.search(r'首批交割|首次交割|系列融资|合计|两轮融资|三轮融资', normalized(body)):
+            return ''
+    return ''
 
 
 def apply(state, rows):
@@ -109,7 +151,7 @@ def apply(state, rows):
                            and abs(date.fromisoformat(e["day"])-date.fromisoformat(day))<=timedelta(days=7))]
             if len(candidates)==1:
                 existing = candidates[0]
-        amount = headline_amount(title)
+        amount = financing_amount(title, body)
         if existing:
             if amount and not existing.get("amount_display"):
                 existing["amount_display"] = amount
