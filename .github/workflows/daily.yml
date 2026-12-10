@@ -215,12 +215,23 @@ jobs:
           tar -xf snapshot/artifact.tar -C public
           curl -fsSL "https://ethanshang777.github.io/guanshi-pilot/records/manifest.json?v=$GITHUB_RUN_ID" -o /tmp/live-manifest
           cmp public/records/manifest.json /tmp/live-manifest
-          if python -c "import json; from record_identity import reviewed_rules; raise SystemExit(json.load(open('public/records/identity.json')).get('version') != reviewed_rules()['version'])"; then
-            python refresh_public_views.py
-          else
-            mv public "$RUNNER_TEMP/prior-public-snapshot"
-            echo "rebuild=true" >> "$GITHUB_OUTPUT"
-          fi
+          python - <<'PYTHON'
+          import hashlib, re, shutil
+          from pathlib import Path
+          out = Path('public')
+          for asset in ('industry-layout.css', 'institution-work.js'):
+              revision = hashlib.sha256(Path(asset).read_bytes()).hexdigest()[:12]
+              shutil.copyfile(asset, out / asset)
+              pattern = re.compile(r'((?:href|src)="'+re.escape(asset)+r')(?:\?v=[^"]*)?"')
+              changed = set()
+              for page in out.glob('*.html'):
+                  html = page.read_text()
+                  refreshed = pattern.sub(lambda m: m[1]+'?v='+revision+'"', html)
+                  if html != refreshed:
+                      page.write_text(refreshed)
+                      changed.add(page.name)
+              assert 'institution.html' in changed, asset
+          PYTHON
       - name: Publish full D1 financing snapshot
         if: (steps.mode.outputs.dots != 'true' && inputs.published_run == '') || steps.dots.outputs.has_records == 'true' || steps.restored.outputs.rebuild == 'true'
         env:
