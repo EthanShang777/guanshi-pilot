@@ -31,13 +31,14 @@ window.capitalCash=(()=>{
     const token=Symbol();host.cashToken=token;
     try {
       const budget=entity.record?.budget;
-      if(budget){host.replaceChildren();budgetView(host,budget);if(!budget.cash)return;}
+      if(budget){host.replaceChildren();if(!entity.compact||(budget.low!=null&&budget.high!=null))budgetView(host,budget);if(!budget.cash)return;}
       const data=budget?[budget.cash]:await load();
       if(host.cashToken!==token)return;
       const selected=data.filter(r=>r.kind===entity.kind&&r.id===entity.id).sort((a,b)=>b.asOf.localeCompare(a.asOf))[0];
       if(!budget)host.replaceChildren();
-      if(!selected){host.append(node('small','可动用金额未披露'));return;}
+      if(!selected){if(entity.compact)return;host.append(node('small','可动用金额未披露'));return;}
       if(selected.value==null){
+        if(entity.compact)return;
         host.append(node('small','可动用金额未披露 · '+selected.asOf));
         const details=node('details');details.append(node('summary','计算说明'));
         for(const reason of selected.missing)details.append(node('p',reason));

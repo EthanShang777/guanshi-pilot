@@ -150,12 +150,18 @@ const capitalWork = (() => {
       for(const p of registeredGps)row(gpBlock,link(p.name,'institution.html?id='+p.existingInstitution),registeredInterest(p.registeredInterest));
     }
     const hasPending=v.partners.some(p=>p.role==='合伙人类别待核');
+    if(!selectPartner&&!v.partners.length)return;
     const partners=section(parent,hasPending?'已披露的合伙人':'已披露的有限合伙人');
-    partners.append(element('p',e.lpScope||'仅列本次来源中可对应的出资关系。','cap-meta'));
+    if(e.lpScope||selectPartner)partners.append(element('p',e.lpScope||'仅列本次来源中可对应的出资关系。','cap-meta'));
+    if(!selectPartner)parent.insertBefore(partners,block);
     for (const p of v.partners) {
-      const button=element('button',p.name,'iw-inline');button.type='button';button.dataset.lp=p.id;
-      button.onclick=()=>selectPartner(p,v,button);
-      const identity=element('div');identity.append(button);
+      const identity=element('div');
+      if(selectPartner){
+        const button=element('button',p.name,'iw-inline');button.type='button';button.dataset.lp=p.id;
+        button.onclick=()=>selectPartner(p,v,button);identity.append(button);
+      }else{
+        identity.append(link(p.name,'institution.html?id='+(p.existingInstitution||p.id)+'&view=capital&role=lp'));
+      }
       if(hasPending)identity.append(element('small',' · '+(p.role||'有限合伙人')));
       participation(partners,p,v,identity);
     }
@@ -203,18 +209,18 @@ const capitalWork = (() => {
     }
     target.hash=location.hash;location.replace(target);
   }
-  async function renderFund(parent,id,{selectedLp,onSelect,hostId}){
+  async function renderFund(parent,id,{selectedLp,onSelect,hostId,inline=false}){
     const record=(await load('capital-fund-'+id.slice(0,2)))[id];
     if(!record)throw Error('本版没有这只基金的披露。');
     const v=record.versions.at(-1);
     const header=element('div','','iw-fund-head');
-    header.append(element('small','具体基金'),element('h2',record.name),element('p',[
+    if(!inline)header.append(element('small','具体基金'),element('h2',record.name),element('p',[
       v.capitalBasis,fundSize(v),v.source.date].filter(Boolean).join(' · ')));
-    parent.append(header);
+    if(!inline)parent.append(header);
     const tools=element('div','','cap-actions');
     if(typeof watchWork!=='undefined')tools.append(watchWork.button({type:'fund',id,name:record.name,href:route('fund',id)}));
-    tools.append(source(v.source));parent.append(tools);
-    const t=record.terms.at(-1);if(t)parent.append(element('p',[t.strategy,t.investmentPeriod,t.stage].filter(Boolean).join(' · ')));
+    if(!inline)tools.append(source(v.source));parent.append(tools);
+    const t=record.terms.at(-1);if(t&&[t.strategy,t.investmentPeriod,t.stage].some(Boolean))parent.append(element('p',[t.strategy,t.investmentPeriod,t.stage].filter(Boolean).join(' · ')));
     const facts=record.statusFacts||[];
     if(facts.length){
       const history=element('details');history.append(element('summary','状态与披露时间线'));
@@ -225,10 +231,11 @@ const capitalWork = (() => {
         history.append(line);
       }
       const current=facts[0];
-      parent.append(element('p',[current.label,current.paidStatus].filter(Boolean).join(' · ')),history);
+      if(!inline)parent.append(element('p',[current.label,current.paidStatus].filter(Boolean).join(' · ')));
+      parent.append(history);
     }
-    const cash=element('div');cash.id='fund-cash';parent.append(cash);
-    if(window.capitalCash)await capitalCash.mount(cash,{kind:'fund',id,name:record.name,record}).catch(()=>{cash.append(element('small','资金资料暂时无法读取。'));});
+    const cash=element('div');if(!inline)cash.id='fund-cash';parent.append(cash);
+    if(window.capitalCash)await capitalCash.mount(cash,{kind:'fund',id,name:record.name,record,compact:inline}).catch(()=>{cash.append(element('small','资金资料暂时无法读取。'));});
     const focus=element('section','','iw-relation');focus.hidden=true;focus.tabIndex=-1;
     parent.append(focus);
     function show(p,version,button,move=true){
@@ -242,11 +249,11 @@ const capitalWork = (() => {
       if(move){onSelect(p.id,button);focus.focus();focus.scrollIntoView({block:'nearest'});}
     }
     const body=element('div');parent.append(body);
-    fundVersion(body,v,show);
+    fundVersion(body,v,inline?null:show);
     if(record.terms.length)showTerms(body,record.terms);
     if(record.versions.length>1){
       const history=element('details');history.append(element('summary','较早披露 · '+(record.versions.length-1)+' 份'));
-      for(const previous of record.versions.slice(0,-1).reverse())fundVersion(history,previous,show);
+      for(const previous of record.versions.slice(0,-1).reverse())fundVersion(history,previous,inline?null:show);
       body.append(history);
     }
     if(selectedLp){

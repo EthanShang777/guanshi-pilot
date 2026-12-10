@@ -126,18 +126,31 @@ const institutionWork = (() => {
     if(page==='capital'){
       const capital=panel;
       const relatedFunds=[...managed,...affiliated];
-      function managedRows(owner,items){
-        more(owner,[...items].sort((a,b)=>dayCompare(a.date,b.date)),(host,f)=>{
-          const value=Number.isFinite(f.sizeCny)?capitalWork.yuan(f.sizeCny):Number.isFinite(f.sizeUsd)?capitalWork.usd(f.sizeUsd):'规模未披露';
-          recordLine(host,fundLink(f.name,f.id),[f.relation,f.currency==='USD'?'美元':f.currency==='CNY'?'人民币':'币种待核',f.stage?(f.stageDate||f.date)+' '+f.stage:'募资状态待核'].filter(Boolean).join(' · '),[f.basis,value].filter(Boolean).join(' '));
-        },'更多基金',3);
+      const shown=new Map();
+      function inlineFund(host,fundId,label,relation=''){
+        if(shown.has(fundId)){
+          const a=node('a',label);a.href='#'+shown.get(fundId);recordLine(host,a,relation);return;
+        }
+        const article=node('article','','iw-inline-fund');article.id='fund-'+fundId;
+        shown.set(fundId,article.id);article.append(node('h4',label));
+        if(relation)article.append(node('p',relation,'cap-meta'));
+        const body=node('div');article.append(body);host.append(article);
+        const loadDetail=()=>{body.textContent='正在读取基金披露…';
+          const content=document.createDocumentFragment();
+          capitalWork.renderFund(content,fundId,{inline:true}).then(()=>body.replaceChildren(content))
+            .catch(()=>body.replaceChildren(node('span','基金披露暂时无法读取。'),button('重试',loadDetail)));
+        };
+        loadDetail();
       }
-      if(ownedFund&&!relatedFunds.some(f=>f.id===ownedFund))capital.append(fundLink('查看本基金的出资与条款',ownedFund));
+      function managedRows(owner,items){
+        more(owner,[...items].sort((a,b)=>dayCompare(a.date,b.date)),(host,f)=>inlineFund(host,f.id,f.name,f.relation),'更多基金',4);
+      }
+      if(ownedFund&&!relatedFunds.some(f=>f.id===ownedFund))inlineFund(capital,ownedFund,name);
       if(managed.length){capital.append(node('h3','管理的基金'));managedRows(capital,managed);}
       if(affiliated.length){capital.append(node('h3','关联基金与投资主体'));managedRows(capital,affiliated);}
       if(deposits.length){
         const out=node('div');out.id='outbound';out.tabIndex=-1;out.append(node('h3','出资的基金'));capital.append(out);
-        more(out,deposits,(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.lpId),v.managerName||'管理人待核',capitalWork.contribution(v.partner,v.basis)),'更多出资',3);
+        more(out,deposits,(host,v)=>inlineFund(host,v.fundId,v.fundName,[v.managerName,capitalWork.contribution(v.partner,v.basis)].filter(Boolean).join(' · ')),'更多出资',3);
       }
       const pending=roles.pending||[];
       if(pending.length||row?.fundPartnerRelations?.length){
@@ -146,10 +159,10 @@ const institutionWork = (() => {
         const listed=new Set(pending.map(v=>v.fundId));
         const retained=(row?.fundPartnerRelations||[]).filter(v=>!listed.has(v.fundId)).map(v=>({
           fundId:v.fundId,fundName:v.fundName,date:v.source.date,partner:{id,disclosedContributionCny:v.disclosedCommitmentCny},basis:'认缴'}));
-        more(pendingSection,[...pending,...retained],(host,v)=>recordLine(host,fundLink(v.fundName,v.fundId,v.partner.id),v.date,capitalWork.contribution(v.partner,v.basis)),'更多待核关系');
+        more(pendingSection,[...pending,...retained],(host,v)=>inlineFund(host,v.fundId,v.fundName,[v.date,capitalWork.contribution(v.partner,v.basis)].join(' · ')),'更多待核关系');
       }
       const cash=node('div');cash.id='institution-cash';capital.append(cash);
-      if(window.capitalCash)await capitalCash.mount(cash,{kind:'institution',id,name,record:lpRecords[0]||row}).catch(()=>{cash.append(node('small','资金资料暂时无法读取。'));});
+      if(window.capitalCash)await capitalCash.mount(cash,{kind:'institution',id,name,compact:true,record:lpRecords[0]||row}).catch(()=>{cash.append(node('small','资金资料暂时无法读取。'));});
       if(!managed.length&&!affiliated.length&&!deposits.length&&!ownedFund&&!pending.length&&!row?.fundPartnerRelations?.length)capital.append(node('p','尚无可关联到具体基金的出资披露。','iw-muted'));
     }else{
       const layout=panel;layout.classList.add('iw-layout-wide');

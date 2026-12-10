@@ -106,3 +106,10 @@ body #inst-app.iw-shell{--iw-ink:#121922;--iw-accent:#233bff;--iw-border:#d9dfe7
 #inst-app .iw-page>.iw-card>h2{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
 #inst-app .iw-page #disclosed-investments{grid-column:1/-1;margin-top:20px}
 #inst-app .iw-page #capital .iw-line>span:last-child{max-width:none}
+
+#inst-app #capital .iw-inline-fund{padding:18px 0;border-top:1px solid var(--iw-border)}
+#inst-app #capital .iw-inline-fund h4{margin:0;font-size:20px}
+#inst-app #capital .iw-inline-fund h2{position:static;margin:16px 0 6px;font-size:15px}
+.iw-inline-fund .cap-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr);gap:12px;padding:7px 0;border-bottom:1px solid var(--iw-border);overflow-wrap:anywhere}
+.iw-inline-fund .cap-row a{display:inline-block;margin-right:8px}
+@media(max-width:640px){.iw-inline-fund .cap-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.iw-inline-fund .cap-row>:last-child{grid-column:1/-1}}

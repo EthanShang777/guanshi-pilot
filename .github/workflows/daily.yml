@@ -224,7 +224,7 @@ jobs:
           import hashlib, re, shutil
           from pathlib import Path
           out = Path('public')
-          for asset in ('industry-layout.css', 'institution-work.js'):
+          for asset in ('industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js'):
               revision = hashlib.sha256(Path(asset).read_bytes()).hexdigest()[:12]
               shutil.copyfile(asset, out / asset)
               pattern = re.compile(r'((?:href|src)="'+re.escape(asset)+r')(?:\?v=[^"]*)?"')
