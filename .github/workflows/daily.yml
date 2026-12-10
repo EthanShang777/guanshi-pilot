@@ -95,10 +95,6 @@ on:
         description: Publish this exact reviewed history queue commit through the daily serial entry
         type: string
         required: false
-      history_queue_existing_manifest:
-        description: Resume online verification of an already deployed reviewed Pages manifest SHA-256
-        type: string
-        required: false
   schedule:
     - cron: '0 8 * * *'
       timezone: 'Asia/Shanghai'
@@ -117,7 +113,7 @@ env:
 jobs:
   update:
     if: >-
-      inputs.history_queue_check != true && inputs.history_queue_existing_manifest == '' &&
+      inputs.history_queue_check != true &&
       (github.event_name != 'issue_comment' ||
        (github.event.issue.number == 1 && !github.event.issue.pull_request &&
         github.event.comment.user.id == 110958536))
@@ -360,79 +356,4 @@ jobs:
         if: always()
         with:
           name: history-queue-check-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/history-receipt/
-
-  history-queue-resume:
-    if: github.event_name == 'workflow_dispatch' && inputs.history_queue_check != true && inputs.history_queue_existing_manifest != '' && github.run_attempt == 1
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Pin the reviewed queue and existing Pages manifest
-        env:
-          EXPECTED_QUEUE: ${{ inputs.history_queue_snapshot }}
-          EXPECTED_MANIFEST: ${{ inputs.history_queue_existing_manifest }}
-          PUBLISHED_RUN: ${{ inputs.published_run }}
-          DOTS_COMMENT: ${{ inputs.dots_comment_id }}
-          ASSETS_ONLY: ${{ inputs.institution_assets_only }}
-        run: |
-          [[ "$EXPECTED_QUEUE" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          [[ "$EXPECTED_MANIFEST" =~ ^[0-9a-f]{64}$ ]] || exit 1
-          [[ "$EXPECTED_QUEUE" == bf17ff9a646836d19d8a6ab11a70ad63489f4f98 && "$EXPECTED_MANIFEST" == e916b671a5d4c084a1fd17a33a87030f35575475f0876800d3c781c994bbf7a0 ]] || exit 1
-          [[ -z "$PUBLISHED_RUN" && -z "$DOTS_COMMENT" && "$ASSETS_ONLY" != true ]] || exit 1
-          git fetch --no-tags origin refs/heads/codex/history-daily-queue
-          [ "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_QUEUE" ]
-          git worktree add --quiet --detach "$RUNNER_TEMP/history-queue" FETCH_HEAD
-          mkdir -p public/records
-          curl -fsSL --max-time 25 "https://ethanshang777.github.io/guanshi-pilot/records/manifest.json?history-resume=$GITHUB_RUN_ID" \
-            -o public/records/manifest.json
-          printf '%s  %s\n' "$EXPECTED_MANIFEST" public/records/manifest.json | sha256sum -c -
-      - name: Read existing D1 and stage the exactly reviewed repository payload
-        id: recovery
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: python history_queue.py prepare "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
-      - name: Require readback scope and verify existing D1 and Pages
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          READY: ${{ steps.recovery.outputs.ready }}
-        run: |
-          [ "$READY" = true ]
-          python - "$RUNNER_TEMP/history-receipt/snapshot.json" <<'PYTHON'
-          import json
-          import sys
-          with open(sys.argv[1]) as stream:
-              rows = json.load(stream)["d1Pre"]
-          if not rows or any(not row["final"] or row["writes"] or row.get("missingEventIds") for row in rows):
-              raise SystemExit("Resume requires every fixed D1 row already present and exact")
-          PYTHON
-          python history_queue.py verify "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
-      - name: Verify the existing deployment in Chrome
-        run: |
-          npm install --prefix "$RUNNER_TEMP/history-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs" \
-            node history_queue_browser.mjs "$RUNNER_TEMP/history-receipt/browser-scope.json" "$RUNNER_TEMP/history-receipt/browser.json"
-      - name: Acknowledge verified history versions
-        env:
-          EXPECTED_MANIFEST: ${{ inputs.history_queue_existing_manifest }}
-        run: |
-          curl -fsSL --max-time 25 "https://ethanshang777.github.io/guanshi-pilot/records/manifest.json?history-resume-ack=$GITHUB_RUN_ID" \
-            -o "$RUNNER_TEMP/history-manifest-ack.json"
-          printf '%s  %s\n' "$EXPECTED_MANIFEST" "$RUNNER_TEMP/history-manifest-ack.json" | sha256sum -c -
-          python history_queue.py ack "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
-      - name: Preserve the recovery receipt
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: history-daily-receipt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/history-receipt/
