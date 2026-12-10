@@ -23,7 +23,7 @@
   function financingRows(list, rows, refresh, isRead) {
     const table=element('table');table.className='edition-financing';
     const head=table.createTHead().insertRow();
-    const fields=['公司','细分赛道','轮次','本轮融资额','投资方','披露日'];
+    const fields=['公司','轮次','本轮融资额','投资方','日期'];
     for(const label of fields){const th=element('th',label);th.scope='col';head.append(th);}
     const body=table.createTBody();
     for(const row of rows){
@@ -42,23 +42,23 @@
       if(!isRead(row)){
         const button=element('button','标为已读');button.onclick=()=>{investorEvidence.markRead('today-'+row.kind+'-'+row.id);refresh();};details.append(button);
       }
-      name.append(details);
       const taxonomy=row.industry||{};
-      const direction=[taxonomy.root||row.section,taxonomy.group||'待细分',taxonomy.direction].filter(Boolean);
-      cell(1,link([...new Set(direction)].join(' / '),row.industryHref||row.href));
-      cell(2,row.stage||'未披露');cell(3,row.amount||'未披露');
-      cell(4,row.investors?.join('、')||'未披露');
-      const date=cell(5,'');
-      if(/^(?:原始|公开|公司|主体|公告|融资|发行人)?(?:公开)?(?:披露|报道)(?:日期|日)?$|^公告(?:日|（来源当地）)?$/.test(row.dateKind||'')){
-        date.append(element('time',row.day));
-      }else{
-        date.append('未单列',element('small',(row.dateKind||'原档日期')+' '+row.day));
+      const direction=[taxonomy.root||row.section,taxonomy.group,taxonomy.direction]
+        .filter(v=>v&&!/^(待归类|待细分|未知|未分类|其他)$/.test(v));
+      if(direction.length){
+        const sub=element('small');sub.append(link([...new Set(direction)].join(' / '),row.industryHref||row.href));name.append(sub);
       }
+      name.append(details);
+      const value=v=>!v||/^(未披露|未单列|未公开|轮次未披露|金额未披露)$/.test(v)?'—':v;
+      cell(1,value(row.stage));cell(2,value(row.amount));cell(3,value(row.investors?.join('、')));
+      const date=cell(4,element('time',row.day));
+      if(row.dateKind)date.append(element('small',row.dateKind.replace(/日期$/,'日')));
+
     }
     list.append(table);
   }
   function renderGroup(list, rows, type, showRead) {
-    let limit = 3;
+    let limit = type==='融资'?6:3;
     const read = row => investorEvidence.isRead('today-'+row.kind+'-'+row.id);
     function draw() {
       list.replaceChildren();
@@ -67,20 +67,19 @@
         list.append(element('p', rows.length ? '这个范围内的条目均已读。' : '所选期间暂无已收录的'+type+'披露。'));
         return;
       }
-      let last = '';
+
       if(type==='融资'){
         financingRows(list,filtered.slice(0,limit),draw,read);
       }else for (const row of filtered.slice(0,limit)) {
-        const group = [row.section,row.sub].filter(Boolean).join(' / ');
-        if (group !== last) { list.append(element('h4',group)); last=group; }
-        const item=element('article'), meta=element('small',[row.day,row.dateKind,row.related?'与你的关注相关':'',read(row)?'已读':'未读'].filter(Boolean).join(' · '));
-        item.append(meta,link(row.title,row.objectHref || row.href));
+
+        const item=element('article'), meta=element('small',[row.day,row.dateKind,row.related?'与你的关注相关':'',read(row)?'已读':''].filter(Boolean).join(' · '));
+        item.append(link(row.title,row.objectHref || row.href),meta);
         if(row.business)item.append(element('p',row.business));
         if(row.kind==='研究' && row.detail.length>90){
           const notes=element('details');notes.className='edition-abstract';
           notes.append(element('summary',row.detail.slice(0,84)+'…'),element('p',row.detail));item.append(notes);
-        }else item.append(element('p',row.detail));
-        if(row.objectHref)item.append(link('融资档案',row.href));
+        }else if(row.detail&&row.detail!==row.business&&row.detail!==row.title)item.append(element('p',row.detail));
+        if(row.objectHref&&row.href!==row.objectHref)item.append(link('查看披露',row.href));
         if (row.sources.length) {
           const details=element('details');details.append(element('summary','来源 '+row.sources.length));
           for(const source of row.sources){
@@ -103,7 +102,7 @@
     const token=++version;
     const back = range.value==='30'?29:(midnight.getUTCDay()+6)%7;
     const first=new Date(midnight.getTime()-back*86400000).toISOString().slice(0,10);
-    document.getElementById('edition-date').textContent=first+' 至 '+today+' · 北京时间';
+    document.getElementById('edition-date').textContent=first.slice(5)+' 至 '+today.slice(5);
     try {
       const manifest=await load('today');
       const days=manifest.days.filter(d=>d>=first && d<=today);
@@ -121,17 +120,20 @@
       host.replaceChildren();
       const counts=document.getElementById('desk-counts');
       counts.replaceChildren();
+      counts.closest('section').hidden=true;
       document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':'本周速览';
       for(const [kind,title] of [['融资','融资事件'],['研究','研究与产品进展'],['资金','基金与 LP 披露']]){
         const selected=rows.filter(row=>row.kind===kind);
+        if(!selected.length)continue;
         if(kind==='融资')selected.sort((a,b)=>b.day.localeCompare(a.day)||a.title.localeCompare(b.title,'zh'));
         const col=element('section'),list=element('div');
         col.id='edition-'+({'融资':'deals','研究':'research','资金':'funds'}[kind]);
         col.dataset.empty=String(selected.length===0);
-        col.append(element('h3',title),list);host.append(col);
-        const count=link('', '#'+col.id);count.append(element('strong',String(selected.length)),element('span',{'融资':'融资事件','研究':'研究发布','资金':'资金披露'}[kind]));counts.append(count);
+        col.append(element('h3',title+' · '+selected.length),list);host.append(col);
+
         renderGroup(list,selected,kind,document.getElementById('edition-read').checked);
       }
+      if(!host.childElementCount)host.append(element('p','所选期间暂无披露。'));
       document.getElementById('edition-through').textContent='公开快照截至 '+(manifest.at ? new Date(manifest.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : manifest.through)+'（北京时间）';
     }catch {
       if(token!==version)return;

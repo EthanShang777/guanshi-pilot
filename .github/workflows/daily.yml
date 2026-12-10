@@ -224,7 +224,7 @@ jobs:
           import hashlib, re, shutil
           from pathlib import Path
           out = Path('public')
-          for asset in ('industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js', 'answer-work.js', 'answer-work.css', 'investor-switch.js'):
+          for asset in ('industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js', 'answer-work.js', 'answer-work.css', 'investor-switch.js', 'investor-today.js', 'investor-desk.css'):
               revision = hashlib.sha256(Path(asset).read_bytes()).hexdigest()[:12]
               shutil.copyfile(asset, out / asset)
               pattern = re.compile(r'((?:href|src)="'+re.escape(asset)+r')(?:\?v=[^"]*)?"')
@@ -233,7 +233,7 @@ jobs:
                   refreshed = pattern.sub(lambda m: m[1]+'?v='+revision+'"', html)
                   if html != refreshed:
                       page.write_text(refreshed)
-              assert asset+'?v='+revision in (out / ('answer-work.html' if asset.startswith('answer-work') else 'institution.html')).read_text(), asset
+              assert asset+'?v='+revision in (out / ('index.html' if asset in ('investor-today.js','investor-desk.css') else 'answer-work.html' if asset.startswith('answer-work') else 'institution.html')).read_text(), asset
           from investor_publication import publish_company_entry
           publish_company_entry(out)
           PYTHON

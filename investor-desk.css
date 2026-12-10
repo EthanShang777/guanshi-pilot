@@ -166,3 +166,14 @@ body .site-lookup .aw-suggestions[hidden]{display:none}
 body .site-lookup .aw-suggestions a {display:block;padding:7px 10px;color:var(--ink)}
 body .site-lookup .aw-suggestions small {display:block;color:var(--muted)}
 body .site-lookup .aw-suggestions a:focus-visible,body .site-lookup .aw-suggestions a:hover{background:var(--soft)}
+
+#today-edition .edition-financing th:nth-child(1){width:25%}
+#today-edition .edition-financing th:nth-child(2){width:11%}
+#today-edition .edition-financing th:nth-child(3){width:17%}
+#today-edition .edition-financing th:nth-child(4){width:33%}
+#today-edition .edition-financing th:nth-child(5){width:14%}
+#today-edition .edition-financing :is(td,th):nth-child(4){text-align:left}
+#today-edition .edition-financing :is(td,th):last-child{text-align:right}
+#today-edition .edition-financing time{white-space:nowrap}
+#today-edition article>small{display:block}
+@media(max-width:760px){#today-edition .edition-financing td:nth-child(4){grid-column:1/-1}#today-edition .edition-financing td:last-child{text-align:left;grid-column:1/-1}}
