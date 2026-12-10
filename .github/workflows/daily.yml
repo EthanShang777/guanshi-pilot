@@ -224,7 +224,7 @@ jobs:
           import hashlib, re, shutil
           from pathlib import Path
           out = Path('public')
-          for asset in ('industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js'):
+          for asset in ('industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js', 'answer-work.js', 'answer-work.css', 'investor-switch.js'):
               revision = hashlib.sha256(Path(asset).read_bytes()).hexdigest()[:12]
               shutil.copyfile(asset, out / asset)
               pattern = re.compile(r'((?:href|src)="'+re.escape(asset)+r')(?:\?v=[^"]*)?"')
@@ -233,7 +233,7 @@ jobs:
                   refreshed = pattern.sub(lambda m: m[1]+'?v='+revision+'"', html)
                   if html != refreshed:
                       page.write_text(refreshed)
-              assert asset+'?v='+revision in (out / 'institution.html').read_text(), asset
+              assert asset+'?v='+revision in (out / ('answer-work.html' if asset.startswith('answer-work') else 'institution.html')).read_text(), asset
           PYTHON
           else
           if python -c "import json; from record_identity import reviewed_rules; raise SystemExit(json.load(open('public/records/identity.json')).get('version') != reviewed_rules()['version'])"; then
