@@ -34,10 +34,9 @@
   }
   const parameters=new URLSearchParams(location.search);
   const objectOnly=[...parameters.keys()].every(key=>key==='id');
-  if(['company.html','company-research.html'].includes(filename) && (filename==='company.html'||objectOnly&&!location.hash) && /^[a-f0-9]{24}$/.test(id||'')){
-    const dest=new URL('answer-work.html',directory);
-    dest.search=parameters;dest.searchParams.set('type','company');dest.searchParams.delete('view');dest.hash=location.hash;
-    if(filename==='company-research.html')dest.hash='business';
+  if((filename==='answer-work.html'&&parameters.get('type')==='company'||filename==='company-research.html'&&objectOnly&&!location.hash)&&/^[a-f0-9]{24}$/.test(id||'')){
+    const dest=new URL('company.html',directory);
+    dest.search=parameters;dest.searchParams.delete('type');dest.hash=location.hash;
     location.replace(dest.href);return;
   }
   remember();draw();window.addEventListener('pagehide',remember);

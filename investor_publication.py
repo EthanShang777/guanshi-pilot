@@ -179,6 +179,15 @@ def publish_workspace(out, page):
         html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)
+    publish_company_entry(out)
+
+
+def publish_company_entry(out):
+    company = out / 'company.html'
+    default = re.search(r'data-default="([^"]+)"', company.read_text())
+    html = (out / 'answer-work.html').read_text().replace('搜索与研究 · 观势', '公司档案 · 观势')
+    attrs = 'data-company-entry="1"' + (' data-default="' + default[1] + '"' if default else '')
+    company.write_text(html.replace('id="aw-result"', 'id="aw-result" ' + attrs, 1))
 
 
 def _sector_json():

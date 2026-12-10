@@ -13,7 +13,7 @@
     return cache.get(key);
   };
   const url = values => 'answer-work.html?'+new URLSearchParams(Object.entries(values).filter(([,v]) => v != null && v !== ''));
-  const route = (type,id,extra={}) => url({type,id,...extra});
+  const route = (type,id,extra={}) => type==='company'?'company.html?'+new URLSearchParams({id,...extra}):url({type,id,...extra});
   const tokens = text => {
     const found = normalize(text).split(/(?:的|出现了哪些|有哪些|怎么样|如何|竞争格局|商业模式|技术瓶颈|有没有|是怎样|是什么|请分析|分析一下|解释|最近|关注|公司|新的|[\s、，,？?]+)/u).filter(t => t.length>1);
     return [...new Set(found.length ? found : [normalize(text)])].filter(Boolean);
@@ -558,7 +558,7 @@
         [o.asOf&&'截至 '+o.asOf,o.observedOn&&'核验 '+o.observedOn].filter(Boolean).join(' · ')||o.publishedOn||'—',anchor('原文',o.source)]));
     }
     if(docs.length||Object.keys(fields).length){
-      const article=details('研究资料');article.id='reading';g.append(article);
+      const article=section('研究资料',g);article.id='reading';
       for(const [key,title] of [['business','产品与客户'],['technology','技术与交付'],['commercial','商业化证据'],['difference','竞争与替代']]){
         const claims=fields[key]||[];if(!claims.length)continue;
         const group=make('article');group.append(make('h3',title));
@@ -569,7 +569,7 @@
         if(doc.question)fact(group,'跟踪问题',doc.question);
         for(const c of doc.claims||[]){paragraph(group,c.text);refs(group,c.sources);}
         footer(group,doc.date?'原始档案 · '+doc.date:'原始档案',doc.href);article.append(group);}
-      if(params.get('panel')==='reading')article.open=true;
+      if(params.get('panel')==='reading')article.scrollIntoView();
     }
     const advance=fields.technology?.[1]||fields.commercial?.find(c=>!c.status);
     if(advance)fact(progress.body,'公开进展',summaryText(advance.text,2));
@@ -810,7 +810,8 @@
     else paragraph(changes.body,'研究更新日期待核实。');
   }
   async function run(){
-    const type=params.get('type'),id=params.get('id');
+    const type=host.dataset.companyEntry?'company':params.get('type'),id=params.get('id');
+    if(!id&&host.dataset.default){location.replace(host.dataset.default);return;}
     if(type==='company')await company(id);
     else if(type==='sector')await sector(id);
     else if(type==='research')await research(id);

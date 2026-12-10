@@ -234,6 +234,8 @@ jobs:
                   if html != refreshed:
                       page.write_text(refreshed)
               assert asset+'?v='+revision in (out / ('answer-work.html' if asset.startswith('answer-work') else 'institution.html')).read_text(), asset
+          from investor_publication import publish_company_entry
+          publish_company_entry(out)
           PYTHON
           else
           if python -c "import json; from record_identity import reviewed_rules; raise SystemExit(json.load(open('public/records/identity.json')).get('version') != reviewed_rules()['version'])"; then
