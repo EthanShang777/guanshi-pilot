@@ -102,8 +102,6 @@ def prepare(queue, profile, fact=None, allow_new=False):
         raise ValueError("Site changed during projection")
     nums=[int(n) for area in ("ready","receipts") for p in (queue/area).glob("*.json") for n in json.loads(p.read_bytes())["batches"]]
     n=max(nums)+1
-    if os.environ.get("GITHUB_REF","").endswith("/codex/history-source-worker") and n!=1364:
-        raise ValueError("Branch canary is limited to batch 1364")
     stamp=datetime.now(timezone.utc).isoformat()
     head=os.environ["GITHUB_SHA"]
     stats=dict(eventInserts=0,eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=1,sameInputWrites=0)
@@ -158,7 +156,13 @@ if __name__=="__main__":
             print("Autonomous selection",json.dumps(result,ensure_ascii=False),flush=True)
     elif args.profile=="live-new":
         from frontier import advance
-        advance(args.queue,SOURCES,prepare,live)
+        state=args.queue/"preparation"/"investor-profiles.json"
+        today=datetime.now(timezone.utc).date().isoformat()
+        cohort=set(json.loads(state.read_bytes())) if state.exists() else None
+        for _ in range(8):
+            result=advance(args.queue,SOURCES,prepare,live,cohort=cohort)
+            if result or not any((cohort is None or k in cohort) and v.get("next","")<=today for k,v in json.loads(state.read_bytes()).items()):
+                break
     elif args.profile=="live-test":
         from remote_source import acquire, legal_names
         directory=live("records/institution-directory.json")["rows"]

@@ -33,7 +33,7 @@ jobs:
       - name: Generate and independently replay a new disclosure on the runner
         env:
           PYTHONPATH: .
-          SOURCE_PROFILE: ${{ github.ref == 'refs/heads/main' && 'live-new' || 'auto-proof' }}
+          SOURCE_PROFILE: live-new
         run: |
           python3 -m pip install --quiet beautifulsoup4==4.13.4
           python3 history_worker/cloud_prepare.py queue "$SOURCE_PROFILE"

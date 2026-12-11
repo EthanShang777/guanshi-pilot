@@ -37,7 +37,7 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
         due=[repeat["profile"]]
     elif cohort:
         visible={label for r in directory for label in [r[0],*r[4]]}
-        due=sorted((k for k in due if k in cohort),key=lambda k:(state[k]["name"] in visible,k))
+        due=sorted((k for k in due if k in cohort),key=lambda k:(bool(state[k].get("status")),state[k]["name"] in visible,state[k].get("next",""),k))
     index=historical_index(Path("historical-financing"))
     published={}
     def company_identity(company_page, brand):
