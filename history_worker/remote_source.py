@@ -1,5 +1,5 @@
 """Confirm a candidate against a freshly fetched investment row."""
-from datetime import date
+import re
 from functools import lru_cache
 from urllib.parse import urlparse
 from urllib.request import urlopen
@@ -28,11 +28,10 @@ def acquire(root, profile, fact):
         if row["date"]!=fact["asOf"] or actor!=fact["institution"]:
             continue
         company_id=row["companyUrl"].split("/")[-1]
-        urls=[fact["source"].replace("m.pedaily.cn/vc/invest", "vc.pedaily.cn/invest"),
+        urls=[actor_url for actor_name,actor_url in [(a.get("name"),a.get("source")) for a in row.get("investors",[])] if actor_name==actor and actor_url]+[fact["source"].replace("m.pedaily.cn/vc/invest", "vc.pedaily.cn/invest"),
               "https://vc.pedaily.cn/invest/v"+profile.split(":")[1],
               "https://vc.pedaily.cn/company/"+company_id]
-        if row["brand"]=="墨舞数码":
-            urls.append("https://vc.pedaily.cn/invest/f2741-r3134-s327")
+
         for url in urls:
             try:
                 soup=page(url)
@@ -49,3 +48,28 @@ def acquire(root, profile, fact):
                 print("Fetched disclosure",url, row["brand"],actor,row["date"],flush=True)
                 return fact|{"source":url}
     return None
+
+def legal_names(profile, brand):
+    known = {
+        "东品游戏": {"东品西尚网络科技（北京）有限公司", "西安西品网络科技有限公司"},
+        "格灵深瞳": {"北京格灵深瞳信息技术有限公司", "北京格灵深瞳信息技术股份有限公司"},
+    }
+    names=set(known.get(brand, ()))
+    number=profile.split(":")[1]
+    for url in (f"https://m.pedaily.cn/vc/vc/{number}.html", f"https://vc.pedaily.cn/vc/{number}.html"):
+        try:
+            soup=page(url)
+        except (OSError,ValueError):
+            continue
+        title=soup.title.get_text(strip=True) if soup.title else ""
+        if brand not in title:
+            continue
+        tokens=re.findall(r"[一-龥（）()]{4,50}(?:有限公司|有限合伙）)",title)
+        names.update(tokens)
+        # Accept the institution's own description, before the investment examples.
+        for tag in soup.select("p"):
+            match=re.match(r"^([一-龥（）()]{3,48}?(?:有限公司|有限合伙）))是一家",tag.get_text(strip=True))
+            if match and brand in match[1]:
+                names.add(match[1])
+        break
+    return names

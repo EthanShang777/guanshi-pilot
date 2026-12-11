@@ -136,19 +136,33 @@ if __name__=="__main__":
     p.add_argument("profile")
     args=p.parse_args()
     if args.profile in {"live-new","live-test"}:
-        from remote_source import acquire
+        from remote_source import acquire, legal_names
         directory=live("records/institution-directory.json")["rows"]
         active={n for r in directory for n in [r[0],*r[4]]}
         for profile,links in sorted(discover(SOURCES).items()):
-            if args.profile=="live-test" and profile!="pedaily:176945":
+            if args.profile=="live-test" and profile!="pedaily:37640":
                 continue
             if any(link[0] in active for link in links):
+                continue
+            if any(link[0] in active for link in links):
+                continue
+            identities=set().union(*(legal_names(profile,name) for name in sorted({link[0] for link in links})))
+            if not identities or identities & active:
+                print("Deferred or existing legal identity",profile,sorted(identities),flush=True)
                 continue
             for candidate in reviewed_portfolio(SOURCES,profile):
                 fresh=acquire(SOURCES,profile,candidate)
                 if fresh is None:
                     continue
-                result=prepare(args.queue,profile,fresh,allow_new=True)
+                try:
+                    result=prepare(args.queue,profile,fresh,allow_new=True)
+                except (KeyError,ValueError) as error:
+                    if args.profile=="live-test":
+                        raise
+                    if isinstance(error,KeyError) or str(error).startswith(("Published baseline differs","Existing institution")):
+                        print("Deferred",profile,str(error),flush=True)
+                        continue
+                    raise
                 print(json.dumps(result,ensure_ascii=False),flush=True)
                 if result["queueWrites"] or args.profile=="live-test":
                     sys.exit(0)
