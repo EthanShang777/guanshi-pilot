@@ -23,7 +23,7 @@ def links(node, base):
             yield match[1],match[2],anchor.get_text(strip=True),url
 
 
-def advance(queue, sources, prepare, live):
+def advance(queue, sources, prepare, live, cohort=None, repeat=None):
     state_path=queue/"preparation"/"investor-profiles.json"
     state=json.loads(state_path.read_bytes()) if state_path.exists() else {}
     for key,refs in discover(sources).items():
@@ -33,6 +33,11 @@ def advance(queue, sources, prepare, live):
     due=sorted((k for k,v in state.items() if v.get("next","")<=today.isoformat()),
                key=lambda k:(state[k].get("next",""),k))
     directory=live("records/institution-directory.json")["rows"]
+    if repeat:
+        due=[repeat["profile"]]
+    elif cohort:
+        visible={label for r in directory for label in [r[0],*r[4]]}
+        due=sorted((k for k in due if k in cohort),key=lambda k:(state[k]["name"] in visible,k))
     index=historical_index(Path("historical-financing"))
     published={}
     def company_identity(company_page, brand):
@@ -51,6 +56,7 @@ def advance(queue, sources, prepare, live):
         return published.get(company_page)
 
     entries=pending(queue)
+    selection=None
     queued=0
     for key in due[:4]:
         item=state[key]; name=item["name"]; number=key.split(":")[1]
@@ -64,7 +70,7 @@ def advance(queue, sources, prepare, live):
                     state.setdefault("pedaily:"+num,{"name":label})
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
-            if not item.get("managed") and existing(name,aliases,entries,queue,directory):
+            if not repeat and not item.get("managed") and existing(name,aliases,entries,queue,directory):
                 item["status"]="already-listed"
                 continue
             if not aliases:
@@ -90,9 +96,18 @@ def advance(queue, sources, prepare, live):
                 if not company:
                     continue
                 fact=dict(kind="portfolio",institution=name,companyId=company,asOf=dates[0],observedOn=today.isoformat(),source=listing)
+                if repeat and (fact["institution"],fact["companyId"],fact["asOf"],fact["source"]) != tuple(repeat["fact"][k] for k in ("institution","companyId","asOf","source")):
+                    continue
+                if repeat:
+                    fact["observedOn"]=repeat["fact"]["observedOn"]
                 result=prepare(queue,key,fact,allow_new=True)
                 print(json.dumps(result,ensure_ascii=False),flush=True)
+                if repeat:
+                    if result["queueWrites"] or result.get("fixedId")!=repeat["fixedId"]:
+                        raise RuntimeError("Selected fact did not replay without writes")
+                    return result
                 if result["queueWrites"]:
+                    selection=dict(profile=key,fact=fact,aliases=sorted(aliases),**result)
                     item.update(status="queued",batch=result["batch"],managed=True,next=today.isoformat())
                     queued+=1
                     break
@@ -113,8 +128,11 @@ def advance(queue, sources, prepare, live):
             item.update(status="deferred",reason=str(error)[:200],next=(today+timedelta(days=1)).isoformat())
         if queued:
             break
+    if repeat:
+        raise RuntimeError("Selected disclosure was not re-read")
     state_path.parent.mkdir(exist_ok=True)
     data=json.dumps(state,ensure_ascii=False,sort_keys=True,indent=2).encode()
     if not state_path.exists() or state_path.read_bytes()!=data:
         state_path.write_bytes(data)
-    print(json.dumps(dict(knownProfiles=len(state),eligible=len(due),queued=queued)))
+    print(json.dumps(dict(knownProfiles=len(state),eligible=len(due),queued=queued)),flush=True)
+    return selection

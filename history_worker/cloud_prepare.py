@@ -102,8 +102,8 @@ def prepare(queue, profile, fact=None, allow_new=False):
         raise ValueError("Site changed during projection")
     nums=[int(n) for area in ("ready","receipts") for p in (queue/area).glob("*.json") for n in json.loads(p.read_bytes())["batches"]]
     n=max(nums)+1
-    if os.environ.get("GITHUB_REF","").endswith("/codex/history-source-worker") and n!=1363:
-        raise ValueError("Branch canary is limited to batch 1363")
+    if os.environ.get("GITHUB_REF","").endswith("/codex/history-source-worker") and n!=1364:
+        raise ValueError("Branch canary is limited to batch 1364")
     stamp=datetime.now(timezone.utc).isoformat()
     head=os.environ["GITHUB_SHA"]
     stats=dict(eventInserts=0,eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=1,sameInputWrites=0)
@@ -135,7 +135,28 @@ if __name__=="__main__":
     p.add_argument("queue",type=Path)
     p.add_argument("profile")
     args=p.parse_args()
-    if args.profile=="live-new":
+    if args.profile=="auto-proof":
+        from frontier import advance
+        state=args.queue/"preparation"/"investor-profiles.json"
+        receipt=args.queue/"preparation"/"first-autonomous.json"
+        if receipt.exists():
+            result=advance(args.queue,SOURCES,prepare,live,repeat=json.loads(receipt.read_bytes()))
+            print("Clean replay",json.dumps(result),flush=True)
+        else:
+            # Rebuild the earlier disposable discovery checkpoint from the same two cycles.
+            for _ in range(2):
+                result=advance(args.queue,SOURCES,prepare,live)
+                if result:
+                    break
+            cohort=set(json.loads(state.read_bytes()))
+            print("Autonomous cohort",len(cohort),flush=True)
+            while not result:
+                result=advance(args.queue,SOURCES,prepare,live,cohort=cohort)
+                if not result and not any(k in cohort and v.get("next","")<=datetime.now(timezone.utc).date().isoformat() for k,v in json.loads(state.read_bytes()).items()):
+                    raise RuntimeError("Cohort exhausted")
+            receipt.write_bytes(canonical(result))
+            print("Autonomous selection",json.dumps(result,ensure_ascii=False),flush=True)
+    elif args.profile=="live-new":
         from frontier import advance
         advance(args.queue,SOURCES,prepare,live)
     elif args.profile=="live-test":
