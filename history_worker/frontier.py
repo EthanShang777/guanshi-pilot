@@ -33,7 +33,6 @@ def advance(queue, sources, prepare, live):
     due=sorted((k for k,v in state.items() if v.get("next","")<=today.isoformat()),
                key=lambda k:(state[k].get("next",""),k))
     directory=live("records/institution-directory.json")["rows"]
-    names={s for row in directory for s in [row[0],*row[4]]}
     index=historical_index(Path("historical-financing"))
     published={}
     def company_identity(company_page, brand):
@@ -58,22 +57,24 @@ def advance(queue, sources, prepare, live):
         profile_url=f"https://m.pedaily.cn/vc/vc/{number}.html"
         try:
             html=page(profile_url)
-            for kind,num,label,_ in links(html,profile_url):
+            listing=item.get("pageUrl",profile_url)
+            disclosure=html if listing==profile_url else page(listing)
+            for kind,num,label,_ in links(disclosure,listing):
                 if kind=="vc" and label:
                     state.setdefault("pedaily:"+num,{"name":label})
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
-            if existing(name,aliases,entries,queue,directory):
+            if not item.get("managed") and existing(name,aliases,entries,queue,directory):
                 item["status"]="already-listed"
                 continue
             if not aliases:
                 item["status"]="legal-name-unresolved"
                 continue
             item["status"]="no-eligible-row"
-            for block in html.select("dl[data-id],li,tr"):
+            for block in disclosure.select("dl[data-id],li,tr"):
                 text=" ".join(block.stripped_strings)
                 dates=re.findall(r"\b\d{4}-\d{2}-\d{2}\b",text)
-                anchors=list(links(block,profile_url))
+                anchors=list(links(block,listing))
                 companies={url:label for kind,_,label,url in anchors if kind in {"company","stock"} and label}
                 if len(text)>1100 or len(dates)!=1 or len(companies)!=1 or not any(kind=="vc" and num==number and label==name for kind,num,label,_ in anchors):
                     continue
@@ -88,13 +89,26 @@ def advance(queue, sources, prepare, live):
                     company=company_identity(company_url,brand)
                 if not company:
                     continue
-                fact=dict(kind="portfolio",institution=name,companyId=company,asOf=dates[0],observedOn=today.isoformat(),source=profile_url)
+                fact=dict(kind="portfolio",institution=name,companyId=company,asOf=dates[0],observedOn=today.isoformat(),source=listing)
                 result=prepare(queue,key,fact,allow_new=True)
                 print(json.dumps(result,ensure_ascii=False),flush=True)
                 if result["queueWrites"]:
-                    item.update(status="queued",batch=result["batch"])
+                    item.update(status="queued",batch=result["batch"],managed=True,next=today.isoformat())
                     queued+=1
                     break
+            if not queued:
+                for anchor in disclosure.select("a[href]"):
+                    target=urljoin(listing,anchor["href"])
+                    if not re.fullmatch(rf"https://m\.pedaily\.cn/vc/invest/v{number}(?:-p[0-9]+)?/?",target):
+                        continue
+                    if target in item.get("visited",[]) or target==listing:
+                        continue
+                    item.setdefault("visited",[]).append(listing)
+                    item.update(pageUrl=target,next=today.isoformat())
+                    break
+                else:
+                    item.pop("pageUrl",None)
+                    item.pop("visited",None)
         except (OSError, KeyError, ValueError) as error:
             item.update(status="deferred",reason=str(error)[:200],next=(today+timedelta(days=1)).isoformat())
         if queued:
