@@ -36,7 +36,7 @@ def replay(seed, after, expected):
             raise ValueError("Independent database replay differs")
 
 
-def prepare(queue, profile, fact=None):
+def prepare(queue, profile, fact=None, allow_new=False):
     if profile not in discover(SOURCES):
         raise ValueError("Profile absent from disclosures")
     if fact is None:
@@ -67,7 +67,20 @@ def prepare(queue, profile, fact=None):
     for kind, ident in (("institution",institution),("company",company)):
         shard=f"records/{kind}-{ident[:2]}.json"
         ref=f"{shard}:{ident}"
-        record=live(shard)[ident]
+        data=live(shard)
+        record=data.get(ident)
+        if record is None and allow_new and kind=="institution":
+            from institution_views import category, TYPES
+            from institution_identity import REVIEWED_ALIASES
+            name=fact["institution"]
+            directory=live("records/institution-directory.json")["rows"]
+            aliases=set(REVIEWED_ALIASES.get(name,{}).get("aliases",[]))|{name}
+            if any(aliases.intersection([r[0],*r[4]]) for r in directory) or any(r[2]==ident for r in prior) or ref in touched:
+                raise ValueError("Existing institution or queued identity")
+            managers=json.loads(Path("institution-fund-managers.json").read_bytes())
+            record=dict(name=name,events=[],aliases=[],aliasSource="",directoryType=TYPES[category(name,{v["brand"] for v in managers.values()},{"id":ident})])
+        elif record is None:
+            raise KeyError(ident)
         if record.get("redirect") or (ref in touched and digest(record)!=touched[ref]):
             raise ValueError(f"Published baseline differs for {ref}")
         refs[kind]=ref
@@ -89,8 +102,8 @@ def prepare(queue, profile, fact=None):
         raise ValueError("Site changed during projection")
     nums=[int(n) for area in ("ready","receipts") for p in (queue/area).glob("*.json") for n in json.loads(p.read_bytes())["batches"]]
     n=max(nums)+1
-    if os.environ.get("GITHUB_REF","").endswith("/codex/history-source-worker") and n!=1362:
-        raise ValueError("Branch canary is limited to batch 1362")
+    if os.environ.get("GITHUB_REF","").endswith("/codex/history-source-worker") and n!=1363:
+        raise ValueError("Branch canary is limited to batch 1363")
     stamp=datetime.now(timezone.utc).isoformat()
     head=os.environ["GITHUB_SHA"]
     stats=dict(eventInserts=0,eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=1,sameInputWrites=0)
@@ -122,7 +135,26 @@ if __name__=="__main__":
     p.add_argument("queue",type=Path)
     p.add_argument("profile")
     args=p.parse_args()
-    if args.profile == "discover":
+    if args.profile in {"live-new","live-test"}:
+        from remote_source import acquire
+        directory=live("records/institution-directory.json")["rows"]
+        active={n for r in directory for n in [r[0],*r[4]]}
+        for profile,links in sorted(discover(SOURCES).items()):
+            if args.profile=="live-test" and profile!="pedaily:176945":
+                continue
+            if any(link[0] in active for link in links):
+                continue
+            for candidate in reviewed_portfolio(SOURCES,profile):
+                fresh=acquire(SOURCES,profile,candidate)
+                if fresh is None:
+                    continue
+                result=prepare(args.queue,profile,fresh,allow_new=True)
+                print(json.dumps(result,ensure_ascii=False),flush=True)
+                if result["queueWrites"] or args.profile=="live-test":
+                    sys.exit(0)
+        if args.profile=="live-test":
+            raise ValueError("Could not obtain the live test disclosure")
+    elif args.profile == "discover":
         for profile in sorted(discover(SOURCES)):
             for fact in reviewed_portfolio(SOURCES, profile):
                 try:

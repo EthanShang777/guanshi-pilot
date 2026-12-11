@@ -4,9 +4,9 @@ from hashlib import sha256
 import json
 import subprocess
 
-name = "ready/001362.json"
+name = "ready/001363.json"
 entry = json.loads(Path(name).read_bytes())
-if entry["batches"] != [1362] or entry["replay"]["institutionEvidenceWrites"] != 1 or entry["replay"]["sameInputWrites"] != 0:
+if entry["batches"] != [1363] or entry["replay"]["institutionEvidenceWrites"] != 1 or entry["replay"]["sameInputWrites"] != 0:
     raise ValueError("Unexpected branch canary scope")
 paths = {name}
 for _, digest in entry["files"].values():

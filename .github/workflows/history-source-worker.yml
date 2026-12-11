@@ -33,8 +33,10 @@ jobs:
       - name: Generate and independently replay a new disclosure on the runner
         env:
           PYTHONPATH: .
-          SOURCE_PROFILE: ${{ github.ref == 'refs/heads/main' && 'discover' || 'pedaily:106201' }}
-        run: python3 history_worker/cloud_prepare.py queue "$SOURCE_PROFILE"
+          SOURCE_PROFILE: ${{ github.ref == 'refs/heads/main' && 'live-new' || 'live-test' }}
+        run: |
+          python3 -m pip install --quiet beautifulsoup4==4.13.4
+          python3 history_worker/cloud_prepare.py queue "$SOURCE_PROFILE"
       - name: Publish reviewed versions for the daily release
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/history-source-worker'
         working-directory: queue
