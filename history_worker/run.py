@@ -3,13 +3,13 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
+
 
 from discover import discover
 from enqueue import enqueue
 from portfolio import reviewed_portfolio
 from institution_evidence import FIELDS, compile_evidence
-from history_queue import canonical
+from history_queue import canonical, pending
 
 ROOT = Path(__file__).resolve().parent
 
@@ -28,6 +28,17 @@ def reconcile(queue):
                     for k, value in check["after"].items() if check["before"].get(k) != value}
         if not verified or any(facts.get(k) != value for k, value in verified.items()):
             raise ValueError(f"Source facts differ from reviewed input {path.name}")
+        target = queue / "ready" / path.name
+        version = sha256(path.read_bytes()).hexdigest()
+        receipt = queue / "receipts" / f"{path.stem}-{version}.json"
+        if not target.exists() and not receipt.exists():
+            visible = {}
+            for ready in pending(queue):
+                for name, (_, digest) in ready["files"].items():
+                    visible[name] = digest
+            for name, (before, _) in entry["files"].items():
+                if name in visible and before != visible[name]:
+                    raise ValueError(f"Pending baseline changed for {name}")
         writes += enqueue(path, ROOT / "blobs", queue)
     return dict(profiles=len(profiles), sourceFacts=len(facts), queueWrites=writes)
 

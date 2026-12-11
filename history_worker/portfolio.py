@@ -24,11 +24,12 @@ def reviewed_portfolio(root, profile):
                 if not fields or any(row.get(k) != v for k, v in fields.items()):
                     continue
                 if item.get("fixedCompanyId") and item.get("fixedEventId"):
-                    identities.add((item["fixedCompanyId"], item["fixedEventId"]))
+                    page_sources = [url for url in item.get("sources", []) if url.split("-p")[0] == table["source"]]
+                    if len(page_sources) == 1:
+                        identities.add((item["fixedCompanyId"], item["fixedEventId"], page_sources[0]))
         if len(identities) != 1:
             continue
-        company, event = identities.pop()
-        source = page.get("rangeSource") or page.get("source") or table["source"]
+        company, event, source = identities.pop()
         fact = dict(kind="portfolio", institution=name, companyId=company, asOf=row["date"],
                     observedOn=table["capturedAt"][:10], source=source)
         observations[(company, event, name, source)] = fact
