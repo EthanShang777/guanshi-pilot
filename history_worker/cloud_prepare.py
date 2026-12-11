@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import sys
 from urllib.request import urlopen
 from tempfile import TemporaryDirectory
 
@@ -35,10 +36,11 @@ def replay(seed, after, expected):
             raise ValueError("Independent database replay differs")
 
 
-def prepare(queue, profile):
+def prepare(queue, profile, fact=None):
     if profile not in discover(SOURCES):
         raise ValueError("Profile absent from disclosures")
-    fact, = reviewed_portfolio(SOURCES, profile)
+    if fact is None:
+        fact, = reviewed_portfolio(SOURCES, profile)
     row, = compile_evidence([fact])
     _, _, institution, company, _, source, _ = row
     entries = pending(queue)
@@ -120,4 +122,24 @@ if __name__=="__main__":
     p.add_argument("queue",type=Path)
     p.add_argument("profile")
     args=p.parse_args()
-    print(json.dumps(prepare(args.queue,args.profile),ensure_ascii=False))
+    if args.profile == "discover":
+        for profile in sorted(discover(SOURCES)):
+            for fact in reviewed_portfolio(SOURCES, profile):
+                try:
+                    result = prepare(args.queue, profile, fact)
+                except KeyError as error:
+                    # A missing public endpoint needs independent identity resolution.
+                    if str(error.args[0]) not in {fact["companyId"], compile_evidence([fact])[0][2]}:
+                        raise
+                    print(json.dumps({"deferred": profile, "missingPublicId": error.args[0]}))
+                    continue
+                except ValueError as error:
+                    if not str(error).startswith("Published baseline differs for "):
+                        raise
+                    print(json.dumps({"deferred": profile, "reason": str(error)}))
+                    continue
+                print(json.dumps(result, ensure_ascii=False))
+                if result["queueWrites"]:
+                    sys.exit(0)
+    else:
+        print(json.dumps(prepare(args.queue,args.profile),ensure_ascii=False))

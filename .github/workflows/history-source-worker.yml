@@ -33,7 +33,8 @@ jobs:
       - name: Generate and independently replay a new disclosure on the runner
         env:
           PYTHONPATH: .
-        run: python3 history_worker/cloud_prepare.py queue pedaily:106201
+          SOURCE_PROFILE: ${{ github.ref == 'refs/heads/main' && 'discover' || 'pedaily:106201' }}
+        run: python3 history_worker/cloud_prepare.py queue "$SOURCE_PROFILE"
       - name: Publish reviewed versions for the daily release
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/history-source-worker'
         working-directory: queue
