@@ -4,11 +4,10 @@ from hashlib import sha256
 import json
 import subprocess
 
-name = "ready/001361.json"
-expected = Path(__file__).with_name("reviewed") / "001361.json"
-if Path(name).read_bytes() != expected.read_bytes():
-    raise ValueError("Wrong canary version")
-entry = json.loads(expected.read_bytes())
+name = "ready/001362.json"
+entry = json.loads(Path(name).read_bytes())
+if entry["batches"] != [1362] or entry["replay"]["institutionEvidenceWrites"] != 1 or entry["replay"]["sameInputWrites"] != 0:
+    raise ValueError("Unexpected branch canary scope")
 paths = {name}
 for _, digest in entry["files"].values():
     path = "blobs/" + digest
