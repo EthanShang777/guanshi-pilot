@@ -37,6 +37,26 @@ jobs:
         run: |
           python3 -m pip install --quiet beautifulsoup4==4.13.4
           python3 history_worker/cloud_prepare.py queue "$SOURCE_PROFILE"
+      - name: Exercise autonomous selection twice in a disposable checkpoint
+        if: github.ref == 'refs/heads/codex/history-source-worker'
+        env:
+          PYTHONPATH: .
+        run: |
+          mkdir "$RUNNER_TEMP/frontier-test"
+          cp -al queue/ready queue/blobs queue/receipts "$RUNNER_TEMP/frontier-test/"
+          python3 history_worker/cloud_prepare.py "$RUNNER_TEMP/frontier-test" live-new
+          cp "$RUNNER_TEMP/frontier-test/preparation/investor-profiles.json" "$RUNNER_TEMP/frontier-first.json"
+          python3 history_worker/cloud_prepare.py "$RUNNER_TEMP/frontier-test" live-new
+          python3 - <<'PYTEST'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          first=json.loads((root/"frontier-first.json").read_bytes())
+          second=json.loads((root/"frontier-test/preparation/investor-profiles.json").read_bytes())
+          progressed=[k for k,v in second.items() if v.get("next") and not first.get(k,{}).get("next")]
+          assert progressed, "Second tick did not process another candidate"
+          print("Second tick processed additional profiles", progressed)
+          PYTEST
       - name: Publish reviewed versions for the daily release
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/history-source-worker'
         working-directory: queue

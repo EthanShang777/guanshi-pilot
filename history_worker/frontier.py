@@ -3,11 +3,14 @@ import json
 import re
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 from remote_source import page, legal_names
 from discover import discover
 from qcc import historical_index
 from record_identity import stable_id
+from history_queue import pending
+from identity_check import existing
 
 
 def links(node, base):
@@ -48,6 +51,7 @@ def advance(queue, sources, prepare, live):
                     published[company_page]=identifier
         return published.get(company_page)
 
+    entries=pending(queue)
     queued=0
     for key in due[:4]:
         item=state[key]; name=item["name"]; number=key.split(":")[1]
@@ -59,7 +63,7 @@ def advance(queue, sources, prepare, live):
                     state.setdefault("pedaily:"+num,{"name":label})
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
-            if name in names or aliases & names:
+            if existing(name,aliases,entries,queue,directory):
                 item["status"]="already-listed"
                 continue
             if not aliases:
