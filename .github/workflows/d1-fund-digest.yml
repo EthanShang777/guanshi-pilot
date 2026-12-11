@@ -1,0 +1,95 @@
+name: Read fund fact digests
+on:
+  workflow_dispatch:
+    inputs:
+      fund_ids:
+        description: Comma separated 24-hex fund identifiers, at most four
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: daily-financing
+  cancel-in-progress: false
+  queue: max
+jobs:
+  read:
+    permissions:
+      contents: read
+    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.actor_id == '110958536'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read fixed per-record fund fact digests
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          FUNDS: ${{ inputs.fund_ids }}
+        run: |
+          python3 - <<'PY'
+          """Strict read-only per-record digest readback. Payloads never leave D1."""
+          import hashlib
+          import json
+          import os
+          import re
+          import urllib.request
+
+          API = 'https://api.cloudflare.com/client/v4/'
+          FIELDS = 'record_id,kind,fund_id,subject_id,as_of,source,payload'
+          NAMES = ['record_id', 'kind', 'fund_id', 'subject_id', 'as_of', 'source', 'payload']
+
+          def digest(value):
+              raw = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
+              return hashlib.sha256(raw).hexdigest()
+
+          def call(path, body=None):
+              token = os.environ['CF_TOKEN']
+              request = urllib.request.Request(
+                  API + path,
+                  data=None if body is None else json.dumps(body).encode(),
+                  headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  envelope = json.load(response)
+              if envelope.get('success') is not True:
+                  raise SystemExit('cloudflare request failed')
+              return envelope['result']
+
+          raw = os.environ.get('FUNDS', '').strip()
+          funds = [value.strip() for value in raw.split(',') if value.strip()]
+          if not 1 <= len(funds) <= 4 or len(set(funds)) != len(funds):
+              raise SystemExit('invalid fund scope')
+          for value in funds:
+              if re.fullmatch(r'[0-9a-f]{24}', value) is None:
+                  raise SystemExit('invalid fund identifier')
+          account = os.environ.get('ACCOUNT', '')
+          if re.fullmatch(r'[0-9a-f]{32}', account) is None:
+              raise SystemExit('invalid account')
+
+          root = f'accounts/{account}/d1/database'
+          matches = [row for row in call(root + '?name=guanshi-financing')
+                     if row.get('name') == 'guanshi-financing']
+          if len(matches) != 1:
+              raise SystemExit('database identity mismatch')
+          database = matches[0]['uuid']
+          if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', database) is None:
+              raise SystemExit('invalid database identifier')
+
+          out = {'status': 'verified_read_only', 'funds': {}}
+          for fund in funds:
+              result = call(f'{root}/{database}/query', {
+                  'sql': f'SELECT {FIELDS} FROM fund_master_facts WHERE fund_id=? ORDER BY record_id LIMIT 201',
+                  'params': [fund]})
+              if not isinstance(result, list) or len(result) != 1:
+                  raise SystemExit('invalid result count')
+              meta = result[0].get('meta') or {}
+              if (result[0].get('success') is not True or meta.get('rows_written') != 0
+                      or meta.get('changed_db') is not False):
+                  raise SystemExit('readback was not read only')
+              rows = result[0].get('results')
+              if not isinstance(rows, list) or len(rows) > 200:
+                  raise SystemExit('invalid rows')
+              out['funds'][fund] = [
+                  {'record_id': row['record_id'], 'kind': row['kind'], 'as_of': row['as_of'],
+                   'digest': digest({name: row[name] for name in NAMES})}
+                  for row in rows]
+          print('FUND DIGEST RECEIPT ' + json.dumps(out, ensure_ascii=False, sort_keys=True))
+          PY
