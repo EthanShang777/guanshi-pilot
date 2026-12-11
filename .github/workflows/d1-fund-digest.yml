@@ -5,7 +5,11 @@ on:
       fund_ids:
         description: Comma separated 24-hex fund identifiers, at most four
         type: string
-        required: true
+        required: false
+      company_windows:
+        description: JSON list of company_id and day pairs, at most two
+        type: string
+        required: false
 permissions: {}
 concurrency:
   group: daily-financing
@@ -19,14 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Read fixed per-record fund fact digests
+      - name: Read fixed per-record digests
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           FUNDS: ${{ inputs.fund_ids }}
+          WINDOWS: ${{ inputs.company_windows }}
         run: |
           python3 - <<'PY'
           """Strict read-only per-record digest readback. Payloads never leave D1."""
+          import datetime as dt
           import hashlib
           import json
           import os
@@ -34,50 +40,30 @@ jobs:
           import urllib.request
 
           API = 'https://api.cloudflare.com/client/v4/'
-          FIELDS = 'record_id,kind,fund_id,subject_id,as_of,source,payload'
-          NAMES = ['record_id', 'kind', 'fund_id', 'subject_id', 'as_of', 'source', 'payload']
+          FUND_FIELDS = 'record_id,kind,fund_id,subject_id,as_of,source,payload'
+          FUND_NAMES = ['record_id', 'kind', 'fund_id', 'subject_id', 'as_of', 'source', 'payload']
+          EVENT_FIELDS = ('event_id,company_id,company_name,date,date_key,round,amount,valuation,'
+                          'investors_json,sources_json')
+          EVENT_NAMES = EVENT_FIELDS.split(',')
 
           def digest(value):
               raw = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
               return hashlib.sha256(raw).hexdigest()
 
           def call(path, body=None):
-              token = os.environ['CF_TOKEN']
               request = urllib.request.Request(
                   API + path,
                   data=None if body is None else json.dumps(body).encode(),
-                  headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+                  headers={'Authorization': 'Bearer ' + os.environ['CF_TOKEN'],
+                           'Content-Type': 'application/json'})
               with urllib.request.urlopen(request, timeout=60) as response:
                   envelope = json.load(response)
               if envelope.get('success') is not True:
                   raise SystemExit('cloudflare request failed')
               return envelope['result']
 
-          raw = os.environ.get('FUNDS', '').strip()
-          funds = [value.strip() for value in raw.split(',') if value.strip()]
-          if not 1 <= len(funds) <= 4 or len(set(funds)) != len(funds):
-              raise SystemExit('invalid fund scope')
-          for value in funds:
-              if re.fullmatch(r'[0-9a-f]{24}', value) is None:
-                  raise SystemExit('invalid fund identifier')
-          account = os.environ.get('ACCOUNT', '')
-          if re.fullmatch(r'[0-9a-f]{32}', account) is None:
-              raise SystemExit('invalid account')
-
-          root = f'accounts/{account}/d1/database'
-          matches = [row for row in call(root + '?name=guanshi-financing')
-                     if row.get('name') == 'guanshi-financing']
-          if len(matches) != 1:
-              raise SystemExit('database identity mismatch')
-          database = matches[0]['uuid']
-          if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', database) is None:
-              raise SystemExit('invalid database identifier')
-
-          out = {'status': 'verified_read_only', 'funds': {}}
-          for fund in funds:
-              result = call(f'{root}/{database}/query', {
-                  'sql': f'SELECT {FIELDS} FROM fund_master_facts WHERE fund_id=? ORDER BY record_id LIMIT 201',
-                  'params': [fund]})
+          def rows_of(sql, params):
+              result = call(f'{root}/{database}/query', {'sql': sql, 'params': params})
               if not isinstance(result, list) or len(result) != 1:
                   raise SystemExit('invalid result count')
               meta = result[0].get('meta') or {}
@@ -87,9 +73,63 @@ jobs:
               rows = result[0].get('results')
               if not isinstance(rows, list) or len(rows) > 200:
                   raise SystemExit('invalid rows')
+              return rows
+
+          funds = [value.strip() for value in os.environ.get('FUNDS', '').split(',') if value.strip()]
+          if len(funds) > 4 or len(set(funds)) != len(funds):
+              raise SystemExit('invalid fund scope')
+          for value in funds:
+              if re.fullmatch(r'[0-9a-f]{24}', value) is None:
+                  raise SystemExit('invalid fund identifier')
+          raw_windows = os.environ.get('WINDOWS', '').strip()
+          windows = json.loads(raw_windows) if raw_windows else []
+          if not isinstance(windows, list) or len(windows) > 2:
+              raise SystemExit('invalid window scope')
+          for window in windows:
+              if not isinstance(window, dict) or set(window) != {'company_id', 'day'}:
+                  raise SystemExit('invalid window fields')
+              if re.fullmatch(r'co:(?:(?:full_legal_name|cn_uscc):[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18}|historical-disclosure:[0-9a-f]{24})', window['company_id']) is None:
+                  raise SystemExit('invalid company identifier')
+              dt.date.fromisoformat(window['day'])
+          if not funds and not windows:
+              raise SystemExit('empty scope')
+
+          account = os.environ.get('ACCOUNT', '')
+          if re.fullmatch(r'[0-9a-f]{32}', account) is None:
+              raise SystemExit('invalid account')
+          root = f'accounts/{account}/d1/database'
+          matches = [row for row in call(root + '?name=guanshi-financing')
+                     if row.get('name') == 'guanshi-financing']
+          if len(matches) != 1:
+              raise SystemExit('database identity mismatch')
+          database = matches[0]['uuid']
+          if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', database) is None:
+              raise SystemExit('invalid database identifier')
+
+          out = {'status': 'verified_read_only', 'funds': {}, 'windows': []}
+          for fund in funds:
               out['funds'][fund] = [
                   {'record_id': row['record_id'], 'kind': row['kind'], 'as_of': row['as_of'],
-                   'digest': digest({name: row[name] for name in NAMES})}
-                  for row in rows]
-          print('FUND DIGEST RECEIPT ' + json.dumps(out, ensure_ascii=False, sort_keys=True))
+                   'digest': digest({name: row[name] for name in FUND_NAMES})}
+                  for row in rows_of(
+                      f'SELECT {FUND_FIELDS} FROM fund_master_facts WHERE fund_id=? '
+                      'ORDER BY record_id LIMIT 201', [fund])]
+          for window in windows:
+              day = dt.date.fromisoformat(window['day'])
+              low, high = day - dt.timedelta(days=14), day + dt.timedelta(days=14)
+              partial = sorted({low.strftime('%Y'), high.strftime('%Y'),
+                                low.strftime('%Y-%m'), high.strftime('%Y-%m')})
+              rows = rows_of(
+                  f'SELECT {EVENT_FIELDS} FROM financing_events WHERE company_id=? AND '
+                  '((date_key>=? AND date_key<=?) OR date_key IN (SELECT value FROM json_each(?)) '
+                  'OR date IN (SELECT value FROM json_each(?))) ORDER BY event_id LIMIT 201',
+                  [window['company_id'], low.isoformat(), high.isoformat(),
+                   json.dumps(partial), json.dumps(partial)])
+              out['windows'].append({
+                  'company_id': window['company_id'], 'day': window['day'],
+                  'rows': [{'event_id': row['event_id'], 'date': row['date'], 'date_key': row['date_key'],
+                            'round': row['round'],
+                            'digest': digest({name: row[name] for name in EVENT_NAMES})}
+                           for row in rows]})
+          print('RECORD DIGEST RECEIPT ' + json.dumps(out, ensure_ascii=False, sort_keys=True))
           PY
