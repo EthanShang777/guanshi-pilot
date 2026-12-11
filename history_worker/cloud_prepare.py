@@ -37,7 +37,7 @@ def replay(seed, after, expected):
 
 
 def prepare(queue, profile, fact=None, allow_new=False):
-    if profile not in discover(SOURCES):
+    if fact is None and profile not in discover(SOURCES):
         raise ValueError("Profile absent from disclosures")
     if fact is None:
         fact, = reviewed_portfolio(SOURCES, profile)
@@ -56,7 +56,7 @@ def prepare(queue, profile, fact=None, allow_new=False):
         touched.update(e["web"])
     seed = json.loads(seed_bytes)
     prior = compile_evidence(seed)
-    if row in prior:
+    if row in prior or (allow_new and any(r[:6]==row[:6] for r in prior)):
         return {"queueWrites":0,"reason":"exact source fact already present","fixedId":row[0]}
     after = seed+[fact]
     compile_evidence(after)
@@ -135,7 +135,10 @@ if __name__=="__main__":
     p.add_argument("queue",type=Path)
     p.add_argument("profile")
     args=p.parse_args()
-    if args.profile in {"live-new","live-test"}:
+    if args.profile=="live-new":
+        from frontier import advance
+        advance(args.queue,SOURCES,prepare,live)
+    elif args.profile=="live-test":
         from remote_source import acquire, legal_names
         directory=live("records/institution-directory.json")["rows"]
         active={n for r in directory for n in [r[0],*r[4]]}

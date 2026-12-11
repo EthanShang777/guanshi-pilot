@@ -1,5 +1,6 @@
 """Confirm a candidate against a freshly fetched investment row."""
 import re
+import json
 from functools import lru_cache
 from urllib.parse import urlparse
 from urllib.request import urlopen
@@ -38,12 +39,13 @@ def acquire(root, profile, fact):
             except (OSError, ValueError) as e:
                 print("Source deferred",url,str(e),flush=True)
                 continue
-            for item in soup.select("tr, li"):
+            for item in soup.select("tr, li, dl[data-id]"):
                 text=" ".join(item.stripped_strings)
                 if len(text)>1100 or not all(x in text for x in (actor,row["date"],row["round"])):
                     continue
-                anchor=any(company_id in a.get("href","") for a in item.select("a[href]"))
-                if not (anchor or (url.endswith("/"+company_id) and row["brand"] in soup.get_text())):
+                anchor=bool(company_id) and any(company_id in a.get("href","") for a in item.select("a[href]"))
+                exact_row=item.get("data-id")==row.get("sourceRow") and row["company"] in set(item.stripped_strings)
+                if not (exact_row or anchor or (company_id and url.endswith("/"+company_id) and row["brand"] in soup.get_text())):
                     continue
                 print("Fetched disclosure",url, row["brand"],actor,row["date"],flush=True)
                 return fact|{"source":url}
@@ -64,6 +66,14 @@ def legal_names(profile, brand):
         title=soup.title.get_text(strip=True) if soup.title else ""
         if brand not in title:
             continue
+        for script in soup.select('script[type="application/ld+json"]'):
+            try:
+                graph=json.loads(script.get_text()).get("@graph",[])
+            except (ValueError,AttributeError):
+                continue
+            for org in graph:
+                if org.get("@type")=="Organization" and org.get("name")==brand and org.get("url","").rstrip("/")==url.rstrip("/") and org.get("legalName"):
+                    names.add(org["legalName"])
         tokens=re.findall(r"[一-龥（）()]{4,50}(?:有限公司|有限合伙）)",title)
         names.update(tokens)
         # Accept the institution's own description, before the investment examples.
