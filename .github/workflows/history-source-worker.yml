@@ -1,0 +1,42 @@
+name: Prepare disclosed historical investments
+on:
+  push:
+    branches: [codex/history-source-worker]
+    paths: ['history_worker/**', '.github/workflows/history-source-worker.yml']
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: history-source-preparation
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/history-daily-queue
+          path: queue
+          persist-credentials: ${{ github.ref == 'refs/heads/main' }}
+      - name: Replay sources and check repeated enqueue
+        env:
+          PYTHONPATH: .
+        run: python3 history_worker/run.py queue
+      - name: Publish reviewed versions for the daily release
+        if: github.ref == 'refs/heads/main'
+        working-directory: queue
+        run: |
+          git add -- ready blobs
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git commit -m "Queue reviewed historical disclosures"
+          git push origin HEAD:refs/heads/codex/history-daily-queue
