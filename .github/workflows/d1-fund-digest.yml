@@ -10,6 +10,10 @@ on:
         description: JSON list of company_id and day pairs, at most two
         type: string
         required: false
+      company_ids:
+        description: Comma separated company identifiers, at most eight, returns all their events
+        type: string
+        required: false
 permissions: {}
 concurrency:
   group: daily-financing
@@ -29,6 +33,7 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           FUNDS: ${{ inputs.fund_ids }}
           WINDOWS: ${{ inputs.company_windows }}
+          COMPANIES: ${{ inputs.company_ids }}
         run: |
           python3 - <<'PY'
           """Strict read-only per-record digest readback. Payloads never leave D1."""
@@ -91,9 +96,14 @@ jobs:
               if re.fullmatch(r'co:(?:(?:full_legal_name|cn_uscc):[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18}|historical-disclosure:[0-9a-f]{24})', window['company_id']) is None:
                   raise SystemExit('invalid company identifier')
               dt.date.fromisoformat(window['day'])
-          if not funds and not windows:
+          companies = [value.strip() for value in os.environ.get('COMPANIES', '').split(',') if value.strip()]
+          if len(companies) > 16 or len(set(companies)) != len(companies):
+              raise SystemExit('invalid company scope')
+          for value in companies:
+              if re.fullmatch(r'co:(?:(?:full_legal_name|cn_uscc):[0-9a-f]{32}|cn_uscc:[0-9A-HJ-NP-RT-UW-Y]{18}|historical-disclosure:[0-9a-f]{24})', value) is None:
+                  raise SystemExit('invalid company identifier')
+          if not funds and not windows and not companies:
               raise SystemExit('empty scope')
-
           account = os.environ.get('ACCOUNT', '')
           if re.fullmatch(r'[0-9a-f]{32}', account) is None:
               raise SystemExit('invalid account')
@@ -106,7 +116,7 @@ jobs:
           if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', database) is None:
               raise SystemExit('invalid database identifier')
 
-          out = {'status': 'verified_read_only', 'funds': {}, 'windows': []}
+          out = {'status': 'verified_read_only', 'funds': {}, 'windows': [], 'companies': {}}
           for fund in funds:
               out['funds'][fund] = [
                   {'record_id': row['record_id'], 'kind': row['kind'], 'as_of': row['as_of'],
@@ -131,5 +141,13 @@ jobs:
                             'round': row['round'],
                             'digest': digest({name: row[name] for name in EVENT_NAMES})}
                            for row in rows]})
+          for company in companies:
+              out['companies'][company] = [
+                  {'event_id': row['event_id'], 'date': row['date'], 'date_key': row['date_key'],
+                   'round': row['round'],
+                   'digest': digest({name: row[name] for name in EVENT_NAMES})}
+                  for row in rows_of(
+                      f'SELECT {EVENT_FIELDS} FROM financing_events WHERE company_id=? '
+                      'ORDER BY event_id LIMIT 201', [company])]
           print('RECORD DIGEST RECEIPT ' + json.dumps(out, ensure_ascii=False, sort_keys=True))
           PY
