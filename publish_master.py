@@ -15,7 +15,7 @@ from fund_master import contribution, coverage_facts, https, prepare_cloud, regi
 from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, public_participant
-from record_identity import flatten, normalize_rows, reconcile_archives, normalized_name, reviewed_rules, source_urls, stable_id
+from record_identity import flatten, normalize_rows, reconcile_archives, reconcile_disclosures, normalized_name, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
 
@@ -182,11 +182,6 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             if sourced_company_keys.setdefault(name, key) != key:
                 raise ValueError(f'Conflicting sourced company keys: {name}')
     active_rows, company_merges, event_merges = normalize_rows(rows, rules, sourced_company_keys=sourced_company_keys)
-    if identity_rules is None:
-        active_rows, archive_redirects = reconcile_archives(
-            active_rows, json.loads(Path('company-archive-groups.json').read_text()))
-        company_merges.update(archive_redirects)
-    merged_company_ids = set(company_merges.values())
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
     data=OUT/'records';data.mkdir(exist_ok=True)
@@ -198,6 +193,16 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     reviewed_names_path = Path('company-display-names.json')
     reviewed_names = json.loads(reviewed_names_path.read_text()) if reviewed_names_path.is_file() else {}
     company_registrations = reviewed_company_registrations()
+    if identity_rules is None:
+        archive_groups = json.loads(Path('company-archive-groups.json').read_text())
+        active_rows, archive_redirects = reconcile_archives(active_rows, archive_groups, reviewed_names)
+        company_merges.update(archive_redirects)
+        for old, target in archive_redirects.items():
+            if old in reviewed_names and target in reviewed_names:
+                label = reviewed_names[target]
+                label['sources'] = list(dict.fromkeys(label['sources'] + reviewed_names[old]['sources']))
+        event_merges.update(reconcile_disclosures(active_rows, archive_groups))
+    merged_company_ids = set(company_merges.values())
     redirect_path = Path('historical-financing/reviewed-redirects.json')
     redirects = json.loads(redirect_path.read_text()) if redirect_path.is_file() else {}
     active_deals = {token('event'+key) for key,row in active_rows.items() if row['round'] != '已合并披露'}
@@ -287,7 +292,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         supplements = ((item, row) for item in decision.get('additionalParticipants', ()))
         for item, original in chain(disclosures, supplements):
             identity = public_participant(item, protected_names)
-            n, raw = identity.name, identity.raw_name
+            n, raw = decision.get('participantAliases', {}).get(identity.name, identity.name), identity.raw_name
             if raw and (n != raw or identity.status == '非投资参与方'):
                 d['identityAdjusted'] = True
             verified_role = decision.get('participationRoles', {}).get(n)
