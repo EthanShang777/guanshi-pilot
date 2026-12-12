@@ -52,6 +52,31 @@ class SyncFinancingTest(unittest.TestCase):
             with patch.object(financing,'archive_anchors',return_value=[group,group]):
                 self.assertIsNone(financing.archive_owner(self.db,later))
 
+    def test_legal_archive_requires_unique_label_and_existing_anchor(self):
+        anchor = event('prior', '示例', 'A轮')
+        target = financing.stable_id('company', anchor['event_id'])
+        group = dict(name='示例', canonical=target,
+                     archives={target: financing.stable_id('event', anchor['event_id'])})
+        label = dict(name='示例', registeredName='北京示例科技有限公司')
+        build = financing.build_archive_anchors
+        self.assertFalse(build([group], {target:label, 'other':label}))
+        self.assertFalse(build([group], {target:label | {'name':'其他'}}))
+        anchors = build([group], {target:label})
+        later = event('next', label['registeredName'], 'C轮', day='2026-03-25',
+                      urls=['https://example.com/new'])
+        with patch.object(financing, 'archive_anchors', return_value=anchors):
+            self.assertIsNone(financing.archive_owner(self.db, later))
+            financing.sync_rows(self.db, [anchor])
+            for changed in [dict(company_name='示例'), dict(company_id='other'),
+                            dict(sources_json='[]'), dict(company_name='上海示例科技有限公司')]:
+                self.assertIsNone(financing.archive_owner(self.db, later | changed))
+            self.assertEqual(financing.sync_rows(self.db, [later]), (1,0,0))
+            stored = self.query(self.db, 'SELECT * FROM financing_events WHERE event_id=?',
+                                [later['event_id']])[0]
+            self.assertEqual(stored['company_id'], anchor['event_id'])
+            self.assertEqual(stored['company_name'], label['registeredName'])
+            self.assertEqual(stored['sources_json'], later['sources_json'])
+
     def test_new_reviewed_issuer_reuses_company_without_changing_source_event(self):
         row=event('new-astr','星尘智能','C轮',urls=['https://www.astribot.com/about/'])
         separate=event('new-other','星尘智能','D轮',urls=['https://example.invalid/other'],day='2025-09-15')

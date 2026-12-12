@@ -160,7 +160,31 @@ def sync_reviewed_observation(db, row, decision, insert=None):
 @lru_cache(maxsize=1)
 def archive_anchors():
     groups = json.loads(Path(__file__).with_name('company-archive-groups.json').read_bytes())
-    return tuple(g for g in groups if g.get('sharedSource'))
+    # Only a full, unambiguous registered name may substitute for a shared URL.
+    # Keep short names and explicit IDs on their existing evidence paths.
+    labels = json.loads(Path(__file__).with_name('company-display-names.json').read_bytes())
+    from record_identity import reviewed_rules
+    labels.update({stable_id('company', rule['id']): rule for rule in reviewed_rules()['companies']})
+    return build_archive_anchors(groups, labels)
+
+
+def build_archive_anchors(groups, labels):
+    owners = {}
+    for key, label in labels.items():
+        name = normalized_name(label.get('registeredName'))
+        if name.endswith('有限公司'):
+            owners.setdefault(name, set()).add(key)
+    anchors = []
+    for group in groups:
+        target = group['canonical']
+        label = labels.get(target, {})
+        full = label.get('registeredName')
+        if (full and owners.get(normalized_name(full)) == {target}
+                and label.get('name') == group['name']):
+            anchors.append(group | {'intakeLegalName': full})
+        elif group.get('sharedSource'):
+            anchors.append(group)
+    return tuple(anchors)
 
 
 def archive_owner(db, row):
@@ -169,21 +193,26 @@ def archive_owner(db, row):
         return None
     name = normalized_name(row['company_name'])
     urls = set(source_urls(row))
-    groups = [g for g in archive_anchors() if normalized_name(g['name']) == name
-              and g['sharedSource'] in urls]
+    if not name or not urls:
+        return None
+    groups = [g for g in archive_anchors()
+              if normalized_name(g.get('intakeLegalName')) == name
+              or (normalized_name(g['name']) == name and g.get('sharedSource') in urls)]
     if len(groups) != 1:
         return None
     group = groups[0]
     if stable_id('event', row['event_id']) in group['archives'].values():
         return None
     target = group['canonical']
+    legal = group.get('intakeLegalName')
+    exact_legal = normalized_name(legal) == name
     candidates = query(db, """SELECT event_id, company_id, sources_json FROM financing_events
-        WHERE company_name=? AND round != '已合并披露'""", [group['name']])
+        WHERE company_name IN (?, ?) AND round != '已合并披露'""", [group['name'], legal])
     for item in candidates:
         key = item['company_id'] or item['event_id']
         if (stable_id('company', key) == target
                 and stable_id('event', item['event_id']) == group['archives'][target]
-                and group['sharedSource'] in source_urls(item)):
+                and (exact_legal or group['sharedSource'] in source_urls(item))):
             return key
     return None
 
