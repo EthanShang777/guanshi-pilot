@@ -19,6 +19,15 @@ JPY_STAT_FIELDS = ('initialCapitalJpy', 'targetJpy')
 def token(value):
     return sha256(value.encode()).hexdigest()[:24]
 
+def clean_partner_identity(partner):
+    """Trim only self-keyed public names. Never override an explicit cross-entity link."""
+    raw = partner['name']
+    clean = raw.strip()
+    if not clean or raw == clean or partner.get('existingInstitution') != token('institution'+raw):
+        return partner
+    return dict(partner, name=clean, existingInstitution=token('institution'+clean))
+
+
 def https(url):
     parsed = urlsplit(url)
     return parsed.scheme == 'https' and bool(parsed.hostname)

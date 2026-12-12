@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 
 from capital_cash import capital_status, fund_budget
-from fund_master import token, seed_facts
+from fund_master import token, seed_facts, clean_partner_identity
 
 BASE = Path(__file__).resolve().parent
 
@@ -115,7 +115,9 @@ def publish(out):
         fund = funds.setdefault(fid, {'name':row['fundName'], 'versions':[], 'terms':[]})
         partners = []
         for partner in row['partners']:
+            # Keep the original disclosure key for terms and existing LP links.
             lid = token('institution'+partner['name'])
+            partner = clean_partner_identity(partner)
             partners.append(dict(partner, id=lid))
             if partner.get('role')=='合伙人类别待核':
                 continue
