@@ -28,6 +28,19 @@ def peer_rows(players, events):
             for p in ordered]
 
 
+def company_suggestions(companies, latest, registered):
+    def normalized(name):
+        return unicodedata.normalize('NFKC', name).strip().casefold()
+
+    counts = Counter(normalized(row[1]) for row in companies)
+    for key, name, aliases, area, direction in companies:
+        fields = [area, direction]
+        if counts[normalized(name)] > 1:
+            day, stage = latest.get(key, ('', ''))
+            fields = [registered.get(key), day, stage, area, direction]
+        yield name, aliases, 'company', key, ' · '.join(filter(None, fields)), ''
+
+
 def recent_examples(records, directory_rows):
     # Only enrich names at risk of being confused. No per-keystroke requests.
     names = defaultdict(set)
@@ -69,6 +82,7 @@ def publish(out):
     save('briefs', briefs)
     lookup = read('company-lookup')
     companies = []
+    latest_records = {}
     profiles = []
     players = defaultdict(list)
     facets = defaultdict(dict)
@@ -77,6 +91,7 @@ def publish(out):
     for i in range(0, len(lookup), 30):
         for row, lookup_row in zip(read('company-summary-' + str(i // 30)), lookup[i:i+30], strict=True):
             key, name, location, direction, day, stage = row[:6]
+            latest_records[key] = (day, stage)
             memberships[key] = lookup_row[3]
             label = name
             aliases = sorted(set([name, *lookup_row[1]]) - {label})
@@ -151,8 +166,8 @@ def publish(out):
         spellings = {unicodedata.normalize('NFKC', v).strip().lower() for v in [name, *aliases] if v}
         for bucket in sorted({ord(v[0]) % 128 for v in spellings if v}):
             suggestions[bucket].append([name, aliases, kind, identity, context, href])
-    for key, name, aliases, area, direction in companies:
-        suggest(name, aliases, 'company',key,' · '.join(filter(None,[area,direction])), '')
+    for suggestion in company_suggestions(companies, latest_records, registered):
+        suggest(*suggestion)
     directory = read('institution-directory')
     examples = recent_examples(records, directory['rows'])
     for name, key, typ, _, aliases, _, domain, _ in directory['rows']:
