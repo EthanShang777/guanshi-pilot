@@ -154,6 +154,21 @@ class ArchiveReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reconcile_archives(rows,[dict(group,name='其他')])
 
+    def test_reviewed_variant_applies_only_to_pinned_member(self):
+        from record_identity import reconcile_archives
+        rows = {k: dict(company_id='',company_name=n,event_id=k)
+                for k,n in [('a','公司全称'), ('b','简称'), ('c','简称')]}
+        a,b = [stable_id('company',k) for k in ('a','b')]
+        group = dict(name='公司全称',canonical=a,archiveNames={b:'简称'},
+                     archives={a:stable_id('event','a'),b:stable_id('event','b')},
+                     sources=['https://example.org/issuer'])
+        merged, links = reconcile_archives(rows,[group])
+        self.assertEqual(links, {b:a})
+        self.assertEqual(merged['c']['company_id'], '')
+        for changed in ({b:'名称已变'}, {a:'简称'}, {'unknown':'简称'}):
+            with self.assertRaises(ValueError):
+                reconcile_archives(rows,[group | {'archiveNames':changed}])
+
     def test_registered_pair_requires_shared_evidence(self):
         from record_identity import reconcile_archives, reconcile_disclosures
         source = 'https://example.org/same'
@@ -199,6 +214,22 @@ class ArchiveReviewTests(unittest.TestCase):
         self.assertEqual(reconcile_disclosures(rows,[group]),{second:first})
         self.assertEqual(set(rows),{'a','other'})
         self.assertEqual(len(rows['a']['observations']),2)
+
+    def test_undisclosed_round_needs_pinned_date_and_amount(self):
+        from record_identity import reconcile_disclosures
+        rows = {k:dict(event_id=k,company_id='c',company_name='公司',date='2020-04-01',
+                       round='A轮' if k=='a' else '',amount='800万美元',sources_json='[]') for k in ('a','b')}
+        first,second = [stable_id('event',k) for k in ('a','b')]
+        pair = dict(primary=first,other=second,signature=['2020-04-01','A轮','800万美元'],
+                    otherSignature=['2020-04-01','','800万美元'],reason='原档复核')
+        group = dict(canonical=stable_id('company','c'),matchingRecords=[pair])
+        for field, idx in [('date',0),('amount',2)]:
+            signature = pair['otherSignature'].copy()
+            signature[idx] = ''
+            with self.assertRaises(ValueError):
+                reconcile_disclosures(rows|{'b':rows['b']|{field:''}},
+                    [group|{'matchingRecords':[pair|{'otherSignature':signature}]}])
+        self.assertEqual(reconcile_disclosures(rows,[group]),{second:first})
 
     def test_namesakes_link_only_distinct_live_records(self):
         from publish_master import link_namesakes
