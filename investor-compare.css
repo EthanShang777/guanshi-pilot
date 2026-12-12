@@ -610,3 +610,15 @@
 .cmp-table thead th { padding-block: 6px; }
 .cmp-table .cmp-company-meta { max-width: 28ch; }
 .cmp-table .cmp-axis { background: var(--soft); }
+
+@media (max-width:620px) {
+  .cmp-table:has(.cmp-company:nth-child(3):last-child) {
+    min-width:0;
+  }
+  .cmp-table .cmp-axis {width:68px}
+  .cmp-table :is(th,td) {padding:8px 6px;overflow-wrap:anywhere}
+  .cmp-column-actions {flex-wrap:wrap;gap:1px}
+  .cmp-table .cmp-amount {overflow-wrap:anywhere}
+  .cmp-table .cmp-text-button {display:block}
+}
+.cmp-date {display:block;white-space:nowrap}

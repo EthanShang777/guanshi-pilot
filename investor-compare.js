@@ -309,7 +309,8 @@ const investorCompare = (() => {
     const missingDate = '事件或披露日期未收录';
     const date = deal?.day || first?.[1];
     const dateKind = deal?.dateKind;
-    const dateLabel = date ? [dateKind && !['原档日期','未知'].includes(dateKind) ? dateKind : '档案日期（类型待核）', date].join(' ') : missingDate;
+    const dateNote = dateKind?.length > 12 ? dateKind : null;
+    const dateLabel = date ? [!dateNote && dateKind && !['原档日期','未知'].includes(dateKind) ? dateKind : '档案日期（类型待核）', date].join(' ') : missingDate;
     if (first) {
       const rawAmount = String(deal?.amount || first[3] || '').trim();
       const explicitlyUndisclosed = /(?:单笔|本轮|该笔|融资)?金额(?:仍|尚)?未披露/u.test(dateKind || '');
@@ -326,6 +327,7 @@ const investorCompare = (() => {
         sources:latestLinks,
         detail:[
           ...(!currencyText && /\d|[数近约逾超][千万亿]/u.test(rawAmount) ? ['原档未明确币种，待核实。'] : []),
+          ...(dateNote ? [dateNote] : []),
           ...(dealState === 'failed' ? ['交易详情暂时加载失败。日期与其他字段可到原交易复核。'] : []),
           ...(dealState === 'missing' ? ['该交易详情未收录，当前显示公司档案所载摘要。'] : []),
         ],
@@ -432,7 +434,9 @@ const investorCompare = (() => {
     for (const line of cell.lines) {
       const p = make('p', 'cmp-cell-line');
       if (line.label) p.append(make('span', 'cmp-line-label', line.label));
-      p.append(make('span', [line.numeric ? 'cmp-numeric' : '', line.nowrap ? 'cmp-amount' : ''].filter(Boolean).join(' '), line.text));
+      if (line.numeric && / \d{4}-\d{2}-\d{2}$/.test(line.text)) {
+        p.append(line.text.slice(0,-11), make('span', 'cmp-numeric cmp-date', line.text.slice(-10)));
+      } else p.append(make('span', [line.numeric ? 'cmp-numeric' : '', line.nowrap ? 'cmp-amount' : ''].filter(Boolean).join(' '), line.text));
       td.append(p);
     }
     if (cell.parties?.length) {

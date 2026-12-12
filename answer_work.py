@@ -17,6 +17,17 @@ from sector_taxonomy import ROOTS, CHILDREN, DIRECTION_ALIASES
 FACET_EQUIVALENTS = {'robotics-automation': {'机器人灵巧手': '灵巧手'}}
 
 
+def peer_rows(players, events):
+    # Enrich only this projection, leaving the shared taxonomy tuples untouched.
+    latest = {}
+    for event in events:
+        if event[2] and event[2] > latest.get(event[8], ('', ''))[0]:
+            latest[event[8]] = (event[2], event[3])
+    ordered = sorted(players, key=lambda p: (p[2], p[1], p[0]))
+    return [[*p[:6], p[6] if len(p)>6 else '', *latest[p[0]]] if p[0] in latest else p
+            for p in ordered]
+
+
 def recent_examples(records, directory_rows):
     # Only enrich names at risk of being confused. No per-keystroke requests.
     names = defaultdict(set)
@@ -129,7 +140,7 @@ def publish(out):
     save('companies', companies)
     for root in ROOTS:
         save('events-' + root, sorted(event_groups[root], key=lambda e:(e[2],e[0]), reverse=True))
-        save('players-' + root, sorted(players[root], key=lambda p: (p[2], p[1], p[0])))
+        save('players-' + root, peer_rows(players[root], event_groups[root]))
     save('taxonomy', {'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     reports = json.loads(Path('research-index.json').read_bytes())
     build_relations(records, companies, players, event_groups, reports, briefs, save)

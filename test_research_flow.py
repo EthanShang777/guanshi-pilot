@@ -3,11 +3,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from answer_work import recent_examples
+from answer_work import recent_examples, peer_rows
 from investor_today import publish, roles_for
 
 
 class ResearchFlow(unittest.TestCase):
+    def test_peer_rows_keep_distinct_records(self):
+        players = [(key, '同名', '行业', '', '', '') for key in ('a','b')]
+        events = [('', '', day, stage, '', '', '', '', key) for key, day, stage in
+                  [('a','2025-01-01','B'), ('b','2023-01-01','种子'), ('a','2024-01-01','A')]]
+        rows = peer_rows(players, events)
+        self.assertEqual([r[6:] for r in rows], [['','2025-01-01','B'], ['','2023-01-01','种子']])
+        self.assertEqual(len(players[0]), 6)
+
     def test_role_evidence_preserves_only_named_roles(self):
         row = {'participation': [
             {'status': '具名', 'roles': ['领投', '领投'], 'name': '甲基金'},
