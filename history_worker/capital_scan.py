@@ -64,11 +64,12 @@ def parse(text):
     heads=[i for i,l in enumerate(lines) if '合伙人名称' in l and '认缴出资额' in l and '认缴出资比例' in l]
     if len(heads)!=1:return base
     i=heads[0]+1
-    if i>=len(lines) or lines[i]!='（万元）（%）':return base
-    i+=1
+    header=lines[i-1]
+    if i<len(lines) and lines[i] in ('（万元）（%）','（万元）（％）'):i+=1
+    elif not re.search('认缴出资额（万元）认缴出资比例（[%％]）$',header):return base
     participants=[]
     while i<len(lines):
-        l=lines[i]
+        l=lines[i].removesuffix('%').removesuffix('％')
         total=re.fullmatch(r'合计([\d,.]+?)100(?:\.0+)?',l)
         if total:break
         raw=re.fullmatch(r'(.+?)(普通合伙人|有限合伙人)([\d,]+)([0-9]{1,2}\.\d{2})',l)
@@ -185,17 +186,20 @@ def run(queue,now):
         state['queries'][term]=now
     waiting=sorted((k for k,d in docs.items() if 'status' not in d and d.get('tries',0)<3),
                    key=lambda k:(docs[k].get('tries',0),-int(k.split('/')[1].replace('-','')),-int(k.split('/')[-1].split('.')[0])))
-    for path in dict.fromkeys(waiting[:6]+waiting[-3:]):
+    from concurrent.futures import ThreadPoolExecutor
+    def parse_document(path):
         d=docs[path]
         data=attempt(path,lambda:get(PDF+path))
         result=attempt(path,lambda:pdf(data)) if data else None
         if result is None:
             d['tries']=d.get('tries',0)+1
             if d['tries']==3:d['status']='manual-pdf'
-            continue
+            return
         d.update(result,sha256=sha256(data).hexdigest())
         labels=set(d['funds']+d['managers']+d['gps']+[p['name'] for p in d['partners']])
         d['priorIds']={n:sorted(index[n]) for n in labels if index.get(n)}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(parse_document,dict.fromkeys(waiting[:12]+waiting[-6:])))
     before=len(actors)
     companies={u for row in state['news'].values() for u in row['companies'] if re.fullmatch(r'https://m\.pedaily\.cn/vc/company/\d+\.html',u)}
     attempts=state.setdefault('companyChecks',{})

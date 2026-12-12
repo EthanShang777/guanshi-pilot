@@ -37,3 +37,24 @@ class Automation(unittest.TestCase):
         self.assertIsNone(fp.convert(doc,parsed,{seed['fundId']:1}))
         self.assertIsNone(fp.convert(doc,cs.parse(TEXT),{}))
         self.assertIsNone(fp.convert(doc,parsed|dict(status='review'),{}))
+
+    def test_inline_units(self):
+        from test_capital_scan import TEXT
+        other=TEXT.replace('认缴出资额 认缴出资比例\n（万元） （%）','认缴出资额（万元） 认缴出资比例（%）').replace('10.00','10.00%').replace('90.00','90.00%')
+        self.assertEqual(cs.parse(TEXT),cs.parse(other))
+        self.assertEqual(cs.parse(other.replace('万元','元'))['status'],'review')
+    def test_planning(self):
+        import pipeline,finance_batch as fb
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from pathlib import Path
+        with TemporaryDirectory() as tmp,patch.object(pipeline,'candidates',return_value=list(range(203))),patch.object(pipeline,'record',side_effect=lambda i:dict(event_id=str(i))):
+            queue=Path(tmp)
+            self.assertTrue(pipeline.prepare(queue))
+            p=queue/'preparation'
+            (p/'preflight-proof.json').write_bytes((p/'preflight-plan.json').read_bytes())
+            self.assertFalse(pipeline.prepare(queue))
+            with patch.object(pipeline,'pilot_accepted',return_value=True):
+                self.assertTrue(pipeline.prepare(queue))
+            self.assertEqual(fb.outstanding(queue,[dict(files={'institution-fund-lps.json':['a','b']})]),[])
+            self.assertIsNone(fb.outstanding(queue,[dict(files={'unknown':['a','b']})]))

@@ -1,0 +1,62 @@
+"""Select a finite review inbox and schedule a full replay only for actionable changes."""
+from pathlib import Path
+from collections import defaultdict
+import os,sys
+import history_queue as q
+from finance_batch import candidates,outstanding,pilot_accepted,record
+
+def rank(queue):
+    folder=queue/'preparation'
+    scan=folder/'capital-scan.json'
+    state=q.load(scan) if scan.exists() else {}
+    gaps={u for k,r in state.get('matches',{}).items() if r['status']=='check-gap'
+          for u in state['news'].get(k,{}).get('companies',[])}
+    urgent={k for u in gaps for k in state.get('companies',{}).get(u,[])}
+    reviews=defaultdict(list)
+    actors=defaultdict(set)
+    for f in sorted((folder/'observations').glob('*.json')):
+        page=q.load(f)
+        for row in page['rows']:
+            eid=row['raw']['sourceRow']
+            if row['action'] in ('review','cross_reference'):
+                reviews[eid].append([f.name,row['result']])
+            for a in row['sourceActors']:
+                url=a.get('url') or ''
+                if url.startswith('https://m.pedaily.cn/vc/vc/') and url.endswith('.html'):
+                    actors['pedaily:'+url.split('/')[-1][:-5]].add(eid)
+    q.save(folder/'review-inbox.json',dict(events=dict(reviews),
+           funds=[k for k,d in state.get('docs',{}).items() if d.get('status') in ('review','manual-pdf')],
+           gaps=sorted(gaps),titles=[k for k,d in state.get('matches',{}).items() if d['status']=='check-title']))
+    q.save(folder/'priority.json',dict(urgent=sorted(urgent),mentions={k:len(v) for k,v in actors.items()}))
+    print('Review IDs',len(reviews),'urgent profiles',len(urgent),'ranked',len(actors))
+
+def prepare(queue):
+    entries=q.pending(queue)
+    q.compile_plan(entries,Path('.'),queue)
+    prior=outstanding(queue,entries)
+    if prior is None:return False
+    items=candidates(queue)
+    busy={r['event_id'] for r in prior}
+    ids=sorted(set(r['event_id'] for item in items if (r:=record(item))) - busy)
+    folder=queue/'preparation'
+    scan=folder/'capital-scan.json'
+    docs=q.load(scan)['docs'] if scan.exists() else {}
+    funds=sorted(k for k,d in docs.items() if d.get('status')=='balanced-table')
+    fund_pending=any('institution-fund-lps.json' in e['files'] for e in entries)
+    accepted=pilot_accepted(queue)
+    signature=q.digest([os.getenv('GITHUB_SHA'),accepted,ids,sorted(busy),funds,fund_pending])
+    last=folder/'preflight-proof.json'
+    checked=q.load(last) if last.exists() else {}
+    same=checked.get('signature')==signature
+    changed=len(set(ids)-set(checked.get('candidates',[])))
+    due=not same and (((accepted or changed>=200) and len(prior)<200 and bool(ids)) or (funds and not fund_pending and funds!=checked.get("balanced")))
+    q.save(folder/'preflight-plan.json',dict(signature=signature,pendingEvents=len(prior),
+           candidates=ids,balanced=funds,waitingPilot=not accepted))
+    print('Local replay candidates',len(ids),'pending events',len(prior),'pilot accepted',accepted,'cloud replay due',bool(due))
+    return bool(due)
+
+if __name__=='__main__':
+    queue=Path(sys.argv[1])
+    rank(queue)
+    if prepare(queue):
+        with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('preflight=yes',file=out)

@@ -56,6 +56,10 @@ jobs:
         run: |
           test "$(git -C queue ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           git -C queue add -- ready blobs
+          if [[ -f queue/preparation/preflight-plan.json ]]; then
+            cp queue/preparation/preflight-plan.json queue/preparation/preflight-proof.json
+            git -C queue add -- preparation/preflight-proof.json
+          fi
           if git -C queue diff --cached --quiet; then exit 0; fi
           git -C queue -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Queue prechecked historical financing disclosures'
           git -C queue push origin HEAD:refs/heads/codex/history-daily-queue

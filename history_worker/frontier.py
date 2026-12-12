@@ -45,7 +45,13 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None
         due=[repeat["profile"]]
     elif cohort:
         visible={label for r in directory for label in [r[0],*r[4]]}
-        due=sorted((k for k in due if k in cohort),key=lambda k:(bool(state[k].get("status")),state[k].get("generation",0),state[k]["name"] in visible,state[k].get("next",""),k))
+        rank=state_path.with_name('priority.json')
+        priority=json.loads(rank.read_bytes()) if rank.exists() else {}
+        urgent=set(priority.get('urgent',[]))
+        counts=priority.get('mentions',{})
+        due=sorted((k for k in due if k in cohort),key=lambda k:(k not in urgent,
+            bool(state[k].get("status")),state[k]["name"] in visible,-counts.get(k,0),
+            state[k].get("generation",0),state[k].get("next",""),k))
     index=historical_index(Path("historical-financing"))
     published={}
     def company_identity(company_page, brand):

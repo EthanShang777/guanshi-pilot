@@ -70,6 +70,9 @@ def prepare(queue,seeds):
     import d1,publish_master,institution_evidence as ie,finance_batch as fb
     entries=q.pending(queue)
     files,*_=q.compile_plan(entries,Path('.'),queue)
+    if str(fm.SEED) in files:
+        print("Awaiting previous fund packet")
+        return
     prior=fb.outstanding(queue,entries)
     if not seeds or prior is None:
         print('No independent fund packet ready')

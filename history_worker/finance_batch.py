@@ -273,7 +273,7 @@ def outstanding(queue,entries):
     with TemporaryDirectory() as tmp:
         for entry in entries:
             for file,(before,h) in entry['files'].items():
-                if file=='historical-financing/reviewed-institution-evidence.json':continue
+                if file in ('historical-financing/reviewed-institution-evidence.json','institution-fund-lps.json'):continue
                 if before is not None or not re.fullmatch(r'historical-financing/\d{4}-\d{2}-\d{2}-pedaily-verified-\d+\.csv',file):
                     return None
                 path=Path(tmp)/Path(file).name
@@ -317,7 +317,28 @@ def main(queue,limit):
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1
-    entry,payload=packet(queue,rows+prior,funds,chosen,entries,n,projection)
+    fund_versions=[e['files'][str(fund_master.SEED)] for e in entries if str(fund_master.SEED) in e['files']]
+    if fund_versions:
+        old=fund_master.SEED.read_bytes()
+        new=(queue/'blobs'/fund_versions[-1][1]).read_bytes()
+        base=json.loads(old)
+        merged=json.loads(new)
+        if merged[:len(base)]!=base or len(merged)<=len(base):
+            print('Waiting for fund update acceptance')
+            return
+        extra=merged[len(base):]
+        if {f['fundId'] for f in extra}&{r[2] for r in funds}:
+            print('Waiting for written fund acknowledgement')
+            return
+        from fund_packet import replay as fund_replay
+        funds=fund_replay(funds,extra)
+        try:
+            fund_master.SEED.write_bytes(new)
+            entry,payload=packet(queue,rows+prior,funds,chosen,entries,n,projection)
+        finally:
+            fund_master.SEED.write_bytes(old)
+    else:
+        entry,payload=packet(queue,rows+prior,funds,chosen,entries,n,projection)
     if not pilot_accepted(queue):
         stage(queue,entry,payload,q.read_database,commit=False)
         print('Shadow only until 1382 accepted. Pending',len(prior),'additional',len(chosen),flush=True)
