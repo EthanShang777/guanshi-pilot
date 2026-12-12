@@ -19,6 +19,7 @@ ROUND=re.compile(r'天使[+]?轮|种子轮|(?:Pre-)?[A-H][0-9+]*轮')
 DAY=date.today()
 
 def candidates(queue):
+    redirects=q.load(ROOT/"reviewed-redirects.json")["institution"]
     groups=defaultdict(list)
     urls=defaultdict(set)
     names=defaultdict(set)
@@ -55,6 +56,8 @@ def candidates(queue):
             reasons['issuer']+=1;continue
         if not ROUND.fullmatch(stage) or not (date(1990,1,1)<=date.fromisoformat(day)<DAY) or first.get('mixedTransfer'):
             reasons['type or day']+=1;continue
+        if any(stable_id('institution',label) in redirects for label in labels):
+            reasons['retired institution ID']+=1;continue
         if not 2<=len(labels)<=10 or any(participant(n).status!='具名' or participant(n).name!=n or re.search(r'未披露|个人|不详|财务顾问|自然人|匿名|其他投资|不公开|投资方未',n) for n in labels):
             reasons['investors']+=1;continue
         if not first['amount'] or any(re.search(r'[\x00-\x1f<>]|^[=+@]',v) for v in [first['amount'],name,*labels]):

@@ -37,3 +37,14 @@ class Guard(unittest.TestCase):
             self.assertTrue(f.pilot_accepted(queue))
             entries[0]['checks'][0]['newEventIds']=[]
             with self.assertRaises(ValueError):f.outstanding(queue,entries)
+
+    def test_retired_investor(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            row=dict(action='candidate',company='示例有限公司',companyLinks=[dict(url='https://m.pedaily.cn/vc/company/1.html')],
+                     raw=dict(sourceRow='1'),date='2021-03-01',round='A轮',amount='未披露',
+                     sourceActors=[dict(text='盈趣科技',url=''),dict(text='甲创投',url='')])
+            f.q.save(root/'preparation/observations/a.json',dict(profile='p',institution='x',rows=[row]))
+            with patch('builtins.print') as log:
+                self.assertEqual(f.candidates(root),[])
+                self.assertEqual(log.call_args.args[-1],{'retired institution ID':1})
