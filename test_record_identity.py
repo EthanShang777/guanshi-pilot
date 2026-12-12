@@ -192,6 +192,10 @@ class ArchiveReviewTests(unittest.TestCase):
             dict(primary=first,other=second,signature=['2020-04-01','A轮','800万美元'],reason='原档复核')])
         with self.assertRaises(ValueError):
             reconcile_disclosures(rows|{'b':rows['b']|{'round':'B轮'}},[group])
+        group['matchingRecords'][0]['otherSignature'] = ['', 'A轮', '800万美元']
+        with self.assertRaises(ValueError):
+            reconcile_disclosures(rows,[group])
+        rows['b']['date'] = ''
         self.assertEqual(reconcile_disclosures(rows,[group]),{second:first})
         self.assertEqual(set(rows),{'a','other'})
         self.assertEqual(len(rows['a']['observations']),2)
