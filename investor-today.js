@@ -11,7 +11,13 @@
   const midnight = new Date(today+'T00:00:00Z');
   const range = document.getElementById('today-range');
   range.value = new URLSearchParams(location.search).get('range') === '30' ? '30' : 'week';
-  let version = 0;
+  const readBox=document.getElementById('edition-read');
+  const prior=history.state?.edition||{};
+  let version=0,onlyRelated=!!prior.onlyRelated,limits=prior.limits||{};
+  readBox.checked=!!prior.read;
+  const remember=()=>history.replaceState({...history.state,edition:{read:readBox.checked,onlyRelated,limits,y:scrollY}},'');
+  window.addEventListener('pagehide',remember);
+  let restore=performance.getEntriesByType('navigation')[0]?.type==='back_forward'?prior.y:0;
   const cache = new Map();
   function load(path) {
     if (!cache.has(path)) cache.set(path, fetch('records/'+path+'.json').then(r=>{
@@ -39,6 +45,7 @@
         }catch{}
       }
       if(row.business)details.append(element('p',row.business));
+      if(row.pending?.length)details.append(element('p','未归入具名机构的披露 · '+row.pending.join('、')));
       if(!isRead(row)){
         const button=element('button','标为已读');button.onclick=()=>{investorEvidence.markRead('today-'+row.kind+'-'+row.id);refresh();};details.append(button);
       }
@@ -50,7 +57,17 @@
       }
       name.append(details);
       const value=v=>!v||/^(未披露|未单列|未公开|轮次未披露|金额未披露)$/.test(v)?'—':v;
-      cell(1,value(row.stage));cell(2,value(row.amount));cell(3,value(row.investors?.join('、')));
+      cell(1,link(value(row.stage)==='—'?'查看事件':row.stage,row.href));cell(2,value(row.amount));
+      const parties=cell(3,'');
+      const links=new Map(row.parties||[]);
+      for(const investor of row.investors||[]){
+        if(parties.textContent)parties.append('、');
+        const url=links.get(investor);
+        parties.append(/^institution\.html\?id=[a-f0-9]{24}$/.test(url)?link(investor,url):investor);
+        if(row.roles?.[investor]?.length)parties.append(element('span',' '+row.roles[investor].join(' / ')));
+      }
+      if(!parties.textContent)parties.append(row.pending?.length?'未确认具名机构':'—');
+      if(row.related)name.prepend(element('small','关注相关'));
       const date=cell(4,element('time',row.day));
       if(row.dateKind)date.append(element('small',row.dateKind.replace(/日期$/,'日')));
 
@@ -58,7 +75,7 @@
     list.append(table);
   }
   function renderGroup(list, rows, type, showRead) {
-    let limit = type==='融资'?6:3;
+    let limit=limits[type]||(type==='融资'?6:3);
     const read = row => investorEvidence.isRead('today-'+row.kind+'-'+row.id);
     function draw() {
       list.replaceChildren();
@@ -94,7 +111,7 @@
         }
         list.append(item);
       }
-      if(filtered.length>limit){const more=element('button','查看更多（'+(filtered.length-limit)+'）');more.onclick=()=>{limit+=10;draw();};list.append(more);}
+      if(filtered.length>limit){const more=element('button','查看更多（'+(filtered.length-limit)+'）');more.onclick=()=>{limit+=10;limits[type]=limit;remember();draw();};list.append(more);}
     }
     draw();
   }
@@ -106,7 +123,7 @@
     try {
       const manifest=await load('today');
       const days=manifest.days.filter(d=>d>=first && d<=today);
-      const [daily,watches] = await Promise.all([Promise.all(days.map(d=>load('today-'+d))),
+      const [daily,watches] = await Promise.all([Promise.all(days.map(d=>manifest.week?.[d]??load('today-'+d))),
         faStore.listResearch('watch').catch(()=>[])]);
       if(token!==version)return;
       const ids=new Set(watches.map(w=>w.target?.id).filter(Boolean));
@@ -122,18 +139,38 @@
       counts.replaceChildren();
       counts.closest('section').hidden=true;
       document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':'本周速览';
+      const related=rows.filter(r=>r.related);
+      const summary=element('nav');summary.className='edition-summary';summary.setAttribute('aria-label','本期速览');
+      host.append(summary);
+      if(related.length){
+        const toggle=element('button','关注相关 '+related.length);
+        toggle.setAttribute('aria-pressed',String(onlyRelated));
+        toggle.onclick=()=>{onlyRelated=!onlyRelated;limits={};remember();render();};
+        summary.append(toggle);
+      }else onlyRelated=false;
+      const visible=onlyRelated?related:rows;
+      const sectors=new Map();
+      for(const r of visible)if(r.kind==='融资'&&r.section&&!/待归类|未知|其他/.test(r.section))sectors.set(r.section,(sectors.get(r.section)||0)+1);
+      const top=[...sectors].sort((a,b)=>b[1]-a[1])[0];
+      if(top?.[1]>=2)summary.append(element('span',top[0]+' · '+top[1]+' 笔融资'));
       for(const [kind,title] of [['融资','融资事件'],['研究','研究与产品进展'],['资金','基金与 LP 披露']]){
-        const selected=rows.filter(row=>row.kind===kind);
+        const selected=visible.filter(row=>row.kind===kind);
         if(!selected.length)continue;
         if(kind==='融资')selected.sort((a,b)=>b.day.localeCompare(a.day)||a.title.localeCompare(b.title,'zh'));
         const col=element('section'),list=element('div');
         col.id='edition-'+({'融资':'deals','研究':'research','资金':'funds'}[kind]);
+        summary.append(link(title+' '+selected.length,'#'+col.id));
+        if(kind==='融资'){
+          const active=new Set(selected.flatMap(row=>(row.parties||[]).map(p=>p[1])));
+          if(active.size)summary.append(element('span','具名机构 '+active.size+' 家'));
+        }
         col.dataset.empty=String(selected.length===0);
         col.append(element('h3',title+' · '+selected.length),list);host.append(col);
 
         renderGroup(list,selected,kind,document.getElementById('edition-read').checked);
       }
-      if(!host.childElementCount)host.append(element('p','所选期间暂无披露。'));
+      if(!visible.length)host.append(element('p','所选期间暂无披露。'));
+      if(restore){const y=restore;restore=0;requestAnimationFrame(()=>scrollTo(0,y));}
       document.getElementById('edition-through').textContent='公开快照截至 '+(manifest.at ? new Date(manifest.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : manifest.through)+'（北京时间）';
     }catch {
       if(token!==version)return;
@@ -141,8 +178,8 @@
       host.replaceChildren(element('p','公开索引暂时无法完整读取。'),retry);
     }
   }
-  range.onchange=()=>{const u=new URL(location.href);u.searchParams.set('range',range.value);history.replaceState(history.state,'',u);render();};
-  document.getElementById('edition-read').onchange=render;
+  range.onchange=()=>{limits={};remember();const u=new URL(location.href);u.searchParams.set('range',range.value);history.replaceState(history.state,'',u);render();};
+  readBox.onchange=()=>{remember();render();};
   faStore.subscribe(change=>{if(change?.recordKind==='watch' && !change.trackingOnly)render();});
   render();
   if(window.watchWork){

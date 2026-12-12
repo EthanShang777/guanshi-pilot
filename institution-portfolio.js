@@ -95,7 +95,7 @@ const institutionPortfolio = (() => {
         if(paths.size>1){row.root=new Set(row.events.map(e=>e.root)).size===1?row.root:'待归类';row.group='主方向待定位';row.direction='';}
       }
     }
-    return {funds,selected,legalId,legalName:fund?.name||archive?.name||roles.name,unsupported,missingFund:!!fund&&!raw,
+    return {funds,selected,legalId,hasCoInvestors:raw?.hasCoInvestors,legalName:fund?.name||archive?.name||roles.name,unsupported,missingFund:!!fund&&!raw,
       requested,historic,range,start,end,today,mode,stage,roots:[...roots].sort(),all,scoped,rows:[...rows.values()],fund};
   }
   function filters(host,s,local){
@@ -152,5 +152,6 @@ const institutionPortfolio = (() => {
     }
     return results;
   }
-  return {scope,filters,details,signals,formatAllocation,keyOf,legalRows};
+  const peersFor = s=>s.hasCoInvestors?load('co-investors-'+s.legalId.slice(0,2)):Promise.resolve({});
+  return {scope,filters,details,signals,peersFor,formatAllocation,keyOf,legalRows};
 })();

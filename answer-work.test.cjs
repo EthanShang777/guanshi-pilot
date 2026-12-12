@@ -68,7 +68,7 @@ test('直接路由按精确身份消歧，概念优先于名称包含，文章�
     ['技术进展',['technical-progress'],'sector','topic-technical','研究赛道',''],['技术进展科技',[],'company','three','',''],
     ['公司甲投资报告',[],'research','report','','']];
   assert.equal(intent('别名甲',rows).options[0].id,'one');
-  assert.equal(intent('公司甲商业模式',rows).options[0].href,'answer-work.html?type=company&id=one#business');
+  assert.equal(intent('公司甲商业模式',rows).options[0].href,'company.html?id=one#business');
   assert.equal(intent('技术进展',rows).options[0].id,'topic-technical');
   assert.equal(intent('公司甲',rows).options.length,1);
   assert.equal(intent('公司甲',[...rows,['另一法人',['公司甲'],'company','four','城市乙','']]).mode,'ambiguous');
@@ -84,4 +84,11 @@ test('历史投资集合必须有范围内具名案例和对应投资事件，�
   const evaluate=browser({...common,'answer-activity-robot':[['i','投资方',today,'',['robotics'],'deal.html?id=d','公司乙'],['out','旧投资方','2010-01-01','',['robotics'],'deal.html?id=old','公司甲']]});
   const spec=evaluate.parse('近一年投过机器人的机构');assert.equal(spec.mode,'portfolio');assert.equal(spec.conditions.sector,'机器人');
   const snapshot=await evaluate(spec);assert.equal(snapshot.rows.length,1);assert.equal(snapshot.rows[0].evidenceHref,'deal.html?id=d');
+});
+test('机构简称和带角色的疑似同名记录可并列选择，不合并ID',()=>{
+  const {intent}=browser(common);
+  const rows=['石药国方','石药国方基金领投','石药国方医药基金'].map((name,i)=>[name,[],'institution',String(i),'','']);
+  assert.equal(intent('石药国方',rows).mode,'ambiguous');
+  assert.equal(intent('石药国方',rows).options.length,2);
+  assert.equal(intent('石药国方医药基金',rows).mode,'direct');
 });

@@ -21,6 +21,53 @@ const institutionWork = (() => {
   }
   const uniq=list=>[...new Set(list.filter(Boolean))];
   function groups(items,fn){const m=new Map();for(const x of items){const k=fn(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x);}return [...m];}
+  function activity(host,scope){
+    const {scoped,all,end}=scope;
+    const box=node('details','','iw-activity');
+    box.append(node('summary','投资偏好与共同投资'));
+    host.append(box);
+    box.ontoggle=()=>{
+      if(!box.open||box.childElementCount>1)return;
+      const day=/^\d{4}-\d{2}-\d{2}$/;
+      const cutoff=new Date(end+'T00:00:00Z');
+      cutoff.setUTCFullYear(cutoff.getUTCFullYear()-1);
+      const boundary=cutoff.toISOString().slice(0,10);
+      const dated=all.filter(e=>day.test(e.date)&&e.date<=end);
+      box.append(node('h3','主体全部记录 · 截至 '+end));
+      for(const [label,items] of [['近12个月',dated.filter(e=>e.date>boundary)],['此前',dated.filter(e=>e.date<=boundary)]]){
+        const top=key=>groups(items.filter(e=>e[key]&&!/待归类|未披露/.test(e[key])),e=>e[key])
+          .sort((a,b)=>b[1].length-a[1].length).slice(0,3).map(([name,list])=>name+' '+list.length+' 笔').join('、');
+        box.append(node('p',[label+' '+items.length+' 笔',top('root'),top('stage')].filter(Boolean).join('　')));
+      }
+      box.append(node('small','仅统计有完整日期的具名融资披露。重复参与按本站已收录的更早披露判断。'));
+      const earlier=new Map();
+      for(const e of dated)if(!earlier.has(e.companyId)||earlier.get(e.companyId)>e.date)earlier.set(e.companyId,e.date);
+      const repeats=scoped.filter(e=>day.test(e.date)&&earlier.get(e.companyId)<e.date);
+      const first=scoped.filter(e=>earlier.get(e.companyId)===e.date);
+      box.append(node('h3','筛选范围 · 首次披露 '+first.length+' 笔 · 再次参与 '+repeats.length+' 笔'));
+      const panel=node('div','正在读取共同投资…');
+      box.append(panel);
+      async function showPeers(){
+        const index=await institutionPortfolio.peersFor(scope);
+        panel.replaceChildren();
+        const peers=new Map();
+        for(const e of scoped)for(const [name,href] of index[e.eventHref]||[]){
+          if(institutionPortfolio.keyOf(href)===scope.legalId)continue;
+          if(!peers.has(href))peers.set(href,{name,href,events:new Map()});
+          peers.get(href).events.set(e.id,e);
+        }
+        const ranked=[...peers.values()].sort((a,b)=>b.events.size-a.events.size);
+        if(!ranked.length)panel.append(node('p','当前范围没有可列出的具名共同投资方。'));
+        else more(panel,ranked,(list,p)=>{
+          const group=node('div');group.append(anchor(p.name,p.href),node('span','　共同参与 '+p.events.size+' 笔　'));
+          more(group,[...p.events.values()],(target,e)=>target.append(anchor(e.name+' · '+e.date,e.eventHref)),'展开其余项目',3);
+          list.append(group);
+        },'更多共同投资方',5);
+      }
+      const retry=()=>showPeers().catch(()=>panel.replaceChildren(button('共同投资暂不可用，重试',retry)));
+      retry();
+    };
+  }
   function local(params){
     const url=new URL(location.href);if(Object.keys(params).some(key=>['mode','sector','time','vehicle','classification','stage'].includes(key))){url.searchParams.delete('selected');url.searchParams.delete('cell');}for(const [key,value] of Object.entries(params))if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);url.hash='';return url.pathname.split('/').pop()+url.search;
   }
@@ -70,12 +117,15 @@ const institutionWork = (() => {
     if(!row&&!roles.name)throw Error('当前发布中未收录这个机构。');
     const name=row?.name||roles.name;
     const managed=roles.managed||[], affiliated=roles.related||[], lpKeys=roles.lpKeys||[];
-    const lpReads=await Promise.allSettled(lpKeys.map(async key=>(await load('capital-lp-'+key.slice(0,2)))[key]));
+    const [scope,lpReads]=await Promise.all([
+      institutionPortfolio.scope(id,row,roles,params),
+      Promise.allSettled(lpKeys.map(async key=>(await load('capital-lp-'+key.slice(0,2)))[key]))
+    ]);
     const lpRecords=lpReads.map(result=>result.value);
     if(lpReads.some(result=>result.status==='rejected'))missing.push('出资披露');
     const permissions=lpRecords.flatMap((r,i)=>(r?.versions||[]).map(v=>({...v,lpId:lpKeys[i]}))).sort((a,b)=>dayCompare(a.source.date,b.source.date));
     const deposits=groups(permissions,v=>v.fundId).map(([,versions])=>versions[0]);
-    const scope=await institutionPortfolio.scope(id,row,roles,params);
+
     const events=scope.all,scoped=scope.scoped;
 
     let ownedFund=roles.fund;
@@ -176,12 +226,13 @@ const institutionWork = (() => {
         const ledger=node('div','','iw-event-ledger');ledger.id='event-ledger';
         const header=node('div','','iw-event-head');
         for(const title of ['披露日期','被投公司','轮次','本轮融资额'])header.append(node('span',title));
+        activity(host,scope);
         ledger.append(header);host.append(ledger);
         more(ledger,[...scoped].sort((a,b)=>dayCompare(a.date,b.date)),(list,event)=>{
           const line=node('article','','iw-event-row');
           const company=node('div');
-          company.append(anchor(event.name,event.eventHref),node('small',[event.root,event.direction||event.group].filter(Boolean).join(' · ')));
-          line.append(node('time',event.date||'日期未披露'),company,node('span',event.stage||'轮次未披露'),node('span',event.total||'金额未披露'));
+          company.append(anchor(event.name,event.href),node('small',[event.root,event.direction||event.group].filter(v=>v&&!/^(待归类|待细分|未知)$/.test(v)).join(' · ')));
+          line.append(anchor(event.date||'日期未披露',event.eventHref),company,node('span',event.stage||'轮次未披露'),node('span',event.total||'金额未披露'));
           list.append(line);
         },'更多投资事件',20);
       }else if(scope.rows.length){
@@ -200,8 +251,6 @@ const institutionWork = (() => {
         }
       if(scope.rows.length){
         const period=node('footer','','industry-period');
-        const timeControl=layout.querySelector('select[aria-label="投资时间"]')?.closest('label');
-        if(timeControl)period.append(timeControl);
         period.append(node('span',scope.start?scope.start+' — '+scope.end:'截至 '+scope.end));layout.append(period);
       }else{
         const empty=scope.unsupported?'此主体没有该基金的已核实关联。':scope.missingFund?'此基金尚无可对应的企业投资档案。':'当前范围暂无具名投资事件。';

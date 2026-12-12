@@ -5,7 +5,18 @@ from urllib.parse import urlencode
 from industry_taxonomy import classify
 from industry_disclosures import event_direction
 import json
+import gzip
 from pathlib import Path
+
+
+def roles_for(row):
+    roles = defaultdict(list)
+    for obs in row.get('participation', []):
+        if obs.get('status') == '具名':
+            for role in obs.get('roles', []):
+                if role and role not in roles[obs['name']]:
+                    roles[obs['name']].append(role)
+    return dict(roles)
 
 
 def publish(out):
@@ -30,8 +41,11 @@ def publish(out):
                 params['group'] = industry['group']
             if industry['direction']:
                 params['dir'] = industry['direction']
-            days[day].append(dict(industry=industry, industryHref='answer-work.html?'+urlencode(params)+'#financing', kind='融资', id=key, title=row['company'], stage=row.get('stage'), amount=row.get('amount'), investors=row.get('investors', []), sectorId=row.get('sectorId'),
-                                  business=brief.get('business'), objectHref='answer-work.html?type=company&id='+cid, section=row.get('sector'),
+            days[day].append(dict(industry=industry, industryHref='answer-work.html?'+urlencode(params)+'#financing', kind='融资', id=key, title=row['company'], stage=row.get('stage'), amount=row.get('amount'), parties=row.get('parties', []),
+                                  pending=[p['rawName'] for p in row.get('participation', [])
+                                           if p.get('rawName') and p.get('status') in {'未具名','身份待核'}],
+                                  roles=roles_for(row), investors=row.get('investors', []), sectorId=row.get('sectorId'),
+                                  business=brief.get('business'), objectHref='company.html?id='+cid, section=row.get('sector'),
                                   sub=row.get('sub'), detail=' · '.join(filter(None, [
                                       row.get('stage'), row.get('amount') or '金额未披露',
                                       '、'.join(row.get('investors', []))])), dateKind=row.get('dateKind'),
@@ -57,5 +71,11 @@ def publish(out):
                                   sources=[source['url']], targets=[fund['fundId'],fund.get('managerId')]))
     for day, rows in days.items():
         (records / f'today-{day}.json').write_text(json.dumps(rows,ensure_ascii=False,separators=(',',':')))
-    (records / 'today.json').write_text(json.dumps(dict(days=sorted(days,reverse=True),
-        through=coverage['through'], at=coverage.get('snapshotAt'), first=first),ensure_ascii=False))
+    # Bundle the current week only when small. Keep daily shards for longer windows.
+    monday = (last - timedelta(days=last.weekday())).isoformat()
+    week = {day: rows for day, rows in days.items() if day >= monday}
+    payload = json.dumps(week, ensure_ascii=False, separators=(',', ':')).encode()
+    if len(payload) > 800_000 or len(gzip.compress(payload, compresslevel=4)) > 120_000:
+        week = {}
+    (records / 'today.json').write_text(json.dumps(dict(week=week, days=sorted(days,reverse=True),
+        through=coverage['through'], at=coverage.get('snapshotAt'), first=first),ensure_ascii=False,separators=(',',':')))

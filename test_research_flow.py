@@ -1,0 +1,41 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from answer_work import recent_examples
+from investor_today import publish, roles_for
+
+
+class ResearchFlow(unittest.TestCase):
+    def test_role_evidence_preserves_only_named_roles(self):
+        row = {'participation': [
+            {'status': '具名', 'roles': ['领投', '领投'], 'name': '甲基金'},
+            {'status': '未具名', 'roles': ['跟投'], 'name': None},
+            {'status': '非投资参与方', 'roles': ['财务顾问'], 'name': '乙'}]}
+        self.assertEqual(roles_for(row), {'甲基金': ['领投']})
+
+    def test_recent_examples_exclude_transfers(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'institution-aa.json').write_text(json.dumps({'aa1': {'events': [
+                ['1','甲公司','2026-10-01','天使轮'], ['2','乙公司','2026-11-02','股权转让']]}}))
+            self.assertEqual(recent_examples(root,[['同名资本','aa1'],['同名资本基金','aa2'],['单独公司','bb3']]),
+                             {'aa1':'2026-10-01 · 甲公司'})
+
+    def test_weekly_bundle_and_daily_fallback(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            data = root/'records'
+            data.mkdir()
+            (data/'investor-evidence.json').write_text(json.dumps({'coverage':{'through':'2031-01-10'}}))
+            deal = dict(day='2031-01-10', company='甲', companyHref='company.html?id=aa',
+                        href='deal.html?id=bb', investors=['乙'], parties=[['乙','institution.html?id=cc']])
+            for size in (1,850000):
+                (data/'deal-bb.json').write_text(json.dumps({'bb':deal | {'amount':'1'*size}}))
+                publish(root)
+                daily = json.loads((data/'today-2031-01-10.json').read_bytes())
+                week = json.loads((data/'today.json').read_bytes())['week']
+                self.assertEqual(daily[0]['objectHref'],deal['companyHref'])
+                self.assertEqual(daily[0]['parties'],deal['parties'])
+                self.assertEqual(week, {'2031-01-10':daily} if size==1 else {})

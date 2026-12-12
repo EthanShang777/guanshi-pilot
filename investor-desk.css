@@ -176,3 +176,37 @@ body .site-lookup .aw-suggestions a:focus-visible,body .site-lookup .aw-suggesti
 #today-edition .edition-financing time{white-space:nowrap}
 #today-edition article>small{display:block}
 @media(max-width:760px){#today-edition .edition-financing td:nth-child(4){grid-column:1/-1}#today-edition .edition-financing td:last-child{text-align:left;grid-column:1/-1}}
+
+/* Keep section jumps and the watch filter in the same reading order. */
+#today-edition .edition-summary{display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px;font-variant-numeric:tabular-nums}
+#today-edition .edition-summary span{order:1;color:var(--muted)}
+#today-edition .edition-summary span:first-of-type{margin-left:auto}
+#today-edition .edition-summary button[aria-pressed=true]{background:var(--accent);color:white}
+#today-edition .edition-financing td:nth-child(4) span{font-size:13px;color:var(--muted)}
+#today-edition .edition-financing td:nth-child(2) a{color:inherit;text-decoration:underline;text-decoration-color:#b8bdcc;text-underline-offset:4px}
+body:has(#today-edition) main>.hero{padding:14px 0 10px}
+body:has(#today-edition) main>.hero h1,body main .object-heading h1{font-size:clamp(30px,3vw,40px)}
+#investor-workbench .edition-section>header>div:first-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#investor-workbench .edition-section>header #edition-date{margin:0}
+body :is(a,button,summary,select):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){
+  #today-edition .edition-summary{gap:6px 14px}
+  #today-edition .edition-summary span:first-of-type{margin:0}
+  #today-edition .edition-financing tr{grid-template-columns:auto 1fr}
+  #today-edition .edition-financing td:nth-child(2){grid-column:1}
+  #today-edition .edition-financing td:nth-child(3){grid-column:2}
+  #today-edition .edition-financing td:nth-child(n+2)::before{content:none}
+  #today-edition .edition-financing td:last-child small{display:inline;margin-left:8px}
+  #today-edition .edition-financing td:first-child summary{padding:4px 0;font-size:13px}
+}
+@media(max-width:760px){
+  body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell]{grid-template-columns:max-content minmax(0,1fr) max-content}
+  body .top[data-investor-shell] .site-lookup{grid-column:2;grid-row:1;min-width:0;margin:0}
+  body .top[data-investor-shell] nav{display:flex;grid-template-columns:none;grid-column:3;grid-row:1;width:max-content}
+  body .top[data-investor-shell] nav>a{display:none}
+  body .top[data-investor-shell] .site-lookup input#site-query{min-width:0;flex:1 1 0;font-size:16px}
+  body .site-lookup .aw-suggestions{left:-48px;right:-84px}
+}
+#today-edition .edition-summary{margin-bottom:2px}
+#today-edition #edition-deals>h3{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#today-edition:has(.edition-financing){row-gap:10px}

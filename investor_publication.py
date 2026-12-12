@@ -165,6 +165,9 @@ def publish_workspace(out, page):
         if 'src="answer-work.js' not in html:
             assets += script('answer-work.js')
         if path.name == 'index.html':
+            preload = '<link rel="preload" as="fetch" crossorigin href="records/today.json">'
+            if preload not in html:
+                html = html.replace('<title>', preload + '<title>', 1)
             assets += script('investor-today.js')
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)

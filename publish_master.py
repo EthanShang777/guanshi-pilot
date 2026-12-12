@@ -170,6 +170,7 @@ def research_pages(deals):
     publish(OUT,deals)
 
 def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
+    from investor_today import roles_for
     rules = reviewed_rules() if identity_rules is None else identity_rules
     institution_facts = tuple(institution_facts)
     observations = [json.loads(row[-1]) for row in institution_facts]
@@ -633,6 +634,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         if cases:
             record['portfolioDisclosures'] = cases
 
+    peer_shards = defaultdict(dict)
     for kind,entities,index,section in [('company',companies,'companies.html','公司档案'),('institution',institutions,'institutions.html','机构档案')]:
         by_sector=defaultdict(list);parts=defaultdict(dict)
         for k,entity_row in entities.items():
@@ -648,6 +650,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 research = research_coverage.get(k)
                 if research:
                     entity_row['researchCoverage'] = research['coverage']
+                roles_by_event = {d['href']: roles for d in items if (roles := roles_for(d))}
+                if roles_by_event:
+                    parts[k[:2]][k]['eventRoles'] = roles_by_event
                 profile = profiles.get(entity_row['name']) if len(names[entity_row['name']]) == 1 else None
                 latest = (visible or items or [None])[0]
                 preferred = next((d for d in visible if d['sectorId'] != 'unknown'), latest)
@@ -659,6 +664,11 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     sector=(preferred['sub'] or preferred['sector']) if preferred else '',
                     events=[[d['href'],d['day'],d['stage'],d['amount'],d['parties'],d['sources'],d['sector'],d['sub']] for d in items])
             else:
+                if any(len(d['parties']) > 1 for d in visible):
+                    parts[k[:2]][k]['hasCoInvestors'] = True
+                    for d in visible:
+                        if len(d['parties']) > 1:
+                            peer_shards[k[:2]][d['href']] = d['parties']
                 if k in registrations:
                     parts[k[:2]][k]['registrationDisclosures'] = registrations[k]
                 add_investment_evidence(parts[k[:2]][k], holdings.get(k, ()))
@@ -715,6 +725,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                             if Path(old_path).exists():
                                 legacy[old_path] = companies[key]['href']
         if kind=='institution':
+            for prefix, peers in peer_shards.items():
+                dump(data / f'co-investors-{prefix}.json', peers)
             for old, current in institution_redirects.items():
                 if old not in entities:
                     parts[old[:2]][old] = {'redirect': current}
