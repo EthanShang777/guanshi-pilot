@@ -270,3 +270,37 @@ class ArchiveReviewTests(unittest.TestCase):
         self.assertEqual(len(rows['a']['namesakes']),1)
         self.assertNotIn('namesakes',rows['c'])
         self.assertNotIn('namesakes',rows['d'])
+
+    def test_registered_history_is_pinned_to_both_labels(self):
+        from record_identity import reconcile_archives
+        a, b = [stable_id('company', k) for k in 'ab']
+        url = 'https://example.org/history'
+        group = dict(name='甲', canonical=a, sources=[url],
+                     archives={a:stable_id('event','a'), b:stable_id('event','b')},
+                     registrationEvidence={b:dict(previous='原名', current='现名', source=url)})
+        labels = {a:dict(registeredName='现名'), b:dict(registeredName='原名')}
+        rows = {k:dict(company_id=k, company_name='甲') for k in 'ab'}
+        self.assertEqual(reconcile_archives(rows, [group], labels)[1], {b:a})
+        for key in (a, b):
+            with self.assertRaises(ValueError):
+                reconcile_archives(rows, [group], {**labels, key:dict(registeredName='另一家')})
+
+    def test_three_reports_keep_raw_amounts_and_reject_drift(self):
+        from record_identity import reconcile_disclosures
+        a, b, c = [stable_id('event', k) for k in 'abc']
+        url = 'https://example.org/series-a'
+        signature = ['2020-01-01','A','15']
+        pair = dict(primary=a, other=b, signature=signature, reason='公告',
+                    additionalReports=[dict(id=c, signature=signature)],
+                    reviewedAmount=dict(value='10',source=url))
+        group = dict(canonical=stable_id('company','x'), sources=[url], matchingRecords=[pair])
+        rows = {k:dict(company_id='x',company_name='甲',event_id=k,date=signature[0],
+                       round='A',amount='15',sources_json=json.dumps([url])) for k in 'abc'}
+        for bad in (dict(amount='12'),dict(company_id='y')):
+            with self.assertRaises(ValueError):
+                reconcile_disclosures({**rows,'c':{**rows['c'],**bad}}, [group])
+        with self.assertRaises(ValueError):
+            reconcile_disclosures(rows, [{**group,'sources':[]}])
+        self.assertEqual(reconcile_disclosures(rows,[group]), {b:a,c:a})
+        self.assertEqual(rows['a']['identityDecision']['fields'], {'amount':'10'})
+        self.assertEqual([r['amount'] for r in rows['a']['observations']], ['15']*3)
