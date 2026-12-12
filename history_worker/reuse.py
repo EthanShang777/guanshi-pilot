@@ -2,6 +2,7 @@
 from collections import defaultdict, Counter
 import csv
 from datetime import date
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,6 +14,13 @@ def fingerprint(value, width):
     return sha256(value.encode()).hexdigest()[:width]
 
 
+def cny(value):
+    match = re.fullmatch(r'(?:人民币)?([0-9]+(?:\.[0-9]+)?)(亿|万)?(?:人民币|元人民币|元)', value or '')
+    if match:
+        return Decimal(match[1]) * {'亿':100000000,'万':10000,None:1}[match[2]]
+    return None
+
+
 class Decisions:
     def __init__(self, directory, before=None, master=None):
         self.names = defaultdict(set)
@@ -20,6 +28,18 @@ class Decisions:
         self.events = defaultdict(set)
         self.rows = {}
         self.files = 0
+        self.prior_links = defaultdict(list)
+        self.daily = defaultdict(set)
+        ledger=directory.parent/'ledger.json'
+        if ledger.exists():
+            for event in json.loads(ledger.read_bytes())['events']:
+                if before and event['day'] >= ('2026-12-05' if before<=754 else '2026-12-07'):
+                    continue
+                if not event.get('round') or not str(event['id']).isdigit():
+                    continue
+                if not any(url.endswith(f"-{event['id']}.html") for url in event['sources']):
+                    continue
+                self.daily[event['company'],event['day'],event['round']].add('cv:flash:'+event['id'])
         for path in ([master] if master else []) + sorted(directory.glob('*.csv')):
             suffix = re.search(r'-(\d{3,4})\.csv$', path.name)
             # Older imports use two-digit suffixes or descriptive file names.
@@ -62,6 +82,13 @@ class Decisions:
                     if name:
                         self.names[normalized_name(name)].add(item['id'])
 
+    def add_review(self, row):
+        if not all(row.get(k) for k in ('rawCompany','rawDate','rawRound','companyId','eventId','source')):
+            return
+        key=(normalized_name(row['rawCompany']),row['rawDate'],row['rawRound'])
+        parties=set(re.split('[，、,]',row.get('rawCoInvestors') or ''))-{'','-','未披露'}
+        self.prior_links[key].append((row['companyId'],row['eventId'],parties,row['source'].split('#')[0]))
+
     def decide(self, row):
         company = row.get('company') or row['rawCompany']
         day, stage = row['date'], row['round']
@@ -84,9 +111,18 @@ class Decisions:
         if len(ids)>1:
             return 'review','','主体重名'
         cid = next(iter(ids), 'co:full_legal_name:'+fingerprint(normalized_name(company),32))
+        brand=row.get('sourceBrand','')
+        daily=self.daily.get((brand,day,stage),set())
+        if len(daily)==1 and len(brand)>=4 and brand in company and not row.get('candidates'):
+            return 'match',next(iter(ids),''),next(iter(daily))
         if not ids and not re.search('公司|合伙企业|研究院|中心',company):
             return 'review',cid,'缺法律全称'
+        partners=set(re.split('[，、,]',row.get('rawCoInvestors') or ''))-{'','-','未披露'}
+        previous={eid for old_cid,eid,parties,source in self.prior_links.get((normalized_name(company),day,stage),[])
+                  if old_cid==cid and len(partners & parties)>=2 and source!=row.get('source','').split('#')[0]
+                  and eid in self.rows and self.rows[eid]['company_id']==cid}
         exact = set(self.events.get((cid,day,stage),()))
+        exact.update(previous)
         if row.get('exactExistingId'):
             exact.add(row['exactExistingId'])
         candidates = [c for c in row.get('candidates',[]) if c['companyId']==cid]
@@ -112,6 +148,14 @@ class Decisions:
         if len(nearest)==1:
             old=nearest[0]
             same_base = old['round'].replace('+','').replace('＋','') == stage.replace('+','').replace('＋','')
+            if old['daysApart']==0 and len(candidates)==1 and old.get('managerOverlap') and row['amount'] in ('-','未披露','') and (
+                    re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使[+]?轮|种子轮', stage) and
+                    re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使[+]?轮|种子轮', old['round'])):
+                return 'match',cid,old['eventId']
+            if old['daysApart']==0 and len(close)==1 and (same_base or (len(old['sourceOverlap'])>=2 and old['amount'] not in ('','未披露','-') and row['amount'] not in ('','未披露','-'))) and not any(
+                    other['daysApart']<=30 and other['eventId']!=old['eventId'] and other['sourceOverlap']
+                    for other in candidates):
+                return 'match',cid,old['eventId']
             if old['daysApart']==0 and len(candidates)==1 and (same_base or not old['round'] or
                     stage in {'股权融资','战略融资'} or old['round']=='股权融资' or
                     (old['sourceOverlap'] and len(old['sourceOverlap'])>=2 and stage=='战略融资')):
@@ -121,6 +165,25 @@ class Decisions:
                     ('+' in stage or '+' in old['round']) and old['daysApart']==0):
                 return 'cross_reference',cid,old['eventId']
             return 'match',cid,old['eventId']
+        amount=cny(row['amount'])
+        if amount and stage not in {'股权转让','并购'}:
+            priced=[]
+            for c in candidates:
+                old_amount=cny(c['amount'])
+                if not old_amount or c['round'] in {'股权转让','并购'} or abs(c['daysApart'])>30:
+                    continue
+                corroborated=c['round']==stage or c.get('managerOverlap') or len(c['sourceOverlap'])>=2
+                rounded=len(c['sourceOverlap'])>=2 and abs(amount-old_amount)<=min(5000,amount/1000)
+                if corroborated and (amount==old_amount or rounded):
+                    priced.append(c)
+            if len(priced)==1 and len(candidates)==1:
+                return 'match',cid,priced[0]['eventId']
+        if (stage=='定向增发' and len(candidates)==1 and candidates[0]['round']==stage and
+                candidates[0].get('managerOverlap') and candidates[0]['daysApart']<=30):
+            return 'match',cid,candidates[0]['eventId']
+        if len(candidates)==1 and candidates[0].get('managerOverlap') and (
+                stage=='股权融资' and candidates[0]['round']!='股权转让' and candidates[0]['daysApart']<=14):
+            return 'match',cid,candidates[0]['eventId']
         extended = [c for c in candidates if abs(c['daysApart'])<=30 and c['round']==stage and
                     (c.get('sourceOverlap') or (row['amount'] not in ('-', '未披露', '') and
                      row['amount'].replace('人民币','')==c['amount'].replace('人民币','')))]
@@ -178,6 +241,7 @@ def raw_table(table, history):
         partners=f['合投方']['links']
         names={a['text'] for a in actors+partners}
         candidates=[]
+        manager=table['pages'][0].get('title','').split('_')[0].strip()
         brand=f['品牌产品']['text'].splitlines()[0].strip()
         if not ids and len(brand)>=4 and brand in company:
             possible=history.names.get(normalized_name(brand),set())
@@ -190,9 +254,9 @@ def raw_table(table, history):
                     continue
                 old_names={a['name'] for a in json.loads(old['investors_json'] or '[]') if isinstance(a,dict) and a.get('name')}
                 candidates.append(dict(companyId=cid,eventId=old['event_id'],date=old['date_key'],
-                                       daysApart=delta,round=old['round'],amount=old['amount'],sourceOverlap=sorted(names&old_names)))
+                                       daysApart=delta,round=old['round'],amount=old['amount'],managerOverlap=len(manager)>=3 and any(n in (manager,manager+'集团') for n in old_names),sourceOverlap=sorted(names&old_names)))
         rows.append(dict(row=int(f['序号']['text']),page=saved['page'],source=saved['source'],company=company,
-                         companyLinks=f['工商全称']['links'],date=day,round=stage,amount=f['投资金额']['text'].strip(),
+                         sourceBrand=brand,companyLinks=f['工商全称']['links'],date=day,round=stage,amount=f['投资金额']['text'].strip(),
                          sourceActors=actors,sourceCoInvestors=partners,rawActor=f['机构出资主体']['text'],
                          rawCoInvestors=f['合投方']['text'],companyIds=sorted(ids),candidates=candidates))
     if sorted(x['row'] for x in rows)!=list(range(1,len(rows)+1)):

@@ -20,7 +20,16 @@ samples = [('成都技转创投','*215*首轮*','*215*逐行*',215,754),
            ('长安信托','*71行*首配*','第830*行来源归位固定ID.json',71,830),
            ('一八九六资本','*63行*首配*','第809*行来源归位固定ID.json',63,809),
            ('晟道投资','*30行*首配*','第832*行来源归位固定ID.json',30,832),
-           ('西投控股','*25行*首配*','第825*行来源归位固定ID.json',25,825)]
+           ('西投控股','*25行*首配*','第825*行来源归位固定ID.json',25,825),
+           ('追光硬科技创投','*29行*首配*','第813*行来源归位固定ID.json',29,813),
+           ('西安恒信资本','*9行*首配*','第828*行来源归位固定ID.json',9,828),
+           ('陕财投','*6行*首配*','第823*行来源归位固定ID.json',6,823),
+           ('中兴众创投资','*20行*首配*','第811*行来源归位固定ID.json',20,811),
+           ('西安产业投资基金','*3行*首配*','第826*行来源归位固定ID.json',3,826),
+           ('成都博源投资','*89行*首轮*','第791*对照.json',89,791),
+           ('湖北高投','*230行*首配*','第834*230行来源归位固定ID.json',230,834),
+           ('西安财金','*11行*首配*','第818*行来源归位固定ID.json',11,818),
+           ('财金基金','*88行*首配*','第819*行来源归位固定ID.json',88,819)]
 
 
 def table(path, pattern):
@@ -42,11 +51,22 @@ def record(row, source, cid, eid):
 
 def run(root,out,sample):
     name,first,last,size,before=sample
+    folder=root/('西安财金' if name=='财金基金' else name)
     baseline=Decisions(Path('historical-financing'),before,root.parents[1]/'观势V2融资上线总表_20261124.csv')
+    for prior in root.glob('*/*行来源归位固定ID.json'):
+        number=int(prior.name.split('批')[0].removeprefix('第'))
+        if number < before and prior.parent!=folder:
+            for row in json.loads(prior.read_bytes())['rows']:
+                baseline.add_review(row)
     if '--raw' in sys.argv:
-        data=raw_table(table(root/name,'*企查查*投资事件*原表.json'),baseline)
+        source=table(folder,name+'*企查查*投资事件*原表.json')
+        if name=='湖北高投':
+            # Test only the captured prefix. The live importer still rejects an incomplete table.
+            assert not source['complete'] and source['declaredRows']==233 and len(source['pages'])==23
+            source=dict(source,declaredRows=size,declaredPages=23,complete=True)
+        data=raw_table(source,baseline)
     else:
-        data=table(root/name,first)
+        data=table(folder,first)
     rows=data['rows']
     decisions=[baseline.decide(row) for row in rows]
     repeats=Counter(e for action,_,e in decisions if action=='candidate')
@@ -65,7 +85,7 @@ def run(root,out,sample):
         writer=csv.DictWriter(file,fieldnames=sync.FIELDS)
         writer.writeheader()
         writer.writerows(inputs)
-    inputs=sync.read_history(path)
+    inputs=sync.read_history(path) if inputs else []
     with patch.object(sync,'event_decision',return_value=None), patch.object(sync,'reviewed_company_id',return_value=None), redirect_stdout(StringIO()):
         inserted,linked,held=sync.sync_rows(db,inputs)
         changes=db.total_changes
@@ -73,9 +93,12 @@ def run(root,out,sample):
         assert changes==db.total_changes and again[:2]==(0,0)
     written={r[0] for r in db.execute('SELECT event_id FROM financing_events')}-baseline.rows.keys()
     assert len(written)==inserted
-    truth={x['row']:x for x in table(root/name,last)['rows']}
+    outcome=table(folder,last)
+    truth={x['row']:x for x in outcome.get('rows',outcome.get('decisions'))}
     assert len(rows)==len(truth)==size==len({x['row'] for x in rows})
     stats=Counter(total=size,priorFiles=baseline.files,priorEvents=len(baseline.rows),inserted=inserted,linked=linked,held=held)
+    if name=='湖北高投':
+        stats['uncaptured']=3
     tasks=[]
     results=[]
     for x,(action,cid,eid) in zip(rows,decisions,strict=True):
@@ -104,7 +127,7 @@ if __name__=='__main__':
     root,out=map(Path,sys.argv[1:3])
     out.mkdir(parents=True,exist_ok=True)
     summary={}
-    for sample in samples:
+    for sample in (samples[10:] if '--new' in sys.argv else samples):
         summary[sample[0]]=run(root,out,sample)
         print(sample[0],summary[sample[0]])
     (out/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))

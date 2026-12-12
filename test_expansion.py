@@ -68,3 +68,38 @@ class HistoricalReuseTest(unittest.TestCase):
                                   dict(date='2021-01-20',daysApart=19,round='天使轮',companyId='c',
                                       eventId='e2',sourceOverlap=['甲资本','乙资本'])]
             self.assertEqual(history.decide(item)[0], 'cross_reference')
+
+    def test_review_cannot_silently_rebind(self):
+        from history_worker.review_memory import Reviews
+        row = dict(source='https://example.org/a',company='甲公司',date='2020-03-01',
+                   round='天使轮',amount='1亿元',rawActor='甲',rawCoInvestors='乙',
+                   companyLinks=[{'url':'https://example.org/issuer'}],eventId='e')
+        memory = Reviews()
+        memory.learn(row,row['source'],12)
+        active = {'e':{'company_id':'c'}}
+        self.assertEqual(memory.resolve(row,active),('reuse','c','e'))
+        self.assertIsNone(memory.resolve(row | {'amount':'2亿元'},active))
+        self.assertEqual(memory.resolve(row | {'companyLinks':[]},active)[0],'review')
+        self.assertEqual(memory.resolve(row,{})[0],'review')
+        memory.learn(row | {'eventId':'other'},row['source'],13)
+        self.assertEqual(memory.resolve(row,active)[0],'review')
+
+    def test_cny_preserves_qualifiers(self):
+        from history_worker.reuse import cny
+        self.assertEqual(cny('2亿人民币'),cny('20000万元'))
+        for value in ['近亿元','2亿美元','估值2亿元','约2亿元','-']:
+            self.assertIsNone(cny(value))
+
+    def test_previous_source_requires_two_shared_partners(self):
+        from history_worker.reuse import Decisions
+        with TemporaryDirectory() as tmp:
+            history=Decisions(Path(tmp),before=800)
+            history.rows['known']={'company_id':'c'}
+            history.add_review(dict(rawCompany='甲公司',rawDate='2020-01-01',rawRound='A轮',
+                                    rawCoInvestors='甲资本，乙资本',companyId='c',eventId='known',source='old'))
+            row=dict(company='甲公司',date='2020-01-01',round='A轮',companyIds=['c'],
+                     companyLinks=[dict(text='甲公司',url='https://www.qcc.com/firm/'+'a'*32+'.html')],
+                     rawCoInvestors='甲资本，乙资本',source='new',sourceActors=[dict(text='丙')],amount='-')
+            self.assertEqual(history.decide(row),('match','c','known'))
+            self.assertNotEqual(history.decide(row | {'rawCoInvestors':'甲资本'})[2],'known')
+            self.assertNotEqual(history.decide(row | {'source':'old'})[2],'known')

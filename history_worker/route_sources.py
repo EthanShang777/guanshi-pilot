@@ -7,6 +7,7 @@ import sys
 from history_queue import save, pending
 from reuse import Decisions, raw_table
 from qcc import historical_index
+from review_memory import Reviews
 
 
 def route(queue, directory):
@@ -16,6 +17,9 @@ def route(queue, directory):
         return
     master=folder/'financing-master.csv'
     decisions=Decisions(directory,master=master if master.is_file() else None)
+    for archive in sorted((folder/'reviewed-links').glob('*.json')):
+        for row in json.loads(archive.read_bytes())['rows']:
+            decisions.add_review(row)
     # Resolve queued versions for exact events. Hold in-flight source changes for reconciliation.
     index=historical_index(directory,queue=queue)
     for (name,day,stage), candidates in index.items():
@@ -23,15 +27,18 @@ def route(queue, directory):
             # Don't restore obsolete versions of a corrected date, round or issuer.
             if eid not in decisions.rows:
                 decisions.events[cid,day,stage].add(eid)
+    reviews=Reviews.read(folder/"reviewed-observations.json")
     moving=any(any(path.startswith('historical-financing/') for path in e['files']) for e in pending(queue))
     for path in tables:
         raw=path.read_bytes()
         data=raw_table(json.loads(raw),decisions)
         rows=data['rows']
-        selected=[decisions.decide(row) for row in rows]
+        selected=[reviews.resolve(row,decisions.rows) or decisions.decide(row) for row in rows]
         seen=Counter(eid for action,_,eid in selected if action=='candidate')
         output=[]
         for row,(action,cid,value) in zip(rows,selected,strict=True):
+            if moving and action=='reuse':
+                action='defer'
             if action=='candidate' and (seen[value]>1 or moving or not master.is_file()):
                 action='defer'
             output.append(dict(action=action,companyId=cid,result=value,
