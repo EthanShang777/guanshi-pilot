@@ -11,6 +11,7 @@ from qcc import historical_index
 from record_identity import stable_id
 from history_queue import pending
 from identity_check import existing
+from expansion import capture
 
 
 def links(node, base):
@@ -38,7 +39,7 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
     elif cohort:
         visible={label for r in directory for label in [r[0],*r[4]]}
         due=sorted((k for k in due if k in cohort),key=lambda k:(bool(state[k].get("status")),state[k]["name"] in visible,state[k].get("next",""),k))
-    index=historical_index(Path("historical-financing"))
+    index=historical_index(Path("historical-financing"), queue=queue)
     published={}
     def company_identity(company_page, brand):
         if company_page not in published:
@@ -70,7 +71,8 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
                     state.setdefault("pedaily:"+num,{"name":label})
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
-            if not repeat and not item.get("managed") and existing(name,aliases,entries,queue,directory):
+            exact = [r for r in directory if r[0] == name and set(r[4]) & set(aliases)]
+            if not repeat and not item.get("managed") and len(exact) != 1 and existing(name,aliases,entries,queue,directory):
                 item["status"]="already-listed"
                 continue
             if not aliases:
@@ -85,6 +87,8 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
                 if len(text)>1100 or len(dates)!=1 or len(companies)!=1 or not any(kind=="vc" and num==number and label==name for kind,num,label,_ in anchors):
                     continue
                 company_url,brand=next(iter(companies.items()))
+                if repeat and (listing != repeat["fact"]["source"] or dates[0] != repeat["fact"]["asOf"]):
+                    continue
                 company=None
                 full=block.select_one(".txt .block")
                 if full:
@@ -93,7 +97,9 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
                         company=company_ids.pop()
                 if not company:
                     company=company_identity(company_url,brand)
-                if not company:
+                if not repeat:
+                    capture(queue, key, listing, name, company_url, brand, company, dates[0], text, anchors, index)
+                if not company or queued:
                     continue
                 fact=dict(kind="portfolio",institution=name,companyId=company,asOf=dates[0],observedOn=today.isoformat(),source=listing)
                 if repeat and (fact["institution"],fact["companyId"],fact["asOf"],fact["source"]) != tuple(repeat["fact"][k] for k in ("institution","companyId","asOf","source")):
@@ -110,7 +116,6 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
                     selection=dict(profile=key,fact=fact,aliases=sorted(aliases),**result)
                     item.update(status="queued",batch=result["batch"],managed=True,next=today.isoformat())
                     queued+=1
-                    break
             if not queued:
                 for anchor in disclosure.select("a[href]"):
                     target=urljoin(listing,anchor["href"])

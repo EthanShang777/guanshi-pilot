@@ -172,6 +172,12 @@ jobs:
           cp ledger.json "$RUNNER_TEMP/previous-ledger.json"
           python update.py --replay-check --ingest-only
           echo "INVESTOR_CV_CHECKED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Preserve ambiguous daily disclosures
+        if: hashFiles('daily-review.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-review-${{ github.run_attempt }}
+          path: daily-review.json
       - name: Sync changed disclosures to financing master
         if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
         env:
@@ -279,6 +285,9 @@ jobs:
               -o "$RUNNER_TEMP/$asset.part" && mv "$RUNNER_TEMP/$asset.part" "$RUNNER_TEMP/$asset" || true
           done
           python publish_master.py
+      - name: Compare merged records with reviewed expectations before deployment
+        if: steps.history_prepare.outputs.ready == 'true'
+        run: python history_queue.py build-check "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
       - uses: actions/upload-pages-artifact@v3
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
         with:

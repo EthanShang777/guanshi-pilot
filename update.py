@@ -21,6 +21,18 @@ def fetch(url, *args):
 def clean(value):
     return html.unescape(re.sub(r"<[^>]+>", "", value)).strip()
 
+EXTRA_DISCLOSURE = re.compile(
+    r'^(?P<name>[\w·（）-]{2,24}?)(?:宣布完成了|成功完成了?|宣布获投|获投了?)'
+    r'(?=[^，。；]{0,24}(?:种子轮|天使轮|(?:Pre-)?[A-H][+＋]?轮|战略融资))', re.I)
+
+
+def issuer(title):
+    extra = EXTRA_DISCLOSURE.search(title)
+    if extra:
+        return None if re.search(r'拟|计划|预计|寻求|传闻|或将|目标|否认|被曝', title) else extra
+    return COMPANY.search(title)
+
+
 def scan(state):
     raw = fetch(BASE + "/flash/list.html")
     rows = [(url, date.fromisoformat(day).isoformat(), clean(title), clean(body))
@@ -48,7 +60,7 @@ def scan(state):
     for path, day, title, excerpt in rows:
         if day < cutoff:
             continue
-        body = article_body(fetch(BASE + path)) if COMPANY.search(title) and re.search(r'融资|投资', title) else excerpt
+        body = article_body(fetch(BASE + path)) if issuer(title) and re.search(r'融资|投资', title) else excerpt
         selected.append((path, day, title, body))
     return selected
 
@@ -129,13 +141,13 @@ def financing_amount(title, body):
     return ''
 
 
-def apply(state, rows):
+def apply(state, rows, review=None):
     events = state["events"]
     before = len(events)
     linked = skipped = 0
     for path, day, title, body in sorted(rows):
         url = BASE + path
-        m = COMPANY.search(title)
+        m = issuer(title)
         if not m or not re.search(r'融资|投资',title):
             skipped += 1
             continue
@@ -143,6 +155,7 @@ def apply(state, rows):
         match = ROUND.search(title) or ROUND.search(body)
         stage = match[0].replace(' ','').upper() if match else ''
         parties = investors(body)
+        candidates = []
         existing = next((e for e in events if url in e["sources"]),None)
         if not existing:
             candidates = [e for e in events if e["company"]==company and
@@ -152,6 +165,12 @@ def apply(state, rows):
             if len(candidates)==1:
                 existing = candidates[0]
         amount = financing_amount(title, body)
+        if not existing and len(candidates) > 1:
+            skipped += 1
+            if review is not None:
+                review.append(dict(source=url, company=company, day=day, title=title,
+                                   reason="多笔候选", candidates=[e["id"] for e in candidates]))
+            continue
         if existing:
             if amount and not existing.get("amount_display"):
                 existing["amount_display"] = amount
@@ -455,7 +474,10 @@ if __name__=='__main__':
     args=parser.parse_args()
     state=json.loads(STATE.read_text())
     rows=scan(state)
-    apply(state,rows)
+    review = []
+    apply(state,rows,review)
+    if args.ingest_only:
+        Path("daily-review.json").write_text(json.dumps(review, ensure_ascii=False, indent=2))
     snapshot=json.dumps(state,ensure_ascii=False,indent=2)+'\n'
     if args.replay_check:
         apply(state,rows)

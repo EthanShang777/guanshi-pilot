@@ -372,7 +372,7 @@ def report(plan, status, additional=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase', choices=('prepare', 'verify', 'ack'))
+    parser.add_argument('phase', choices=('prepare', 'build-check', 'verify', 'ack'))
     parser.add_argument('queue', type=Path)
     parser.add_argument('state', type=Path)
     parser.add_argument('--read-only', action='store_true')
@@ -401,6 +401,23 @@ def main():
         return
 
     plan = load(args.state / 'snapshot.json')
+    if args.phase == 'build-check':
+        root = Path('public')
+        differences = []
+        groups = {}
+        for ref, expected in plan['web'].items():
+            name, ident = ref.rsplit(':', 1)
+            groups.setdefault(name, {})[ident] = expected
+        for name, checks in groups.items():
+            rows = public_rows((root / name).read_bytes())
+            for ident, expected in checks.items():
+                actual = digest(rows[ident]) if ident in rows else None
+                if actual != expected:
+                    differences.append(dict(file=name, id=ident, expected=expected, actual=actual))
+        save(args.state / 'build-differences.json', differences)
+        if differences:
+            raise ValueError(f'{len(differences)} reviewed records differ before deployment: {differences[:3]}')
+        return
     if args.phase == 'verify':
         run, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']
         post = read_database(plan['checks'], 'post', pre=plan['d1Pre'])
@@ -425,6 +442,9 @@ def main():
     required = {scenario['path'] for scenario in load(args.state / 'browser-scope.json')}
     if browser['failed'] or len(required) != browser['passed'] or required != {row['path'] for row in browser['checks'] if row['passed']}:
         raise ValueError('Exact Chrome readback scope was not accepted')
+    with urlopen(SITE + 'records/manifest.json?ack=' + str(verified['run']), timeout=20) as response:
+        if digest_bytes(response.read()) != verified['manifestSha256']:
+            raise ValueError('Publication changed during browser verification')
     verified['browserChecks'] = browser['passed']
     git('add', '--', *plan['files'])
     if git('diff', '--cached', '--name-only'):

@@ -568,7 +568,11 @@ def main():
         return
     current=json.loads(Path('ledger.json').read_text())['events']
     old={e['id']:e for e in json.loads(args.previous_ledger.read_text())['events']} if args.previous_ledger else {}
-    sync([e for e in current if old.get(e['id'])!=e])
+    changed = [e for e in current if old.get(e['id']) != e]
+    if args.previous_ledger and not changed:
+        print('Unchanged incremental ledger, skipping D1 daily reconciliation')
+        return
+    sync(changed)
 
 if __name__=='__main__':
     main()

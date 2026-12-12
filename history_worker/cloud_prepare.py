@@ -161,7 +161,12 @@ if __name__=="__main__":
         cohort=set(json.loads(state.read_bytes())) if state.exists() else None
         for _ in range(8):
             result=advance(args.queue,SOURCES,prepare,live,cohort=cohort)
-            if result or not any((cohort is None or k in cohort) and v.get("next","")<=today for k,v in json.loads(state.read_bytes()).items()):
+            if result:
+                replayed=advance(args.queue,SOURCES,prepare,live,repeat=result)
+                if replayed["queueWrites"] or replayed["fixedId"] != result["fixedId"]:
+                    raise ValueError("Source replay changed identity or queue")
+                break
+            if not any((cohort is None or k in cohort) and v.get("next","")<=today for k,v in json.loads(state.read_bytes()).items()):
                 break
     elif args.profile=="live-test":
         from remote_source import acquire, legal_names

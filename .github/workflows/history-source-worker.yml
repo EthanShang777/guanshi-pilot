@@ -41,7 +41,9 @@ jobs:
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/history-source-worker'
         working-directory: queue
         run: |
-          git add -- ready blobs
+          for area in ready blobs; do
+            if [ -d "$area" ]; then git add -- "$area"; fi
+          done
           if [ -d preparation ]; then git add -- preparation; fi
           if git diff --cached --quiet; then exit 0; fi
           git config user.name github-actions
