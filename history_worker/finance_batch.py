@@ -314,6 +314,11 @@ def shadow_qcc(rows,incoming):
     finally:
         db.close()
     print('QCC isolated D1 snapshot',len(rows),'candidates',len(incoming),'selected',len(selected),flush=True)
+    accepted={r['event_id'] for r in selected}
+    existing={r['event_id'] for r in rows}
+    for x in incoming:
+        if x['eid'] not in accepted:
+            print('QCC held',stable_id('event',x['eid']),'existing ID' if x['eid'] in existing else 'identity or event collision',flush=True)
     if selected:
         with TemporaryDirectory() as t:
             replay(rows,selected,Path(t)/'isolated.csv')
