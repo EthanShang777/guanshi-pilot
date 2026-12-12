@@ -22,7 +22,9 @@ class Decisions:
         self.files = 0
         for path in ([master] if master else []) + sorted(directory.glob('*.csv')):
             suffix = re.search(r'-(\d{3,4})\.csv$', path.name)
-            if path != master and before and (not suffix or int(suffix[1]) >= before):
+            # Older imports use two-digit suffixes or descriptive file names.
+            legacy = path.name[:10] <= '2026-12-04' and before and before >= 754
+            if path != master and before and not legacy and (not suffix or int(suffix[1]) >= before):
                 continue
             self.files += 1
             with path.open(encoding='utf-8-sig', newline='') as stream:
@@ -108,7 +110,17 @@ class Decisions:
             return 'match',cid,compatible.pop()
         nearest = [c for c in evidence if c['companyId']==cid]
         if len(nearest)==1:
-            return 'match',cid,nearest[0]['eventId']
+            old=nearest[0]
+            same_base = old['round'].replace('+','').replace('＋','') == stage.replace('+','').replace('＋','')
+            if old['daysApart']==0 and len(candidates)==1 and (same_base or not old['round'] or
+                    stage in {'股权融资','战略融资'} or old['round']=='股权融资' or
+                    (old['sourceOverlap'] and len(old['sourceOverlap'])>=2 and stage=='战略融资')):
+                return 'match',cid,old['eventId']
+            if old['round']!=stage and (
+                    stage=='战略融资' or len([c for c in candidates if c['daysApart']<=30])>1 or
+                    ('+' in stage or '+' in old['round']) and old['daysApart']==0):
+                return 'cross_reference',cid,old['eventId']
+            return 'match',cid,old['eventId']
         extended = [c for c in candidates if abs(c['daysApart'])<=30 and c['round']==stage and
                     (c.get('sourceOverlap') or (row['amount'] not in ('-', '未披露', '') and
                      row['amount'].replace('人民币','')==c['amount'].replace('人民币','')))]
@@ -118,12 +130,22 @@ class Decisions:
             return 'match',cid,close[0]['eventId']
         series = [c for c in candidates if c['round']==stage and abs(c['daysApart'])<=30]
         if not close and len(series)==1 and re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮',stage):
+            if not series[0]['amount'] or (series[0]['amount'] not in ('-','未披露') and row['amount'] not in ('','-','未披露')):
+                return 'cross_reference',cid,series[0]['eventId']
             return 'match',cid,series[0]['eventId']
         # Propose one source cross-reference only. Never overwrite a conflicting round.
         if len(close)==1 and close[0]['daysApart']<=7 and close[0]['daysApart']>=-7 and (
                 re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮|股权融资', stage) and
                 re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮|股权融资', close[0]['round'])):
             return 'cross_reference',cid,close[0]['eventId']
+        # Long date gaps can represent registration dates, never infer a new round from them.
+        related = [c for c in candidates if c['sourceOverlap'] and c['round']==stage and
+                   30 < abs(c['daysApart']) <= 90 and stage not in {'股权转让','股权融资','战略融资','定向增发'}]
+        if not close and len(related)==1 and len(related[0]['sourceOverlap'])>=2:
+            return 'cross_reference',cid,related[0]['eventId']
+        if any(abs(c['daysApart'])<=30 and (c['sourceOverlap'] or c['round']==stage)
+               for c in candidates):
+            return 'review',cid,'同月已有同轮或共同出资方'
         if close or row.get('candidateEventIds'):
             return 'review',cid,'邻近轮次需核对'
         if not row.get('sourceActors') or any('设立前' in s for s in row.get('reviewReasons',[])):
@@ -164,7 +186,7 @@ def raw_table(table, history):
         for cid in sorted(ids):
             for old in by_company[cid]:
                 delta=abs((date.fromisoformat(day)-date.fromisoformat(old['date_key'])).days)
-                if delta>30:
+                if delta>90:
                     continue
                 old_names={a['name'] for a in json.loads(old['investors_json'] or '[]') if isinstance(a,dict) and a.get('name')}
                 candidates.append(dict(companyId=cid,eventId=old['event_id'],date=old['date_key'],

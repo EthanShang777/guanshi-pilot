@@ -49,3 +49,22 @@ class ExpansionTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,"before deployment"):
                         history_queue.main()
             self.assertEqual(json.loads((root/"build-differences.json").read_text())[0]["id"],"abc")
+
+
+class HistoricalReuseTest(unittest.TestCase):
+    def test_old_files_and_conflicting_rounds(self):
+        from history_worker.reuse import Decisions
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ['2026-11-26-portfolio-67.csv', '2026-12-07-test-809.csv']:
+                (root/name).write_text('company_id,event_id,company_name,date_key,round,sources_json,date_kind\nc,e,甲公司,2020-01-01,A轮,[],列表\n')
+            history = Decisions(root, before=754)
+            self.assertEqual(history.files, 1)
+            item = dict(company='甲公司',date='2021-01-01',round='A轮',companyIds=['c'],
+                        companyLinks=[dict(text='甲公司',url='https://www.qcc.com/firm/'+'a'*32+'.html')],
+                        amount='-',sourceActors=[dict(text='甲资本')])
+            item['candidates'] = [dict(date='2021-01-01',daysApart=0,round='股权融资',companyId='c',
+                                      eventId='e1',sourceOverlap=[]),
+                                  dict(date='2021-01-20',daysApart=19,round='天使轮',companyId='c',
+                                      eventId='e2',sourceOverlap=['甲资本','乙资本'])]
+            self.assertEqual(history.decide(item)[0], 'cross_reference')

@@ -20,7 +20,9 @@ def route(queue, directory):
     index=historical_index(directory,queue=queue)
     for (name,day,stage), candidates in index.items():
         for cid,eid in candidates:
-            decisions.events[cid,day,stage].add(eid)
+            # Don't restore obsolete versions of a corrected date, round or issuer.
+            if eid not in decisions.rows:
+                decisions.events[cid,day,stage].add(eid)
     moving=any(any(path.startswith('historical-financing/') for path in e['files']) for e in pending(queue))
     for path in tables:
         raw=path.read_bytes()
