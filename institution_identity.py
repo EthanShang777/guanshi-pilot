@@ -96,6 +96,14 @@ ALIAS_TO_NAME = {alias.casefold(): name
                  for name, entry in REVIEWED_ALIASES.items() for alias in entry['aliases']}
 ROLES = r'老股东(?:继续|持续)?(?:跟投|追投|追加投资)?|投资方|财务顾问|独家财务顾问|出让方|卖方|独家领投|共同领投|联合领投|领投|跟投|参投|参与投资|追加投资|追加|追投|续投'
 ROLE_SUFFIX = re.compile(r'\s*[（(]\s*(' + ROLES + r')\s*[）)]$')
+# Match only a complete trailing role. A registered name may itself contain 跟投.
+NEWS_ROLE = re.compile(
+    r'^(?P<name>[\w·.& \-]{2,90}?)\s*[:：]?\s*'
+    r'(?P<role>独家领投|共同领投|联合领投|战略领投|领投|跟投|参投|追投|续投|共同参与|战略参与|参与)$')
+NEWS_NOTE = re.compile(r'[（(](参与|公司声明联合领投|公司声明跟投|首批领投|新领投|最终交割领投|股权联合领投)[）)]$')
+UNRESOLVED_NEWS = re.compile(
+    r'未列单一领投|原发未指定领投|正文未明确领投角色|领跟投角色未披露|市场化头部机构|'
+    r'原投资人领投（未列名单）|近\d+家未具名机构跟投|另有具名机构从业者以个人身份参与')
 ROLE_PREFIX = re.compile(r'^(' + ROLES + r')\s*[:：]\s*')
 UNNAMED = re.compile(
     r'^(?:(?:部分|其他|原有|原|老|既有|现有|未披露|未具名|某|数家|多家|多位|若干)*'
@@ -112,7 +120,12 @@ class Participant:
     status: str
 
 
-def participant(item, protected_names=()):
+def public_participant(item, protected_names=()):
+    # Publication cleanup must not change ingestion, transaction matching or frozen batch checks.
+    return participant(item, protected_names, parse_news=True)
+
+
+def participant(item, protected_names=(), *, parse_news=False):
     raw = (item.get('name') if isinstance(item, dict) else item) or ''
     if not isinstance(raw, str):
         return Participant(None, '', (), '未识别')
@@ -123,6 +136,17 @@ def participant(item, protected_names=()):
         if match := pattern.search(name):
             roles.append(match.group(1))
             name = pattern.sub('', name).strip()
+    if parse_news and name not in protected_names:
+        if UNRESOLVED_NEWS.fullmatch(name):
+            return Participant(None, raw, tuple(roles), '未具名')
+        note = NEWS_NOTE.search(name)
+        bare = NEWS_ROLE.fullmatch(name)
+        if note or bare:
+            stem = (name[:note.start()] if note else bare['name']).strip()
+            if re.search(r'老股东|机构$|投资方$|继续$|共同$|联合$|以及|领投|跟投|等$|未具名|未指定|旗下|及账户|管理的|未披露|未明确', stem):
+                return Participant(None, raw, tuple(roles), '身份待核')
+            roles.append((note[1] if note else bare['role']).removeprefix('公司声明'))
+            name = stem
     role_only = re.fullmatch(r'(' + ROLES + r')(?:身份未披露|未披露|见公司原稿)?[）)]?', name)
     if not name or role_only or UNNAMED.fullmatch(name) or name in {'创始团队', '管理团队'}:
         if role_only:

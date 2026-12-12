@@ -136,7 +136,7 @@ def publish_workspace(out, page):
         html = html[:anchor]+'<section id="investor-evidence" aria-label="公开证据变动"></section>'+html[anchor:]
         changes.write_text(html)
     # Immutable revisions prevent an old object renderer from running against new markup.
-    revisioned = ('industry-layout.js','industry-layout.css','investor-compare.js','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+    revisioned = ('fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
@@ -165,6 +165,9 @@ def publish_workspace(out, page):
         if 'src="answer-work.js' not in html:
             assets += script('answer-work.js')
         if path.name == 'index.html':
+            preload = '<link rel="preload" as="fetch" crossorigin href="records/today.json">'
+            if preload not in html:
+                html = html.replace('<title>', preload + '<title>', 1)
             assets += script('investor-today.js')
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)

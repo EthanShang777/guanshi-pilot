@@ -17,6 +17,30 @@ from sector_taxonomy import ROOTS, CHILDREN, DIRECTION_ALIASES
 FACET_EQUIVALENTS = {'robotics-automation': {'机器人灵巧手': '灵巧手'}}
 
 
+def recent_examples(records, directory_rows):
+    # Only enrich names at risk of being confused. No per-keystroke requests.
+    names = defaultdict(set)
+    for name, key, *_ in directory_rows:
+        stem = unicodedata.normalize('NFKC', name).strip().lower().removesuffix('基金')
+        if len(stem) >= 3:
+            names[stem].add(key)
+    buckets = defaultdict(set)
+    for group in names.values():
+        if len(group)>1:
+            for key in group:
+                buckets[key[:2]].add(key)
+    examples = {}
+    for prefix, keys in buckets.items():
+        shard = json.loads((records / f'institution-{prefix}.json').read_bytes())
+        for key in keys:
+            cases = [e for e in shard.get(key, {}).get('events', [])
+                     if e[2] and e[3] not in {'股权转让','拟增资','介绍上市','股改折股','资产作价'}]
+            if cases:
+                latest = max(cases, key=lambda e:(e[2],e[0]))
+                examples[key] = f'{latest[2]} · {latest[1]}'
+    return examples
+
+
 def publish(out):
     out = Path(out)
     records = out / 'records'
@@ -119,8 +143,10 @@ def publish(out):
     for key, name, aliases, area, direction in companies:
         suggest(name, aliases, 'company',key,' · '.join(filter(None,[area,direction])), '')
     directory = read('institution-directory')
+    examples = recent_examples(records, directory['rows'])
     for name, key, typ, _, aliases, _, domain, _ in directory['rows']:
-        suggest(name, aliases, 'institution',key,directory['types'][typ]+' · '+domain,'')
+        context = ' · '.join(filter(None, [directory['types'][typ], examples.get(key) or domain]))
+        suggest(name, aliases, 'institution',key,context,'')
     for topic, label in TOPICS.items():
         suggest(label, [topic], 'sector', 'topic-'+topic, '研究赛道', '')
     for item in (read('capital-index') if (records/'capital-index.json').is_file() else []):

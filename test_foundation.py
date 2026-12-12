@@ -1,7 +1,7 @@
 import unittest
 
 from sector_taxonomy import classify_sector
-from institution_identity import participant
+from institution_identity import participant, public_participant
 
 
 class SectorTests(unittest.TestCase):
@@ -34,6 +34,25 @@ class SectorTests(unittest.TestCase):
 
 
 class InstitutionTests(unittest.TestCase):
+    def test_news_roles(self):
+        self.assertEqual(participant('石药国方基金领投').name,'石药国方基金领投')
+        for raw, name, role in [('石药国方基金领投','石药国方基金','领投'),('领航新界联合领投','领航新界','联合领投')]:
+            p = public_participant(raw)
+            self.assertEqual((p.raw_name,p.name,p.roles),(raw,name,(role,)))
+            self.assertEqual(public_participant(raw,{raw}).name,raw)
+        self.assertIsNone(public_participant('老股东跟投').name)
+        self.assertEqual(public_participant('石药国方基金').name,'石药国方基金')
+
+    def test_news_roles_are_not_legal_names_or_generic_descriptions(self):
+        for name in ('杭州融禧领投股权投资基金合伙企业（有限合伙）','海宁慧仁跟投投资合伙企业（有限合伙）','隆领投资'):
+            self.assertEqual(public_participant(name).name,name)
+        for raw in ('未列单一领投','近10家未具名机构跟投','向新力基金及老股东参与','市场化头部机构','原发未指定领投'):
+            self.assertIsNone(public_participant(raw).name)
+            self.assertEqual(public_participant(raw).raw_name,raw)
+        for raw in ('ABC Ventures:领投','ABC Ventures领投','ABC Ventures（领投）'):
+            self.assertEqual(public_participant(raw).name,'ABC Ventures')
+            self.assertEqual(public_participant(raw).roles,('领投',))
+
     def test_verified_brand_alias_and_roles(self):
         for name in ('高瓴创投（GL Ventures）', 'GL Ventures', '高瓴创投（联合领投）'):
             self.assertEqual(participant(name).name, '高瓴创投')
