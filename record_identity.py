@@ -143,7 +143,7 @@ def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
     return active, company_redirects, event_redirects
 
 
-def reconcile_archives(active, groups):
+def reconcile_archives(active, groups, labels=None):
     """Resolve reviewed public IDs to the existing master key, leaving event IDs intact."""
     owners = {}
     for group in groups:
@@ -157,7 +157,11 @@ def reconcile_archives(active, groups):
     for event_id, row in active.items():
         key = stable_id('company', row['company_id'] or event_id)
         if key in owners:
-            if normalized_name(row['company_name']) != normalized_name(owners[key]['name']):
+            legal = owners[key].get('registeredName')
+            label = (labels or {}).get(key, {})
+            if legal and label.get('registeredName') != legal:
+                raise ValueError(f'Recheck registered name: {key}')
+            if not legal and normalized_name(row['company_name']) != normalized_name(owners[key]['name']):
                 raise ValueError(f'Reviewed archive name changed: {key}')
             found[key].append(event_id)
     redirects = {}
@@ -177,3 +181,31 @@ def reconcile_archives(active, groups):
                 for event in found[key]:
                     resolved[event] = {**active[event], 'company_id': company_key}
     return resolved, redirects
+
+
+def reconcile_disclosures(active, groups):
+    """Combine only explicit pairs with a shared primary source and reviewed owner."""
+    pairs = [(g['canonical'], g['sameDisclosure']) for g in groups if g.get('sameDisclosure')]
+    if not pairs:
+        return {}
+    keys = {stable_id('event', key): key for key in active}
+    redirects = {}
+    for owner, pair in pairs:
+        first, other = pair['primary'], pair['other']
+        if first not in keys and other not in keys:
+            continue
+        rows = [active[keys[k]] for k in (first, other)]
+        if first == other or any(
+                row.get('observations') or pair['source'] not in source_urls(row)
+                or stable_id('company', row['company_id'] or row['event_id']) != owner
+                for row in rows):
+            raise ValueError(f'Recheck disclosure pair: {first}, {other}')
+        rule = dict(id=keys[first], members=[keys[other]], reason=pair['reason'],
+                    sources=[pair['source']], primarySources=[pair['source']],
+                    participantAliases=pair.get('participantAliases', {}),
+                    participationRoles=pair.get('participationRoles', {}))
+        merged, _, links = normalize_rows(rows, {'events':[rule], 'companies':[]})
+        del active[keys[other]]
+        active.update(merged)
+        redirects.update(links)
+    return redirects

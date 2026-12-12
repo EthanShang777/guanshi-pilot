@@ -153,3 +153,20 @@ class ArchiveReviewTests(unittest.TestCase):
             reconcile_archives({'b':rows['b']},[group])
         with self.assertRaises(ValueError):
             reconcile_archives(rows,[dict(group,name='其他')])
+
+    def test_registered_pair_requires_shared_evidence(self):
+        from record_identity import reconcile_archives, reconcile_disclosures
+        source = 'https://example.org/same'
+        rows = {k:dict(event_id=k,company_id='',company_name=k,sources_json=json.dumps([source])) for k in ('x','y')}
+        x,y = [stable_id('company',k) for k in rows]
+        a,b = [stable_id('event',k) for k in rows]
+        group = dict(canonical=x,name='简称',registeredName='甲企业',sources=[source],archives={x:a,y:b},
+                     sameDisclosure=dict(primary=a,other=b,source=source,reason='同一披露'))
+        with self.assertRaises(ValueError):
+            reconcile_archives(rows,[group],{})
+        active,_ = reconcile_archives(rows,[group],{k:dict(registeredName='甲企业') for k in (x,y)})
+        with self.assertRaises(ValueError):
+            reconcile_disclosures({**active,'y':{**active['y'],'sources_json':'[]'}},[group])
+        self.assertEqual(reconcile_disclosures(active,[group]),{b:a})
+        self.assertEqual(list(active),['x'])
+        self.assertEqual(len(active['x']['observations']),2)
