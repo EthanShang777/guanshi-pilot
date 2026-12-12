@@ -149,6 +149,10 @@ def reconcile_archives(active, groups, labels=None):
     for group in groups:
         if group['canonical'] not in group['archives'] or not group['sources']:
             raise ValueError('Incomplete archive review')
+        variants = group.get('archiveNames', {})
+        if (not set(variants) <= set(group['archives']) - {group['canonical']}
+                or any(not isinstance(n, str) or not n.strip() for n in variants.values())):
+            raise ValueError('Invalid archive name review')
         for key in group['archives']:
             if key in owners or not PUBLIC_ID.fullmatch(key):
                 raise ValueError(f'Invalid or overlapping archive: {key}')
@@ -161,7 +165,8 @@ def reconcile_archives(active, groups, labels=None):
             label = (labels or {}).get(key, {})
             if legal and label.get('registeredName') != legal:
                 raise ValueError(f'Recheck registered name: {key}')
-            if not legal and normalized_name(label.get('name') or row['company_name']) != normalized_name(owners[key]['name']):
+            expected = owners[key].get('archiveNames', {}).get(key, owners[key]['name'])
+            if not legal and normalized_name(label.get('name') or row['company_name']) != normalized_name(expected):
                 raise ValueError(f'Reviewed archive name changed: {key}')
             if group_name := label.get('registeredName'):
                 target_label = (labels or {}).get(owners[key]['canonical'], {})
@@ -207,7 +212,8 @@ def reconcile_disclosures(active, groups):
             if not signature or len(signature) != 3 or not signature[0] or not signature[1]:
                 return False
             expected = pair.get('otherSignature', signature) if row is rows[1] else signature
-            return bool(expected and len(expected) == 3 and expected[1]
+            return bool(expected and len(expected) == 3
+                        and (expected[1] or (expected[0] and expected[2]))
                         and [row[field] or '' for field in ('date', 'round', 'amount')] == expected)
 
         if first == other or any(
