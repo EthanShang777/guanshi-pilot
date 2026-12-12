@@ -174,7 +174,13 @@ def reconcile_archives(active, groups, labels=None):
             if group_name := label.get('registeredName'):
                 target_label = (labels or {}).get(owners[key]['canonical'], {})
                 if target_label.get('registeredName') != group_name:
-                    raise ValueError(f'Conflicting archive registration: {key}')
+                    review = owners[key].get('registrationEvidence', {}).get(key, {})
+                    source = review.get('source', '')
+                    if not (target_label.get('registeredName')
+                            and review.get('current') == target_label['registeredName']
+                            and review.get('previous') == group_name
+                            and source.startswith('https://') and source in owners[key]['sources']):
+                        raise ValueError(f'Conflicting archive registration: {key}')
             found[key].append(event_id)
     redirects = {}
     resolved = active.copy()
@@ -205,50 +211,67 @@ def reconcile_disclosures(active, groups):
     redirects = {}
     checked = []
     conflicts = []
+    evidence = {g['canonical']: g['sources'] for g in groups if g.get('sources')}
     reserved = set()
     for owner, pair in pairs:
         first, other = pair['primary'], pair['other']
-        if first not in keys and other not in keys:
+        extras = pair.get('additionalReports', [])
+        ids = [first, other] + [item['id'] for item in extras]
+        if not any(k in keys for k in ids):
             continue
-        if first not in keys or other not in keys or {first, other} & reserved:
+        if not all(k in keys for k in ids) or len(set(ids)) != len(ids) or reserved.intersection(ids):
             conflicts.append(f'{first}, {other} (missing or reused)')
             continue
-        reserved.update((first, other))
-        rows = [active[keys[k]] for k in (first, other)]
-        def supported(row):
+        reserved.update(ids)
+        rows = [active[keys[k]] for k in ids]
+        if extras and pair.get('source'):
+            raise ValueError('Additional reports require individual signatures')
+        if correction := pair.get('reviewedAmount'):
+            source = correction['source']
+            if not (source.startswith('https://') and source in evidence.get(owner, ())
+                    and source in {url for row in rows for url in source_urls(row)}
+                    and correction['value'].strip()):
+                raise ValueError('Unverified amount correction')
+        def supported(row, index):
             if pair.get('source'):
                 return pair['source'] in source_urls(row)
             signature = pair.get('signature')
             if not signature or len(signature) != 3 or not signature[0] or not signature[1]:
                 return False
-            expected = pair.get('otherSignature', signature) if row is rows[1] else signature
+            expected = pair.get('otherSignature', signature) if index else signature
+            if index >= 2:
+                expected = extras[index - 2]["signature"]
             return bool(expected and len(expected) == 3
                         and (expected[1] or (expected[0] and expected[2]))
                         and [row[field] or '' for field in ('date', 'round', 'amount')] == expected)
 
-        for key, row in zip((first, other), rows):
+        for index, (key, row) in enumerate(zip(ids, rows)):
             issues = []
             if first == other:
                 issues.append('self')
             if row.get('observations'):
                 issues.append('already grouped')
-            if not supported(row):
+            if not supported(row, index):
                 issues.append('source or signature')
             if stable_id('company', row['company_id'] or row['event_id']) != owner:
                 issues.append('owner')
             if issues:
                 conflicts.append(f'{key} ({", ".join(issues)})')
-        checked.append((first, other, pair, rows))
+        checked.append((first, ids[1:], pair, rows))
     if conflicts:
         raise ValueError('Recheck disclosure pairs: ' + '; '.join(conflicts))
-    for first, other, pair, rows in checked:
+    for first, others, pair, rows in checked:
         sources = [pair['source']] if pair.get('source') else []
-        rule = dict(id=keys[first], members=[keys[other]], reason=pair['reason'],
+        rule = dict(id=keys[first], members=[keys[k] for k in others], reason=pair['reason'],
                     sources=sources, primarySources=sources,
                     participantAliases=pair.get('participantAliases', {}),
                     participationRoles=pair.get('participationRoles', {}))
         merged, _, links = normalize_rows(rows, {'events':[rule], 'companies':[]})
-        del active[keys[other]]
+        if correction := pair.get('reviewedAmount'):
+            rule['fields'] = {'amount': correction['value']}
+            rule['sources'] = [correction['source']]
+        for other in others:
+            del active[keys[other]]
         active.update(merged)
         redirects.update(links)
     return redirects

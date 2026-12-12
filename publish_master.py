@@ -227,6 +227,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         for old, target in archive_redirects.items():
             if old in reviewed_names and target in reviewed_names:
                 label = reviewed_names[target]
+                previous = reviewed_names[old].get('registeredName')
+                if previous and previous != label.get('registeredName'):
+                    label['aliases'] = list(dict.fromkeys([*label.get('aliases', []), previous]))
                 for field in ('sources', 'aliases', 'formerNames'):
                     label[field] = list(dict.fromkeys(label.get(field, []) + reviewed_names[old].get(field, [])))
         event_merges.update(reconcile_disclosures(active_rows, archive_groups))
