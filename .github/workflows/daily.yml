@@ -301,7 +301,7 @@ jobs:
           INVESTOR_PRIOR_BASIS: ${{ runner.temp }}/investor-evidence-basis.json
         run: |
           for asset in investor-evidence.json investor-evidence-basis.json; do
-            curl -fsSL --max-time 12 --max-filesize 5000000 \
+            curl -fsSL --retry 3 --max-time 60 --max-filesize 75000000 \
               "https://ethanshang777.github.io/guanshi-pilot/records/$asset?v=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
               -o "$RUNNER_TEMP/$asset.part" && mv "$RUNNER_TEMP/$asset.part" "$RUNNER_TEMP/$asset" || true
           done

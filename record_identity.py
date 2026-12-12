@@ -166,6 +166,9 @@ def reconcile_archives(active, groups, labels=None):
             if legal and label.get('registeredName') != legal:
                 raise ValueError(f'Recheck registered name: {key}')
             expected = owners[key].get('archiveNames', {}).get(key, owners[key]['name'])
+            pinned = owners[key].get('eventNames', {}).get(key, {})
+            if pinned and not label.get('name'):
+                expected = pinned.get(stable_id('event', event_id), expected)
             if not legal and normalized_name(label.get('name') or row['company_name']) != normalized_name(expected):
                 raise ValueError(f'Reviewed archive name changed: {key}')
             if group_name := label.get('registeredName'):

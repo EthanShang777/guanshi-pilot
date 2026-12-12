@@ -169,6 +169,20 @@ class ArchiveReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconcile_archives(rows,[group | {'archiveNames':changed}])
 
+    def test_full_name_pinned_to_exact_event_and_owner(self):
+        from record_identity import reconcile_archives
+        rows = {k:dict(company_id='issuer',company_name=n,event_id=k)
+                for k,n in [('a','Example'),('b','Example Inc.')]}
+        owner = stable_id('company','issuer')
+        group = dict(name='Example',canonical=owner,sources=['https://example.org'],
+                     archives={owner:stable_id('event','a')},
+                     eventNames={owner:{stable_id('event','b'):'Example Inc.'}})
+        self.assertEqual(reconcile_archives(rows,[group])[0], rows)
+        with self.assertRaises(ValueError):
+            reconcile_archives(rows|{'c':dict(rows['b'],event_id='c')},[group])
+        with self.assertRaises(ValueError):
+            reconcile_archives(rows|{'b':dict(rows['b'],company_name='Example Ltd.')},[group])
+
     def test_registered_pair_requires_shared_evidence(self):
         from record_identity import reconcile_archives, reconcile_disclosures
         source = 'https://example.org/same'
