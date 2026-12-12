@@ -132,3 +132,24 @@ class RecordIdentityTests(unittest.TestCase):
         self.assertEqual(stable_id('company',reviewed_company_id(official)),'883b621e7c90c61582978a51')
         self.assertEqual(reviewed_company_id(official|{'company_id':'co:other:explicit'}),'co:other:explicit')
         self.assertNotEqual(reviewed_company_id(official|{'company_name':'北京星尘纪元智能科技有限公司'}),reviewed_company_id(official))
+
+
+class ArchiveReviewTests(unittest.TestCase):
+    def test_only_reviewed_ids_move_and_fallback_target_is_stable(self):
+        from record_identity import reconcile_archives
+        rows = {e: dict(company_id='',company_name='同名',event_id=e) for e in ('a','b','c')}
+        a,b = [stable_id('company',e) for e in ('a','b')]
+        group = dict(name='同名',canonical=a,sources=['https://example.org'],
+                     archives={a:stable_id('event','a'),b:stable_id('event','b')})
+        merged, redirects = reconcile_archives(rows,[group])
+        self.assertEqual(redirects,{b:a})
+        self.assertEqual(list(merged),list(rows))
+        self.assertEqual(merged['b']['company_id'],'a')
+        self.assertEqual(merged['c']['company_id'],'')
+        self.assertEqual(rows['b']['company_id'],'')
+        with self.assertRaises(ValueError):
+            reconcile_archives(rows,[group,group])
+        with self.assertRaises(ValueError):
+            reconcile_archives({'b':rows['b']},[group])
+        with self.assertRaises(ValueError):
+            reconcile_archives(rows,[dict(group,name='其他')])
