@@ -504,6 +504,41 @@
     if(!location.hash)return;const target=document.getElementById(location.hash.slice(1));
     if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}
   }
+  function peerComparison(grid,id,row){
+    if(typeof investorCompare==='undefined'||!row.primaryId||row.primaryId==='unknown'||
+       !row.sub||/^(待细分|其他|未知|未分类|待归类)$/.test(row.sub))return;
+    const panel=details('同方向比较 · '+row.sub);
+    panel.className='peer-panel';
+    const body=make('div');
+    panel.append(body);grid.append(panel);
+    let loaded=false;
+    async function show(){
+      if(loaded)return;
+      loaded=true;
+      body.replaceChildren(make('p','正在读取同方向公司…'));
+      try{
+        const [players,tax]=await Promise.all([record('answer-players-'+row.primaryId),record('answer-taxonomy')]);
+        const direction=canonicalDirection(tax,row.primaryId,row.sub);
+        const peers=players.filter(p=>p[0]!==id&&p[2]&&canonicalDirection(tax,row.primaryId,p[2])===direction);
+        const line=([key,name,,location])=>{
+          const item=make('div',null,'peer-row');
+          item.append(rowLabel(anchor(name,route('company',key)),location),investorCompare.button(key,name));
+          return item;
+        };
+        body.replaceChildren();
+        if(peers.length){
+          body.append(line([id,row.name,'','当前公司']));
+          paged(body,peers,line,'peers',5);
+          body.append(anchor('打开比较清单','compare.html'));
+        }else paragraph(body,'当前细分方向暂无其他已归类公司。');
+        footer(body,'查看完整赛道',route('sector',row.primaryId)+'#players');
+      }catch{
+        loaded=false;
+        const retry=make('button','读取失败，重试');retry.onclick=show;body.replaceChildren(retry);
+      }
+    }
+    panel.ontoggle=()=>{if(panel.open)show();};
+  }
   async function company(id){
     if(!objectId.test(id))throw Error('公司 ID 无效');
     const [shard,briefs]=await Promise.all([record('company-'+id.slice(0,2)),record('answer-briefs')]), row=shard[id];
@@ -588,6 +623,7 @@
         fin.body.append(related);
       }
     }else fin.s.remove();
+    peerComparison(g,id,row);
     const others=events.filter(e=>other.has(e[2]));
     if(others.length)historyRows(card(g,'other-events','其他交易').body,others);
     for(const [key,title,items] of [['holdings','披露的机构股东',row.shareholdingDisclosures],['portfolio','披露的机构投资',row.portfolioDisclosures]]){

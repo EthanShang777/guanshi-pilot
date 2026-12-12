@@ -168,7 +168,10 @@ def publish_workspace(out, page):
             preload = '<link rel="preload" as="fetch" crossorigin href="records/today.json">'
             if preload not in html:
                 html = html.replace('<title>', preload + '<title>', 1)
-            assets += script('investor-today.js')
+            # Start the public edition after its two dependencies, before secondary research tools.
+            evidence = script('investor-evidence.js')
+            assert evidence in assets
+            assets = assets.replace(evidence, evidence + script('investor-today.js'), 1)
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)
         html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)
