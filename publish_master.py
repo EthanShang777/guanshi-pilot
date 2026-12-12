@@ -200,7 +200,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         for old, target in archive_redirects.items():
             if old in reviewed_names and target in reviewed_names:
                 label = reviewed_names[target]
-                label['sources'] = list(dict.fromkeys(label['sources'] + reviewed_names[old]['sources']))
+                for field in ('sources', 'aliases', 'formerNames'):
+                    label[field] = list(dict.fromkeys(label.get(field, []) + reviewed_names[old].get(field, [])))
         event_merges.update(reconcile_disclosures(active_rows, archive_groups))
     merged_company_ids = set(company_merges.values())
     redirect_path = Path('historical-financing/reviewed-redirects.json')

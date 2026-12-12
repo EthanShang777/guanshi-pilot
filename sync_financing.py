@@ -8,12 +8,13 @@ import unicodedata
 from contextlib import closing, redirect_stdout
 from datetime import date
 from hashlib import sha256
+from functools import lru_cache
 from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
 from d1 import FIELDS, database, query as d1_query
 from institution_identity import participant
-from record_identity import event_decision, reviewed_company_id
+from record_identity import event_decision, reviewed_company_id, normalized_name, stable_id, source_urls
 
 GENERIC_ROUNDS = {'', '未知', '未披露', '未公布', '未公开', '融资', '新一轮',
                   '新一轮融资', '股权融资', '首轮融资'}
@@ -156,6 +157,37 @@ def sync_reviewed_observation(db, row, decision, insert=None):
     return append_sources(db, row['event_id'], row['sources_json'])
 
 
+@lru_cache(maxsize=1)
+def archive_anchors():
+    groups = json.loads(Path(__file__).with_name('company-archive-groups.json').read_bytes())
+    return tuple(g for g in groups if g.get('sharedSource'))
+
+
+def archive_owner(db, row):
+    """Only reuse a reviewed master key for new, unassigned, independently keyed events."""
+    if row['company_id']:
+        return None
+    name = normalized_name(row['company_name'])
+    urls = set(source_urls(row))
+    groups = [g for g in archive_anchors() if normalized_name(g['name']) == name
+              and g['sharedSource'] in urls]
+    if len(groups) != 1:
+        return None
+    group = groups[0]
+    if stable_id('event', row['event_id']) in group['archives'].values():
+        return None
+    target = group['canonical']
+    candidates = query(db, """SELECT event_id, company_id, sources_json FROM financing_events
+        WHERE company_name=? AND round != '已合并披露'""", [group['name']])
+    for item in candidates:
+        key = item['company_id'] or item['event_id']
+        if (stable_id('company', key) == target
+                and stable_id('event', item['event_id']) == group['archives'][target]
+                and group['sharedSource'] in source_urls(item)):
+            return key
+    return None
+
+
 def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
     reviewed_ids = {row['event_id'] for row in rows} if reviewed else set()
     columns = ','.join(FIELDS)
@@ -184,7 +216,7 @@ def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
             if not possible:
                 # A new, unassigned observation can reuse a reviewed issuer. Preserve explicit source IDs.
                 new_row=row
-                if not row['company_id'] and (company_id:=reviewed_company_id(row)):
+                if not row['company_id'] and (company_id:=reviewed_company_id(row) or archive_owner(db, row)):
                     new_row=row|{'company_id':company_id}
                 if query(db, insert, [new_row[field] for field in FIELDS]):
                     additions += 1
