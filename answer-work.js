@@ -582,7 +582,7 @@
     const brief=briefs[id],display=row.name,fields=row.research?.fields||{},docs=row.research?.documents||[];
     const rawClaims=docs.flatMap(d=>d.claims||[]).filter(c=>c.sources?.length);
     const business=fields.business?.[0]||(brief&&{text:brief.business,sources:[brief.source]});
-    const lead=[row.sub||row.primary,row.location].filter(v=>v&&!/^(待归类|待细分|未知|未分类)$/.test(v)).join(' · ');
+    const lead=[row.namesakes?.length&&row.registeredName!==display?row.registeredName:null,row.sub||row.primary,row.location].filter(v=>v&&!/^(待归类|待细分|未知|未分类)$/.test(v)).join(' · ');
     const bar=heading('公司',display,lead);
     bar.parentElement.classList.add('company-heading');
     const more=actions(bar,'company',id,display,route('company',id));
@@ -658,6 +658,18 @@
         fin.body.append(related);
       }
     }else fin.s.remove();
+    if(row.namesakes?.length){
+      const panel=details('其他同名档案（'+row.namesakes.length+'）');
+      panel.className='peer-panel';
+      for(const [key,legal,date,stage,area,sub] of row.namesakes){
+        const item=make('div',null,'peer-row');
+        const title=legal||[date,stage].filter(Boolean).join(' · ')||display;
+        const meta=[legal?date:'',legal?stage:'',area,sub].filter(Boolean).join(' · ');
+        item.append(rowLabel(anchor(title,route('company',key)),meta));
+        panel.append(item);
+      }
+      g.append(panel);
+    }
     peerComparison(g,id,row);
     const others=events.filter(e=>other.has(e[2]));
     if(others.length)historyRows(card(g,'other-events','其他交易').body,others);

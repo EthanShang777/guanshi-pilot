@@ -182,3 +182,26 @@ class ArchiveReviewTests(unittest.TestCase):
         for explicit in (None,'other'):
             partner = dict(raw,existingInstitution=explicit)
             self.assertIs(clean_partner_identity(partner),partner)
+
+    def test_pinned_archive_pairs_retain_both_reports_and_fail_on_drift(self):
+        from record_identity import reconcile_disclosures
+        rows = {k:dict(event_id=k,company_id='c',company_name='公司',date='2020-04-01',
+                       round='A轮',amount='800万美元',sources_json='[]') for k in ('a','b','other')}
+        first, second = (stable_id('event',k) for k in ('a','b'))
+        group = dict(canonical=stable_id('company','c'),matchingRecords=[
+            dict(primary=first,other=second,signature=['2020-04-01','A轮','800万美元'],reason='原档复核')])
+        with self.assertRaises(ValueError):
+            reconcile_disclosures(rows|{'b':rows['b']|{'round':'B轮'}},[group])
+        self.assertEqual(reconcile_disclosures(rows,[group]),{second:first})
+        self.assertEqual(set(rows),{'a','other'})
+        self.assertEqual(len(rows['a']['observations']),2)
+
+    def test_namesakes_link_only_distinct_live_records(self):
+        from publish_master import link_namesakes
+        rows = {'a':dict(name='甲',events=[]),'b':dict(name='甲',registeredName='甲公司'),
+                'c':dict(name='甲',redirect='b'),'d':dict(name='乙')}
+        link_namesakes({'00':rows})
+        self.assertEqual(rows['a']['namesakes'][0][:2],['b','甲公司'])
+        self.assertEqual(len(rows['a']['namesakes']),1)
+        self.assertNotIn('namesakes',rows['c'])
+        self.assertNotIn('namesakes',rows['d'])

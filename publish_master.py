@@ -169,6 +169,25 @@ def research_pages(deals):
     from company_research import publish
     publish(OUT,deals)
 
+def link_namesakes(parts):
+    groups = defaultdict(list)
+    for shard in parts.values():
+        for key, row in shard.items():
+            if row.get('name') and not row.get('redirect'):
+                groups[row['name']].append((key, row))
+    for entries in groups.values():
+        if len(entries) < 2:
+            continue
+        options = []
+        for key, row in entries:
+            latest = next(iter(row.get('events', [])), ['', '', ''])
+            options.append([key, row.get('registeredName', ''), latest[1], latest[2],
+                            row.get('location', ''), row.get('sub', '')])
+        options.sort(key=lambda item:item[2] or '', reverse=True)
+        for key, row in entries:
+            row['namesakes'] = [item for item in options if item[0] != key]
+
+
 def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     from investor_today import roles_for
     rules = reviewed_rules() if identity_rules is None else identity_rules
@@ -733,6 +752,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     raise ValueError(f'Reviewed registration company name mismatch: {k}')
                 public_company['registration'] = registration
         if kind == 'company':
+            link_namesakes(parts)
             for old, current in company_redirects.items():
                 parts[old[:2]][old] = {'redirect': current}
             for key, label in reviewed_names.items():
