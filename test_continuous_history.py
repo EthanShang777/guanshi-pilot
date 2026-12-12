@@ -54,3 +54,14 @@ class Continuous(unittest.TestCase):
         self.assertTrue(r['needsFullPreflight'])
         self.assertFalse((self.queue/'ready').exists())
         self.assertNotEqual(price('2亿美元'),price('2亿元'))
+
+    def test_profile_conflict(self):
+        from frontier import profile_label
+        url='https://m.pedaily.cn/vc/vc/321.html'
+        def label(names):
+            links=''.join(f'<a href="{url}">{n}</a>' for n in names)
+            html=BeautifulSoup('<title>测试资本_投资界</title><dl data-id="1"><div class="vc">'+links+'</div></dl>','html.parser')
+            return profile_label(html,url,'321')
+        self.assertIsNone(label(['甲资本','测试资本']))
+        self.assertIsNone(label(['甲资本']))
+        self.assertEqual(label(['测试资本','测试资本']),'测试资本')

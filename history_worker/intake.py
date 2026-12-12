@@ -55,7 +55,10 @@ class Intake:
                             daysApart=gap,round=stage,amount=self.history.rows[eid]['amount'],
                             managerOverlap=manager in self.knowledge.labels[eid],sourceOverlap=[]))
             action,cid,value=self.knowledge.resolve(r)
-            if manager not in {a['text'] for a in r['sourceActors']}:
+            number=profile.split(':')[1]
+            own={a['text'] for a in r['sourceActors'] if a['url'] in {
+                f'https://{host}{prefix}/vc/{number}.html' for host in ('m.pedaily.cn','vc.pedaily.cn') for prefix in ('','/vc')}}
+            if own!={manager}:
                 action,value='review','来源未明确列出该投资方'
             r.update(action=action,companyId=cid,result=value,needsFullPreflight=True)
         from hashlib import sha256

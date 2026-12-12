@@ -23,6 +23,14 @@ def links(node, base):
             yield match[1],match[2],anchor.get_text(strip=True),url
 
 
+def profile_label(html, url, number):
+    # Some pages attach multiple unrelated names to the same profile link.
+    title=html.title.get_text(strip=True).split('_',1)[0].strip() if html.title else ''
+    own={label for node in html.select('dl[data-id] .vc')
+         for kind,num,label,_ in links(node,url) if kind=='vc' and num==number and label}
+    return title if title and own=={title} else None
+
+
 def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None):
     state_path=queue/"preparation"/"investor-profiles.json"
     state=json.loads(state_path.read_bytes()) if state_path.exists() else {}
@@ -37,7 +45,7 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None
         due=[repeat["profile"]]
     elif cohort:
         visible={label for r in directory for label in [r[0],*r[4]]}
-        due=sorted((k for k in due if k in cohort),key=lambda k:(bool(state[k].get("status")),state[k]["name"] in visible,state[k].get("next",""),k))
+        due=sorted((k for k in due if k in cohort),key=lambda k:(bool(state[k].get("status")),state[k].get("generation",0),state[k]["name"] in visible,state[k].get("next",""),k))
     index=historical_index(Path("historical-financing"))
     published={}
     def company_identity(company_page, brand):
@@ -65,15 +73,25 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None
             html=page(profile_url)
             listing=item.get("pageUrl",profile_url)
             disclosure=html if listing==profile_url else page(listing)
-            for kind,num,label,_ in links(disclosure,listing):
-                if kind=="vc" and label:
-                    state.setdefault("pedaily:"+num,{"name":label})
+            verified=profile_label(html,profile_url,number)
+            if verified and verified!=name and not item.get("managed") and not repeat:
+                item.setdefault("sourceLabel",name)
+                name=item["name"]=verified
+            # Record only names actually listed in investment rows, never sidebar links.
+            for node in disclosure.select("dl[data-id] .vc"):
+                for kind,num,label,_ in links(node,listing):
+                    if kind=="vc" and label and num!=number:
+                        state.setdefault("pedaily:"+num,{"name":label,"generation":item.get("generation",0)+1})
+            if verified!=name:
+                if repeat:
+                    raise RuntimeError("Profile identity changed")
+                item.update(status="identity-review",next=(today+timedelta(days=7)).isoformat())
+                continue
             if intake and not repeat:
                 intake.capture(key,name,listing,disclosure)
-                if listing==profile_url and not disclosure.select_one('dl[data-id]'):
-                    target=f'https://m.pedaily.cn/vc/invest/v{number}'
-                    if any(urljoin(listing,a['href']).rstrip('/')==target for a in disclosure.select('a[href]')):
-                        intake.capture(key,name,target,page(target))
+                target=f'https://m.pedaily.cn/vc/invest/v{number}'
+                if listing==profile_url and any(urljoin(listing,a['href']).rstrip('/')==target for a in disclosure.select('a[href]')):
+                    intake.capture(key,name,target,page(target))
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
             if not repeat and not item.get("managed") and existing(name,aliases,entries,queue,directory):
@@ -83,12 +101,12 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None
                 item["status"]="legal-name-unresolved"
                 continue
             item["status"]="no-eligible-row"
-            for block in disclosure.select("dl[data-id],li,tr"):
+            for block in disclosure.select("dl[data-id]"):
                 text=" ".join(block.stripped_strings)
                 dates=re.findall(r"\b\d{4}-\d{2}-\d{2}\b",text)
                 anchors=list(links(block,listing))
                 companies={url:label for kind,_,label,url in anchors if kind in {"company","stock"} and label}
-                if len(text)>1100 or len(dates)!=1 or len(companies)!=1 or not any(kind=="vc" and num==number and label==name for kind,num,label,_ in anchors):
+                if len(text)>1100 or len(dates)!=1 or len(companies)!=1 or {label for kind,num,label,_ in anchors if kind=="vc" and num==number}!={name}:
                     continue
                 company_url,brand=next(iter(companies.items()))
                 company=None
