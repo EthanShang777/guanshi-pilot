@@ -120,7 +120,12 @@ class Participant:
     status: str
 
 
-def participant(item, protected_names=()):
+def public_participant(item, protected_names=()):
+    # Publication cleanup must not change ingestion, transaction matching or frozen batch checks.
+    return participant(item, protected_names, parse_news=True)
+
+
+def participant(item, protected_names=(), *, parse_news=False):
     raw = (item.get('name') if isinstance(item, dict) else item) or ''
     if not isinstance(raw, str):
         return Participant(None, '', (), '未识别')
@@ -131,7 +136,7 @@ def participant(item, protected_names=()):
         if match := pattern.search(name):
             roles.append(match.group(1))
             name = pattern.sub('', name).strip()
-    if name not in protected_names:
+    if parse_news and name not in protected_names:
         if UNRESOLVED_NEWS.fullmatch(name):
             return Participant(None, raw, tuple(roles), '未具名')
         note = NEWS_NOTE.search(name)

@@ -14,7 +14,7 @@ from fa_publication import SCRIPTS as FA_SCRIPTS, publish_assets as publish_fa_a
 from fund_master import contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
 from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
-from institution_identity import REVIEWED_ALIASES, participant
+from institution_identity import REVIEWED_ALIASES, public_participant
 from record_identity import flatten, normalize_rows, normalized_name, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
@@ -282,7 +282,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                        for item in json.loads(original['investors_json'] or '[]'))
         supplements = ((item, row) for item in decision.get('additionalParticipants', ()))
         for item, original in chain(disclosures, supplements):
-            identity = participant(item, protected_names)
+            identity = public_participant(item, protected_names)
             n, raw = identity.name, identity.raw_name
             if raw and (n != raw or identity.status == '非投资参与方'):
                 d['identityAdjusted'] = True
