@@ -26,16 +26,36 @@
   #aw-result .company-profile #financing .record-table,
   #aw-result .company-profile #financing tbody{display:block;width:100%;min-width:0}
   #aw-result .company-profile #financing thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  #aw-result .company-profile #financing tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
-  #aw-result .company-profile #financing tbody td{display:block;padding:0;border:0;width:auto;min-width:0;font-size:15px}
+  #aw-result .company-profile #financing tbody tr{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;padding:12px 0;border:0;border-top:1px solid var(--line)}
+  #aw-result .company-profile #financing tbody td{display:block;padding:0;border:0;width:auto;min-width:0;font:400 15px/24px var(--desk-font)}
   #aw-result .company-profile #financing tbody td::before{content:none}
   #aw-result .company-profile #financing td:first-child{grid-column:1/3;font-variant-numeric:tabular-nums}
   #aw-result .company-profile #financing td:nth-child(5){grid-area:1/3;text-align:right}
   #aw-result .company-profile #financing td:nth-child(3){grid-column:2/-1;font-weight:600}
   #aw-result .company-profile #financing td:nth-child(4){grid-column:1/-1}
-  #aw-result .company-profile #financing a{display:inline-block;padding:4px 0}
+  #aw-result .company-profile #financing tbody a{display:inline;padding:0;font:inherit}
+  #aw-result .company-profile #financing tbody :is(td:first-child,td:last-child){font-size:14px}
+  #aw-result .company-profile #financing tbody td:first-child a{color:var(--muted)}
+  #aw-result .company-profile #financing tbody td:nth-child(2) a{color:var(--ink);font-weight:600}
+  #aw-result .company-profile #financing tbody td small{display:inline;font:400 14px/24px var(--desk-font);color:var(--muted)}
+  #aw-result .company-profile #financing tbody tr:last-child{padding-bottom:0}
+  #aw-result .company-profile #financing .card-head{margin-bottom:10px}
+  #aw-result .company-profile #financing h2{font:600 18px/26px var(--desk-font)}
 }
 .company-research-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:14px}
 .company-research-links a{padding:5px 0}
 #aw-result .company-profile #financing .card-head{flex-wrap:wrap;gap:8px 12px}
 #aw-result .company-profile #financing select{max-width:100%;min-height:34px;border:1px solid var(--line);border-radius:5px;background:white;color:var(--ink);font-size:14px}
+
+#aw-result .company-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+#aw-result .company-heading .object-identity{display:contents}
+#aw-result .company-heading .object-type{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#aw-result .company-heading h1{grid-area:1/1;overflow-wrap:anywhere}
+#aw-result .company-heading .object-actions{grid-area:1/2;gap:8px}
+#aw-result .company-heading .object-position{grid-column:1/-1;margin:0}
+#aw-result .company-heading :is(button,summary){box-sizing:border-box;font:500 14px/22px var(--desk-font);padding:6px 10px;min-height:36px}
+@media(max-width:760px){
+  #aw-result .company-heading{padding:20px 0 16px}
+  #aw-result .company-heading h1{font-size:26px;line-height:36px}
+  #aw-result .company-profile .research-card{border:0;border-top:1px solid var(--line);background:transparent;padding:16px 0;border-radius:0}
+}

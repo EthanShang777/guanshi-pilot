@@ -514,6 +514,7 @@
     const business=fields.business?.[0]||(brief&&{text:brief.business,sources:[brief.source]});
     const lead=[row.sub||row.primary,row.location].filter(v=>v&&!/^(待归类|待细分|未知|未分类)$/.test(v)).join(' · ');
     const bar=heading('公司',display,lead);
+    bar.parentElement.classList.add('company-heading');
     const more=actions(bar,'company',id,display,route('company',id));
     const identity=details('主体资料');
     const legal=[row.registeredName,...(row.formerNames||[]),...(row.aliases||[]),...(row.legalCandidates||[])].filter(n=>n&&n!==display);
@@ -543,7 +544,7 @@
     }
     if(diff[1])fact(comp.body,'比较重点',summaryText(diff[1].text));
     if(!diff.length){comp.s.remove();g.classList.add('sparse-grid');const adjacent=row.sub&&row.primaryId?anchor('同方向公司',route('sector',row.primaryId,{sub:row.sub})):null;
-      if(adjacent&&row.sub!=='待细分')bar.append(adjacent);}
+      if(adjacent&&row.sub!=='待细分')more.append(adjacent);}
     if(row.sub&&row.primaryId)footer(comp.body,'查看同方向公司',route('sector',row.primaryId,{sub:row.sub})+'#players');
     refs(biz.h,[...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[])]);
     refs(comp.h,diff.flatMap(c=>c.sources||[]));if(!biz.body.childElementCount)biz.s.remove();
