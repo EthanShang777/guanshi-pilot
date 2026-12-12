@@ -42,3 +42,8 @@ class TestQCC(unittest.TestCase):
         db=fb.database([old])
         self.assertFalse(q.choose([x],[old],1,db))
         db.close()
+    def test_shadow_has_no_enqueue(self):
+        from unittest.mock import patch
+        with patch.object(fb,'enqueue',side_effect=AssertionError('Shadow wrote queue')):
+            self.assertEqual(len(fb.shadow_qcc([],[self.x])),1)
+            self.assertEqual(fb.shadow_qcc([q.record(self.x)],[self.x]),[])

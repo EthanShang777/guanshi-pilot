@@ -296,6 +296,31 @@ def pilot_accepted(queue):
     return (ack.get('version'),ack.get('status'),ack.get('entry'),ack.get('batches'))==(PILOT,'accepted','001382',[1382])
 
 
+def evidence_keys(queue,entries):
+    import institution_evidence as ie
+    seed=ie.SEED
+    for prior in entries:
+        if str(ie.SEED) in prior['files']:
+            seed=queue/'blobs'/prior['files'][str(ie.SEED)][1]
+    return {normalized_name(o['companyName']):o['companyKey'] for o in q.load(seed) if 'companyKey' in o}
+
+
+def shadow_qcc(rows,incoming):
+    # Check only against the current read-only snapshot. Never stage from a shadow run.
+    import qcc_packet
+    db=database(rows)
+    try:
+        selected=qcc_packet.choose(incoming,rows,len(incoming),db)
+    finally:
+        db.close()
+    print('QCC isolated D1 snapshot',len(rows),'candidates',len(incoming),'selected',len(selected),flush=True)
+    if selected:
+        with TemporaryDirectory() as t:
+            replay(rows,selected,Path(t)/'isolated.csv')
+        print('QCC replay verified events',len(selected),'same-input writes 0; no enqueue',flush=True)
+    return selected
+
+
 def main(queue,limit):
     import publish_master,d1,fund_master
     entries=q.pending(queue)
@@ -307,12 +332,22 @@ def main(queue,limit):
     items=candidates(queue)
     import qcc_packet
     incoming=list(qcc_packet.inbox(queue))
+    restricted=evidence_keys(queue,entries)
+    items=[i for i in items if normalized_name(i[1]['company']) not in restricted]
+    incoming=[x for x in incoming if restricted.get(normalized_name(x['company']),x['cid'])==x['cid']]
     if not items and not incoming:return
     db=d1.database()
     rows=publish_master.cloud_rows(db)
     if prior:
         seen={r['event_id'] for r in rows}
         if any(r['event_id'] in seen for r in prior):
+            if incoming and os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch':
+                trial=shadow_qcc(rows,incoming)
+                if trial:
+                    import institution_evidence as ie
+                    projected=projection(rows+trial,fund_master.read_facts(db,d1.query),ie.read_facts(db,d1.query))
+                    web,browser=web_scope(trial,projected)
+                    print('QCC isolated projection',len(web),'records',len(browser),'scenarios; no enqueue',flush=True)
             print('Outstanding events already present. Awaiting acceptance without rewriting.')
             return
         with TemporaryDirectory() as tmp:
