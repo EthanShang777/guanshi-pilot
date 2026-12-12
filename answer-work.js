@@ -400,12 +400,27 @@
     });
     function show(options,message=''){
       list.replaceChildren();
-          for(const {name,kind,id,context,href} of options.slice(0,5)){
-            const li=document.createElement('li'),a=document.createElement('a'),meta=document.createElement('small');
-            a.href=href||(kind==='institution'?'institution.html?id='+id:route(kind,id));a.textContent=name;
-            meta.textContent=[kindLabels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
-          }
-
+      list.scrollTop=0;
+      let offset=0;
+      function appendPage(){
+        const page=options.slice(offset,offset+5);
+        for(const {name,kind,id,context,href} of page){
+          const li=document.createElement('li'),a=document.createElement('a'),meta=document.createElement('small');
+          a.href=href||(kind==='institution'?'institution.html?id='+id:route(kind,id));a.textContent=name;
+          meta.textContent=[kindLabels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
+        }
+        offset+=page.length;
+        if(offset>=options.length)return;
+        const li=document.createElement('li'),more=document.createElement('button');
+        more.type='button';more.textContent='显示更多（剩余 '+(options.length-offset)+' 条）';
+        more.onclick=()=>{
+          const next=offset;
+          li.remove();appendPage();
+          list.querySelectorAll('a')[next]?.focus();
+        };
+        li.append(more);list.append(li);
+      }
+      appendPage();
       if(!list.childElementCount&&message){const li=document.createElement('li');li.textContent=message;li.setAttribute('role','status');list.append(li);}
       list.hidden=!list.childElementCount;
     }
@@ -425,7 +440,7 @@
     });
     input.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='ArrowDown'&&!list.hidden){e.preventDefault();list.querySelector('a')?.focus();}});
     list.addEventListener('keydown',e=>{
-      const links=[...list.querySelectorAll('a')],i=links.indexOf(document.activeElement);
+      const links=[...list.querySelectorAll('a,button')],i=links.indexOf(document.activeElement);
       if(e.key==='Escape'){input.focus();close();}
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(links[i+(e.key==='ArrowDown'?1:-1)]||input).focus();}
     });

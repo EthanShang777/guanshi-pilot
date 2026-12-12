@@ -3,11 +3,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from answer_work import recent_examples, peer_rows
+from answer_work import recent_examples, peer_rows, company_suggestions
 from investor_today import publish, roles_for
 
 
 class ResearchFlow(unittest.TestCase):
+    def test_search_evidence_only_for_shared_names(self):
+        rows = [(key,name,[], '', '工业') for key,name in [('a','ＡＢ'),('b','ab'),('c','唯一')]]
+        options = list(company_suggestions(rows, {'a':('2020-01-01','A轮'), 'c':('2022','B轮')}, {'b':'乙公司'}))
+        self.assertEqual([r[4] for r in options], ['2020-01-01 · A轮 · 工业','乙公司 · 工业','工业'])
+        self.assertEqual([r[3] for r in options], ['a','b','c'])
+
     def test_peer_rows_keep_distinct_records(self):
         players = [(key, '同名', '行业', '', '', '') for key in ('a','b')]
         events = [('', '', day, stage, '', '', '', '', key) for key, day, stage in
