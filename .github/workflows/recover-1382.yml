@@ -35,7 +35,7 @@ jobs:
           export INVESTOR_PRIOR_EVIDENCE="$RUNNER_TEMP/investor-evidence.json"
           export INVESTOR_PRIOR_BASIS="$RUNNER_TEMP/investor-evidence-basis.json"
           for asset in investor-evidence.json investor-evidence-basis.json; do
-            curl -fsSL --retry 3 --max-time 15 --max-filesize 5000000 "https://ethanshang777.github.io/guanshi-pilot/records/$asset?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/$asset"
+            curl -fsSL --retry 3 --max-time 60 --max-filesize 75000000 "https://ethanshang777.github.io/guanshi-pilot/records/$asset?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/$asset"
           done
           python recover_1382.py
       - uses: actions/upload-pages-artifact@v3
