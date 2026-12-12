@@ -170,3 +170,15 @@ class ArchiveReviewTests(unittest.TestCase):
         self.assertEqual(reconcile_disclosures(active,[group]),{b:a})
         self.assertEqual(list(active),['x'])
         self.assertEqual(len(active['x']['observations']),2)
+
+    def test_partner_whitespace_preserves_raw_and_explicit_links(self):
+        from fund_master import clean_partner_identity
+        name = ' 甲 乙有限公司　'
+        raw = dict(name=name, existingInstitution=stable_id('institution', name))
+        cleaned = clean_partner_identity(raw)
+        self.assertEqual(cleaned['name'], '甲 乙有限公司')
+        self.assertEqual(cleaned['existingInstitution'], stable_id('institution','甲 乙有限公司'))
+        self.assertEqual(raw['name'], name)
+        for explicit in (None,'other'):
+            partner = dict(raw,existingInstitution=explicit)
+            self.assertIs(clean_partner_identity(partner),partner)

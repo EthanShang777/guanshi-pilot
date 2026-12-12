@@ -11,7 +11,7 @@ import re
 import shutil
 
 from fa_publication import SCRIPTS as FA_SCRIPTS, publish_assets as publish_fa_assets, write_fund_index, write_search_indexes
-from fund_master import contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
+from fund_master import clean_partner_identity, contribution, coverage_facts, https, prepare_cloud, register_coverage, replace_derived, snapshot
 from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, public_participant
@@ -185,6 +185,13 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
     data=OUT/'records';data.mkdir(exist_ok=True)
+    partner_redirects = {}
+    for fund in funds:
+        for i, raw in enumerate(fund['partners']):
+            partner = clean_partner_identity(raw)
+            if partner is not raw:
+                partner_redirects[raw['existingInstitution']] = partner['existingInstitution']
+                fund['partners'][i] = partner
     write_fund_index(OUT, funds)
     for asset in ('within-page.js','shelf.js','atlas.css','atlas.js','master-detail.js','master-search.js','load-shelf.js','company-browser.js','company-history.js'):
         shutil.copyfile(asset,OUT/asset)
@@ -220,7 +227,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for h in history:old_history[h['source']].append(h)
     profiles = {p["name"]: p for p in json.loads(Path("research-library.json").read_text())["profiles"]}
     companies={}; institutions={}; deals=[]; legacy={}; refs=defaultdict(list)
-    institution_redirects = {}
+    institution_redirects = partner_redirects.copy()
     institution_aliases = defaultdict(set)
     legacy_sectors = defaultdict(set)
     legacy_parties = set()
@@ -500,16 +507,6 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                           for key, row in companies.items() if institution_facts}
     registrations, holdings, shareholders = project_institution_evidence(
         institution_facts, evidence_companies, institutions, company_redirects)
-    # A verified legal/fund name that is still active takes precedence over role decoration.
-    inferred_redirects = {old: current for old, current in institution_redirects.items()
-                          if old not in institutions}
-    institution_redirects = flatten(inferred_redirects | redirects.get('institution', {}), institutions.keys())
-    dump(data/'identity.json', {'version': rules['version'], 'company': company_redirects,
-        'institution': institution_redirects, 'deal': deal_redirects,
-        'names': {
-            'company': {key: companies[key]['name'] for key in sorted(set(company_redirects.values()))},
-            'institution': {key: institutions[key]['name'] for key in sorted(set(institution_redirects.values()))},
-        }})
     for key,records in buckets.items():dump(data/(key+'.json'),records)
     def event_row(d):
         cells=[d['location'],d['day'],d['stage'],d['amount'],'、'.join(d['investors']),d['valuation'],' / '.join(filter(None,[d['sector'],d['sub']]))]
@@ -635,6 +632,17 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 and not any(key in evidence for evidence in active_institution_evidence)):
             roles = (event['role'] for event in institution['advisoryEvents'].values())
             institution['evidenceOnly'] = '财务顾问' if all('顾问' in role for role in roles) else '历史披露'
+
+    # A verified legal/fund name that is still active takes precedence over role decoration.
+    inferred_redirects = {old: current for old, current in institution_redirects.items()
+                          if old not in institutions}
+    institution_redirects = flatten(inferred_redirects | redirects.get('institution', {}), institutions.keys())
+    dump(data/'identity.json', {'version': rules['version'], 'company': company_redirects,
+        'institution': institution_redirects, 'deal': deal_redirects,
+        'names': {
+            'company': {key: companies[key]['name'] for key in sorted(set(company_redirects.values()))},
+            'institution': {key: institutions[key]['name'] for key in sorted(set(institution_redirects.values()))},
+        }})
 
     def add_investment_evidence(record, observations):
         holdings = [row for row in observations if row.get('kind') != 'portfolio']
