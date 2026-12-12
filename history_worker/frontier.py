@@ -23,7 +23,7 @@ def links(node, base):
             yield match[1],match[2],anchor.get_text(strip=True),url
 
 
-def advance(queue, sources, prepare, live, cohort=None, repeat=None):
+def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None):
     state_path=queue/"preparation"/"investor-profiles.json"
     state=json.loads(state_path.read_bytes()) if state_path.exists() else {}
     for key,refs in discover(sources).items():
@@ -68,6 +68,12 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
             for kind,num,label,_ in links(disclosure,listing):
                 if kind=="vc" and label:
                     state.setdefault("pedaily:"+num,{"name":label})
+            if intake and not repeat:
+                intake.capture(key,name,listing,disclosure)
+                if listing==profile_url and not disclosure.select_one('dl[data-id]'):
+                    target=f'https://m.pedaily.cn/vc/invest/v{number}'
+                    if any(urljoin(listing,a['href']).rstrip('/')==target for a in disclosure.select('a[href]')):
+                        intake.capture(key,name,target,page(target))
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
             if not repeat and not item.get("managed") and existing(name,aliases,entries,queue,directory):
@@ -125,6 +131,9 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None):
                     item.pop("pageUrl",None)
                     item.pop("visited",None)
         except (OSError, KeyError, ValueError) as error:
+            if isinstance(error,HTTPError) and error.code in (403,429):
+                raise
+
             item.update(status="deferred",reason=str(error)[:200],next=(today+timedelta(days=1)).isoformat())
         if queued:
             break

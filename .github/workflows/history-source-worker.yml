@@ -1,10 +1,7 @@
 name: Prepare disclosed historical investments
 on:
-  push:
-    branches: [codex/history-source-worker]
-    paths: ['history_worker/**', '.github/workflows/history-source-worker.yml']
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +11,10 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 45
+    outputs:
+      resume: ${{ steps.drain.outputs.resume }}
     permissions:
       contents: write
     steps:
@@ -26,28 +26,55 @@ jobs:
           ref: codex/history-daily-queue
           path: queue
           persist-credentials: true
+      - name: Check out supported Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Replay sources and check repeated enqueue
         env:
           PYTHONPATH: .
         run: python3 history_worker/run.py queue
-      - name: Generate and independently replay a new disclosure on the runner
+      - name: Install source parser
+        run: python3 -m pip install --quiet beautifulsoup4==4.13.4
+      - name: Check replay and identity guards
+        env:
+          PYTHONPATH: .:history_worker
+        run: python3 -m unittest test_continuous_history
+      - name: Prepare and checkpoint successive groups
+        id: drain
         env:
           PYTHONPATH: .
-          SOURCE_PROFILE: live-new
         run: |
-          python3 -m pip install --quiet beautifulsoup4==4.13.4
-          python3 history_worker/cloud_prepare.py queue "$SOURCE_PROFILE"
-      - name: Publish reviewed versions for the daily release
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/history-source-worker'
-        working-directory: queue
-        run: |
-          git add -- ready blobs
-          if [ -d preparation ]; then git add -- preparation; fi
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name github-actions
-          git config user.email github-actions@users.noreply.github.com
-          if [ "$GITHUB_REF" != refs/heads/main ]; then
-            python3 ../history_worker/check_canary.py
-          fi
-          git commit -m "Queue reviewed historical disclosures"
-          git push origin HEAD:refs/heads/codex/history-daily-queue
+          set -euo pipefail
+          queue_ref=refs/heads/codex/history-daily-queue
+          git -C queue config user.name github-actions
+          git -C queue config user.email github-actions@users.noreply.github.com
+          python3 history_worker/route_sources.py queue
+          end=$((SECONDS+1500))
+          while (( SECONDS < end )); do
+            if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+              echo 'Base changed. Stop before preparing further versions.'
+              exit 0
+            fi
+            python3 history_worker/drain.py queue "$RUNNER_TEMP/continue-history"
+            for area in ready blobs preparation; do
+              if [[ -d queue/$area ]]; then git -C queue add -- "$area"; fi
+            done
+            if git -C queue diff --cached --quiet; then exit 0; fi
+            git -C queue commit -q -m "Checkpoint reviewed history and source cursor"
+            git -C queue push origin "HEAD:$queue_ref"
+            if [[ "$(cat "$RUNNER_TEMP/continue-history")" != yes ]]; then exit 0; fi
+          done
+          echo "resume=yes" >> "$GITHUB_OUTPUT"
+  continue:
+    needs: prepare
+    if: needs.prepare.outputs.resume == 'yes' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Continue immediately when work remains
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY"
