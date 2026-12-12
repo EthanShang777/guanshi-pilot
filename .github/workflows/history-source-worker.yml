@@ -35,11 +35,11 @@ jobs:
           PYTHONPATH: .
         run: python3 history_worker/run.py queue
       - name: Install source parser
-        run: python3 -m pip install --quiet beautifulsoup4==4.13.4
+        run: python3 -m pip install --quiet beautifulsoup4==4.13.4 pypdf==6.4.0
       - name: Check replay and identity guards
         env:
           PYTHONPATH: .:history_worker
-        run: python3 -m unittest test_continuous_history
+        run: python3 -m unittest test_continuous_history test_capital_scan
       - name: Prepare and checkpoint successive groups
         id: drain
         env:
@@ -49,6 +49,24 @@ jobs:
           queue_ref=refs/heads/codex/history-daily-queue
           git -C queue config user.name github-actions
           git -C queue config user.email github-actions@users.noreply.github.com
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then exit 0; fi
+          scratch="$RUNNER_TEMP/capital"
+          mkdir -p "$scratch/preparation"
+          for name in investor-profiles.json capital-scan.json; do
+            if [[ -f queue/preparation/$name ]]; then cp "queue/preparation/$name" "$scratch/preparation/"; fi
+          done
+          if timeout 240 python3 history_worker/capital_scan.py "$scratch"; then
+            for name in investor-profiles.json capital-scan.json; do
+              if [[ -f "$scratch/preparation/$name" ]]; then cp "$scratch/preparation/$name" "queue/preparation/$name"; fi
+            done
+            git -C queue add -- preparation
+            if ! git -C queue diff --cached --quiet; then
+              git -C queue commit -q -m "Checkpoint fund, LP and supplemental daily source leads"
+              git -C queue push origin "HEAD:$queue_ref"
+            fi
+          else
+            echo "::warning::Supplemental scan interrupted. Keep last checkpoint and continue historical discovery."
+          fi
           python3 history_worker/route_sources.py queue
           end=$((SECONDS+1500))
           while (( SECONDS < end )); do
