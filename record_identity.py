@@ -188,8 +188,9 @@ def reconcile_archives(active, groups, labels=None):
 
 
 def reconcile_disclosures(active, groups):
-    """Combine only explicit pairs with a shared primary source and reviewed owner."""
+    """Combine pinned pairs after rechecking the owner and disclosure or archive fields."""
     pairs = [(g['canonical'], g['sameDisclosure']) for g in groups if g.get('sameDisclosure')]
+    pairs.extend((g['canonical'], pair) for g in groups for pair in g.get('matchingRecords', []))
     if not pairs:
         return {}
     keys = {stable_id('event', key): key for key in active}
@@ -199,13 +200,21 @@ def reconcile_disclosures(active, groups):
         if first not in keys and other not in keys:
             continue
         rows = [active[keys[k]] for k in (first, other)]
+        def supported(row):
+            if pair.get('source'):
+                return pair['source'] in source_urls(row)
+            signature = pair.get('signature')
+            return (signature and len(signature) == 3 and signature[0] and signature[1]
+                    and [row['date'], row['round'], row['amount']] == signature)
+
         if first == other or any(
-                row.get('observations') or pair['source'] not in source_urls(row)
+                row.get('observations') or not supported(row)
                 or stable_id('company', row['company_id'] or row['event_id']) != owner
                 for row in rows):
             raise ValueError(f'Recheck disclosure pair: {first}, {other}')
+        sources = [pair['source']] if pair.get('source') else []
         rule = dict(id=keys[first], members=[keys[other]], reason=pair['reason'],
-                    sources=[pair['source']], primarySources=[pair['source']],
+                    sources=sources, primarySources=sources,
                     participantAliases=pair.get('participantAliases', {}),
                     participationRoles=pair.get('participationRoles', {}))
         merged, _, links = normalize_rows(rows, {'events':[rule], 'companies':[]})
