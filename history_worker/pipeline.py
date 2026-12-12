@@ -38,6 +38,8 @@ def prepare(queue):
     items=candidates(queue)
     busy={r['event_id'] for r in prior}
     ids=sorted(set(r['event_id'] for item in items if (r:=record(item))) - busy)
+    from qcc_packet import inbox
+    ids=sorted(set(ids)|{x['eid'] for x in inbox(queue) if x['eid'] not in busy})
     folder=queue/'preparation'
     scan=folder/'capital-scan.json'
     docs=q.load(scan)['docs'] if scan.exists() else {}

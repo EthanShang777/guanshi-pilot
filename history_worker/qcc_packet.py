@@ -1,0 +1,93 @@
+"""Candidate-only QCC inbox. Raw tables and browser state stay on the collector."""
+from collections import defaultdict
+from datetime import date,timedelta
+import json,re
+from pathlib import Path
+from record_identity import normalized_name
+from reuse import fingerprint
+from institution_identity import participant
+from onboarding import stem
+import sync_financing as sync
+
+LEGAL=re.compile(r'(?:[A-Za-z].{2,}(?:\bInc\.?|\bAG|\bGmbH|\bLtd\.?|\bLimited|\bLLC)|.{3,}(?:香港|[體藥聯無康數術際滬麥]).*有限公司|.{3,}股份有限公司)$',re.I)
+ROUND=re.compile(r'(?:Pre-)?[A-H][0-9+]*轮|天使[+]?轮|种子轮|战略融资|股权融资|Pre-IPO|定向增发')
+def identity(name,day,stage):
+    cid='co:full_legal_name:'+fingerprint(normalized_name(name),32)
+    return cid,'public:historical-disclosure:'+fingerprint(f'{cid}|{day}|{stage}',22)
+
+def short(name):
+    return re.sub(r'(?i)(?:inc|gmbh|limited|ltd|llc|ag)$','',re.sub(r'[\s.,，。]','',stem(name)))
+
+def valid(x):
+    if not isinstance(x,dict) or set(x)!=set('company brand day stage amount actors source firm cid eid page row'.split()):return False
+    if not isinstance(x['actors'],list) or not 1<=len(x['actors'])<=60:return False
+    if any(type(x[k])!=int or x[k]<1 for k in ['page','row']):return False
+    if any(not isinstance(v,str) or len(v)>300 or re.search(r'[\x00-\x1f<>]|^[=+@]',v) for v in [*x['actors'],*(v for k,v in x.items() if k not in ('actors','page','row'))]):return False
+    try:d=date.fromisoformat(x['day'])
+    except ValueError:return False
+    n=x['company']
+    if not n or n=='-' or not x['cid'] or x['cid'].startswith('mirror:') or d>date.today() or d.isoformat()!=x['day'] or not ROUND.fullmatch(x['stage']):return False
+    if not re.fullmatch(r'https://www.qcc.com/investor/[a-f0-9]{32}\.html',x['source']):return False
+    if x['firm']:
+        if not re.search('公司|合伙企业|研究院|中心',n):return False
+        if not re.fullmatch(r'https://www.qcc.com/firm/[a-f0-9]{32}\.html',x['firm']):return False
+    elif not LEGAL.fullmatch(n):return False
+    if any(participant(a,parse_news=True).name!=a or participant(a).status!='具名' or participant(a).name!=a or re.search(r'未披露|匿名|不详|财务顾问|其他投资|未公开|等\d|…|，|、|\.\.\.',a) for a in x['actors']):return False
+    if len(set(x['actors']))!=len(x['actors']):return False
+    return x['eid']=='public:historical-disclosure:'+fingerprint(f"{x['cid']}|{x['day']}|{x['stage']}",22)
+
+def record(x):
+    return dict.fromkeys(sync.FIELDS,'')|dict(company_name=x['company'],company_id=x['cid'],event_id=x['eid'],
+        raw_company_key=x['company'],date=x['day'],date_key=x['day'],round=x['stage'],amount=x['amount'],
+        date_kind=f"企查查投资事件披露日期 第{x['page']}页 第{x['row']}行",primary_sector='待归类',sector='待归类',
+        sources_json=sync.packed([v for v in [x['source'],x['firm']] if v]),
+        investors_json=sync.packed([dict(name=n,source=x['source']) for n in x['actors']]))
+
+def inbox(queue):
+    for path in sorted((queue/'preparation/qcc-candidates').glob('*.json')):
+        if not re.fullmatch('[a-f0-9]{32}',path.stem):raise ValueError('Invalid investor ID')
+        for x in json.loads(path.read_bytes()):
+            if not valid(x) or not x['source'].endswith('/'+path.stem+'.html'):raise ValueError('Invalid QCC candidate')
+            yield x
+
+def choose(items,rows,limit,db):
+    if limit<=0:return []
+    partial=defaultdict(set)
+    names=defaultdict(set);links=defaultdict(set);timeline=defaultdict(list);existing=set()
+    for r in rows:
+        cid=r['company_id'];existing.add(r['event_id'])
+        for n in [r['company_name'],*re.split('[;；]',r['raw_company_key'] or '')]:
+            if n:names[short(n)].add(cid)
+        for u in json.loads(r['sources_json'] or '[]'):
+            if isinstance(u,str) and '/firm/' in u:links[u].add(cid)
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}',r['date_key']):timeline[cid].append((date.fromisoformat(r['date_key']),r['round']))
+        for value in (r['date_key'],r['date']):
+            if value and len(value) in (4,7):partial[cid].add(value)
+    for c in json.loads(Path('historical-financing/reviewed-identities.json').read_bytes())['companies']:
+        for n in [c.get('name'),c.get('registeredName'),*c.get('aliases',[])]:
+            if n:names[short(n)].add(c['id'])
+    by_name=defaultdict(set);by_link=defaultdict(set);events=defaultdict(set)
+    for x in items:
+        if not valid(x):raise ValueError('Invalid QCC fields')
+        by_name[short(x['company'])].add((x['cid'],x['firm']))
+        if x['firm']:by_link[x['firm']].add(x['cid'])
+        events[x['eid']].add((x['amount'],tuple(sorted(x['actors']))))
+    chosen=[]
+    for x in items:
+        cid=x['cid'];n=short(x['company']);u=x['firm'];d=date.fromisoformat(x['day'])
+        if x['eid'] in existing or len(events[x['eid']])!=1 or len(by_name[n])!=1 or len(by_link[u])>1:continue
+        if not n or (names[n]|names[short(x['brand'])]|links[u])-{cid}:continue
+        if cid not in names[n] and cid!=identity(x['company'],x['day'],x['stage'])[0]:continue
+        if any(k in partial[cid] for day in (d-timedelta(days=14),d+timedelta(days=14)) for k in (day.isoformat()[:4],day.isoformat()[:7])):continue
+        if any(abs((d-day).days)<=14 or (stage==x['stage'] and abs((d-day).days)<=730) for day,stage in timeline[cid]):continue
+        r=record(x)
+        db.execute('SAVEPOINT qcc')
+        if sync.sync_rows(db,[r])!=(1,0,0):
+            db.execute('ROLLBACK TO qcc')
+            db.execute('RELEASE qcc')
+            continue
+        db.execute('RELEASE qcc')
+        chosen.append(r);existing.add(x['eid']);timeline[cid].append((d,x['stage']))
+        names[n].add(cid)
+        if len(chosen)>=limit:break
+    return chosen

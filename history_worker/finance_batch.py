@@ -210,7 +210,9 @@ def packet(queue,rows,funds,chosen,entries,n,project):
     import institution_evidence as ie
     with TemporaryDirectory() as temp:
         root=Path(temp)
-        path=root/f'{DAY}-pedaily-verified-{n}.csv'
+        providers={'qcc' if r['date_kind'].startswith('企查查') else 'pedaily' for r in chosen}
+        provider=next(iter(providers)) if len(providers)==1 else 'mixed'
+        path=root/f'{DAY}-{provider}-verified-{n}.csv'
         payload=replay(rows,chosen,path)
         h=q.digest_bytes(payload)
         checks=checks_for(chosen,path,payload)
@@ -274,7 +276,7 @@ def outstanding(queue,entries):
         for entry in entries:
             for file,(before,h) in entry['files'].items():
                 if file in ('historical-financing/reviewed-institution-evidence.json','institution-fund-lps.json'):continue
-                if before is not None or not re.fullmatch(r'historical-financing/\d{4}-\d{2}-\d{2}-pedaily-verified-\d+\.csv',file):
+                if before is not None or not re.fullmatch(r'historical-financing/\d{4}-\d{2}-\d{2}-(?:pedaily|qcc|mixed)-verified-\d+\.csv',file):
                     return None
                 path=Path(tmp)/Path(file).name
                 payload=(queue/'blobs'/h).read_bytes()
@@ -303,7 +305,9 @@ def main(queue,limit):
         print('Awaiting existing packet acceptance or daily capacity')
         return
     items=candidates(queue)
-    if not items:return
+    import qcc_packet
+    incoming=list(qcc_packet.inbox(queue))
+    if not items and not incoming:return
     db=d1.database()
     rows=publish_master.cloud_rows(db)
     if prior:
@@ -313,7 +317,17 @@ def main(queue,limit):
             return
         with TemporaryDirectory() as tmp:
             replay(rows,prior,Path(tmp)/'outstanding.csv')
-    chosen=choose(items,rows+prior,limit-len(prior))
+    slots=limit-len(prior)
+    chosen=choose(items,rows+prior,max(1,slots//2)) if incoming and items and slots>1 else []
+    if incoming:
+        db_local=database(rows+prior+chosen)
+        try:
+            extra=qcc_packet.choose(incoming,rows+prior+chosen,slots-len(chosen),db_local)
+            chosen.extend(extra)
+        finally:
+            db_local.close()
+        print('QCC candidates',len(incoming),'selected',len(extra),flush=True)
+    if not incoming or not extra:chosen=choose(items,rows+prior,slots)
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1
