@@ -203,10 +203,17 @@ def reconcile_disclosures(active, groups):
         return {}
     keys = {stable_id('event', key): key for key in active}
     redirects = {}
+    checked = []
+    conflicts = []
+    reserved = set()
     for owner, pair in pairs:
         first, other = pair['primary'], pair['other']
         if first not in keys and other not in keys:
             continue
+        if first not in keys or other not in keys or {first, other} & reserved:
+            conflicts.append(f'{first}, {other} (missing or reused)')
+            continue
+        reserved.update((first, other))
         rows = [active[keys[k]] for k in (first, other)]
         def supported(row):
             if pair.get('source'):
@@ -219,11 +226,22 @@ def reconcile_disclosures(active, groups):
                         and (expected[1] or (expected[0] and expected[2]))
                         and [row[field] or '' for field in ('date', 'round', 'amount')] == expected)
 
-        if first == other or any(
-                row.get('observations') or not supported(row)
-                or stable_id('company', row['company_id'] or row['event_id']) != owner
-                for row in rows):
-            raise ValueError(f'Recheck disclosure pair: {first}, {other}')
+        for key, row in zip((first, other), rows):
+            issues = []
+            if first == other:
+                issues.append('self')
+            if row.get('observations'):
+                issues.append('already grouped')
+            if not supported(row):
+                issues.append('source or signature')
+            if stable_id('company', row['company_id'] or row['event_id']) != owner:
+                issues.append('owner')
+            if issues:
+                conflicts.append(f'{key} ({", ".join(issues)})')
+        checked.append((first, other, pair, rows))
+    if conflicts:
+        raise ValueError('Recheck disclosure pairs: ' + '; '.join(conflicts))
+    for first, other, pair, rows in checked:
         sources = [pair['source']] if pair.get('source') else []
         rule = dict(id=keys[first], members=[keys[other]], reason=pair['reason'],
                     sources=sources, primarySources=sources,
