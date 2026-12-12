@@ -144,3 +144,18 @@ test('a ticket preference keeps independently supported candidates while a requi
   query.project.ticketPriority='必需';
   assert.equal(analyze(query).groups.length,0);
 });
+test('同一案例同时满足方向与轮次才优先，竞争重叠只提示其他公司',()=>{
+  const project={companyId:id,sector:robot,sub:fine};
+  const records=[event('c','同行甲','2026-01-01',robot,fine,'A轮',['同时匹配']),
+    event('d','同行乙','2026-07-01',robot,fine,'B轮',['分散匹配']),
+    event('e','业务未知','2026-08-01',robot,'','A轮',['分散匹配'])];
+  const request={...input(),project,rows:records};
+  const {groups}=analyze(request);
+  assert.equal(groups[0].name,'同时匹配');
+  assert.equal(groups[0].alignedCount,1);
+  assert.equal(groups[0].overlap.row[1],'同行甲');
+  assert.equal(groups[1].alignedCount,0);
+  assert.equal(analyze({...request,filters:{...request.filters,sort:'recent'}}).groups[0].name,'分散匹配');
+  const own=analyze({...input({cohort:'follow'}),project,rows:[]}).groups[0];
+  assert.equal(own.overlap,undefined);
+});

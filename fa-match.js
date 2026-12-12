@@ -168,15 +168,22 @@ const faMatching = (() => {
       const directionRank = ranks[checks.find(c=>c.label==='细分方向'||c.label==='赛道')?.state] || 0;
       const roundRank = ranks[checks.find(c=>c.label==='历史轮次')?.state] || 0;
       const keywordRank = ranks[checks.find(c=>c.label==='业务关键词')?.state] || 0;
+      // A stage hit and a direction hit may come from two unrelated investments.
+      const aligned = peers.filter(e=>e.withinScope && (scope.sub || scope.sector) &&
+        (!filters.stage || roundMatch(e.row[5],filters.stage,filters.mode)) && (!words.length || e.wordsMatch));
+      const alignedCount = new Set(aligned.map(e=>e.row[11]).filter(Boolean)).size;
+      const overlap = project.sub && !/^(待细分|其他|未知|未分类)$/.test(project.sub) &&
+        peers.find(e=>e.row[9]===project.sub && e.row[4]===project.sector &&
+          caseCompany(e.row[11]) && caseCompany(e.row[11])!==project.companyId);
       const companyCount = new Set(peers.map(({row})=>row[11])).size;
       processed.push({
         name:group.name,id:group.id,type:group.type,historical:group.historical,checks,unknown,
-        caseCount:cases.length, companyCount, peerCount:peers.length, relevantCases, recent,
+        caseCount:cases.length, companyCount, peerCount:peers.length, relevantCases, recent, alignedCount, overlap,
         funds:[...group.knownFunds.values()], directionRank, roundRank, keywordRank,
       });
     }
     const byDate = (a,b)=>String(b.recent?.row[3]||'').localeCompare(String(a.recent?.row[3]||''));
-    const byEvidence = (a,b)=>b.directionRank-a.directionRank || b.roundRank-a.roundRank || b.keywordRank-a.keywordRank;
+    const byEvidence = (a,b)=>b.directionRank-a.directionRank || b.roundRank-a.roundRank || b.keywordRank-a.keywordRank || Number(b.alignedCount>0)-Number(a.alignedCount>0);
     const byCount = (a,b)=>b.companyCount-a.companyCount || b.caseCount-a.caseCount;
     const collator = new Intl.Collator('zh-CN');
     processed.sort((a,b)=>{
@@ -722,6 +729,12 @@ const faMatching = (() => {
         const match=node('td','','fa-match-basis');
         for(const check of group.checks)match.append(tag(check));
         if(!group.checks.length)match.append(node('span','匹配条件待核','fa-check unknown'));
+        if(group.alignedCount&&applied.stage)match.append(node('small',group.alignedCount+' 家同方向、同轮次口径的可比公司','fa-case-meta'));
+        if(group.overlap){
+          const caution=node('small','同细分已投 · ','fa-case-meta');
+          caution.append(contextLink(group.overlap.row[1],casesUrl(group.overlap.row[0]),group.id),' · 核实业务是否竞争');
+          match.append(caution);
+        }
         match.append(node('small',savedRow?.nextAction||followUp(group),'fa-case-meta'));
         const proofs=node('td','','latest-case');
         const example=group.relevantCases[0];
