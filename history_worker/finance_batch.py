@@ -75,7 +75,16 @@ def candidates(queue):
             reasons['single or ambiguous listing']+=1;continue
         eligible.append((key,first,labels,sorted(sources.values())))
     print('Observed IDs',len(groups),'eligible',len(eligible),'held',dict(reasons),flush=True)
-    return sorted(eligible,key=lambda t:(-len(t[3]),t[0]))
+    scan=queue/'preparation/capital-scan.json'
+    gaps=set()
+    if scan.exists():
+        state=q.load(scan)
+        gaps={(url,d['date'][:10]) for k,d in state['news'].items()
+              if state.get('matches',{}).get(k,{}).get('status')=='check-gap' for url in d['companies']}
+    def priority(item):
+        r=item[1]
+        return ((r['companyLinks'][0]['url'],r['date']) not in gaps,-len(item[3]),item[0])
+    return sorted(eligible,key=priority)
 
 def record(item):
     key,r,labels,links=item

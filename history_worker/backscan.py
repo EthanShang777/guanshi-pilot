@@ -8,13 +8,22 @@ def pages(state,get,flash,base,errors,limit=6):
     cursor=state.setdefault('history',dict(next=2))
     known=set(state['news'])
     seen=set()
-    for page in dict.fromkeys([2,*range(cursor['next'],cursor['next']+limit)]):
+    # Revisit recent pages until the previous hourly boundary is reached.
+    last=set(cursor.get('recent',[]))
+    recent=[]
+    caught=False
+    start=cursor['next']
+    for page in range(2,start+limit):
         if page>10000:break
+        if page<start and (caught or page>7):continue
         try:
             raw=get(base+'/first/p'+str(page))
             ids=tuple(n['data-id'] for n in BeautifulSoup(raw,'html.parser').select('li[data-time][data-id][data-url]'))
             if not ids or ids in seen or not all(x.isdigit() for x in ids):raise ValueError('invalid page')
             seen.add(ids)
+            if page<=7:
+                recent.extend(ids)
+                if last.intersection(ids):caught=True
             batch=flash(raw)
             if page==cursor['next'] and cursor.get('ids')==list(ids):raise ValueError('repeated page')
             state['news'].update(batch)
@@ -23,6 +32,9 @@ def pages(state,get,flash,base,errors,limit=6):
         except (OSError,ValueError,KeyError) as exc:
             errors['first/p'+str(page)]=str(type(exc).__name__)
             break
+    if recent:
+        if last and not caught:errors['recent']='previous boundary not reached'
+        cursor['recent']=recent
     print('Archive next',cursor['next'],'new source IDs',len(set(state['news'])-known),flush=True)
 
 def reconcile(state,fetch,errors):
@@ -35,7 +47,13 @@ def reconcile(state,fetch,errors):
         try:day=date.fromisoformat(item['date'][:10])
         except ValueError:continue
         groups.setdefault(day.year,[]).append((key,item,day))
-    for year in sorted(groups,reverse=True)[:2]:
+    for key in set(matches)-set(leads):del matches[key]
+    years=sorted(groups,reverse=True)
+    if len(years)>2:
+        slot=state.get('yearSlot',0)%(len(years)-1)
+        state['yearSlot']=slot+1
+        years=[years[0],years[slot+1],years[-1]]
+    for year in dict.fromkeys(years):
         try:
             rows=fetch('records/search-'+str(year)+'.json')
             if not isinstance(rows,list) or not rows:raise ValueError()
