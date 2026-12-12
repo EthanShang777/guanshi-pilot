@@ -519,16 +519,36 @@
       try{
         const [players,tax]=await Promise.all([record('answer-players-'+row.primaryId),record('answer-taxonomy')]);
         const direction=canonicalDirection(tax,row.primaryId,row.sub);
-        const peers=players.filter(p=>p[0]!==id&&p[2]&&canonicalDirection(tax,row.primaryId,p[2])===direction);
-        const line=([key,name,,location])=>{
+        const groups=new Map();
+        for(const candidate of players){
+          const [key,name,sub]=candidate;
+          if(key===id||!sub||canonicalDirection(tax,row.primaryId,sub)!==direction)continue;
+          const label=normalize(name);
+          if(!groups.has(label))groups.set(label,new Map());
+          groups.get(label).set(key,candidate);
+        }
+        const byDate=(a,b)=>String(b[7]||'').localeCompare(a[7]||'')||a[1].localeCompare(b[1],'zh');
+        const peers=[...groups.values()].map(group=>[...group.values()].sort(byDate))
+          .sort((a,b)=>byDate(a[0],b[0]));
+        const line=([key,name,,location,,,legal,date,stage],variant=false)=>{
           const item=make('div',null,'peer-row');
-          item.append(rowLabel(anchor(name,route('company',key)),location),investorCompare.button(key,name));
+          const context=[legal||location,date,stage].filter(Boolean).join(' · ');
+          const label=variant?context||'查看独立档案':name;
+          item.append(rowLabel(anchor(label,route('company',key)),variant?'':context),
+            investorCompare.button(key,name));
           return item;
+        };
+        const groupRow=entries=>{
+          if(entries.length===1&&normalize(entries[0][1])!==normalize(row.name))return line(entries[0]);
+          const group=details(entries[0][1]+' · '+entries.length+' 份同名档案');
+          group.className='peer-variants';
+          for(const entry of entries)group.append(line(entry,true));
+          return group;
         };
         body.replaceChildren();
         if(peers.length){
           body.append(line([id,row.name,'','当前公司']));
-          paged(body,peers,line,'peers',5);
+          paged(body,peers,groupRow,'peers',5);
           body.append(anchor('打开比较清单','compare.html'));
         }else paragraph(body,'当前细分方向暂无其他已归类公司。');
         footer(body,'查看完整赛道',route('sector',row.primaryId)+'#players');
