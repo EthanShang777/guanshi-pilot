@@ -29,7 +29,7 @@ class CapitalTest(unittest.TestCase):
         from unittest.mock import patch
         news=b'<li data-id="2" data-time="2026-12-12" data-url="/first/2.shtml" data-title="&#34701;&#36164;"><div class="desc"><div class="txt">abc</div></div><a href="/vc/company/2.html">c</a></li>'
         company=b'<div class="financing-history"><div class="introduce"><div class="group"><a href="/vc/vc/432.html">Investor</a></div></div></div>'
-        with TemporaryDirectory() as tmp,patch.object(c,'search',return_value=[]),patch.object(c,'get',side_effect=[b'',news,company]) as read:
+        with TemporaryDirectory() as tmp,patch("backscan.pages"),patch("backscan.reconcile"),patch.object(c,'search',return_value=[]),patch.object(c,'get',side_effect=[b'',news,company]) as read:
             root=c.Path(tmp)
             c.run(root,'2026-12-12T10')
             c.run(root,'2026-12-12T10')

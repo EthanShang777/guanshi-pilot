@@ -41,6 +41,16 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
         run: python3 history_worker/finance_batch.py queue 200
+      - name: Recheck original fund tables without D1 credentials
+        run: |
+          python3 -m pip install --quiet beautifulsoup4==4.13.4 pypdf==6.4.0
+          python3 history_worker/fund_packet.py verify queue "$RUNNER_TEMP/funds.json"
+      - name: Replay new funds, LP links and the combined queue
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: python3 history_worker/fund_packet.py stage queue "$RUNNER_TEMP/funds.json"
       - name: Append only to daily queue
         if: github.event_name == 'schedule' || inputs.enqueue
         run: |

@@ -9,6 +9,20 @@ concurrency:
   group: history-source-preparation
   cancel-in-progress: false
 jobs:
+  morning:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 history_worker/daily_guard.py wake
   prepare:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
@@ -39,7 +53,7 @@ jobs:
       - name: Check replay and identity guards
         env:
           PYTHONPATH: .:history_worker
-        run: python3 -m unittest test_continuous_history test_capital_scan
+        run: ACCOUNT=offline python3 -m unittest test_continuous_history test_capital_scan test_source_automation
       - name: Prepare and checkpoint successive groups
         id: drain
         env:

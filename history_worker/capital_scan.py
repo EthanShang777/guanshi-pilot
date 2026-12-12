@@ -96,7 +96,7 @@ def parse(text):
         value,b=options[0]
         rows.append(dict(name=name,role=role,committedCny=value*10000,percent=b,roundingDifference=abs(value*100/amount-Decimal(b))>Decimal('0.005')))
     if sum(r['committedCny'] for r in rows)!=amount*10000:return base
-    return base|dict(status='balanced-table',partners=[r for r in rows if re.fullmatch(LEGAL,r['name'])],
+    return base|dict(status='balanced-table',currentTable=any('截至本公告披露日' in l and '合伙人出资比例' in l for l in lines[max(0,heads[0]-3):heads[0]]) and any('已完成工商' in l for l in lines),partners=[r for r in rows if re.fullmatch(LEGAL,r['name'])],
                      roundingRows=sum(r['roundingDifference'] for r in rows),otherRows=sum(not re.fullmatch(LEGAL,r['name']) for r in rows))
 
 def search(term,page=1):
@@ -152,6 +152,10 @@ def run(queue,now):
     if not news:errors['pedaily']='empty or unavailable'
     old=len(state['news'])
     state['news'].update(news or {})
+    from backscan import pages,reconcile
+    from cloud_prepare import live
+    if news:pages(state,get,flash,PE,errors)
+    reconcile(state,live,errors)
     docs=state['docs']
     names=set(reverse)
     names.update(f['managerName'] for f in load(Path('institution-fund-lps.json')) if re.fullmatch(LEGAL,f['managerName']))
@@ -162,18 +166,26 @@ def run(queue,now):
     fresh={x['name'] for d in docs.values() for x in d.get('partners',[])}
     order=sorted(names,key=lambda n:(state['queries'].get(n,''),n not in fresh,n not in reverse,-len(reverse.get(n,())),n))
     order=order[:3]+sorted(new_names,key=lambda n:(state['queries'].get(n,''),n))[:1]
-    for term in dict.fromkeys(['合伙企业','创业投资基金',*order]):
+    cursors=state.setdefault('announcementPages',{})
+    terms=['合伙企业','创业投资基金']
+    for term in dict.fromkeys([*terms,*order]):
         results=attempt(term,lambda:list(search(term)))
         if results is None:
             state['queries'][term]=now
             continue
+        if term in terms:
+            p=cursors.get(term,2)
+            older=attempt(term+' archive',lambda:list(search(term,p)))
+            if older is not None:
+                results+=older
+                cursors[term]=p+1
         for path,meta in results:
             d=docs.setdefault(path,meta|dict(terms=[]))
             if term not in d['terms']:d['terms'].append(term)
         state['queries'][term]=now
     waiting=sorted((k for k,d in docs.items() if 'status' not in d and d.get('tries',0)<3),
                    key=lambda k:(docs[k].get('tries',0),-int(k.split('/')[1].replace('-','')),-int(k.split('/')[-1].split('.')[0])))
-    for path in waiting[:6]:
+    for path in dict.fromkeys(waiting[:6]+waiting[-3:]):
         d=docs[path]
         data=attempt(path,lambda:get(PDF+path))
         result=attempt(path,lambda:pdf(data)) if data else None
@@ -187,7 +199,8 @@ def run(queue,now):
     before=len(actors)
     companies={u for row in state['news'].values() for u in row['companies'] if re.fullmatch(r'https://m\.pedaily\.cn/vc/company/\d+\.html',u)}
     attempts=state.setdefault('companyChecks',{})
-    for url in sorted(companies-state['companies'].keys(),key=lambda u:(attempts.get(u,''),u))[:4]:
+    latest={u:k for k in sorted(state['news'],key=int) for u in state['news'][k]['companies']}
+    for url in sorted(companies-state['companies'].keys(),key=lambda u:(attempts.get(u,''),-int(latest[u])))[:14]:
         attempts[url]=now
         soup=attempt(url,lambda:BeautifulSoup(get(url),'html.parser'))
         if not soup:continue
@@ -198,7 +211,11 @@ def run(queue,now):
         for block in soup.select('dl[data-id] .vc, .financing-history .introduce .group'):
             for k,num,name,_ in links(block,url):
                 if k=='vc' and name:found['pedaily:'+num]=name
-        for key,name in found.items():actors.setdefault(key,dict(name=name,generation=1))
+        for key,name in found.items():
+            actors.setdefault(key,dict(name=name,generation=1))
+            if (actors[key]['name']==name and actors[key].get('status')!='identity-review'
+                    and state.get('matches',{}).get(latest[url],{}).get('status')=='check-gap'):
+                actors[key]['next']=''
         if found:state['companies'][url]=sorted(found)
         else:errors[url]='no investor links'
     graph={}
