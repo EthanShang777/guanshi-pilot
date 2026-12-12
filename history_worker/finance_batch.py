@@ -122,6 +122,7 @@ def choose(items,rows,limit):
         chosen.append(r)
         ids.add(r['company_id'])
         names.add(stem(r['company_name']))
+        if brand:names.add(stem(brand))
         if len(chosen)>=limit:break
     db.close()
     return chosen
@@ -219,7 +220,7 @@ def packet(queue,rows,funds,chosen,entries,n,project):
         return entry,payload
 
 
-def stage(queue,entry,payload,check):
+def stage(queue,entry,payload,check,*,commit=True):
     h=q.digest_bytes(payload)
     n=entry['batches'][0]
     with TemporaryDirectory() as temp:
@@ -242,7 +243,7 @@ def stage(queue,entry,payload,check):
         keys={q.check_key(c) for c in entry['checks']}
         if any(i['rows'] for i in result if q.check_key(i) in keys):
             raise ValueError('Unexpected existing company, event or journal')
-        if enqueue(path,work,queue)!=2:
+        if commit and enqueue(path,work,queue)!=2:
             raise ValueError('Queue changed')
         print('Prechecked',n,len(entry['checks']),'new checks;',len(web),'web targets;',len(browser),'browser scenarios',flush=True)
 
@@ -253,22 +254,62 @@ def projection(rows,funds,facts):
     return publish_master.OUT
 
 
+PILOT='b98ac2c1ce284d34821824684f40e18de41187f4bf256871545043ac1944db9e'
+
+def outstanding(queue,entries):
+    pending=[]
+    with TemporaryDirectory() as tmp:
+        for entry in entries:
+            for file,(before,h) in entry['files'].items():
+                if file=='historical-financing/reviewed-institution-evidence.json':continue
+                if before is not None or not re.fullmatch(r'historical-financing/\d{4}-\d{2}-\d{2}-pedaily-verified-\d+\.csv',file):
+                    return None
+                path=Path(tmp)/Path(file).name
+                payload=(queue/'blobs'/h).read_bytes()
+                if q.digest_bytes(payload)!=h:raise ValueError('Pending CSV changed')
+                path.write_bytes(payload)
+                rows=sync.read_history(path)
+                if checks_for(rows,path,payload)!=entry['checks']:
+                    raise ValueError('Pending CSV and checks differ')
+                pending.extend(rows)
+    return pending
+
+
+def pilot_accepted(queue):
+    path=queue/'receipts'/('001382-'+PILOT+'.json')
+    if not path.is_file():return False
+    ack=q.load(path)
+    return (ack.get('version'),ack.get('status'),ack.get('entry'),ack.get('batches'))==(PILOT,'accepted','001382',[1382])
+
+
 def main(queue,limit):
     import publish_master,d1,fund_master
     entries=q.pending(queue)
     q.compile_plan(entries,Path('.'),queue)
-    if any(set(e['files'])-{'historical-financing/reviewed-institution-evidence.json'} for e in entries):
-        print('Waiting for outstanding historical files to be accepted')
+    prior=outstanding(queue,entries)
+    if prior is None or len(prior)>=limit:
+        print('Awaiting existing packet acceptance or daily capacity')
         return
     items=candidates(queue)
     if not items:return
     db=d1.database()
     rows=publish_master.cloud_rows(db)
-    chosen=choose(items,rows,limit)
+    if prior:
+        seen={r['event_id'] for r in rows}
+        if any(r['event_id'] in seen for r in prior):
+            print('Outstanding events already present. Awaiting acceptance without rewriting.')
+            return
+        with TemporaryDirectory() as tmp:
+            replay(rows,prior,Path(tmp)/'outstanding.csv')
+    chosen=choose(items,rows+prior,limit-len(prior))
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1
-    entry,payload=packet(queue,rows,funds,chosen,entries,n,projection)
+    entry,payload=packet(queue,rows+prior,funds,chosen,entries,n,projection)
+    if not pilot_accepted(queue):
+        stage(queue,entry,payload,q.read_database,commit=False)
+        print('Shadow only until 1382 accepted. Pending',len(prior),'additional',len(chosen),flush=True)
+        return
     stage(queue,entry,payload,q.read_database)
     print('Prepared financing batch',n,len(chosen),flush=True)
 

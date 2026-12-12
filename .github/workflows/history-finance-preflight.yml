@@ -40,7 +40,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
-        run: python3 history_worker/finance_batch.py queue 48
+        run: python3 history_worker/finance_batch.py queue 200
       - name: Append only to daily queue
         if: github.event_name == 'schedule' || inputs.enqueue
         run: |

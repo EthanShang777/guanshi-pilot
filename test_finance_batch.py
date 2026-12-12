@@ -22,5 +22,18 @@ class Guard(unittest.TestCase):
             for response in (lambda c,p:[],lambda c,p:[c[0]|dict(rows=0)]*len(c),lambda c,p:[i|dict(rows=1) for i in c]):
                 with self.assertRaises(ValueError):f.stage(queue,entry,payload,response)
                 self.assertFalse(list(queue.iterdir()))
+            f.stage(queue,entry,payload,lambda c,p:[i|dict(rows=0) for i in c],commit=False)
+            self.assertFalse(list(queue.iterdir()))
             f.stage(queue,entry,payload,lambda c,p:[i|dict(rows=0) for i in c])
             self.assertEqual(len(f.q.pending(queue)),1)
+            entries=f.q.pending(queue)
+            self.assertEqual(f.outstanding(queue,entries),chosen)
+            self.assertFalse(f.pilot_accepted(queue))
+            ack=queue/'receipts'/('001382-'+f.PILOT+'.json')
+            data=dict(entry='001382',version=f.PILOT,batches=[1382])
+            f.q.save(ack,data|dict(status='pending'))
+            self.assertFalse(f.pilot_accepted(queue))
+            f.q.save(ack,data|dict(status='accepted'))
+            self.assertTrue(f.pilot_accepted(queue))
+            entries[0]['checks'][0]['newEventIds']=[]
+            with self.assertRaises(ValueError):f.outstanding(queue,entries)
