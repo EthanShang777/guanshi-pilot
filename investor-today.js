@@ -33,7 +33,7 @@
     for(const label of fields){const th=element('th',label);th.scope='col';head.append(th);}
     const body=table.createTBody();
     for(const row of rows){
-      const tr=body.insertRow();
+      const tr=body.insertRow();tr.dataset.event=row.id;
       function cell(index, content){
         const td=tr.insertCell();td.dataset.label=fields[index];td.append(content);return td;
       }
@@ -121,19 +121,35 @@
     const first=new Date(midnight.getTime()-back*86400000).toISOString().slice(0,10);
     document.getElementById('edition-date').textContent=first.slice(5)+' 至 '+today.slice(5);
     try {
+      const personal=faStore.listResearch('watch').then(async watches=>{
+        const topics=watches.filter(w=>w.target?.type==='sector' && /^topic-[a-z0-9-]+$/.test(w.target.id));
+        const concepts=await Promise.all(topics.map(w=>load('answer-concept-'+w.target.id.slice(6)).catch(()=>null)));
+        return {watches,concepts};
+      }).catch(()=>({watches:[],concepts:[]}));
       const manifest=await load('today');
       const days=manifest.days.filter(d=>d>=first && d<=today);
-      const [daily,watches] = await Promise.all([Promise.all(days.map(d=>manifest.week?.[d]??load('today-'+d))),
-        faStore.listResearch('watch').catch(()=>[])]);
+      const daily=await Promise.all(days.map(d=>manifest.week?.[d]??load('today-'+d)));
+      // A restored watch-only view must never briefly show unrelated records.
+      const ready=onlyRelated?await personal:await Promise.race([personal,Promise.resolve(null)]);
       if(token!==version)return;
+      drawEdition(daily,days,manifest,ready||{watches:[],concepts:[]});
+      if(!ready){
+        const resolved=await personal;
+        if(token===version&&resolved.watches.length)drawEdition(daily,days,manifest,resolved);
+      }
+    }catch {
+      if(token!==version)return;
+      const retry=element('button','重试');retry.onclick=render;
+      host.replaceChildren(element('p','公开索引暂时无法完整读取。'),retry);
+    }
+  }
+  function drawEdition(daily,days,manifest,{watches,concepts}){
       const ids=new Set(watches.map(w=>w.target?.id).filter(Boolean));
-      const concepts=await Promise.all(watches.filter(w=>w.target?.type==='sector' && /^topic-[a-z0-9-]+$/.test(w.target.id))
-        .map(w=>load('answer-concept-'+w.target.id.slice(6)).catch(()=>null)));
-      if(token!==version)return;
       const conceptEvents=new Set(concepts.flatMap(c=>c?.events?.map(row=>row[0])||[]));
       const conceptReports=new Set(concepts.flatMap(c=>c?.reports||[]));
       const rows=daily.flatMap((items,i)=>items.map(item=>({...item,day:days[i],related:item.targets.some(id=>ids.has(id)) || (item.kind==='融资' && conceptEvents.has(item.id)) || (item.kind==='研究' && conceptReports.has(item.id))})));
       rows.sort((a,b)=>Number(b.related)-Number(a.related)||b.day.localeCompare(a.day)||String(a.section).localeCompare(String(b.section),'zh'));
+      const expanded=new Set([...host.querySelectorAll('tr[data-event] details[open]')].map(d=>d.closest('tr').dataset.event));
       host.replaceChildren();
       const counts=document.getElementById('desk-counts');
       counts.replaceChildren();
@@ -169,20 +185,17 @@
 
         renderGroup(list,selected,kind,document.getElementById('edition-read').checked);
       }
+      for(const tr of host.querySelectorAll('tr[data-event]'))if(expanded.has(tr.dataset.event))tr.querySelector('details').open=true;
       if(!visible.length)host.append(element('p','所选期间暂无披露。'));
       if(restore){const y=restore;restore=0;requestAnimationFrame(()=>scrollTo(0,y));}
       document.getElementById('edition-through').textContent='公开快照截至 '+(manifest.at ? new Date(manifest.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : manifest.through)+'（北京时间）';
-    }catch {
-      if(token!==version)return;
-      const retry=element('button','重试');retry.onclick=render;
-      host.replaceChildren(element('p','公开索引暂时无法完整读取。'),retry);
-    }
   }
   range.onchange=()=>{limits={};remember();const u=new URL(location.href);u.searchParams.set('range',range.value);history.replaceState(history.state,'',u);render();};
   readBox.onchange=()=>{remember();render();};
   faStore.subscribe(change=>{if(change?.recordKind==='watch' && !change.trackingOnly)render();});
   render();
-  if(window.watchWork){
+  function startTracking(){
+    if(!window.watchWork)return;
     const tracking=document.getElementById('today-tracking');
     const update=()=>watchWork.panel(tracking).catch(()=>{
       const retry=element('button','重新读取');retry.onclick=update;
@@ -196,4 +209,6 @@
     });
     window.addEventListener('pageshow',event=>{if(event.persisted)update();});
   }
+  if(document.readyState==='complete')startTracking();
+  else document.addEventListener('DOMContentLoaded',startTracking,{once:true});
 })();

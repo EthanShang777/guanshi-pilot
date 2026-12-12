@@ -411,8 +411,9 @@ const faStore = (() => {
 
   async function listResearch(kind) {
     if (!researchKinds.has(kind)) throw invalid('研究记录类型无效。');
-    const map = await identityMap();
     const records = await transaction(['research'],'readonly',({research})=>value(research.index('kind').getAll(kind)));
+    if (!records.length) return [];
+    const map = await identityMap();
     await prepareRecordNames(records,map);
     const projected = records.sort((a,b)=>newest(a,b) || a.id.localeCompare(b.id)).map(row=>currentResearch(row,map));
     if (kind !== 'watch') return projected;
