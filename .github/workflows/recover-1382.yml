@@ -2,6 +2,8 @@ name: Verify written history snapshot 1374 through 1470
 on: workflow_dispatch
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: daily-financing
   cancel-in-progress: false
@@ -10,6 +12,7 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
+    environment: github-pages
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +32,24 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
         run: |
+          export INVESTOR_PRIOR_EVIDENCE="$RUNNER_TEMP/investor-evidence.json"
+          export INVESTOR_PRIOR_BASIS="$RUNNER_TEMP/investor-evidence-basis.json"
+          for asset in investor-evidence.json investor-evidence-basis.json; do
+            curl -fsSL --retry 3 --max-time 15 --max-filesize 5000000 "https://ethanshang777.github.io/guanshi-pilot/records/$asset?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/$asset"
+          done
           python recover_1382.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Ensure latest main before restoring Pages
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
+      - uses: actions/deploy-pages@v4
+      - name: Require exact public records and D1 post-state
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: |
           python history_queue.py verify "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/proof"
       - name: Verify all pinned browser scenarios
         run: |
