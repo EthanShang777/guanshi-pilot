@@ -1,0 +1,178 @@
+"""Reuse unambiguous company links and dated transactions across source tables."""
+from collections import defaultdict, Counter
+import csv
+from datetime import date
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+from record_identity import normalized_name
+
+
+def fingerprint(value, width):
+    return sha256(value.encode()).hexdigest()[:width]
+
+
+class Decisions:
+    def __init__(self, directory, before=None, master=None):
+        self.names = defaultdict(set)
+        self.links = defaultdict(set)
+        self.events = defaultdict(set)
+        self.rows = {}
+        self.files = 0
+        for path in ([master] if master else []) + sorted(directory.glob('*.csv')):
+            suffix = re.search(r'-(\d{3,4})\.csv$', path.name)
+            if path != master and before and (not suffix or int(suffix[1]) >= before):
+                continue
+            self.files += 1
+            with path.open(encoding='utf-8-sig', newline='') as stream:
+                for row in csv.DictReader(stream):
+                    cid, eid = row['company_id'], row['event_id']
+                    if path == master and eid:
+                        self.rows[eid] = row
+                    if not cid or not eid:
+                        continue
+                    self.rows[eid] = row
+                    for spelling in (row['company_name'],row.get('raw_company_key','')):
+                        for alias in re.split('[;；]',spelling):
+                            if alias.strip():
+                                self.names[normalized_name(alias)].add(cid)
+                    self.events[cid, row['date_key'], row['round']].add(eid)
+                    urls = [u for u in json.loads(row['sources_json']) if re.fullmatch(
+                        r'https://www.qcc.com/firm/[0-9a-f]{32}.html',u)]
+                    if len(urls)==1 and '企查查' in row['date_kind'] and '第' in row['date_kind']:
+                        self.links[urls[0]].add(cid)
+        if before is None:
+            # Date and round corrections invalidate older event keys.
+            for kind in ('company','date','round'):
+                changes=json.loads((directory/f'reviewed-{kind}-corrections.json').read_bytes())
+                for change in changes:
+                    eid=change['event_id']
+                    old=self.rows.get(eid)
+                    if not old:
+                        continue
+                    self.events[old['company_id'],old['date_key'],old['round']].discard(eid)
+                    old.update(change['corrected'])
+                    self.events[old['company_id'],old['date_key'],old['round']].add(eid)
+                    self.names[normalized_name(old['company_name'])].add(old['company_id'])
+            for item in json.loads((directory/'reviewed-identities.json').read_bytes())['companies']:
+                for name in [item.get('registeredName'), item.get('name'), *item.get('aliases',[])]:
+                    if name:
+                        self.names[normalized_name(name)].add(item['id'])
+
+    def decide(self, row):
+        company = row.get('company') or row['rawCompany']
+        day, stage = row['date'], row['round']
+        date.fromisoformat(day)
+        links = {a['url'] for a in row['companyLinks'] if a['text']==company and
+                 re.fullmatch(r'https://www.qcc.com/firm/[0-9a-f]{32}\.html', a.get('url',''))}
+        if not company or stage in ('','-','未披露') or len(links)!=1:
+            return 'review', '', '主体或交易类型不完整'
+        names = set(row.get('companyIds',row.get('candidateCompanyIds',[])))
+        names.update(self.names.get(normalized_name(company),()))
+        bound = self.links.get(next(iter(links)),set())
+        if bound and names and not bound & names:
+            return 'review','','主体链接冲突'
+        ids = (names & bound) if names and bound else names or bound
+        evidence = [c for c in row.get('candidates',[]) if abs(c['daysApart'])<=7 and
+                    (c['round']==stage or c.get('sourceOverlap') or c['daysApart']==0) and
+                    (c['round']=='股权转让')==(stage=='股权转让')]
+        if len(ids)>1 and len(evidence)==1 and evidence[0]['companyId'] in ids and not bound:
+            ids={evidence[0]['companyId']}
+        if len(ids)>1:
+            return 'review','','主体重名'
+        cid = next(iter(ids), 'co:full_legal_name:'+fingerprint(normalized_name(company),32))
+        if not ids and not re.search('公司|合伙企业|研究院|中心',company):
+            return 'review',cid,'缺法律全称'
+        exact = set(self.events.get((cid,day,stage),()))
+        if row.get('exactExistingId'):
+            exact.add(row['exactExistingId'])
+        candidates = [c for c in row.get('candidates',[]) if c['companyId']==cid]
+        exact.update(c['eventId'] for c in candidates if c['date']==day and c['round']==stage)
+        for event in row.get('candidateEventIds',[]):
+            old=self.rows.get(event)
+            if old and old['company_id']==cid and re.fullmatch(r'\d{4}-\d{2}-\d{2}',old['date_key']):
+                days=abs((date.fromisoformat(old['date_key'])-date.fromisoformat(day)).days)
+                same_series = old['round']==stage and re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮',stage)
+                if (same_series and days<=30) or (days<=7 and stage!='战略融资' and
+                                                  (old['round']=='股权转让')==(stage=='股权转让')):
+                    exact.add(event)
+        if len(exact)==1:
+            return 'match',cid,exact.pop()
+        if exact:
+            return 'review',cid,'多个同日同轮事件'
+        close = [c for c in candidates if abs(c['daysApart'])<=14]
+        compatible = {c['eventId'] for c in close if c['round']==stage and
+                      abs(c['daysApart'])<=7 and c.get('sourceOverlap')}
+        if len(compatible)==1 and len(close)==1:
+            return 'match',cid,compatible.pop()
+        nearest = [c for c in evidence if c['companyId']==cid]
+        if len(nearest)==1:
+            return 'match',cid,nearest[0]['eventId']
+        extended = [c for c in candidates if abs(c['daysApart'])<=30 and c['round']==stage and
+                    (c.get('sourceOverlap') or (row['amount'] not in ('-', '未披露', '') and
+                     row['amount'].replace('人民币','')==c['amount'].replace('人民币','')))]
+        if len(extended)==1:
+            return 'match',cid,extended[0]['eventId']
+        if len(close)==1 and close[0]['round']==stage and stage not in {'股权转让','股权融资','战略融资'}:
+            return 'match',cid,close[0]['eventId']
+        series = [c for c in candidates if c['round']==stage and abs(c['daysApart'])<=30]
+        if not close and len(series)==1 and re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮',stage):
+            return 'match',cid,series[0]['eventId']
+        # Propose one source cross-reference only. Never overwrite a conflicting round.
+        if len(close)==1 and close[0]['daysApart']<=7 and close[0]['daysApart']>=-7 and (
+                re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮|股权融资', stage) and
+                re.fullmatch(r'(?:Pre-)?[A-H][+0-9]*轮|天使轮|种子轮|股权融资', close[0]['round'])):
+            return 'cross_reference',cid,close[0]['eventId']
+        if close or row.get('candidateEventIds'):
+            return 'review',cid,'邻近轮次需核对'
+        if not row.get('sourceActors') or any('设立前' in s for s in row.get('reviewReasons',[])):
+            return 'review',cid,'出资主体或时间存疑'
+        return 'candidate',cid,'public:historical-disclosure:'+fingerprint(f'{cid}|{day}|{stage}',22)
+
+
+def raw_table(table, history):
+    """Generate candidate sets directly from pages, without first-pass or final decisions."""
+    from qcc import read_table
+    if isinstance(table,list):
+        count=int(re.search(r'\d+',table[0]['visibleTotal'])[0])
+        table=dict(pages=table,declaredRows=count,complete=True)
+    if table.get('declaredPages',len(table['pages']))!=len(table['pages']):
+        raise ValueError('Missing source pages')
+    by_company=defaultdict(list)
+    for eid, old in history.rows.items():
+        if old['company_id'] and re.fullmatch(r'\d{4}-\d{2}-\d{2}',old['date_key']):
+            by_company[old['company_id']].append(old)
+    rows=[]
+    for saved in read_table(table,{}):
+        f=saved['fields']
+        company=f['工商全称']['text'].strip()
+        day=f['投资日期']['text'].strip()
+        stage=f['投资轮次']['text'].strip()
+        ids=set(history.names.get(normalized_name(company),()))
+        for a in f['工商全称']['links']:
+            ids.update(history.links.get(a['url'],()))
+        actors=f['机构出资主体']['links']
+        partners=f['合投方']['links']
+        names={a['text'] for a in actors+partners}
+        candidates=[]
+        brand=f['品牌产品']['text'].splitlines()[0].strip()
+        if not ids and len(brand)>=4 and brand in company:
+            possible=history.names.get(normalized_name(brand),set())
+            if len(possible)==1 and any(old['date_key']==day and old['round']==stage for old in by_company[next(iter(possible))]):
+                ids.update(possible)
+        for cid in sorted(ids):
+            for old in by_company[cid]:
+                delta=abs((date.fromisoformat(day)-date.fromisoformat(old['date_key'])).days)
+                if delta>30:
+                    continue
+                old_names={a['name'] for a in json.loads(old['investors_json'] or '[]') if isinstance(a,dict) and a.get('name')}
+                candidates.append(dict(companyId=cid,eventId=old['event_id'],date=old['date_key'],
+                                       daysApart=delta,round=old['round'],amount=old['amount'],sourceOverlap=sorted(names&old_names)))
+        rows.append(dict(row=int(f['序号']['text']),page=saved['page'],source=saved['source'],company=company,
+                         companyLinks=f['工商全称']['links'],date=day,round=stage,amount=f['投资金额']['text'].strip(),
+                         sourceActors=actors,sourceCoInvestors=partners,rawActor=f['机构出资主体']['text'],
+                         rawCoInvestors=f['合投方']['text'],companyIds=sorted(ids),candidates=candidates))
+    if sorted(x['row'] for x in rows)!=list(range(1,len(rows)+1)):
+        raise ValueError('Duplicate or missing row numbers')
+    return dict(rows=rows,source=table['pages'][0]['url'])

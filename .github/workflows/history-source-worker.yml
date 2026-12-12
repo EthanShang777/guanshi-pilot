@@ -30,6 +30,11 @@ jobs:
         env:
           PYTHONPATH: .
         run: python3 history_worker/run.py queue
+      - name: Reuse reviewed identities for completed investment tables
+        if: github.ref == 'refs/heads/main'
+        env:
+          PYTHONPATH: .
+        run: python3 history_worker/route_sources.py queue
       - name: Generate and independently replay a new disclosure on the runner
         env:
           PYTHONPATH: .
