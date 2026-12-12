@@ -219,6 +219,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     reviewed_names_path = Path('company-display-names.json')
     reviewed_names = json.loads(reviewed_names_path.read_text()) if reviewed_names_path.is_file() else {}
     company_registrations = reviewed_company_registrations()
+    reviewed_names.update({stable_id('company', rule['id']): rule for rule in rules['companies']})
     if identity_rules is None:
         archive_groups = json.loads(Path('company-archive-groups.json').read_text())
         active_rows, archive_redirects = reconcile_archives(active_rows, archive_groups, reviewed_names)
@@ -235,7 +236,6 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     active_deals = {token('event'+key) for key,row in active_rows.items() if row['round'] != '已合并披露'}
     deal_redirects = flatten(redirects.get('deal', {}) | event_merges, active_deals)
     company_redirects = redirects.get('company', {}) | company_merges
-    reviewed_names.update({stable_id('company', rule['id']): rule for rule in rules['companies']})
     live=json.loads(Path('ledger.json').read_text())['events']
     old_by_source=defaultdict(list)
     for event in live:

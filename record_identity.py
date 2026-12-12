@@ -204,8 +204,11 @@ def reconcile_disclosures(active, groups):
             if pair.get('source'):
                 return pair['source'] in source_urls(row)
             signature = pair.get('signature')
-            return (signature and len(signature) == 3 and signature[0] and signature[1]
-                    and [row['date'], row['round'], row['amount']] == signature)
+            if not signature or len(signature) != 3 or not signature[0] or not signature[1]:
+                return False
+            expected = pair.get('otherSignature', signature) if row is rows[1] else signature
+            return bool(expected and len(expected) == 3 and expected[1]
+                        and [row[field] or '' for field in ('date', 'round', 'amount')] == expected)
 
         if first == other or any(
                 row.get('observations') or not supported(row)
