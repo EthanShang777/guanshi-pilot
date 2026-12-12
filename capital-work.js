@@ -110,6 +110,7 @@ const capitalWork = (() => {
   }
   function fundVersion(parent,v,selectPartner) {
     const block=section(parent,'募集与投资证据');
+    block.classList.add('cap-evidence');
     row(block,v.capitalBasis||'规模口径待核',fundSize(v),source(v.source));
     for (const s of v.publishedStatistics||[]) {
       if (s.firstSaleOn) row(block,'首次销售',s.firstSaleOn,link('申报原件 ↗',s.source));

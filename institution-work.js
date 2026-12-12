@@ -160,7 +160,22 @@ const institutionWork = (() => {
       const project=await faNavigation.currentProject();
       if(project){extra.append(faNavigation.projectBar(project));if(row)extra.append(faNavigation.institutionSelection(project,id,row,sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'')));}
     }
-    if(extra.childElementCount>1)actions.append(extra);
+    if(extra.childElementCount>1){
+      const menu=node('div','','iw-menu');
+      menu.append(...Array.from(extra.children).slice(1));
+      extra.append(menu);actions.append(extra);
+      extra.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&extra.open){
+          extra.open=false;extra.firstElementChild.focus();
+        }
+      });
+      document.addEventListener('click',event=>{
+        if(extra.open&&!extra.contains(event.target))extra.open=false;
+      });
+      extra.addEventListener('focusout',event=>{
+        if(event.relatedTarget&&!extra.contains(event.relatedTarget))extra.open=false;
+      });
+    }
     const dialog=node('dialog','','iw-dialog');dialog.setAttribute('aria-label','具体基金与出资关系');
     const close=button('关闭',closeDialog,'iw-dismiss');dialog.append(close);main.append(dialog);
     let sequence=0;
@@ -219,7 +234,7 @@ const institutionWork = (() => {
       institutionPortfolio.filters(layout,scope,local);
       metrics(layout,[[uniq(scoped.map(e=>e.companyId)).length,'被投公司'],[scoped.length,'具名参与事件']]);
       const range=scope.start?' · '+scope.start+' 至 '+scope.end:'';
-      layout.append(node('p',(scope.historic?'事件发生时分类':'当前业务分类')+' · '+scope.legalName+range,'iw-scope-note'));
+      layout.append(node('p',(scope.historic?'事件发生时分类':'当前业务分类')+(scope.legalName&&scope.legalName!==name?' · '+scope.legalName:'')+range,'iw-scope-note'));
       if(scope.requested.sub)layout.append(anchor(scope.requested.sub+' ×',local({sub:null})));
       const host=node('div','','iw-grouped');layout.append(host);
       if(scope.mode==='event' && scoped.length){
