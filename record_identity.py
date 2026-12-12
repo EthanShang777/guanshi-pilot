@@ -161,8 +161,12 @@ def reconcile_archives(active, groups, labels=None):
             label = (labels or {}).get(key, {})
             if legal and label.get('registeredName') != legal:
                 raise ValueError(f'Recheck registered name: {key}')
-            if not legal and normalized_name(row['company_name']) != normalized_name(owners[key]['name']):
+            if not legal and normalized_name(label.get('name') or row['company_name']) != normalized_name(owners[key]['name']):
                 raise ValueError(f'Reviewed archive name changed: {key}')
+            if group_name := label.get('registeredName'):
+                target_label = (labels or {}).get(owners[key]['canonical'], {})
+                if target_label.get('registeredName') != group_name:
+                    raise ValueError(f'Conflicting archive registration: {key}')
             found[key].append(event_id)
     redirects = {}
     resolved = active.copy()

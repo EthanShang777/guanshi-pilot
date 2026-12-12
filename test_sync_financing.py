@@ -36,6 +36,22 @@ class SyncFinancingTest(unittest.TestCase):
     def query(self, db, sql, params=()):
         return [dict(row) for row in db.execute(sql, params)]
 
+    def test_archive_anchor_requires_matching_source_and_pinned_owner(self):
+        anchor = event('anchor','示例公司','A轮')
+        target = financing.stable_id('company',anchor['event_id'])
+        group = dict(name='示例公司', canonical=target, sharedSource=SOURCE,
+                     archives={target:financing.stable_id('event',anchor['event_id'])})
+        later = event('later','示例公司','B轮',day='2026-08-01')
+        with patch.object(financing,'archive_anchors',return_value=[group]):
+            self.assertIsNone(financing.archive_owner(self.db,later))
+            financing.sync_rows(self.db,[anchor,later])
+            stored = self.query(self.db,'SELECT * FROM financing_events WHERE event_id=?',[later['event_id']])[0]
+            self.assertEqual(stored['company_id'],anchor['event_id'])
+            for changed in [dict(company_name='另一家公司'),dict(sources_json='[]'),dict(company_id='explicit')]:
+                self.assertIsNone(financing.archive_owner(self.db,later|changed))
+            with patch.object(financing,'archive_anchors',return_value=[group,group]):
+                self.assertIsNone(financing.archive_owner(self.db,later))
+
     def test_new_reviewed_issuer_reuses_company_without_changing_source_event(self):
         row=event('new-astr','星尘智能','C轮',urls=['https://www.astribot.com/about/'])
         separate=event('new-other','星尘智能','D轮',urls=['https://example.invalid/other'],day='2025-09-15')
