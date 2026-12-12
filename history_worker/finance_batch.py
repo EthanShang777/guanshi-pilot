@@ -1,0 +1,277 @@
+"""Build a replayable financing packet. All production SQL here is read only."""
+from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import csv, json, os, re, sqlite3, sys
+import history_queue as q
+import sync_financing as sync
+from enqueue import enqueue
+from institution_identity import participant
+from record_identity import normalized_name, stable_id
+from reuse import fingerprint
+from onboarding import stem
+
+ROOT=Path('historical-financing')
+SOURCE=re.compile(r'https://m\.pedaily\.cn/vc/(?:invest/v|vc/)(\d+)(?:\.html|-p\d+)?/?')
+COMPANY=re.compile(r'https://m\.pedaily\.cn/vc/company/\d+\.html')
+ROUND=re.compile(r'天使[+]?轮|种子轮|(?:Pre-)?[A-H][0-9+]*轮')
+DAY=date.today()
+
+def candidates(queue):
+    groups=defaultdict(list)
+    urls=defaultdict(set)
+    names=defaultdict(set)
+    actors=defaultdict(set)
+    keys=defaultdict(set)
+    for f in sorted((queue/'preparation/observations').glob('*.json')):
+        page=q.load(f)
+        for r in page['rows']:
+            raw=r['raw']
+            name=r['company']
+            url=r['companyLinks'][0]['url']
+            key=raw['sourceRow']
+            urls[url].add(name)
+            names[name].add(url)
+            keys[name,r['date'],r['round']].add(key)
+            for a in r['sourceActors']:
+                if a['url']:actors[a['url']].add(a['text'])
+            groups[key].append((page['profile'],page['institution'],r))
+    eligible=[]
+    reasons=Counter()
+    for key,items in groups.items():
+        rows=[r for _,_,r in items if r['action']=='candidate']
+        if not rows:continue
+        first=rows[0]
+        name,day,stage=first['company'],first['date'],first['round']
+        url=first['companyLinks'][0]['url']
+        labels=sorted(set(a['text'] for a in first['sourceActors']))
+        def signature(r):
+            return (r['company'],r['companyLinks'][0]['url'],r['date'],r['round'],r['amount'],
+                    tuple(sorted(set(a['text'] for a in r['sourceActors']))))
+        if len({signature(r) for _,_,r in items})!=1 or len(keys[name,day,stage])!=1:
+            reasons['inconsistent source']+=1;continue
+        if len(names[name])!=1 or len(urls[url])!=1 or not COMPANY.fullmatch(url) or not name.endswith('公司'):
+            reasons['issuer']+=1;continue
+        if not ROUND.fullmatch(stage) or not (date(1990,1,1)<=date.fromisoformat(day)<DAY) or first.get('mixedTransfer'):
+            reasons['type or day']+=1;continue
+        if not 2<=len(labels)<=10 or any(participant(n).status!='具名' or participant(n).name!=n or re.search(r'未披露|个人|不详|财务顾问|自然人|匿名|其他投资|不公开|投资方未',n) for n in labels):
+            reasons['investors']+=1;continue
+        if not first['amount'] or any(re.search(r'[\x00-\x1f<>]|^[=+@]',v) for v in [first['amount'],name,*labels]):
+            reasons['invalid fields']+=1;continue
+        sources={}
+        for profile,manager,r in items:
+            link=SOURCE.fullmatch(r['source'])
+            if not link or profile!='pedaily:'+link[1] or r['action']!='candidate':continue
+            own='https://m.pedaily.cn/vc/vc/'+link[1]+'.html'
+            if actors[own]!={manager} or not any(a['url']==own and a['text']==manager for a in r['sourceActors']):continue
+            raw=r['raw']['text']
+            if not all(v in raw for v in (name,day,stage,r['amount'],*labels)):continue
+            sources.setdefault(manager,r['source'])
+        if len(sources)<2:
+            reasons['single or ambiguous listing']+=1;continue
+        eligible.append((key,first,labels,sorted(sources.values())))
+    print('Observed IDs',len(groups),'eligible',len(eligible),'held',dict(reasons),flush=True)
+    return sorted(eligible,key=lambda t:(-len(t[3]),t[0]))
+
+def record(item):
+    key,r,labels,links=item
+    name,day,stage=r['company'],r['date'],r['round']
+    cid='co:full_legal_name:'+fingerprint(normalized_name(name),32)
+    eid='public:historical-disclosure:'+fingerprint(f'{cid}|{day}|{stage}',22)
+    if (r['companyId'],r['result'])!=(cid,eid):return
+    urls=[r['companyLinks'][0]['url'],*links]
+    return dict.fromkeys(sync.FIELDS,'') | dict(date=day,date_key=day,company_name=name,company_id=cid,
+        raw_company_key=name,event_id=eid,round=stage,amount=r['amount'],date_kind='投资界投资事件披露日期 '+key,
+        primary_sector='待归类',sector='待归类',sources_json=sync.packed(urls),
+        investors_json=sync.packed([dict(name=n,source=links[0]) for n in labels]))
+
+def database(rows):
+    db=sqlite3.connect(':memory:')
+    db.row_factory=sqlite3.Row
+    db.execute('CREATE TABLE financing_events ('+','.join(f+' TEXT' for f in sync.FIELDS)+',PRIMARY KEY(event_id))')
+    db.execute('CREATE INDEX days ON financing_events(date_key)')
+    db.execute('CREATE INDEX company ON financing_events(company_id,date_key)')
+    db.executemany('INSERT INTO financing_events VALUES ('+','.join('?' for _ in sync.FIELDS)+')',
+                   ([r[k] for k in sync.FIELDS] for r in rows))
+    return db
+
+def choose(items,rows,limit):
+    names=set()
+    ids=set()
+    links=set()
+    for r in rows:
+        ids.add(r['company_id'])
+        names.update(stem(n) for n in [r['company_name'],*re.split('[;；]',r['raw_company_key'] or '')] if n)
+        links.update(json.loads(r['sources_json'] or '[]'))
+    for c in q.load(ROOT/'reviewed-identities.json')['companies']:
+        names.update(stem(n) for n in [c.get('name'),c.get('registeredName'),*c.get('aliases',[])] if n)
+    db=database(rows)
+    chosen=[]
+    for item in items:
+        r=record(item)
+        if not r or r['company_id'] in ids or stem(r['company_name']) in names or item[1]['companyLinks'][0]['url'] in links:continue
+        brand=item[1].get('sourceBrand')
+        if brand and stem(brand) in names:continue
+        db.execute('SAVEPOINT candidate')
+        if sync.sync_rows(db,[r])!=(1,0,0):
+            db.execute('ROLLBACK TO candidate')
+            db.execute('RELEASE candidate')
+            continue
+        db.execute('RELEASE candidate')
+        chosen.append(r)
+        ids.add(r['company_id'])
+        names.add(stem(r['company_name']))
+        if len(chosen)>=limit:break
+    db.close()
+    return chosen
+
+
+def replay(rows,chosen,path):
+    with path.open('w',encoding='utf-8',newline='') as f:
+        writer=csv.DictWriter(f,fieldnames=sync.FIELDS)
+        writer.writeheader()
+        writer.writerows(chosen)
+    payload=path.read_bytes()
+    if sync.read_history(path)!=chosen:raise ValueError('CSV roundtrip changed rows')
+    db=database(rows)
+    initial=db.total_changes
+    sync.sync_history_queue(db,path.parent)
+    changes=db.total_changes
+    sync.sync_history_queue(db,path.parent)
+    if db.total_changes!=changes or changes-initial!=len(chosen)+1:raise ValueError('Unexpected or repeated write')
+    saved=db.execute('SELECT rows_added,sources_linked,rows_held FROM historical_financing_batches').fetchone()
+    if tuple(saved)!=(len(chosen),0,0):raise ValueError('Import did not insert exactly this batch')
+    for row in chosen:
+        stored=db.execute('SELECT * FROM financing_events WHERE event_id=?',(row['event_id'],)).fetchone()
+        if not stored or dict(stored)!=row:raise ValueError('Incorrect event readback')
+    db.close()
+    return payload
+
+
+def checks_for(chosen,path,payload):
+    h=q.digest_bytes(payload)
+    journal=dict(digest=h,filename=path.name,sources_linked=0,rows_held=0)
+    checks=[dict(template='batch_digest',key=h,before={},after={h:q.digest(journal)},newEventIds=[r['event_id'] for r in chosen])]
+    for row in chosen:
+        for kind,key in [('event_key',row['event_id']),('company_date_window',dict(company_id=row['company_id'],day=row['date_key']))]:
+            after={row['event_id']:q.digest({k:row[k] for k in q.FIELDS[kind].split()})}
+            checks.append(dict(template=kind,key=key,before={},after=after))
+    return checks
+
+
+def web_scope(chosen,root):
+    from functools import lru_cache
+    @lru_cache(maxsize=32)
+    def records(path):return q.public_rows((root/path).read_bytes())
+    web={}
+    def pin(kind,identifier,suffix=None):
+        path='records/'+kind+'-'+(suffix or identifier[:2])+'.json'
+        obj=records(path)[identifier]
+        web[path+':'+identifier]=q.digest(obj)
+        return obj
+    browser=[]
+    for r in chosen:
+        eid=stable_id('event',r['event_id'])
+        cid=stable_id('company',r['company_id'])
+        deal=pin('deal',eid)
+        company=pin('company',cid)
+        search=pin('search',eid,r['date'][:4])
+        href='deal.html?id='+eid
+        if (deal.get('companyHref')!='company.html?id='+cid or deal.get('day')!=r['date_key']
+            or deal['stage']!=r['round'] or deal['amount']!=r['amount'] or search[0]!=eid
+            or not any(x[0]==href for x in company['events'])
+            or set(deal['sources'])!=set(json.loads(r['sources_json']))
+            or set(deal['investors'])!={a['name'] for a in json.loads(r['investors_json'])}):
+            raise ValueError('Projected company/event differs')
+        for name,url in deal['parties']:
+            institution=pin('institution',url.split('id=')[-1])
+            if not any(item[0]==href for item in institution['events']):
+                raise ValueError('Missing investor backlink')
+        browser.extend([dict(path=href,labels=[r['round']],links=[deal['companyHref'],deal['sources'][0]]),
+                        dict(path=deal['companyHref']+'&view=full',labels=[],links=[href])])
+    return web,browser
+
+
+def packet(queue,rows,funds,chosen,entries,n,project):
+    import institution_evidence as ie
+    with TemporaryDirectory() as temp:
+        root=Path(temp)
+        path=root/f'{DAY}-pedaily-verified-{n}.csv'
+        payload=replay(rows,chosen,path)
+        h=q.digest_bytes(payload)
+        checks=checks_for(chosen,path,payload)
+        seed=ie.SEED
+        for prior in entries:
+            if str(ie.SEED) in prior['files']:
+                seed=queue/'blobs'/prior['files'][str(ie.SEED)][1]
+        facts=ie.compile_evidence(q.load(seed))
+        public=project(rows+chosen,funds,facts)
+        web,browser=web_scope(chosen,public)
+        head=os.environ['GITHUB_SHA']
+        stamp=datetime.now(timezone.utc).isoformat()
+        stats=dict(eventInserts=len(chosen),eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=0,sameInputWrites=0)
+        scope=dict(eventKeys=checks[0]['newEventIds'],journalDigests=[h],fundKeys=[],institutionKeys=[],records=sorted(web))
+        proof=dict(candidate=head,readyAt=stamp,replay=stats)
+        entry=dict(schema=1,batches=[n],files={str(ROOT/path.name):[None,h]},checks=checks,web=web,
+                   browser=browser,perBatch={str(n):scope},perBatchProof={str(n):proof},**proof)
+        q.verify_batch_scope(entry|dict(entry=str(n)))
+        return entry,payload
+
+
+def stage(queue,entry,payload,check):
+    h=q.digest_bytes(payload)
+    n=entry['batches'][0]
+    with TemporaryDirectory() as temp:
+        work=Path(temp)
+        (work/h).write_bytes(payload)
+        path=work/f'{n:06}.json'
+        q.save(path,entry)
+        trial=work/'trial'
+        previous=q.pending(queue)
+        files,*_=q.compile_plan(previous,Path('.'),queue)
+        for chain in files.values():
+            (trial/'blobs').mkdir(parents=True,exist_ok=True)
+            (trial/'blobs'/chain[-1]).write_bytes((queue/'blobs'/chain[-1]).read_bytes())
+        if enqueue(path,work,trial)!=2 or enqueue(path,work,trial)!=0:
+            raise ValueError('Queue replay not exact')
+        _,checks,web,browser=q.compile_plan(previous+q.pending(trial),Path('.'),trial)
+        result=check(checks,'pre')
+        if Counter(map(q.check_key,result))!=Counter(map(q.check_key,checks)):
+            raise ValueError('Missing preflight result')
+        keys={q.check_key(c) for c in entry['checks']}
+        if any(i['rows'] for i in result if q.check_key(i) in keys):
+            raise ValueError('Unexpected existing company, event or journal')
+        if enqueue(path,work,queue)!=2:
+            raise ValueError('Queue changed')
+        print('Prechecked',n,len(entry['checks']),'new checks;',len(web),'web targets;',len(browser),'browser scenarios',flush=True)
+
+
+def projection(rows,funds,facts):
+    import publish_master
+    publish_master.build(rows,funds,institution_facts=facts)
+    return publish_master.OUT
+
+
+def main(queue,limit):
+    import publish_master,d1,fund_master
+    entries=q.pending(queue)
+    q.compile_plan(entries,Path('.'),queue)
+    if any(set(e['files'])-{'historical-financing/reviewed-institution-evidence.json'} for e in entries):
+        print('Waiting for outstanding historical files to be accepted')
+        return
+    items=candidates(queue)
+    if not items:return
+    db=d1.database()
+    rows=publish_master.cloud_rows(db)
+    chosen=choose(items,rows,limit)
+    if not chosen:return
+    funds=fund_master.read_facts(db,d1.query)
+    n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1
+    entry,payload=packet(queue,rows,funds,chosen,entries,n,projection)
+    stage(queue,entry,payload,q.read_database)
+    print('Prepared financing batch',n,len(chosen),flush=True)
+
+
+if __name__=='__main__':
+    main(Path(sys.argv[1]),int(sys.argv[2]))

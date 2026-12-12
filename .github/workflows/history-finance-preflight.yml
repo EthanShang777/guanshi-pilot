@@ -1,0 +1,51 @@
+name: Preflight historical financing events
+on:
+  schedule:
+    - cron: '27 20 * * *'
+  workflow_dispatch:
+    inputs:
+      enqueue:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: history-source-preparation
+  cancel-in-progress: false
+  queue: max
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      PYTHONPATH: .:history_worker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/history-daily-queue
+          path: queue
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test rejected and repeated packets
+        run: ACCOUNT=offline python3 -m unittest test_finance_batch
+      - name: Replay against read-only D1 snapshot and verify projections
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: python3 history_worker/finance_batch.py queue 48
+      - name: Append only to daily queue
+        if: github.event_name == 'schedule' || inputs.enqueue
+        run: |
+          test "$(git -C queue ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git -C queue add -- ready blobs
+          if git -C queue diff --cached --quiet; then exit 0; fi
+          git -C queue -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Queue prechecked historical financing disclosures'
+          git -C queue push origin HEAD:refs/heads/codex/history-daily-queue
