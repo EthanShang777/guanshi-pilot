@@ -245,6 +245,22 @@ class ArchiveReviewTests(unittest.TestCase):
                     [group|{'matchingRecords':[pair|{'otherSignature':signature}]}])
         self.assertEqual(reconcile_disclosures(rows,[group]),{second:first})
 
+    def test_all_pair_conflicts_are_reported_before_any_merge(self):
+        from record_identity import reconcile_disclosures
+        rows = {k:dict(event_id=k, company_id='c',company_name='公司',date='2020-04-01',
+                       round='A轮',amount='800万美元',sources_json='[]') for k in 'abcdef'}
+        ids = {k:stable_id('event',k) for k in rows}
+        pairs = [dict(primary=ids[x],other=ids[y],signature=['2020-04-01','A轮','800万美元'],
+                      reason='原档复核') for x,y in ['ab','cd','ef']]
+        rows['d']['round']='B轮'
+        rows['e']['company_id']='other'
+        group = dict(canonical=stable_id('company','c'),matchingRecords=pairs)
+        with self.assertRaises(ValueError) as error:
+            reconcile_disclosures(rows,[group])
+        self.assertIn(ids['d'],str(error.exception))
+        self.assertIn(ids['e'],str(error.exception))
+        self.assertEqual(set(rows),set('abcdef'))
+
     def test_namesakes_link_only_distinct_live_records(self):
         from publish_master import link_namesakes
         rows = {'a':dict(name='甲',events=[]),'b':dict(name='甲',registeredName='甲公司'),
