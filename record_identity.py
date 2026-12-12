@@ -141,3 +141,39 @@ def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
         active[event_id] = {**preferred, "sources_json": json.dumps(urls, ensure_ascii=False),
                             "observations": originals, "identityDecision": decision}
     return active, company_redirects, event_redirects
+
+
+def reconcile_archives(active, groups):
+    """Resolve reviewed public IDs to the existing master key, leaving event IDs intact."""
+    owners = {}
+    for group in groups:
+        if group['canonical'] not in group['archives'] or not group['sources']:
+            raise ValueError('Incomplete archive review')
+        for key in group['archives']:
+            if key in owners or not PUBLIC_ID.fullmatch(key):
+                raise ValueError(f'Invalid or overlapping archive: {key}')
+            owners[key] = group
+    found = defaultdict(list)
+    for event_id, row in active.items():
+        key = stable_id('company', row['company_id'] or event_id)
+        if key in owners:
+            if normalized_name(row['company_name']) != normalized_name(owners[key]['name']):
+                raise ValueError(f'Reviewed archive name changed: {key}')
+            found[key].append(event_id)
+    redirects = {}
+    resolved = active.copy()
+    for group in groups:
+        target = group['canonical']
+        if not any(key in found for key in group['archives']):
+            continue
+        for key, evidence in group['archives'].items():
+            if not any(stable_id('event', e) == evidence for e in found[key]):
+                raise ValueError(f'Recheck archive evidence: {key}')
+        primary = found[target][0]
+        company_key = active[primary]['company_id'] or primary
+        for key in group['archives']:
+            if key != target:
+                redirects[key] = target
+                for event in found[key]:
+                    resolved[event] = {**active[event], 'company_id': company_key}
+    return resolved, redirects

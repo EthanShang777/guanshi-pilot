@@ -15,7 +15,7 @@ from fund_master import contribution, coverage_facts, https, prepare_cloud, regi
 from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, public_participant
-from record_identity import flatten, normalize_rows, normalized_name, reviewed_rules, source_urls, stable_id
+from record_identity import flatten, normalize_rows, reconcile_archives, normalized_name, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
 
@@ -182,6 +182,10 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             if sourced_company_keys.setdefault(name, key) != key:
                 raise ValueError(f'Conflicting sourced company keys: {name}')
     active_rows, company_merges, event_merges = normalize_rows(rows, rules, sourced_company_keys=sourced_company_keys)
+    if identity_rules is None:
+        active_rows, archive_redirects = reconcile_archives(
+            active_rows, json.loads(Path('company-archive-groups.json').read_text()))
+        company_merges.update(archive_redirects)
     merged_company_ids = set(company_merges.values())
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
