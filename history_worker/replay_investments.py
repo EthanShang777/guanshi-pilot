@@ -46,7 +46,7 @@ def record(row, source, cid, eid):
         raw_company_key=company,date=row['date'],date_key=row['date'],round=row['round'],
         amount='未披露' if row['amount']=='-' else row['amount'], primary_sector='待归类',sector='待归类',
         investors_json=json.dumps(investors,ensure_ascii=False), sources_json=json.dumps(urls),
-        date_kind=f"企查查第{row['page']}页第{row['row']}行")
+        date_kind=f"{row.get('provider','企查查')}第{row['page']}页第{row['row']}行")
 
 
 def run(root,out,sample):

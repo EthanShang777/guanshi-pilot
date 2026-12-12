@@ -28,6 +28,7 @@ class Decisions:
         self.events = defaultdict(set)
         self.rows = {}
         self.files = 0
+        self.master_through = ""
         self.prior_links = defaultdict(list)
         self.daily = defaultdict(set)
         ledger=directory.parent/'ledger.json'
@@ -50,6 +51,8 @@ class Decisions:
             with path.open(encoding='utf-8-sig', newline='') as stream:
                 for row in csv.DictReader(stream):
                     cid, eid = row['company_id'], row['event_id']
+                    if path == master and re.fullmatch(r'\d{4}-\d{2}-\d{2}',row['date_key']):
+                        self.master_through=max(self.master_through,row['date_key'])
                     if path == master and eid:
                         self.rows[eid] = row
                     if not cid or not eid:
@@ -94,7 +97,7 @@ class Decisions:
         day, stage = row['date'], row['round']
         date.fromisoformat(day)
         links = {a['url'] for a in row['companyLinks'] if a['text']==company and
-                 re.fullmatch(r'https://www.qcc.com/firm/[0-9a-f]{32}\.html', a.get('url',''))}
+                 re.fullmatch(r'https://(?:www\.qcc\.com/firm/[0-9a-f]{32}\.html|(?:m|vc|www)\.pedaily\.cn/(?:vc/)?(?:company|stock)/[0-9]+(?:\.html)?/?)', a.get('url') or '')}
         if not company or stage in ('','-','未披露') or len(links)!=1:
             return 'review', '', '主体或交易类型不完整'
         names = set(row.get('companyIds',row.get('candidateCompanyIds',[])))
@@ -211,6 +214,12 @@ class Decisions:
             return 'review',cid,'同月已有同轮或共同出资方'
         if close or row.get('candidateEventIds'):
             return 'review',cid,'邻近轮次需核对'
+        if row.get('mixedTransfer'):
+            return 'review',cid,'同主体同日同时披露融资和老股，核实各自日期'
+        if self.master_through and day > self.master_through:
+            return 'review',cid,'日更主表尚未覆盖该日，先核日报'
+        if any(abs(c['daysApart'])<=30 and c.get('managerOverlap') for c in candidates):
+            return 'review',cid,'30日内同管理机构已披露交易'
         if not row.get('sourceActors') or any('设立前' in s for s in row.get('reviewReasons',[])):
             return 'review',cid,'出资主体或时间存疑'
         return 'candidate',cid,'public:historical-disclosure:'+fingerprint(f'{cid}|{day}|{stage}',22)
@@ -261,4 +270,14 @@ def raw_table(table, history):
                          rawCoInvestors=f['合投方']['text'],companyIds=sorted(ids),candidates=candidates))
     if sorted(x['row'] for x in rows)!=list(range(1,len(rows)+1)):
         raise ValueError('Duplicate or missing row numbers')
+    flag_mixed(rows)
     return dict(rows=rows,source=table['pages'][0]['url'])
+
+
+def flag_mixed(rows):
+    kinds=defaultdict(set)
+    for row in rows:
+        kinds[row['company'],row['date']].add(row['round'])
+    for row in rows:
+        group=kinds[row['company'],row['date']]
+        row['mixedTransfer']='股权转让' in group and len(group)>1

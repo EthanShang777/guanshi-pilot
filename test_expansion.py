@@ -103,3 +103,20 @@ class HistoricalReuseTest(unittest.TestCase):
             self.assertEqual(history.decide(row),('match','c','known'))
             self.assertNotEqual(history.decide(row | {'rawCoInvestors':'甲资本'})[2],'known')
             self.assertNotEqual(history.decide(row | {'source':'old'})[2],'known')
+
+    def test_fail_closed_when_source_dates_or_roles_conflict(self):
+        from history_worker.reuse import Decisions, flag_mixed
+        with TemporaryDirectory() as tmp:
+            history=Decisions(Path(tmp),before=800)
+            item=dict(company='甲公司',date='2020-01-01',round='A轮',companyIds=['c'],
+                      companyLinks=[dict(text='甲公司',url='https://www.qcc.com/firm/'+'a'*32+'.html')],
+                      sourceActors=[dict(text='甲基金')],amount='-')
+            self.assertEqual(history.decide(item)[0],'candidate')
+            nearby=dict(round='B轮',companyId='c',daysApart=27,date='2020-01-28',
+                        eventId='near',managerOverlap=True,sourceOverlap=[],amount='未披露')
+            self.assertEqual(history.decide(item | {'candidates':[nearby]})[0],'review')
+            history.master_through='2019-12-31'
+            self.assertEqual(history.decide(item)[0],'review')
+            history.master_through='2020-02-01'
+            flag_mixed([item,item | {'round':'股权转让'}])
+            self.assertEqual(history.decide(item)[0],'review')
