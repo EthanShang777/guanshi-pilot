@@ -1633,7 +1633,7 @@
     },
     "00722db5f777fbf2f7cc2035": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "00722db5f777fbf2f7cc2035",
@@ -1648,8 +1648,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "aa990e5542bdd36c2ee6d85bf380c5b1f6c88fdd9609c554ad640b7ea2bf1a76",
-      "lastAttemptAt": "2026-12-13T14:47:01Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:43Z",
+      "nextCheckAt": "2026-12-20T15:01:43Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "918c3a3e085e0696d717f33f693ea21b2b6284bd69cd95649995466aed4b9bfa",
@@ -1704,15 +1704,38 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:43Z",
         "companyId": "00722db5f777fbf2f7cc2035",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "0134948ed54d520879a37306b33887430062c25c97b239c83d021f4d28f68fd7",
         "name": "新禾米业",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:43Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "agriculture-food",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "evidence_gap"
     },
     "00729ef3038ef424600afeb4": {
       "active": true,
@@ -72380,7 +72403,7 @@
     },
     "174acbefb1dd05f7a8d17905": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "174acbefb1dd05f7a8d17905",
@@ -72400,8 +72423,8 @@
         ]
       },
       "inputHash": "8ce1d83e5c439a42e36296b560e054319c6d549ab1a772e0ad66a348430d71f2",
-      "lastAttemptAt": "2026-12-13T14:45:50Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:04Z",
+      "nextCheckAt": "2026-12-20T15:01:04Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "2e65e900300462b3a73f0d0a0455a9aebe3200d11a3f53bb12c413f00a765be3",
@@ -72461,15 +72484,78 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:04Z",
         "companyId": "174acbefb1dd05f7a8d17905",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "363c6ee7eb157ca25837f2516787e49ab0b0d4af33de17feb3be482b5ca691e6",
         "name": "智动未来",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:04Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/flash/20261118-90273.html",
+            "url": "https://www.chinaventure.com.cn/flash/20261118-90273.html"
+          },
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "证券之星 Copyright © 1996-2026年",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://4g.stockstar.com/detail/RB2026111700036622",
+            "url": "https://4g.stockstar.com/detail/RB2026111700036622"
+          },
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202611/571955.shtml",
+            "url": "https://news.pedaily.cn/202611/571955.shtml"
+          },
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.pedaily.cn/weeklyinvest/20261115/",
+            "url": "https://www.pedaily.cn/weeklyinvest/20261115/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "174f79db3423be32048a2add": {
       "active": true,
@@ -77289,7 +77375,7 @@
     },
     "18efc274968570f557e555c7": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "18efc274968570f557e555c7",
@@ -77308,8 +77394,8 @@
         ]
       },
       "inputHash": "8f4b234fbfd3406596e735fcb8ff7bf9b1e7fa4f750972e932cc44f164cdbf82",
-      "lastAttemptAt": "2026-12-13T14:46:14Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:17Z",
+      "nextCheckAt": "2026-12-20T15:01:17Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "64be9b99d1e75310c6d4a0e8a0be50121fc01c8ec3d20331787a0635bff6fd31",
@@ -77374,15 +77460,59 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:17Z",
         "companyId": "18efc274968570f557e555c7",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          },
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.qcc.com/firm/963e209b2c2cedb6b69c7f6e5b0dbd0f.html"
+          }
+        ],
+        "inputFingerprint": "22d6bcac68b4eefcb5cfab4f0b43109f9d2721138f8820f95bf21ff55e463b41",
         "name": "墨奇智能",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:17Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "18efc274968570f557e555c7",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/a7dd53ac8626f9fd8b299708432ee343.html",
+            "url": "https://www.qcc.com/product/a7dd53ac8626f9fd8b299708432ee343.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "18f0bf6871cae9a608b171c7": {
       "active": true,
@@ -78702,7 +78832,7 @@
     },
     "19693746bea26e640c90e05c": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "19693746bea26e640c90e05c",
@@ -78719,8 +78849,8 @@
         ]
       },
       "inputHash": "53d011482f042736afc8f3e78500ebd32fbfd0e4a6f9edfd1c106208fc7e7852",
-      "lastAttemptAt": "2026-12-13T14:46:26Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:20Z",
+      "nextCheckAt": "2026-12-20T15:01:20Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "5485a61b426adbaa39498c7991c206dfaa74e04486464abe1bef7bb75e468e32",
@@ -78777,15 +78907,66 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:20Z",
         "companyId": "19693746bea26e640c90e05c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "522ea252ad845445b946c75a677ca9d46a31b645941d6683964e08b51821ecec",
         "name": "RhOS",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:20Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "19693746bea26e640c90e05c",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/p/4091817594960259",
+            "url": "https://www.36kr.com/p/4091817594960259"
+          },
+          {
+            "companyId": "19693746bea26e640c90e05c",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.thecapital.com.cn/news/detail/125911",
+            "url": "https://www.thecapital.com.cn/news/detail/125911"
+          },
+          {
+            "companyId": "19693746bea26e640c90e05c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/news/113-20261130-394248.html",
+            "url": "https://www.chinaventure.com.cn/news/113-20261130-394248.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "196be7bc2111d39c8f09c218": {
       "active": true,
@@ -79125,7 +79306,7 @@
     },
     "198682a7e5c91e7d27f3909c": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "198682a7e5c91e7d27f3909c",
@@ -79143,8 +79324,8 @@
         ]
       },
       "inputHash": "ee29f9616d8386d560ccfa5c7154a696f273d41b51c2b0962bffea93977fcc4c",
-      "lastAttemptAt": "2026-12-13T14:46:30Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:22Z",
+      "nextCheckAt": "2026-12-20T15:01:22Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "35d3ab189b7225d8c448ae19e61178efc139b46a99fdfc64ffae88803fc6aec9",
@@ -79202,15 +79383,60 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:22Z",
         "companyId": "198682a7e5c91e7d27f3909c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6ffab1a86b68b7f0f02f247263a21906bd2538d8f484cdab08d3318fe05d5e98",
         "name": "曦诺未来",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:22Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "198682a7e5c91e7d27f3909c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/news/114-20260320-390574.html",
+            "url": "https://www.chinaventure.com.cn/news/114-20260320-390574.html"
+          },
+          {
+            "companyId": "198682a7e5c91e7d27f3909c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/tech/roll/2026-07-17/doc-iniianxk1297117.shtml",
+            "url": "https://finance.sina.com.cn/tech/roll/2026-07-17/doc-iniianxk1297117.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "198c319956acea2ec3630c0e": {
       "active": true,
@@ -93354,7 +93580,7 @@
     },
     "1e991bfa8bdcacd7f8505dc4": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "1e991bfa8bdcacd7f8505dc4",
@@ -93374,8 +93600,8 @@
         ]
       },
       "inputHash": "b27cc2392a9228883d4cf6b6de4fe1579de282a2457bbfb305b1f3e5a19a0ee8",
-      "lastAttemptAt": "2026-12-13T14:46:33Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:24Z",
+      "nextCheckAt": "2026-12-20T15:01:24Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "97145b59585caa1494180cf5810db3869b062e9fc3d992e8dfc16d1e1874c4ea",
@@ -93445,15 +93671,87 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:24Z",
         "companyId": "1e991bfa8bdcacd7f8505dc4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1105/2026110500019.pdf"
+          },
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://www.hkexnews.hk/listedco/listconews/sehk/2026/1105/2026110500019.pdf"
+          }
+        ],
+        "inputFingerprint": "95306f95a64d33301dc1fc435fb0eedaf462078789ff56002f9ac1bc799d4fbf",
         "name": "简智机器人",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:24Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "1e991bfa8bdcacd7f8505dc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/tech/roll/2026-08-26/doc-iniprqcv6129143.shtml",
+            "url": "https://finance.sina.com.cn/tech/roll/2026-08-26/doc-iniprqcv6129143.shtml"
+          },
+          {
+            "companyId": "1e991bfa8bdcacd7f8505dc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/news/114-20251218-389383.html",
+            "url": "https://www.chinaventure.com.cn/news/114-20251218-389383.html"
+          },
+          {
+            "companyId": "1e991bfa8bdcacd7f8505dc4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202611/t20261103_4929717.html",
+            "url": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202611/t20261103_4929717.html"
+          },
+          {
+            "companyId": "1e991bfa8bdcacd7f8505dc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 DryPowder Privacy Terms",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.drypowder.live/companies/week/2026-W45",
+            "url": "https://www.drypowder.live/companies/week/2026-W45"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "1ea00d9b554e521567b90efd": {
       "active": true,
@@ -102501,7 +102799,7 @@
     },
     "220aba6fe02640540bbd85e8": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "220aba6fe02640540bbd85e8",
@@ -102519,8 +102817,271 @@
         ]
       },
       "inputHash": "f531445431f8378124a1abb57d6ff903173be28e081f0d1b6a1d7c63fd9185bf",
-      "lastAttemptAt": "2026-12-13T14:46:53Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:43Z",
+      "lastVerified": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:43Z",
+        "companyId": "220aba6fe02640540bbd85e8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 4,
+            "productStatements": 34,
+            "readablePages": 10,
+            "unmatchedStatements": 31
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 4
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "d280f6d2e391d7540bd5ab68d6a72b3b2c59c733cbb645d9bc4b1dba3be12c25",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "retrievedAt": "2026-12-13T15:01:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "title": "www.galaxea-ai.com",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          },
+          {
+            "contentHash": "d280f6d2e391d7540bd5ab68d6a72b3b2c59c733cbb645d9bc4b1dba3be12c25",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "发布 G0 Plus——全球首款开箱即用 VLA 基础模型,降低开发者门槛",
+            "retrievedAt": "2026-12-13T15:01:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "title": "www.galaxea-ai.com",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          },
+          {
+            "contentHash": "d280f6d2e391d7540bd5ab68d6a72b3b2c59c733cbb645d9bc4b1dba3be12c25",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "发布新一代具身基础模型 G0.5",
+            "retrievedAt": "2026-12-13T15:01:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "title": "www.galaxea-ai.com",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          }
+        ],
+        "inputFingerprint": "15b1961532c3862e662b4295f4c0f63fe31d11f6f2973d991425bff0fd1299fd",
+        "name": "星海图",
+        "nextCheckAt": "2027-01-12T15:01:43Z",
+        "products": [
+          {
+            "description": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "320cdf14f41d5cdd",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "具身智能机器人自主研发的人工智能科技公司。",
+            "direction": "具身智能机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "具身智能机器人自主研发的人工智能科技公司。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "097f229654ecd23a",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "机器人本体",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "发布 G0 Plus——全球首款开箱即用 VLA 基础模型,降低开发者门槛",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "发布 G0 Plus——全球首款开箱即用 VLA 基础模型,降低开发者门槛"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "857d2156b6ed8471",
+            "models": [],
+            "pathVerified": true,
+            "productName": "G0 Plus",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "视觉语言动作模型",
+              "基础模型"
+            ],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "发布新一代具身基础模型 G0.5",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e4"
+            ],
+            "factQuotes": [
+              "发布新一代具身基础模型 G0.5"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "294ef7cbdcf98cdc",
+            "models": [],
+            "pathVerified": true,
+            "productName": "G0.5",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/product2.html",
+            "url": "https://www.galaxea-ai.com/cn/products/R1-Lite"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2016-2025 Lenovo Capital & Incubator Group All rights reserved. 京ICP备11035381 |",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://capital.lenovo.com/news/detail/id/1095/s/1.html",
+            "url": "https://capital.lenovo.com/news/detail/id/1095/s/1.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "Cathay Capital",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://www.cathaycapital.com/cn/%E5%87%AF%E8%BE%89%E5%9F%BA%E9%87%91%E9%A2%86%E6%8A%95%EF%BC%8C%E3%80%8C%E6%98%9F%E6%B5%B7%E5%9B%BE%E3%80%8D%E6%8E%A5%E8%BF%9E%E5%AE%8C%E6%88%90%E8%B6%853%E4%BA%BF%E5%85%83a2-a3%E8%BD%AE%E8%9E%8D/",
+            "url": "https://www.cathaycapital.com/cn/%E5%87%AF%E8%BE%89%E5%9F%BA%E9%87%91%E9%A2%86%E6%8A%95%EF%BC%8C%E3%80%8C%E6%98%9F%E6%B5%B7%E5%9B%BE%E3%80%8D%E6%8E%A5%E8%BF%9E%E5%AE%8C%E6%88%90%E8%B6%853%E4%BA%BF%E5%85%83a2-a3%E8%BD%AE%E8%9E%8D/"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/company.html",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright @2026 金鼎资本 京ICP备2026077538号-1 京公网安备11010102007819号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.gintoncapital.com/news/id/226",
+            "url": "https://www.gintoncapital.com/news/id/226"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "版權所有 © 2026 Cision US Inc.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.prnewswire.com/apac/zh/news-releases/1a4a5-302507735.html",
+            "url": "https://www.prnewswire.com/apac/zh/news-releases/1a4a5-302507735.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 GALAXEA (Beijing) Artificial Intelligence Technology Co., Ltd.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/en/product2.html",
+            "url": "https://www.galaxea-ai.com/en/product2.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/developer.html",
+            "url": "https://www.galaxea-ai.com/zh/developer.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/product3.html",
+            "url": "https://www.galaxea-ai.com/zh/product3.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/product4.html",
+            "url": "https://www.galaxea-ai.com/zh/product4.html"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "multi_business",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
+      },
+      "nextCheckAt": "2027-01-12T15:01:43Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "51c38653dce2de59c056db0b47f0ce4d30379ea5ff19bc96a140e9144ffc2800",
@@ -102755,17 +103316,272 @@
           "validatedRuleVersion": "f8995885caf825de93410399"
         }
       ],
-      "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:43Z",
         "companyId": "220aba6fe02640540bbd85e8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 4,
+            "productStatements": 34,
+            "readablePages": 10,
+            "unmatchedStatements": 31
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 4
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "d280f6d2e391d7540bd5ab68d6a72b3b2c59c733cbb645d9bc4b1dba3be12c25",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "retrievedAt": "2026-12-13T15:01:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "title": "www.galaxea-ai.com",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          },
+          {
+            "contentHash": "d280f6d2e391d7540bd5ab68d6a72b3b2c59c733cbb645d9bc4b1dba3be12c25",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "发布 G0 Plus——全球首款开箱即用 VLA 基础模型,降低开发者门槛",
+            "retrievedAt": "2026-12-13T15:01:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "title": "www.galaxea-ai.com",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          },
+          {
+            "contentHash": "d280f6d2e391d7540bd5ab68d6a72b3b2c59c733cbb645d9bc4b1dba3be12c25",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "发布新一代具身基础模型 G0.5",
+            "retrievedAt": "2026-12-13T15:01:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型及具身智能机器人自主研发的人工智能科技公司。",
+            "title": "www.galaxea-ai.com",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          }
+        ],
+        "inputFingerprint": "15b1961532c3862e662b4295f4c0f63fe31d11f6f2973d991425bff0fd1299fd",
         "name": "星海图",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:01:43Z",
+        "products": [
+          {
+            "description": "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "星海图(北京)人工智能科技股份有限公司成立于2023年9月,是一家专注于具身智能基础模型"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "320cdf14f41d5cdd",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "具身智能机器人自主研发的人工智能科技公司。",
+            "direction": "具身智能机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "具身智能机器人自主研发的人工智能科技公司。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "097f229654ecd23a",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "机器人本体",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "发布 G0 Plus——全球首款开箱即用 VLA 基础模型,降低开发者门槛",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "发布 G0 Plus——全球首款开箱即用 VLA 基础模型,降低开发者门槛"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "857d2156b6ed8471",
+            "models": [],
+            "pathVerified": true,
+            "productName": "G0 Plus",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "视觉语言动作模型",
+              "基础模型"
+            ],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "发布新一代具身基础模型 G0.5",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e4"
+            ],
+            "factQuotes": [
+              "发布新一代具身基础模型 G0.5"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "294ef7cbdcf98cdc",
+            "models": [],
+            "pathVerified": true,
+            "productName": "G0.5",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/product2.html",
+            "url": "https://www.galaxea-ai.com/cn/products/R1-Lite"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2016-2025 Lenovo Capital & Incubator Group All rights reserved. 京ICP备11035381 |",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://capital.lenovo.com/news/detail/id/1095/s/1.html",
+            "url": "https://capital.lenovo.com/news/detail/id/1095/s/1.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "Cathay Capital",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://www.cathaycapital.com/cn/%E5%87%AF%E8%BE%89%E5%9F%BA%E9%87%91%E9%A2%86%E6%8A%95%EF%BC%8C%E3%80%8C%E6%98%9F%E6%B5%B7%E5%9B%BE%E3%80%8D%E6%8E%A5%E8%BF%9E%E5%AE%8C%E6%88%90%E8%B6%853%E4%BA%BF%E5%85%83a2-a3%E8%BD%AE%E8%9E%8D/",
+            "url": "https://www.cathaycapital.com/cn/%E5%87%AF%E8%BE%89%E5%9F%BA%E9%87%91%E9%A2%86%E6%8A%95%EF%BC%8C%E3%80%8C%E6%98%9F%E6%B5%B7%E5%9B%BE%E3%80%8D%E6%8E%A5%E8%BF%9E%E5%AE%8C%E6%88%90%E8%B6%853%E4%BA%BF%E5%85%83a2-a3%E8%BD%AE%E8%9E%8D/"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/company.html",
+            "url": "https://www.galaxea-ai.com/zh/company.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright @2026 金鼎资本 京ICP备2026077538号-1 京公网安备11010102007819号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.gintoncapital.com/news/id/226",
+            "url": "https://www.gintoncapital.com/news/id/226"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "版權所有 © 2026 Cision US Inc.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.prnewswire.com/apac/zh/news-releases/1a4a5-302507735.html",
+            "url": "https://www.prnewswire.com/apac/zh/news-releases/1a4a5-302507735.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 GALAXEA (Beijing) Artificial Intelligence Technology Co., Ltd.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/en/product2.html",
+            "url": "https://www.galaxea-ai.com/en/product2.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/developer.html",
+            "url": "https://www.galaxea-ai.com/zh/developer.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/product3.html",
+            "url": "https://www.galaxea-ai.com/zh/product3.html"
+          },
+          {
+            "companyId": "220aba6fe02640540bbd85e8",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有 © 2026 星海图（北京）人工智能科技股份有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.galaxea-ai.com/zh/product4.html",
+            "url": "https://www.galaxea-ai.com/zh/product4.html"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "multi_business",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "multi_business"
     },
     "2210ff54e4a41a5c8d63197e": {
       "active": true,
@@ -104113,7 +104929,7 @@
     },
     "2291ebd72341901de3eb8a60": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "2291ebd72341901de3eb8a60",
@@ -104131,8 +104947,8 @@
         ]
       },
       "inputHash": "e7728d9db9ef7085b2505b8e6f6c46ae303182883a23804188e57a38e4db8557",
-      "lastAttemptAt": "2026-12-13T14:46:54Z",
-      "nextCheckAt": "2026-12-13T14:59:51Z",
+      "lastAttemptAt": "2026-12-13T15:01:44Z",
+      "nextCheckAt": "2026-12-20T15:01:44Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "67099c5eef97f33626efb2d11220b84f1ec373274f566b7b364cb23e7aa1657e",
@@ -104190,15 +105006,56 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:01:44Z",
         "companyId": "2291ebd72341901de3eb8a60",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "d038a673e05891904e5183932433fcbba0fdf3af2ee6928facd75ac1cfaa7817",
         "name": "奇点智控",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:01:44Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "2291ebd72341901de3eb8a60",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.yicai.com/news/103316369.html",
+            "url": "https://www.yicai.com/news/103316369.html"
+          },
+          {
+            "companyId": "2291ebd72341901de3eb8a60",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/8ea85dddfb3b202800076f9532c302f3.html",
+            "url": "https://www.qcc.com/firm/8ea85dddfb3b202800076f9532c302f3.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "664939ffa77c746588f1919f"
       },
       "ruleVersion": "664939ffa77c746588f1919f",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "22922f50bfcc92d83c5d447c": {
       "active": true,
@@ -740539,7 +741396,7 @@
       "status": "queued"
     }
   },
-  "cursor": "174ab49d7f423b5d7d0d463b",
+  "cursor": "2291ebd72341901de3eb8a60",
   "inventoryHash": "c239b1ee155fd5db756d5cad74e2df55d84ed7acb073991d42d81d3d123b821c",
   "ruleVersion": "664939ffa77c746588f1919f",
   "schemaVersion": 1
