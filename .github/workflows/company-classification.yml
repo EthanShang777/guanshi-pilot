@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '25 */4 * * *'
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: 'Read public sources and validate without saving state or publishing'
+        type: boolean
+        default: false
   workflow_run:
     workflows: ['Daily financing update']
     types: [completed]
@@ -58,33 +63,29 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/company-classification"
       - name: Discover all companies and verify the next due batch
-        id: classify
-        continue-on-error: true
         env:
-          OPENAI_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
-          CLASSIFICATION_CHECKPOINT_COMMAND: '["python3","classification_checkpoint.py"]'
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
-          set +e
+          if [ "$VERIFY_ONLY" = true ]; then
+            state="$RUNNER_TEMP/company-classification/verification-state.json"
+            if [ -f "$CLASSIFICATION_STATE_DIR/classification-state.json" ]; then
+              cp "$CLASSIFICATION_STATE_DIR/classification-state.json" "$state"
+            fi
+            limit=8
+          else
+            state="$CLASSIFICATION_STATE_DIR/classification-state.json"
+            export CLASSIFICATION_CHECKPOINT_COMMAND='["python3","classification_checkpoint.py"]'
+            limit=48
+          fi
           python3 classification_worker.py \
             --public-base https://ethanshang777.github.io/guanshi-pilot/ \
-            --state "$CLASSIFICATION_STATE_DIR/classification-state.json" \
+            --state "$state" \
             --output "$RUNNER_TEMP/company-classification/company-classifications.json" \
             --report "$RUNNER_TEMP/company-classification/report.json" \
-            --roots ai,robotics-automation --limit 8 --daily-limit 48 --max-seconds 900
-          code=$?
-          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          exit "$code"
-      - name: Confirm the final durable checkpoint
-        if: always()
-        env:
-          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
-        run: |
-          if [ -d "$CLASSIFICATION_STATE_DIR" ]; then
-            python3 classification_checkpoint.py
-          fi
+            --roots all --limit "$limit" --max-seconds 900
       - name: Publish classifications through the current Pages snapshot
-        if: success() && (steps.classify.outcome == 'success' || steps.classify.outputs.exit_code == '2')
+        if: inputs.verify_only != true
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
@@ -97,8 +98,3 @@ jobs:
             ${{ runner.temp }}/company-classification/
             ${{ runner.temp }}/company-classification-state/classification-state.json
           if-no-files-found: warn
-      - name: Report an unavailable classification service
-        if: always() && steps.classify.outcome == 'failure'
-        run: |
-          echo '::error::Classification batch could not finish. The exact inventory and reason are retained in its state and run artifact.'
-          exit 1

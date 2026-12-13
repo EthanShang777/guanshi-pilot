@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('classification_worker.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+CODE = ('classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):

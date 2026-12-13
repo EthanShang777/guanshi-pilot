@@ -35,11 +35,11 @@ def checkpoint(directory):
         print('Classification checkpoint confirmed', expected[:12])
         return
     # A previous attempt may have committed successfully before its push failed.
-    # A clean index is not evidence that the durable remote has this response ID.
+    # A clean index is not evidence that the durable remote has the current checkpoint.
     result = git(directory, 'push', 'origin', 'HEAD:refs/heads/' + BRANCH, check=False)
     if result.returncode:
         # An interrupted response may follow a successful push. Read the exact
-        # remote ref once; never force, recreate an ID, or replay a paid request.
+        # remote ref once; never force or overwrite another checkpoint.
         actual = git(directory, 'ls-remote', 'origin', 'refs/heads/' + BRANCH).stdout.split()
         if not actual or actual[0] != expected:
             raise RuntimeError('Classification checkpoint could not be confirmed')

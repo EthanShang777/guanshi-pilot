@@ -1,14 +1,12 @@
-"""Queue, billing-recovery and source-boundary tests; never make a real API request."""
+"""Exercise the classification CLI, durable queue, evidence and request boundaries."""
 from copy import deepcopy
 from datetime import datetime, timedelta
 import hashlib
-from io import BytesIO
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from urllib.error import HTTPError
 
 import classification_worker as w
 
@@ -16,47 +14,18 @@ import classification_worker as w
 NOW = datetime(2026, 12, 13, 8, tzinfo=w.UTC)
 A, B, C, D = (digit * 24 for digit in '1234')
 SOURCE = 'https://example.com/products'
-QUOTE = 'Example Robotics offers a compact industrial robot arm for manufacturing customers.'
-PROPOSAL = {'status': 'candidate', 'reason': '',
-            'products': [{'rootId': 'robotics-automation', 'group': '机器人', 'direction': '机械臂',
-                          'productName': 'Arm', 'description': QUOTE, 'stage': '已发布',
-                          'topicGroup': '', 'topicDirection': '', 'evidenceRefs': ['e1'],
-                          'technology': [], 'scenarios': [], 'forms': [], 'models': []}],
-            'evidence': [{'id': 'e1', 'url': SOURCE, 'title': 'Products', 'quote': QUOTE,
-                          'subjectQuote': QUOTE, 'sourceKind': 'official_product', 'publishedOn': ''}]}
+QUOTE = 'Example Robotics offers a new humanoid robot for industrial applications.'
 
 
-def company(key, root='ai'):
+def company(key, root='robotics-automation'):
     return {'companyId': key, 'id': key, 'name': 'Example Robotics', 'rootId': root,
             'registeredName': 'Example Robotics Inc.', 'aliases': [], 'inEmbodiedTopic': False}
-
-
-def completed(proposal=PROPOSAL, response_id='resp_test'):
-    return {'id': response_id, 'status': 'completed', 'output': [
-        {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps(proposal)}]}]}
 
 
 def make_state(*keys):
     state = {}
     w.reconcile_inventory(state, {key: company(key) for key in keys}, 'v1', NOW)
     return state
-
-
-def validate(company, proposal, pages, checked_at):
-    good = bool(proposal['evidence']) and all(
-        item['url'] in pages and item['quote'] in pages[item['url']]['text']
-        for item in proposal['evidence'])
-    return {'status': 'verified' if good else 'evidence_gap', 'checkedAt': checked_at,
-            'products': deepcopy(proposal['products']) if good else [],
-            'evidence': deepcopy(proposal['evidence']) if good else [], 'reason': ''}
-
-
-class Clock:
-    def __init__(self, now=NOW):
-        self.now, self.seconds = now, 0
-
-    def sleep(self, seconds):
-        self.seconds += seconds
 
 
 class Fetcher:
@@ -78,48 +47,8 @@ class Fetcher:
                 'finalUrl': url, 'retrievedAt': w.iso(now), 'links': []}
 
 
-class Client:
-    def __init__(self, creates=None, retrieves=None):
-        self.creates = list(creates or [completed()])
-        self.retrieves = list(retrieves or [completed()])
-        self.create_calls, self.retrieve_calls = [], []
-        self.before_create = self.before_retrieve = None
-
-    def take(self, values):
-        value = values.pop(0) if len(values) > 1 else values[0]
-        if isinstance(value, BaseException):
-            raise value
-        return deepcopy(value)
-
-    def create(self, payload, request_id):
-        if self.before_create:
-            self.before_create()
-        self.create_calls.append((payload, request_id))
-        return self.take(self.creates)
-
-    def retrieve(self, response_id):
-        if self.before_retrieve:
-            self.before_retrieve()
-        self.retrieve_calls.append(response_id)
-        return self.take(self.retrieves)
-
-
-class Checkpoint:
-    def __init__(self, fail=None):
-        self.states, self.fail = [], fail
-
-    def __call__(self, state, report):
-        self.states.append(deepcopy(state))
-        if self.fail and self.fail(state):
-            raise w.CheckpointError('injected remote checkpoint rejection')
-
-
-def worker(state, fetcher=None, client='default', checkpoint=None, clock=None, **kwargs):
-    clock = clock or Clock()
-    return w.Worker(state, fetcher or Fetcher(), Client() if client == 'default' else client,
-                    {'roots': {}, 'stages': [], 'topicGroups': {}}, validate, checkpoint or Checkpoint(),
-                    now=lambda: clock.now, monotonic=lambda: clock.seconds, sleeper=clock.sleep,
-                    model='fixture-model', **kwargs)
+def worker(state, fetcher=None, checkpoint=lambda _: None, now=NOW):
+    return w.Worker(state, fetcher or Fetcher(), checkpoint, now=lambda: now)
 
 
 class InventoryTests(unittest.TestCase):
@@ -296,243 +225,99 @@ class FetchBoundaryTests(unittest.TestCase):
 
 
 class WorkerRecoveryTests(unittest.TestCase):
-    def test_paid_budget_before_post_and_response_id_before_first_get(self):
-        state, checkpoint = make_state(A), Checkpoint()
-        client = Client(creates=[{'id': 'resp_test', 'status': 'queued'}])
-        def before_create():
-            snapshot = checkpoint.states[-1]
-            self.assertEqual(snapshot['dailyUsage']['2026-12-13']['postAttempts'], 1)
-            self.assertEqual(snapshot['companies'][A]['status'], 'submitting')
-        client.before_create = before_create
-        client.before_retrieve = lambda: self.assertEqual(checkpoint.states[-1]['companies'][A]['pendingResponseId'], 'resp_test')
-        run = worker(state, client=client, checkpoint=checkpoint)
-        self.assertEqual(run.run(1), 0)
-        self.assertEqual(len(client.create_calls), 1)
-        self.assertEqual(len(client.retrieve_calls), 1)
-        self.assertEqual(state['companies'][A]['status'], 'verified')
-        self.assertNotIn('pendingResponseId', state['companies'][A])
-
-    def test_existing_response_get_timeout_never_causes_post(self):
-        state = make_state(A)
-        state['companies'][A]['pendingResponseId'] = 'resp_existing'
-        client = Client(retrieves=[w.FetchError('GET timed out')])
-        self.assertEqual(worker(state, client=client).run(1), 0)
-        self.assertEqual(client.create_calls, [])
-        self.assertEqual(client.retrieve_calls, ['resp_existing'])
-        self.assertEqual(state['companies'][A]['pendingResponseId'], 'resp_existing')
-
-    def test_pending_retrievals_do_not_consume_new_batch_slots(self):
+    def test_bounded_run_resumes_and_reuses_shared_source_without_keys(self):
+        fetcher = Fetcher()
+        checkpoints = []
         state = make_state(A, B, C, D)
-        state['companies'][A]['pendingResponseId'] = 'resp_a'
-        state['companies'][B]['pendingResponseId'] = 'resp_b'
-        client = Client()
-        worker(state, client=client).run(1)
-        self.assertEqual(client.retrieve_calls, ['resp_a', 'resp_b'])
-        self.assertEqual(len(client.create_calls), 1)
-        self.assertTrue(all(state['companies'][key]['status'] == 'verified' for key in (A, B, C)))
-        self.assertEqual(state['companies'][D]['status'], 'queued')
+        worker(state, fetcher, lambda result: checkpoints.append(deepcopy(result))).run(2)
+        self.assertEqual(fetcher.page_calls, [SOURCE])
+        resumed = checkpoints[-1]
+        self.assertEqual(resumed['cursor'], B)
+        self.assertEqual([resumed['companies'][key]['status'] for key in (A, B, C, D)],
+                         ['verified', 'verified', 'queued', 'queued'])
+        worker(resumed).run(2)
+        self.assertTrue(all(task['status'] == 'verified' for task in resumed['companies'].values()))
+        before = deepcopy(resumed), w.public_output(resumed)
+        next_run = worker(resumed)
+        next_run.run(8)
+        self.assertEqual(next_run.report['attempted'], 0)
+        self.assertEqual((resumed, w.public_output(resumed)), before)
 
-    def test_still_pending_response_does_not_fetch_sources_or_duplicate_post(self):
-        state, fetcher = make_state(A), Fetcher()
-        state['companies'][A]['pendingResponseId'] = 'resp_waiting'
-        client = Client(retrieves=[{'id': 'resp_waiting', 'status': 'in_progress'}])
-        worker(state, fetcher=fetcher, client=client).run(1)
-        self.assertEqual(client.create_calls, [])
-        self.assertEqual(fetcher.json_calls, [])
-        self.assertEqual(fetcher.page_calls, [])
-
-    def test_failed_reservation_checkpoint_prevents_paid_post(self):
-        state, client = make_state(A), Client()
-        checkpoint = Checkpoint(fail=lambda s: s['companies'][A]['status'] == 'submitting')
-        with self.assertRaises(w.CheckpointError):
-            worker(state, client=client, checkpoint=checkpoint).run(1)
-        self.assertEqual(client.create_calls, [])
-
-    def test_slow_checkpoint_stops_before_post_and_does_not_create_unknown_hold(self):
-        state, client, clock = make_state(A), Client(), Clock()
-        def checkpoint(state, report):
-            if state['companies'][A]['status'] == 'submitting':
-                clock.seconds = 850
-        worker(state, client=client, clock=clock, checkpoint=checkpoint).run(1)
-        self.assertEqual(client.create_calls, [])
-        self.assertEqual(state['companies'][A]['status'], 'queued')
-
-    def test_failed_response_checkpoint_stops_before_get_and_local_resume_uses_id(self):
-        state, client = make_state(A), Client(creates=[{'id': 'resp_saved', 'status': 'queued'}])
-        checkpoint = Checkpoint(fail=lambda s: bool(s['companies'][A].get('pendingResponseId')))
-        with self.assertRaises(w.CheckpointError):
-            worker(state, client=client, checkpoint=checkpoint).run(1)
-        self.assertEqual(client.retrieve_calls, [])
-        self.assertEqual(state['companies'][A]['pendingResponseId'], 'resp_saved')
-        resumed = Client()
-        worker(state, client=resumed, clock=Clock(NOW + timedelta(hours=1))).run(1)
-        self.assertEqual(resumed.create_calls, [])
-        self.assertEqual(resumed.retrieve_calls, ['resp_saved'])
-
-    def test_unknown_post_is_reserved_and_not_retried_after_time_or_rule_change(self):
-        state, client = make_state(A, B), Client(creates=[w.UnknownOutcome('POST timed out')])
-        worker(state, client=client).run(1)
-        self.assertEqual(state['dailyUsage']['2026-12-13']['postAttempts'], 1)
-        self.assertEqual(state['companies'][A]['status'], 'unknown_outcome')
-        future = NOW + timedelta(days=30)
-        w.reconcile_inventory(state, {A: company(A), B: company(B)}, 'new-rules', future)
-        self.assertNotIn(A, w.choose_tasks(state, future, 10))
-        self.assertIn(B, w.choose_tasks(state, future, 10))
-
-    def test_interrupted_submitting_request_becomes_unknown_without_post(self):
-        state, client = make_state(A), Client()
-        state['companies'][A]['status'] = 'submitting'
-        worker(state, client=client).run(1)
-        self.assertEqual(client.create_calls, [])
-        self.assertEqual(state['companies'][A]['status'], 'unknown_outcome')
-
-    def test_budget_uses_beijing_day_and_stops_before_post(self):
-        state, client = make_state(A), Client()
-        state['dailyUsage']['2026-12-14'] = {'postAttempts': 48}
-        run = worker(state, client=client, clock=Clock(datetime(2026, 12, 13, 16, tzinfo=w.UTC)))
-        run.run(1)
-        self.assertEqual(client.create_calls, [])
-        self.assertTrue(run.report['budgetExhausted'])
-
-    def test_missing_key_blocks_only_first_company_and_does_not_rotate_failure(self):
-        state, fetcher = make_state(A, B, C), Fetcher()
-        first = worker(state, fetcher=fetcher, client=None)
-        self.assertEqual(first.run(3), 2)
-        self.assertEqual(first.report['attempted'], 1)
-        self.assertEqual(state['companies'][A]['status'], 'service_blocked')
-        self.assertEqual([state['companies'][key]['status'] for key in (B, C)], ['queued', 'queued'])
-        again = worker(state, fetcher=fetcher, client=None, clock=Clock(NOW + timedelta(days=1)))
-        self.assertEqual(again.run(3), 2)
-        self.assertEqual(again.report['attempted'], 0)
-        self.assertEqual(fetcher.json_calls, [])
-
-    def test_auth_failure_stops_batch_then_retries_same_company_after_recovery(self):
-        state = make_state(A, B)
-        broken = Client(creates=[w.ServiceBlocked('HTTP 401 invalid_api_key')])
-        self.assertEqual(worker(state, client=broken).run(2), 2)
-        self.assertEqual(len(broken.create_calls), 1)
-        self.assertEqual(state['companies'][B]['status'], 'queued')
-        fixed = Client()
-        worker(state, client=fixed, clock=Clock(NOW + timedelta(hours=2))).run(1)
-        self.assertEqual(state['companies'][A]['status'], 'verified')
-        self.assertEqual(state['companies'][B]['status'], 'queued')
-        self.assertNotIn('service', state)
-
-    def test_unchanged_source_reuses_paid_proposal_but_changed_body_researches(self):
-        state, fetcher = make_state(A), Fetcher()
-        worker(state, fetcher=fetcher).run(1)
-        unchanged = Client()
-        worker(state, fetcher=fetcher, client=unchanged, clock=Clock(NOW + timedelta(days=31))).run(1)
-        self.assertEqual(unchanged.create_calls, [])
-        fetcher.text += ' A new delivery product has since been added.'
-        changed = Client()
-        worker(state, fetcher=fetcher, client=changed, clock=Clock(NOW + timedelta(days=62))).run(1)
-        self.assertEqual(len(changed.create_calls), 1)
-
-    def test_a_failed_seed_cannot_hide_a_changed_readable_product_source(self):
-        state, fetcher = make_state(A), Fetcher()
-        broken_seed = 'https://example.com/old-article'
-        fetcher.profiles[A]['research'] = {'sources': [broken_seed]}
-        fetcher.failed_urls.add(broken_seed)
-        worker(state, fetcher=fetcher).run(1)
-        initial = deepcopy(state)
-        fetcher.text += ' This company now also provides a new independent product.'
-        for needs_validation in (False, True):
-            with self.subTest(needs_validation=needs_validation):
-                state = deepcopy(initial)
-                state['companies'][A]['needsValidation'] = needs_validation
-                client = Client()
-                worker(state, fetcher=fetcher, client=client, clock=Clock(NOW + timedelta(days=31))).run(1)
-                self.assertEqual(len(client.create_calls), 1)
-
-    def test_completed_invalid_output_clears_pending_and_other_companies_continue(self):
-        state = make_state(A, B)
-        state['companies'][A]['pendingResponseId'] = 'resp_poison'
-        bad = {'id': 'resp_poison', 'status': 'completed', 'output': []}
-        client = Client(retrieves=[bad])
-        worker(state, client=client).run(2)
-        self.assertNotIn('pendingResponseId', state['companies'][A])
-        self.assertEqual(state['companies'][A]['lastResponseStatus'], 'invalid_output')
-        self.assertEqual(state['companies'][B]['status'], 'verified')
-
-    def test_expired_response_is_company_failure_not_global_service_block(self):
-        state = make_state(A, B)
-        state['companies'][A]['pendingResponseId'] = 'resp_expired'
-        client = Client(retrieves=[w.ResponseUnavailable('HTTP 404')])
-        self.assertEqual(worker(state, client=client).run(2), 0)
-        self.assertNotIn('pendingResponseId', state['companies'][A])
-        self.assertNotIn('service', state)
-        self.assertEqual(state['companies'][B]['status'], 'verified')
-
-    def test_completed_paid_output_checkpoint_resumes_validation_without_post(self):
-        state = make_state(A)
-        checkpoint = Checkpoint(fail=lambda s: bool(s['companies'][A].get('needsValidation')))
-        with self.assertRaises(w.CheckpointError):
-            worker(state, checkpoint=checkpoint).run(1)
-        self.assertIn('cachedProposal', state['companies'][A])
-        recovered = Client()
-        worker(state, client=recovered, clock=Clock(NOW + timedelta(hours=1))).run(1)
-        self.assertEqual(recovered.create_calls, [])
-        self.assertEqual(state['companies'][A]['status'], 'verified')
-
-    def test_model_candidate_source_is_fetched_before_validator(self):
-        state, fetcher = make_state(A), Fetcher()
-        fetcher.profiles[A].pop('website')
-        worker(state, fetcher=fetcher).run(1)
-        self.assertIn(SOURCE, fetcher.page_calls)
-        self.assertEqual(state['companies'][A]['status'], 'verified')
-
-    def test_source_failure_preserves_last_verified_and_is_not_evidence_gap(self):
-        state, fetcher = make_state(A), Fetcher()
-        worker(state, fetcher=fetcher).run(1)
-        previous = deepcopy(state['companies'][A]['lastVerified'])
-        fetcher.failed_urls.add(SOURCE)
-        client = Client()
-        worker(state, fetcher=fetcher, client=client, clock=Clock(NOW + timedelta(days=31))).run(1)
-        self.assertEqual(client.create_calls, [])
-        self.assertEqual(state['companies'][A]['status'], 'fetch_error')
-        self.assertEqual(state['companies'][A]['lastVerified'], previous)
-        public = w.public_output(state)
-        self.assertTrue(public['companies'][A]['usingLastVerified'])
-        self.assertEqual(public['coverage']['verified'], 0)
-
-    def test_output_is_stable_without_work_and_matches_queue_next_check(self):
+    def test_no_legacy_response_retries_and_prior_verified_survives_failure(self):
         state = make_state(A)
         worker(state).run(1)
-        before = w.public_output(state)
-        worker(state, clock=Clock(NOW + timedelta(hours=1))).run(1)
-        self.assertEqual(w.public_output(state), before)
-        self.assertEqual(before['schemaVersion'], 1)
-        self.assertEqual(before['companies'][A]['nextCheckAt'], state['companies'][A]['nextCheckAt'])
-        self.assertEqual(before['companies'][A]['attempts'], 1)
+        old = w.public_output(state)['companies'][A]
+        task = state['companies'][A]
+        task.update(pendingResponseId='obsolete', cachedProposal={'old': True})
+        state.update(service={'status': 'blocked'}, dailyUsage={'old': 1})
+        w.reconcile_inventory(state, {A: company(A)}, 'v2', NOW)
+        w.restore_verified(state, {A: old})
+        self.assertNotIn('pendingResponseId', task)
+        self.assertNotIn('service', state)
+        fetcher = Fetcher()
+        fetcher.failed_urls.add(SOURCE)
+        worker(state, fetcher).run(1)
+        current = w.public_output(state, {A: old})['companies'][A]
+        self.assertEqual(current['status'], 'fetch_error')
+        self.assertEqual(current['products'], old['products'])
+        self.assertTrue(current['usingLastVerified'])
 
-    def test_payload_has_strict_compact_schema_and_three_search_limit(self):
-        value = w.classification_payload(company(A), {}, {}, 'fixture-model')
-        self.assertEqual(value['max_tool_calls'], 3)
-        self.assertEqual(value['reasoning'], {'effort': 'low'})
-        self.assertTrue(value['text']['format']['strict'])
-        self.assertTrue(value['background'])
-        self.assertIn('rootId', value['text']['format']['schema']['properties']['products']['items']['required'])
+    def test_namesake_and_third_party_do_not_get_verified(self):
+        for namesakes in ([], [{'id': B}]):
+            fetcher = Fetcher()
+            fetcher.profiles[A].update(website='', nameSources=[SOURCE], namesakes=namesakes)
+            state = make_state(A)
+            worker(state, fetcher).run(1)
+            self.assertEqual(state['companies'][A]['status'], 'identity_conflict' if namesakes else 'evidence_gap')
+            self.assertNotIn(A, w.public_output(state)['companies'])
 
-    def test_rule_version_changes_for_model_and_validator_implementation(self):
-        original = w.rule_version({}, 'model-a')
-        self.assertNotEqual(original, w.rule_version({}, 'model-b'))
-        old_read = Path.read_bytes
-        def changed(path):
-            data = old_read(path)
-            return data + b'\n# validator semantic revision' if path.name == 'company_classification.py' else data
-        with patch.object(Path, 'read_bytes', changed):
-            self.assertNotEqual(original, w.rule_version({}, 'model-a'))
+    def test_same_product_source_leads_do_not_override_previous_paths(self):
+        state, fetcher = make_state(A), Fetcher()
+        worker(state, fetcher).run(1)
+        previous = w.public_output(state)
+        fetcher.text = 'Example Robotics offers a quadruped robot for operations.'
+        worker(state, fetcher, now=NOW + timedelta(days=31)).run(1)
+        current = w.public_output(state, previous['companies'])['companies'][A]
+        self.assertEqual(current['status'], 'source_conflict')
+        self.assertEqual(current['products'], previous['companies'][A]['products'])
 
-    def test_api_get_404_is_not_auth_block_but_post_401_is(self):
-        def fail(code):
-            def opener(request, timeout):
-                raise HTTPError(request.full_url, code, '', {}, BytesIO(b'{"error":{"code":"example_error"}}'))
-            return opener
-        with self.assertRaises(w.ResponseUnavailable):
-            w.ResponsesClient('fixture', opener=fail(404)).retrieve('resp_gone')
-        with self.assertRaises(w.ServiceBlocked):
-            w.ResponsesClient('fixture', opener=fail(401)).create({}, 'trace')
+    def test_api_and_search_links_are_rejected_before_network_including_redirects(self):
+        calls = []
+        def transport(url, *args):
+            calls.append(url)
+            return 302, {'location': 'https://api.openai.com/v1/responses'}, b''
+        resolver = FetchBoundaryTests.resolve
+        fetcher = w.PublicFetcher(resolver=resolver, transport=transport)
+        for url in ['https://api.openai.com/v1/responses', 'https://example.com/api/classify',
+                    'https://example.com/search?q=company', 'https://example.com/?access_token=example']:
+            with self.assertRaises(w.FetchError):
+                fetcher.page(url, NOW)
+        self.assertEqual(calls, [])
+        with self.assertRaises(w.FetchError):
+            fetcher.page(SOURCE, NOW)
+        self.assertEqual(calls, [SOURCE])
+
+    def test_cli_with_real_rules_two_runs_no_secrets_or_financing_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            files = [base / name for name in ('deal-01.json', 'funds.json', 'lp.json')]
+            for path in files:
+                path.write_text('{"unchanged":true}')
+            state, out, report, prior = [base / name for name in ('state.json', 'out.json', 'report.json', 'prior.json')]
+            inventory = {A: company(A)}
+            fetcher = Fetcher()
+            with patch.dict('os.environ', {}, clear=True), patch.object(w, 'PublicFetcher', return_value=fetcher), \
+                    patch.object(w, 'load_inventory', return_value=inventory), \
+                    patch('socket.getaddrinfo', side_effect=AssertionError('unexpected external request')):
+                args = ['--state', str(state), '--output', str(out), '--report', str(report), '--prior', str(prior)]
+                self.assertEqual(w.main(args), 0)
+                first = state.read_bytes(), out.read_bytes()
+                self.assertEqual(w.main(args), 0)
+                self.assertEqual((state.read_bytes(), out.read_bytes()), first)
+            self.assertEqual(json.loads(report.read_text())['attempted'], 0)
+            self.assertEqual(json.loads(out.read_text())['companies'][A]['products'][0]['direction'], '人形机器人')
+            self.assertEqual(fetcher.page_calls, [SOURCE])
+            self.assertEqual([path.read_text() for path in files], ['{"unchanged":true}'] * 3)
 
 
 if __name__ == '__main__':
