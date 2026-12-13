@@ -1726,7 +1726,7 @@
     },
     "00729ef3038ef424600afeb4": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "00729ef3038ef424600afeb4",
@@ -1741,8 +1741,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "b816fdac6326047a2681bbc1f60abd8c5acd4dad2d4188a72f5a8b53557ce705",
-      "lastAttemptAt": "2026-12-13T14:07:46Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:47:59Z",
+      "nextCheckAt": "2026-12-20T14:47:59Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "b3dc04be3b4178abb378ff3a5461c7e012e93f1069e31f408eb315d2172126a4",
@@ -1797,15 +1797,38 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:47:59Z",
         "companyId": "00729ef3038ef424600afeb4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "e8c9c57a3ca8c7ed2f1207dae42312e265aa5dbda7c7e56c3ca1e7d274da2093",
         "name": "德讯科技Datcent",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:47:59Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "chips-computing",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "0073367cafc28d5c85a0289c": {
       "active": true,
@@ -205899,7 +205922,7 @@
     },
     "4618316df8709dcc8a0c3168": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "4618316df8709dcc8a0c3168",
@@ -205920,8 +205943,8 @@
         ]
       },
       "inputHash": "18e1812ad5e5ed7e9bb4123535c8db2e2dcaf5bffbfa329a5b6de1a5471d6cb7",
-      "lastAttemptAt": "2026-12-13T14:07:54Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:47:59Z",
+      "nextCheckAt": "2026-12-20T14:47:59Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "83723d82a2ee04a1c1a9bdebdc1cfe42ff7cad98ad403b8a45fc84130dcd9169",
@@ -205982,15 +206005,95 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:47:59Z",
         "companyId": "4618316df8709dcc8a0c3168",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 6,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 5,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "edfd2bc5f927b2a9a89d63993b6cebb83201ce71da875a251b26d7451dec99c1",
         "name": "若愚科技",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:47:59Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "4618316df8709dcc8a0c3168",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "版权所有@ 若愚科技 粤ICP备2023060245号-2 粤公网安备44030902003927号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.ruoyutech.com/xinwendongtai/592.html",
+            "url": "https://www.ruoyutech.com/xinwendongtai/592.html"
+          },
+          {
+            "companyId": "4618316df8709dcc8a0c3168",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2018 东方精工集团ALL RIGHTS RESERVED 粤ICP备15019108号-2",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.df-global.cn/news/40",
+            "url": "https://www.df-global.cn/news/40"
+          },
+          {
+            "companyId": "4618316df8709dcc8a0c3168",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 海创汇 版权所有 鲁ICP备20032165号-14 鲁公网安备 37021202000577",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.ihaier.com/newsUpdates/detail/2340",
+            "url": "https://www.ihaier.com/newsUpdates/detail/2340"
+          },
+          {
+            "companyId": "4618316df8709dcc8a0c3168",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/tech/roll/2025-08-26/doc-infnhvhf8331541.shtml",
+            "url": "https://finance.sina.com.cn/tech/roll/2025-08-26/doc-infnhvhf8331541.shtml"
+          },
+          {
+            "companyId": "4618316df8709dcc8a0c3168",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/p/2697824858749064",
+            "url": "https://www.36kr.com/p/2697824858749064"
+          },
+          {
+            "companyId": "4618316df8709dcc8a0c3168",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "版权所有@ 若愚科技 粤ICP备2023060245号-2 粤公网安备44030902003927号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.ruoyutech.com/xinwendongtai/589.html",
+            "url": "https://www.ruoyutech.com/xinwendongtai/589.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "461942db4c14bc6ed306e56a": {
       "active": true,
@@ -208598,7 +208701,7 @@
     },
     "46f7b33b01ce79883ba19fbd": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "46f7b33b01ce79883ba19fbd",
@@ -208616,8 +208719,8 @@
         ]
       },
       "inputHash": "b6f0fd3519b54bafa62fe799d99e262b729350f7ebd77669d0bd9dc90d7c3c15",
-      "lastAttemptAt": "2026-12-13T14:08:04Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:48:03Z",
+      "nextCheckAt": "2026-12-20T14:48:03Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "368f5b8b0e55a865514b9e06d588b316d68660ef2e44efb3de6c4006c661e6cd",
@@ -208712,15 +208815,78 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:03Z",
         "companyId": "46f7b33b01ce79883ba19fbd",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "26d48daf4a0620f260b500965ce722e564fdffda8fc00cba5d83216ef0dc66fb",
         "name": "魔法原子",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:48:03Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "46f7b33b01ce79883ba19fbd",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "ICP License No. 2025156417 Su © Magiclab Robotics Technology (Wuxi) Co., Ltd. 2025 All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.magiclab.top/en/news/38",
+            "url": "https://www.magiclab.top/news/38"
+          },
+          {
+            "companyId": "46f7b33b01ce79883ba19fbd",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 具身集 jushenji.com 版权所有 浙ICP备19032414号-18",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.jushenji.com/manufacturers/magiclab",
+            "url": "https://www.jushenji.com/manufacturers/magiclab"
+          },
+          {
+            "companyId": "46f7b33b01ce79883ba19fbd",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "ICP License No. 2025156417 Su © Magiclab Robotics Technology (Wuxi) Co., Ltd. 2025 All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.magiclab.top/en/",
+            "url": "https://www.magiclab.top/"
+          },
+          {
+            "companyId": "46f7b33b01ce79883ba19fbd",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "ICP License No. 2025156417 Su © Magiclab Robotics Technology (Wuxi) Co., Ltd. 2025 All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.magiclab.top/en/news/29",
+            "url": "https://www.magiclab.top/news/29"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "46f85aa18a5eafeca6ba8e64": {
       "active": true,
@@ -210292,7 +210458,7 @@
     },
     "47714df6d48ddee89e1d7c70": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "47714df6d48ddee89e1d7c70",
@@ -210311,8 +210477,8 @@
         ]
       },
       "inputHash": "65031a7874debe68828634ce73c53798c8b8b0ec79ad9835bfedbdcb2f9881e4",
-      "lastAttemptAt": "2026-12-13T14:08:08Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:48:09Z",
+      "nextCheckAt": "2026-12-20T14:48:09Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "c7e46c2f40026c10bd713ead339269be2457ee87ce8a44d3ce2f015dcad186ad",
@@ -210410,15 +210576,82 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:09Z",
         "companyId": "47714df6d48ddee89e1d7c70",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2,
+            "unresolved": 3
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "b12c33ccae3588a52ce7e01bcdfc6b42efab10e1f32b3ba646e7d976dfeee82a",
         "name": "COCOMatrix可可矩阵",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:48:09Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "47714df6d48ddee89e1d7c70",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/company/904717.html",
+            "url": "https://vc.pedaily.cn/company/904717.html"
+          },
+          {
+            "companyId": "47714df6d48ddee89e1d7c70",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://desk.sh.gov.cn/pdfpt/gzdt/20261106/edec8ddbe22e4ad1a20b09ecdebe6a17.html",
+            "url": "https://desk.sh.gov.cn/pdfpt/gzdt/20261106/edec8ddbe22e4ad1a20b09ecdebe6a17.html"
+          },
+          {
+            "companyId": "47714df6d48ddee89e1d7c70",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/7eabf8a662ae718d58c2144fbf6080c6.html",
+            "url": "https://www.qcc.com/firm/7eabf8a662ae718d58c2144fbf6080c6.html"
+          },
+          {
+            "companyId": "47714df6d48ddee89e1d7c70",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.sohu.com/a/1021243221_115035",
+            "url": "https://www.sohu.com/a/1021243221_115035"
+          },
+          {
+            "companyId": "47714df6d48ddee89e1d7c70",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/invest/430707.html",
+            "url": "https://vc.pedaily.cn/invest/430707.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "4771a49dc735b80d8739bdd8": {
       "active": true,
@@ -216526,7 +216759,7 @@
     },
     "4967903387d62c644d59cc50": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "4967903387d62c644d59cc50",
@@ -216543,8 +216776,8 @@
         ]
       },
       "inputHash": "8d423c1beab768fa303daa00f1aac7d6950eecdfbd863cd9537deb77bb7956d8",
-      "lastAttemptAt": "2026-12-13T14:08:10Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:48:11Z",
+      "nextCheckAt": "2026-12-20T14:48:11Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "5ae88ce75841be085c1310d840af366bedfc80f8a09239436a38e0d4b950fffe",
@@ -216717,15 +216950,60 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:11Z",
         "companyId": "4967903387d62c644d59cc50",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "0b212a901a763876c69401b46c853f833203bcc1519b7e24e3007c239941328b",
         "name": "手智创新",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:48:11Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "4967903387d62c644d59cc50",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/company/823274.html",
+            "url": "https://vc.pedaily.cn/company/823274.html"
+          },
+          {
+            "companyId": "4967903387d62c644d59cc50",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "证券之星 Copyright © 1996-2026年",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://4g.stockstar.com/detail/RB2025092600033376",
+            "url": "https://4g.stockstar.com/detail/RB2025092600033376"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "4968081f47a0c56fcdcd6ca7": {
       "active": true,
@@ -218353,7 +218631,7 @@
     },
     "4a0252d1460e8143daa8043c": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "4a0252d1460e8143daa8043c",
@@ -218370,8 +218648,8 @@
         ]
       },
       "inputHash": "5f5cd4d446ef4c838fafa9d29d46f296064f95b5879b3953adf4273236524284",
-      "lastAttemptAt": "2026-12-13T14:08:11Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:48:12Z",
+      "nextCheckAt": "2026-12-16T14:48:12Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "e29843ac8b65a4827017a2be413166188e6dc4df6f4817e0a49eabae46b7a2e5",
@@ -218428,15 +218706,60 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:12Z",
         "companyId": "4a0252d1460e8143daa8043c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 2,
+            "matchedProducts": 0,
+            "productStatements": 16,
+            "readablePages": 2,
+            "unmatchedStatements": 16
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 2
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "46b00040dfe48181bce540e1685818a4797259dcbf468c02c074e41082a99f0c",
         "name": "Eka Robotics",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-16T14:48:12Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "4a0252d1460e8143daa8043c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 EKA Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://ekarobotics.com/blog/eka-robotics-raises-150m-to-build-superhuman-intelligence-for-the-physical-world",
+            "url": "https://ekarobotics.com/blog/eka-robotics-raises-150m-to-build-superhuman-intelligence-for-the-physical-world"
+          },
+          {
+            "companyId": "4a0252d1460e8143daa8043c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 EKA Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://ekarobotics.com/",
+            "url": "https://ekarobotics.com/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "rule_unmatched"
     },
     "4a02fe2e47d33c3539fb24b1": {
       "active": true,
@@ -223620,7 +223943,7 @@
     },
     "4bf0e7c32a0be12a1aa09fb0": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "4bf0e7c32a0be12a1aa09fb0",
@@ -223640,8 +223963,8 @@
         ]
       },
       "inputHash": "832c4087971ecabb1ef90dceb830baa7f7b1328d0084c1f52197c0c36da8c92c",
-      "lastAttemptAt": "2026-12-13T14:08:19Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:48:18Z",
+      "nextCheckAt": "2026-12-20T14:48:18Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "1cbde0c8833aad8e90956c630aba6528151844babfc3c4a504586803b475fd15",
@@ -223707,19 +224030,78 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:18Z",
         "companyId": "4bf0e7c32a0be12a1aa09fb0",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2040830"
+          }
+        ],
+        "inputFingerprint": "5ef31e904e11c59a4aab650b7ac5064ba39dddae966e3b180699ffd873d536a5",
         "name": "四川具身科技(EIR)",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:48:18Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "4bf0e7c32a0be12a1aa09fb0",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://app.xinhuanet.com/news/article.html",
+            "url": "https://app.xinhuanet.com/news/article.html"
+          },
+          {
+            "companyId": "4bf0e7c32a0be12a1aa09fb0",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "蜀ICP备16001156号-1 | 您是第 3318417 位访问者 | 本网站由集团公司党委宣传部负责管理",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.sccyzxjj.com/cx/news/6538.html",
+            "url": "https://www.sccyzxjj.com/cx/news/6538.html"
+          },
+          {
+            "companyId": "4bf0e7c32a0be12a1aa09fb0",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "版权所有：四川省国防科学技术工业办公室  地址：四川省成都市金牛区同友路11号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.scjg.gov.cn/news/5544.html",
+            "url": "https://www.scjg.gov.cn/news/5544.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "4bf3e6e060fc07e104c70b0f": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "4bf3e6e060fc07e104c70b0f",
@@ -223741,8 +224123,170 @@
         ]
       },
       "inputHash": "e514fa00e5b6e54fa6c22fd0511458d3d7d74646789150c52c6d529837be15cb",
-      "lastAttemptAt": "2026-12-13T14:08:20Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:48:19Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:19Z",
+        "companyId": "4bf3e6e060fc07e104c70b0f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 9,
+            "matchedProducts": 1,
+            "productStatements": 113,
+            "readablePages": 9,
+            "unmatchedStatements": 112
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 9
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "caef7ea153a5b0affcde933ca9a4915c550d9d2132b4c9e3d69ee0cc1076b263",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "To this end, we’ve developed a whole-body control foundation model for our humanoid robot, Digit, to ensure it remains safe and stable while performing a wide variety of tasks.",
+            "retrievedAt": "2026-12-13T14:48:18Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Agility Robotics, Inc.",
+            "title": "www.agilityrobotics.com",
+            "url": "https://www.agilityrobotics.com/content/training-a-whole-body-control-foundation-model"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://www.sec.gov/Archives/edgar/data/2074973/000121390026120832/ea0312345-s1a1_agility.htm"
+          }
+        ],
+        "inputFingerprint": "1e2f1f644498aecfb86f25c97028063813cfcd528afd579ccfa423bd9807caf3",
+        "name": "Agility Robotics",
+        "nextCheckAt": "2027-01-12T14:48:19Z",
+        "products": [
+          {
+            "description": "To this end, we’ve developed a whole-body control foundation model for our humanoid robot, Digit, to ensure it remains safe and stable while performing a wide variety of tasks.",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "To this end, we’ve developed a whole-body control foundation model for our humanoid robot, Digit, to ensure it remains safe and stable while performing a wide variety of tasks."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "基础与专用模型",
+            "id": "432a3c41f218f027",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/agility-robotics-and-churchill-capital-corp-xi-complete-business-combination",
+            "url": "https://www.agilityrobotics.com/content/agility-robotics-and-churchill-capital-corp-xi-complete-business-combination"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/agility-robotics-powers-the-future-of-robotics-with-nvidia",
+            "url": "https://www.agilityrobotics.com/content/agility-robotics-powers-the-future-of-robotics-with-nvidia"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/resources",
+            "url": "https://www.agilityrobotics.com/resources"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/press-releases",
+            "url": "https://www.agilityrobotics.com/press-releases"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/agility-robotics-raises-20-million",
+            "url": "https://www.agilityrobotics.com/content/agility-robotics-raises-20-million"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/tompkins-solutions-and-agility-robotics-partner-to-advance-the-next-generation-warehouse-automation",
+            "url": "https://www.agilityrobotics.com/content/tompkins-solutions-and-agility-robotics-partner-to-advance-the-next-generation-warehouse-automation"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/training-a-whole-body-control-foundation-model",
+            "url": "https://www.agilityrobotics.com/content/training-a-whole-body-control-foundation-model"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/industries",
+            "url": "https://www.agilityrobotics.com/industries"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/latest-press",
+            "url": "https://www.agilityrobotics.com/latest-press"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
+      },
+      "nextCheckAt": "2027-01-12T14:48:19Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "55389585bbcddce620ba2a79922d4d15628229eee5b56cf80efdbe4ccd7a3253",
@@ -223812,17 +224356,171 @@
           "validatedRuleVersion": "f8995885caf825de93410399"
         }
       ],
-      "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:48:19Z",
         "companyId": "4bf3e6e060fc07e104c70b0f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 9,
+            "matchedProducts": 1,
+            "productStatements": 113,
+            "readablePages": 9,
+            "unmatchedStatements": 112
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 9
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "caef7ea153a5b0affcde933ca9a4915c550d9d2132b4c9e3d69ee0cc1076b263",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "To this end, we’ve developed a whole-body control foundation model for our humanoid robot, Digit, to ensure it remains safe and stable while performing a wide variety of tasks.",
+            "retrievedAt": "2026-12-13T14:48:18Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Agility Robotics, Inc.",
+            "title": "www.agilityrobotics.com",
+            "url": "https://www.agilityrobotics.com/content/training-a-whole-body-control-foundation-model"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://www.sec.gov/Archives/edgar/data/2074973/000121390026120832/ea0312345-s1a1_agility.htm"
+          }
+        ],
+        "inputFingerprint": "1e2f1f644498aecfb86f25c97028063813cfcd528afd579ccfa423bd9807caf3",
         "name": "Agility Robotics",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T14:48:19Z",
+        "products": [
+          {
+            "description": "To this end, we’ve developed a whole-body control foundation model for our humanoid robot, Digit, to ensure it remains safe and stable while performing a wide variety of tasks.",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "To this end, we’ve developed a whole-body control foundation model for our humanoid robot, Digit, to ensure it remains safe and stable while performing a wide variety of tasks."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "基础与专用模型",
+            "id": "432a3c41f218f027",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/agility-robotics-and-churchill-capital-corp-xi-complete-business-combination",
+            "url": "https://www.agilityrobotics.com/content/agility-robotics-and-churchill-capital-corp-xi-complete-business-combination"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/agility-robotics-powers-the-future-of-robotics-with-nvidia",
+            "url": "https://www.agilityrobotics.com/content/agility-robotics-powers-the-future-of-robotics-with-nvidia"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/resources",
+            "url": "https://www.agilityrobotics.com/resources"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/press-releases",
+            "url": "https://www.agilityrobotics.com/press-releases"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/agility-robotics-raises-20-million",
+            "url": "https://www.agilityrobotics.com/content/agility-robotics-raises-20-million"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/tompkins-solutions-and-agility-robotics-partner-to-advance-the-next-generation-warehouse-automation",
+            "url": "https://www.agilityrobotics.com/content/tompkins-solutions-and-agility-robotics-partner-to-advance-the-next-generation-warehouse-automation"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/content/training-a-whole-body-control-foundation-model",
+            "url": "https://www.agilityrobotics.com/content/training-a-whole-body-control-foundation-model"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/industries",
+            "url": "https://www.agilityrobotics.com/industries"
+          },
+          {
+            "companyId": "4bf3e6e060fc07e104c70b0f",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Agility Robotics, Inc. All rights reserved. Agility, the Agility logo, Digit, Agility Arc, RoboFab, and Made for Work are trademarks of Agility Robotics, Inc. Third-party trademarks are the property of their respective owners.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.agilityrobotics.com/latest-press",
+            "url": "https://www.agilityrobotics.com/latest-press"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "verified"
     },
     "4bf6ecf6cbdab8ff479956e3": {
       "active": true,
@@ -739341,7 +740039,7 @@
       "status": "queued"
     }
   },
-  "cursor": "4396eafe086018d810984f39",
+  "cursor": "4bf3e6e060fc07e104c70b0f",
   "inventoryHash": "e7faced61e6bca025e3fb67a9fd3ad65d1f3eea532d59606e6d801ce6a400614",
   "ruleVersion": "4432c3567cac5821c5a571a3",
   "schemaVersion": 1
