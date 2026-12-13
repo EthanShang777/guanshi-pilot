@@ -3354,7 +3354,7 @@
     },
     "008c437c11d026e910b77e30": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "008c437c11d026e910b77e30",
@@ -3369,8 +3369,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "ad1db4f3381fd80147c27d15c554bb770d6f98c6506ab268f37241744d70dbfa",
-      "lastAttemptAt": "2026-12-13T14:57:57Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:47:00Z",
+      "nextCheckAt": "2026-12-20T15:47:00Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "a146b2d808d8fbbb38d3a9b46579c9d522b9d4a75a22a8ecd1f6ddd3f2433814",
@@ -3425,19 +3425,42 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:47:00Z",
         "companyId": "008c437c11d026e910b77e30",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "df4c3356ce6483bba982d2aff4fa3566de9b6dbffd34e0e83f6e94b9902e5186",
         "name": "众诚众霖",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:47:00Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "evidence_gap"
     },
     "0093e9576bafee8767ab410a": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "0093e9576bafee8767ab410a",
@@ -3452,8 +3475,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "c5f6668242cc28fbefd63c04c7047d58f4d905f05dc0c1655a6772b0cc18e6b5",
-      "lastAttemptAt": "2026-12-13T14:57:55Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:47:00Z",
+      "nextCheckAt": "2026-12-20T15:47:00Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "03790940cd39177c2543400d716943ed434fde08191fe636bc4d16fee7d154a1",
@@ -3508,19 +3531,55 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:47:00Z",
         "companyId": "0093e9576bafee8767ab410a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "d325fcb900c8bf8e184e65d19d385137d210502050c76d08304598aa298cb039",
         "name": "模式星河（北京）科技有限公司",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:47:00Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "0093e9576bafee8767ab410a",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "水滴信用 沪ICP备12039960号 | ©2014 - 2025 上海凭安网络科技有限公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://shuidi.cn/pcuser-tologin",
+            "url": "https://shuidi.cn/company-5b4be85dc89fe4947edad69ef65f3501.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "0093ea8b51c9c8ab610ed322": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "0093ea8b51c9c8ab610ed322",
@@ -3535,8 +3594,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "a658e82b6c0248f13783bc26295c5c9e36ed2b86bc2099b1ca8a07f07f6df7a0",
-      "lastAttemptAt": "2026-12-13T14:57:55Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:47:00Z",
+      "nextCheckAt": "2026-12-20T15:47:00Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "f1f6b3d796dc77af02f49cb237c532d55eab6dcea0d8feeb953a64ffd4252240",
@@ -3591,15 +3650,38 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:47:00Z",
         "companyId": "0093ea8b51c9c8ab610ed322",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "243900baccc2ccaf84d919b0773f65006f06330768989e14cdc9dd62f047099a",
         "name": "变胞机器人",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:47:00Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "evidence_gap"
     },
     "009430b4cb8c6fa3a6425083": {
       "active": true,
@@ -5230,7 +5312,7 @@
     },
     "0116027623c0a9231b47d8b9": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "0116027623c0a9231b47d8b9",
@@ -5245,8 +5327,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "626992c6bbcea2609c8c8f36c09c74faa993995c3383c5060f97180b9c20ca21",
-      "lastAttemptAt": "2026-12-13T14:57:57Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:47:04Z",
+      "nextCheckAt": "2026-12-20T15:47:04Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "063382c9b2a1252451a6e09332412d033a9648d602721ae080d5cffc3be57f6e",
@@ -5301,15 +5383,49 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:47:04Z",
         "companyId": "0116027623c0a9231b47d8b9",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "regulatory": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "bfa1e0992b95bd0c86da93e42d7e06383d2537f44dacb50324a7049194b85dcc",
         "name": "凯尔达",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:47:04Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "0116027623c0a9231b47d8b9",
+            "kind": "regulatory",
+            "reason": "监管原文，需另行核对文件中的公司主体。",
+            "sourceUrl": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml",
+            "url": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "0118ac1e2a30a3dc875a778f": {
       "active": true,
@@ -72043,7 +72159,7 @@
     },
     "16f48a046f3ee8eafcc00d06": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "16f48a046f3ee8eafcc00d06",
@@ -72060,8 +72176,144 @@
         ]
       },
       "inputHash": "26d40732557d7ed23968bf5683f1c36690a947be15b452abb5ac9bfeb460ae29",
-      "lastAttemptAt": "2026-12-13T15:31:55Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:46:46Z",
+      "lastVerified": {
+        "attempts": 5,
+        "checkedAt": "2026-12-13T15:46:46Z",
+        "companyId": "16f48a046f3ee8eafcc00d06",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 20,
+            "readablePages": 6,
+            "unmatchedStatements": 19
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "458716d299a3ed55166a1b45ee3227d032c3532828054a3a6cfb54e73d59c573",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "公司聚焦被誉为「物流自动化最后的圣杯」的无人装卸场景,自主研发物流具身智能基础模型 StarBrain,为机器人赋予自主感知、智能决策与持续学习能力;",
+            "retrievedAt": "2026-12-13T15:46:42Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "公司全称 上海瑆爝机器人科技有限公司",
+            "title": "www.starlordbot.com",
+            "url": "https://www.starlordbot.com/about"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.iimedia.cn/c1064/103972.html"
+          }
+        ],
+        "inputFingerprint": "d3ac34ce6fd71d4284c82f444ed2079cf861a35499ab8f304e6d954eb0c4cf58",
+        "name": "瑆爝机器人",
+        "nextCheckAt": "2027-01-12T15:46:46Z",
+        "products": [
+          {
+            "description": "公司聚焦被誉为「物流自动化最后的圣杯」的无人装卸场景,自主研发物流具身智能基础模型 StarBrain,为机器人赋予自主感知、智能决策与持续学习能力",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "公司聚焦被誉为「物流自动化最后的圣杯」的无人装卸场景,自主研发物流具身智能基础模型 StarBrain,为机器人赋予自主感知、智能决策与持续学习能力"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "3f906865ddfa86a9",
+            "models": [],
+            "pathVerified": true,
+            "productName": "StarBrain",
+            "rootId": "ai",
+            "scenarios": [
+              "物流"
+            ],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/",
+            "url": "https://www.starlordbot.com/"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/company/712726.html",
+            "url": "https://vc.pedaily.cn/company/712726.html"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/news/funding-loading-unloading-global-12",
+            "url": "https://www.starlordbot.com/news/funding-loading-unloading-global-12"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/products",
+            "url": "https://www.starlordbot.com/products"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/solutions/scene/wing-body",
+            "url": "https://www.starlordbot.com/solutions/scene/wing-body"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/about",
+            "url": "https://www.starlordbot.com/about"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
+      },
+      "nextCheckAt": "2027-01-12T15:46:46Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "ce9520ed9702ca323d8eddf5b5eae84a7b6ac82c93b1beb677620f769e1e4cfd",
@@ -72237,17 +72489,145 @@
           "validatedRuleVersion": "664939ffa77c746588f1919f"
         }
       ],
-      "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-13T15:46:46Z",
         "companyId": "16f48a046f3ee8eafcc00d06",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 20,
+            "readablePages": 6,
+            "unmatchedStatements": 19
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "458716d299a3ed55166a1b45ee3227d032c3532828054a3a6cfb54e73d59c573",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "公司聚焦被誉为「物流自动化最后的圣杯」的无人装卸场景,自主研发物流具身智能基础模型 StarBrain,为机器人赋予自主感知、智能决策与持续学习能力;",
+            "retrievedAt": "2026-12-13T15:46:42Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "公司全称 上海瑆爝机器人科技有限公司",
+            "title": "www.starlordbot.com",
+            "url": "https://www.starlordbot.com/about"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.iimedia.cn/c1064/103972.html"
+          }
+        ],
+        "inputFingerprint": "d3ac34ce6fd71d4284c82f444ed2079cf861a35499ab8f304e6d954eb0c4cf58",
         "name": "瑆爝机器人",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:46:46Z",
+        "products": [
+          {
+            "description": "公司聚焦被誉为「物流自动化最后的圣杯」的无人装卸场景,自主研发物流具身智能基础模型 StarBrain,为机器人赋予自主感知、智能决策与持续学习能力",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "公司聚焦被誉为「物流自动化最后的圣杯」的无人装卸场景,自主研发物流具身智能基础模型 StarBrain,为机器人赋予自主感知、智能决策与持续学习能力"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "3f906865ddfa86a9",
+            "models": [],
+            "pathVerified": true,
+            "productName": "StarBrain",
+            "rootId": "ai",
+            "scenarios": [
+              "物流"
+            ],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/",
+            "url": "https://www.starlordbot.com/"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/company/712726.html",
+            "url": "https://vc.pedaily.cn/company/712726.html"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/news/funding-loading-unloading-global-12",
+            "url": "https://www.starlordbot.com/news/funding-loading-unloading-global-12"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/products",
+            "url": "https://www.starlordbot.com/products"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/solutions/scene/wing-body",
+            "url": "https://www.starlordbot.com/solutions/scene/wing-body"
+          },
+          {
+            "companyId": "16f48a046f3ee8eafcc00d06",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 上海瑆爝机器人科技有限公司 · 沪ICP备2026054401号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.starlordbot.com/about",
+            "url": "https://www.starlordbot.com/about"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "verified"
     },
     "16f4c50f746cdac0eebe9f42": {
       "active": true,
@@ -73427,7 +73807,7 @@
     },
     "174ab49d7f423b5d7d0d463b": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "174ab49d7f423b5d7d0d463b",
@@ -73446,8 +73826,8 @@
         ]
       },
       "inputHash": "99ebb5ae56b840984b6485f4d01db349d3d7d867a6fe83c09efb7aebf5626194",
-      "lastAttemptAt": "2026-12-13T15:32:00Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:46:52Z",
+      "nextCheckAt": "2026-12-16T15:46:52Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "0ac3cbf1d65e007851661dec597d5caab3ed2ca8848f9ee5c017318be729fbb2",
@@ -73711,19 +74091,119 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-13T15:46:52Z",
         "companyId": "174ab49d7f423b5d7d0d463b",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 3,
+            "matchedProducts": 0,
+            "productStatements": 3,
+            "readablePages": 8,
+            "unmatchedStatements": 3
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 3,
+            "third_party": 5
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6c54d61ffffbd420c9ac6a7dae8a09f2e4373a783ff1f7535f2c1023c3137158",
         "name": "原方智能",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-16T15:46:52Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Home © 2026 Cirquar · 原方智能",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://cirquar.ai/manifesto-en.html",
+            "url": "https://cirquar.ai/manifesto-en.html"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202611/571518.shtml",
+            "url": "https://news.pedaily.cn/202611/571518.shtml"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2019 深圳商道创投发展有限公司-商道创投网-版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://shangdaovc.icoc.me/h-nd-14858.html",
+            "url": "https://shangdaovc.icoc.me/h-nd-14858.html"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "@2025-2026 www.jushenhome.com All Rights Reserved 具身之家 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.jushenhome.com/news/2333",
+            "url": "https://www.jushenhome.com/news/2333"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "让机器形成信念，让智能在现实中生长 © 2026 原方智能 · CIRQUAR",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://cirquar.ai/index.html",
+            "url": "https://cirquar.ai/index.html"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "首页 © 2026 原方智能 · CIRQUAR",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://cirquar.ai/manifesto.html",
+            "url": "https://cirquar.ai/manifesto.html"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Let machines form belief, let intelligence grow in the real world © 2026 Cirquar · 原方智能",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://cirquar.ai/index-en.html",
+            "url": "https://cirquar.ai/index-en.html"
+          },
+          {
+            "companyId": "174ab49d7f423b5d7d0d463b",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "让机器形成信念，让智能在现实中生长 © 2026 原方智能 · CIRQUAR",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://cirquar.ai/",
+            "url": "https://cirquar.ai/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "rule_unmatched"
     },
     "174acbefb1dd05f7a8d17905": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "174acbefb1dd05f7a8d17905",
@@ -73743,8 +74223,8 @@
         ]
       },
       "inputHash": "88a745e50629f4c3cae1d5ac72d506b7f8236df77f67dbf44afe0e52548ba1f1",
-      "lastAttemptAt": "2026-12-13T15:32:04Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:46:55Z",
+      "nextCheckAt": "2026-12-20T15:46:55Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "2e65e900300462b3a73f0d0a0455a9aebe3200d11a3f53bb12c413f00a765be3",
@@ -73900,15 +74380,78 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-13T15:46:55Z",
         "companyId": "174acbefb1dd05f7a8d17905",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "363c6ee7eb157ca25837f2516787e49ab0b0d4af33de17feb3be482b5ca691e6",
         "name": "智动未来",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:46:55Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/flash/20261118-90273.html",
+            "url": "https://www.chinaventure.com.cn/flash/20261118-90273.html"
+          },
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "证券之星 Copyright © 1996-2026年",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://4g.stockstar.com/detail/RB2026111700036622",
+            "url": "https://4g.stockstar.com/detail/RB2026111700036622"
+          },
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202611/571955.shtml",
+            "url": "https://news.pedaily.cn/202611/571955.shtml"
+          },
+          {
+            "companyId": "174acbefb1dd05f7a8d17905",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.pedaily.cn/weeklyinvest/20261115/",
+            "url": "https://www.pedaily.cn/weeklyinvest/20261115/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "174f79db3423be32048a2add": {
       "active": true,
@@ -78728,7 +79271,7 @@
     },
     "18efc274968570f557e555c7": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "18efc274968570f557e555c7",
@@ -78747,8 +79290,8 @@
         ]
       },
       "inputHash": "7540ebca136c412875db778e24f55ace91e9eaf134bd14b1bb46ea329fd3bb12",
-      "lastAttemptAt": "2026-12-13T15:32:07Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:46:56Z",
+      "nextCheckAt": "2026-12-20T15:46:56Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "64be9b99d1e75310c6d4a0e8a0be50121fc01c8ec3d20331787a0635bff6fd31",
@@ -78889,15 +79432,62 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-13T15:46:56Z",
         "companyId": "18efc274968570f557e555c7",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          }
+        ],
+        "inputFingerprint": "22d6bcac68b4eefcb5cfab4f0b43109f9d2721138f8820f95bf21ff55e463b41",
         "name": "墨奇智能",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:46:56Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "18efc274968570f557e555c7",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/a7dd53ac8626f9fd8b299708432ee343.html",
+            "url": "https://www.qcc.com/product/a7dd53ac8626f9fd8b299708432ee343.html"
+          },
+          {
+            "companyId": "18efc274968570f557e555c7",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/963e209b2c2cedb6b69c7f6e5b0dbd0f.html",
+            "url": "https://www.qcc.com/firm/963e209b2c2cedb6b69c7f6e5b0dbd0f.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "18f0bf6871cae9a608b171c7": {
       "active": true,
@@ -758875,7 +759465,7 @@
       "status": "queued"
     }
   },
-  "cursor": "15829d39b4229d2524eeaa5d",
+  "cursor": "0116027623c0a9231b47d8b9",
   "inventoryHash": "c9cb64caa3c99a6726042934c22c8f0acebef8d4277489ccd796de357723764f",
   "ruleCalibration": {
     "attempted": 27,
