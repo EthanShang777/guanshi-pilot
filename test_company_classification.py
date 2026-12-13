@@ -172,6 +172,12 @@ class CompanyClassification(unittest.TestCase):
             self.assertFalse(_supports(direction, [], quote, self.company), quote)
         self.assertTrue(_supports('世界模型', [], 'We have developed WorldOne, a world model.', self.company))
 
+    def test_adapted_model_controller_is_dependency_but_model_as_delivered_head_is_not(self):
+        self.assertFalse(_supports('基础模型', [],
+            '我们自主研发、持续优化原生适配基础模型控制的机器人本体。', self.company))
+        self.assertTrue(_supports('基础模型', [],
+            '我们开发适配控制器的基础模型。', self.company))
+
     def test_future_release_is_not_a_completed_release(self):
         for quote in ['我们预计明年推出人形机器人，目前仍处于研发中。',
                       'We will introduce our humanoid robot next year.',

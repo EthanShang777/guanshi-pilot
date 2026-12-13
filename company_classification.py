@@ -433,6 +433,10 @@ def _supports(direction, aliases, text, company):
             # complement establishes that role even without a preceding use verb.
             if re.match(r'\s*(?:作为|作|为)(?:底座|基础|依赖|支撑|输入|训练素材|训练数据)', after):
                 continue
+            # "适配 X 控制的机器人" supplies the robot; X is its dependency.
+            # Do not reject "开发适配控制器的 X", whose delivered head is X.
+            if re.search(r'适配\s*$', before) and re.match(r'\s*(?:控制|驱动|引导)的', after):
+                continue
             if direction in {'训练数据', '数据采集与标注', '合成与仿真数据', '具身训练数据',
                              '数据采集与管理', '仿真与合成数据', '大数据'}:
                 # Internal collection/research is an input to a company's
