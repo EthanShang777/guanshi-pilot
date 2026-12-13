@@ -2370,7 +2370,7 @@
     },
     "0075589c0413afd17383e10a": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "0075589c0413afd17383e10a",
@@ -2385,8 +2385,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "ce55505ab1eb140088f473dc425ca157a249e3798d85783fdad12f27f639a5bc",
-      "lastAttemptAt": "2026-12-13T14:50:10Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:25Z",
+      "nextCheckAt": "2026-12-20T15:39:25Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "a626bfc2c5f3bee2322b16b14aa28163abd10d6d72ec6ac6603d8950bbf29c7d",
@@ -2447,15 +2447,55 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:39:25Z",
         "companyId": "0075589c0413afd17383e10a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/7070f9088e456682f0f84f815ebda761.html"
+          }
+        ],
+        "inputFingerprint": "4d8253ccb2cb6e80752e8d38b1110da427272181738c3f6d64a836e980cd0704",
         "name": "杭州鑫泽源医疗科技有限公司",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:39:25Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "0075589c0413afd17383e10a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/35646ca5ec337181a5fae93ffb4222a2.html",
+            "url": "https://www.qcc.com/firm/35646ca5ec337181a5fae93ffb4222a2.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "007f0bd621e0a47b098913cc": {
       "active": true,
@@ -286833,7 +286873,7 @@
     },
     "6036522783cd08501e5c0988": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "6036522783cd08501e5c0988",
@@ -286852,8 +286892,141 @@
         ]
       },
       "inputHash": "c33a7104a935c5ace6b54999bcdf955585eefc3a48a8185abc663d3db8470ca1",
-      "lastAttemptAt": "2026-12-13T15:12:44Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:09Z",
+      "lastVerified": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:09Z",
+        "companyId": "6036522783cd08501e5c0988",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 1,
+            "productStatements": 33,
+            "readablePages": 6,
+            "unmatchedStatements": 32
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "31d0f87ac2708a45b46202aac7a8c24870a6623a17af4b61f120429f846df287",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "Minerva Humanoids developed its first prototype of Roger, a purpose-built semi-autonomous humanoid robot, just five months after starting development.",
+            "retrievedAt": "2026-12-13T15:39:06Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "$10M Pre-Seed Round | Minerva Humanoids",
+            "title": "www.minervahumanoids.com",
+            "url": "https://www.minervahumanoids.com/press/minerva-humanoids-raises-10m-pre-seed-led-by-general-catalyst"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.globenewswire.com/news-release/2026/10/06/3375277/0/en/minerva-humanoids-emerges-from-stealth-with-10m-pre-seed-round-led-by-general-catalyst-to-build-humanoid-robots-for-the-world-s-most-dangerous-jobs.html"
+          }
+        ],
+        "inputFingerprint": "6ceed805fec6b5213750868f0030625b778a9116597c0b35d0f0afbe28cef3fa",
+        "name": "Minerva Humanoids",
+        "nextCheckAt": "2027-01-12T15:39:09Z",
+        "products": [
+          {
+            "description": "Minerva Humanoids developed its first prototype of Roger, a purpose-built semi-autonomous humanoid robot, just five months after starting development.",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "Minerva Humanoids developed its first prototype of Roger, a purpose-built semi-autonomous humanoid robot, just five months after starting development."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "f9306b226043a605",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Roger",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Public Safety Careers Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/press/minerva-humanoids-raises-10m-pre-seed-led-by-general-catalyst",
+            "url": "https://www.minervahumanoids.com/press/minerva-humanoids-raises-10m-pre-seed-led-by-general-catalyst"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Public Safety Careers Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/press",
+            "url": "https://www.minervahumanoids.com/press"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "ERVA HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Public Safety Careers Press Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/oilandgas",
+            "url": "https://www.minervahumanoids.com/oilandgas"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Public Safety Careers Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/press/mbzuai-and-minerva-humanoids-announce-strategic-research-partnership",
+            "url": "https://www.minervahumanoids.com/press/mbzuai-and-minerva-humanoids-announce-strategic-research-partnership"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "MINERVA HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Careers Press Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/publicsafety",
+            "url": "https://www.minervahumanoids.com/publicsafety"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Oil & Gas Public Safety Careers Press Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/",
+            "url": "https://www.minervahumanoids.com/"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
+      },
+      "nextCheckAt": "2027-01-12T15:39:09Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "f1d360d846c8ee9f6464e1b1ba6c32596b51f757cac6c8f9842dc992e440c672",
@@ -287345,17 +287518,142 @@
           "validatedRuleVersion": "bdfbfe053b334942653ab833"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:09Z",
         "companyId": "6036522783cd08501e5c0988",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 1,
+            "productStatements": 33,
+            "readablePages": 6,
+            "unmatchedStatements": 32
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "31d0f87ac2708a45b46202aac7a8c24870a6623a17af4b61f120429f846df287",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "Minerva Humanoids developed its first prototype of Roger, a purpose-built semi-autonomous humanoid robot, just five months after starting development.",
+            "retrievedAt": "2026-12-13T15:39:06Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "$10M Pre-Seed Round | Minerva Humanoids",
+            "title": "www.minervahumanoids.com",
+            "url": "https://www.minervahumanoids.com/press/minerva-humanoids-raises-10m-pre-seed-led-by-general-catalyst"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.globenewswire.com/news-release/2026/10/06/3375277/0/en/minerva-humanoids-emerges-from-stealth-with-10m-pre-seed-round-led-by-general-catalyst-to-build-humanoid-robots-for-the-world-s-most-dangerous-jobs.html"
+          }
+        ],
+        "inputFingerprint": "6ceed805fec6b5213750868f0030625b778a9116597c0b35d0f0afbe28cef3fa",
         "name": "Minerva Humanoids",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:39:09Z",
+        "products": [
+          {
+            "description": "Minerva Humanoids developed its first prototype of Roger, a purpose-built semi-autonomous humanoid robot, just five months after starting development.",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "Minerva Humanoids developed its first prototype of Roger, a purpose-built semi-autonomous humanoid robot, just five months after starting development."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "f9306b226043a605",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Roger",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Public Safety Careers Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/press/minerva-humanoids-raises-10m-pre-seed-led-by-general-catalyst",
+            "url": "https://www.minervahumanoids.com/press/minerva-humanoids-raises-10m-pre-seed-led-by-general-catalyst"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Public Safety Careers Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/press",
+            "url": "https://www.minervahumanoids.com/press"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "ERVA HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Public Safety Careers Press Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/oilandgas",
+            "url": "https://www.minervahumanoids.com/oilandgas"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Public Safety Careers Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/press/mbzuai-and-minerva-humanoids-announce-strategic-research-partnership",
+            "url": "https://www.minervahumanoids.com/press/mbzuai-and-minerva-humanoids-announce-strategic-research-partnership"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "MINERVA HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Home Oil & Gas Careers Press Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/publicsafety",
+            "url": "https://www.minervahumanoids.com/publicsafety"
+          },
+          {
+            "companyId": "6036522783cd08501e5c0988",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "HUMANOIDS. Saving human lives in the most dangerous jobs on the planet. Oil & Gas Public Safety Careers Press Contact X © 2026 Minerva Humanoids, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.minervahumanoids.com/",
+            "url": "https://www.minervahumanoids.com/"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "verified"
     },
     "603824570ce7c377359b0064": {
       "active": true,
@@ -296963,7 +297261,7 @@
     },
     "63a9047349bcd2d1dc7c6eee": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "63a9047349bcd2d1dc7c6eee",
@@ -296982,8 +297280,8 @@
         ]
       },
       "inputHash": "c08d16b7e17b412ea10d07352248b5baeada4a56bab8322e86ff63423bd46248",
-      "lastAttemptAt": "2026-12-13T15:12:54Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:12Z",
+      "nextCheckAt": "2026-12-20T15:39:12Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "154aca71a6729daa7c75a431ede901e7c47d03980e44ee139dc96c68e6c7a2ce",
@@ -297052,15 +297350,87 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:12Z",
         "companyId": "63a9047349bcd2d1dc7c6eee",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2300238"
+          },
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2065299"
+          }
+        ],
+        "inputFingerprint": "4f9357989d37218dca733b1691c3e045faf7db63c9aa40befdfa304290beb97b",
         "name": "银河通用",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:39:12Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©1998-2026 上海证券报社有限公司",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.cnstock.com/commonDetail/643334",
+            "url": "https://www.cnstock.com/commonDetail/643334"
+          },
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://zyk.bjhd.gov.cn/jbdt/auto4502_51797/auto4502_53178/auto4502/auto4502/202603/t20260320_4809069.shtml",
+            "url": "https://zyk.bjhd.gov.cn/jbdt/auto4502_51797/auto4502_53178/auto4502/auto4502/202603/t20260320_4809069.shtml"
+          },
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "腾讯新闻",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://news.qq.com/rain/a/20251219A07K3G00",
+            "url": "https://news.qq.com/rain/a/20251219A07K3G00"
+          },
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright 财新网 All Rights Reserved 版权所有 复制必究",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://companies.caixin.com/2025-12-19/102394889.html",
+            "url": "https://companies.caixin.com/2025-12-19/102394889.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "63ae33fdf1ecba5997de29b5": {
       "active": true,
@@ -308908,7 +309278,7 @@
     },
     "68089daa4f923a031735946f": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "68089daa4f923a031735946f",
@@ -308928,8 +309298,8 @@
         ]
       },
       "inputHash": "0f15df7c825e9c3fdfff0393e87967bfec1cdadafae3e31fe584229e460c131c",
-      "lastAttemptAt": "2026-12-13T15:13:01Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:16Z",
+      "nextCheckAt": "2026-12-20T15:39:16Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "c66907fc0aa8b8e5fe710b2a426816d4caa3409e7346d86e3162da90f04107a7",
@@ -309003,15 +309373,71 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:16Z",
         "companyId": "68089daa4f923a031735946f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 405",
+            "url": "https://www.yicai.com/news/102430454.html%22%5D%5D%7D,%22financing_event:ea16d9a771547fadbda2ad613523f699bc94cde65c65321076ffdfb1191413e3%22:%7B%22previous_public_fields%22:%5B%22financing_event:ea16d9a771547fadbda2ad613523f699bc94cde65c65321076ffdfb1191413e3%22,%22%E5%82%85%E5%88%A9%E5%8F%B6%E6%99%BA%E8%83%BD%22,%222025-01-07%22,%22day%22,%22%E5%85%AC%E5%91%8A%22,%22E%E8%BD%AE%E7%B3%BB%E5%88%97%EF%BC%88%E6%9C%AA%E5%88%86%E6%8B%86%E6%A0%87%E7%AD%BE%EF%BC%89%22,null,null,%22%E4%BA%A4%E6%98%93%E7%B1%BB%E5%9E%8B%E5%BE%85%E6%A0%B8%22%5D,%22source_rows%22:%5B%5B%22%E6%BA%90-5d4b99cd9ea0d7dbe544%22,%22v249.sqlite%22,%22research_metadata_versions%22,null,%22fourier-20250107-e-series%22,null,%22%EF%BC%88%E5%90%88%E8%AE%A1%E6%8A%AB%E9%9C%B2%EF%BC%89%22,%22%E8%BF%918%E4%BA%BF%E5%85%83%E4%BA%BA%E6%B0%91%E5%B8%81%22,%22https://www.yicai.com/news/102430454.html%22%5D,%5B%22%E6%BA%90-6f390b1f75bc3014a7b8%22,%22%E8%A7%82%E5%8A%BF%E8%9E%8D%E8%B5%84%E4%BA%8B%E4%BB%B6.sqlite"
+          },
+          {
+            "reason": "source HTTP 405",
+            "url": "https://www.bkeconomy.com/detail-1736257626129428.html%22%5D,%5B%22%E6%BA%90-a94ba082a9a55b250b1b%22,%22%E8%A7%82%E5%8A%BF%E8%9E%8D%E8%B5%84%E4%BA%8B%E4%BB%B6.sqlite"
+          },
+          {
+            "reason": "source HTTP 404",
+            "url": "https://www.bkeconomy.com/detail-1736257626129428.html%22%5D,%5B%22%E6%BA%90-bb670170e9216febf193%22,%22%E4%B8%AD%E5%9B%BD%E4%BC%81%E4%B8%9A%E8%9E%8D%E8%B5%84%E4%BA%8B%E4%BB%B6%E5%BA%93_2010%E8%87%B3%E4%BB%8A.xlsx%22,%22%E8%9E%8D%E8%B5%84%E4%BA%8B%E4%BB%B6%E6%98%8E%E7%BB%86%22,110,%22110%22,%222025-01-07%22,%22E%E8%BD%AE%22,%22%E7%BA%A68%E4%BA%BF%E5%85%83%22,null%5D,%5B%22%E6%BA%90-bea5a965d6afb43b0b26%22,%22v249.sqlite%22,%22research_metadata_versions%22,null,%22fourier-20250107-e-series-member2%22,%222025-01-07%22,%22E%E8%BD%AE%E7%B3%BB%E5%88%97%EF%BC%88%E6%9C%AA%E5%88%86%E6%8B%86%E6%A0%87%E7%AD%BE%EF%BC%89%22,null,%22https://www.yicai.com/news/102430454.html%22%5D,%5B%22%E6%BA%90-c6126c76b6e383b259bb%22,%22%E4%B8%AD%E5%9B%BD%E4%BC%81%E4%B8%9A%E8%9E%8D%E8%B5%84%E6%95%B0%E6%8D%AE%E5%BA%93_%E6%9C%80%E6%96%B0%E5%85%A8%E9%87%8F%E7%89%88.xlsx%22,%22%E2%91%A5"
+          },
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://static.cninfo.com.cn/finalpage/2025-05-23/1223648082.PDF"
+          },
+          {
+            "reason": "source HTTP 404",
+            "url": "https://www.yicai.com/news/102430454.html%22%7D"
+          }
+        ],
+        "inputFingerprint": "dfd098022855c75f84dacf83a4332bd87d57b02f12a28f375731ccd2a4b462c0",
         "name": "傅利叶",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:39:16Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "68089daa4f923a031735946f",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/ddf24c7d-f0af-48f0-8c14-997313d4c004.html",
+            "url": "https://www.qcc.com/product/ddf24c7d-f0af-48f0-8c14-997313d4c004.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "6808cd09fd22a53f02c3ee32": {
       "active": true,
@@ -324359,7 +324785,7 @@
     },
     "6d9fe3b72541541ebb08639f": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "6d9fe3b72541541ebb08639f",
@@ -324376,8 +324802,8 @@
         ]
       },
       "inputHash": "ed097873509fb28aa894e0a474711423a26d0ed39188c8f51de513d128a79aa5",
-      "lastAttemptAt": "2026-12-13T15:13:03Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:17Z",
+      "nextCheckAt": "2026-12-20T15:39:17Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "d765d739aa9f39a1717232c1a690c157af50dd437f8bddbb29df0369824d711b",
@@ -324434,15 +324860,51 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:17Z",
         "companyId": "6d9fe3b72541541ebb08639f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "cf8e7eefa6c031f529d79b340e2cabb0f09b30ab69fbcf5d8040563835bb9850",
         "name": "费莫一科技",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:39:17Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "6d9fe3b72541541ebb08639f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "智东西 版权所有 京公网安备 11010802034975号 京ICP备16059766-1号 Copyright ©2014-2026 zhidx.com. All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://zhidx.com/p/592128.html",
+            "url": "https://zhidx.com/p/592128.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "6da599572a1db1eab376b6eb": {
       "active": true,
@@ -325062,7 +325524,7 @@
     },
     "6e00b5dc44265db87d07f71f": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "6e00b5dc44265db87d07f71f",
@@ -325079,8 +325541,8 @@
         ]
       },
       "inputHash": "8f62910308b951aef11fc6b124497df7ee10b9d1d09add34e889add8587e4c2e",
-      "lastAttemptAt": "2026-12-13T15:13:13Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:20Z",
+      "nextCheckAt": "2026-12-20T15:39:20Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "bae087de4854be940322c22c9c125eaba1ee029ec1c1c3d93dbcf9dcfdf38020",
@@ -325137,15 +325599,63 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:20Z",
         "companyId": "6e00b5dc44265db87d07f71f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 3
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "1c6c7a9d44aa85c338e7a5a095986f3743f5b9604c82abffc663dc327ecb592d",
         "name": "逐际动力(LimX Dynamics)",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:39:20Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "6e00b5dc44265db87d07f71f",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.limxdynamics.com/zh/news/BK000063",
+            "url": "https://www.limxdynamics.com/zh/news/BK000063"
+          },
+          {
+            "companyId": "6e00b5dc44265db87d07f71f",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.limxdynamics.com/zh/faq",
+            "url": "https://www.limxdynamics.com/zh/faq"
+          },
+          {
+            "companyId": "6e00b5dc44265db87d07f71f",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.limxdynamics.com/zh/news/BK000056",
+            "url": "https://www.limxdynamics.com/zh/news/BK000056"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "6e040e56a44020a08c9d431d": {
       "active": true,
@@ -328705,7 +329215,7 @@
     },
     "6f6a63aa319b162b08bcf2c2": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "6f6a63aa319b162b08bcf2c2",
@@ -328722,8 +329232,8 @@
         ]
       },
       "inputHash": "3a277955cba15964ab93adef3767a9eeaef9196d0c32039ddd9f034448aaff3e",
-      "lastAttemptAt": "2026-12-13T15:13:14Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:23Z",
+      "nextCheckAt": "2026-12-20T15:39:23Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "35c7dcdbc29270374fae9afd1281508ed431065a275a03a522af9b294d8460f5",
@@ -328780,15 +329290,49 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:23Z",
         "companyId": "6f6a63aa319b162b08bcf2c2",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6604ba81dc3c38811c8e5d8e3b148d35e0e0bea769ee52aca9667b53ee540c68",
         "name": "灵掌科技",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:39:23Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "6f6a63aa319b162b08bcf2c2",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/news/568239",
+            "url": "https://m.pedaily.cn/news/568239"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "6f6ada14e11db09e1acaee9d": {
       "active": true,
@@ -342176,7 +342720,7 @@
     },
     "74152dd5f44719321ce24c8c": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "74152dd5f44719321ce24c8c",
@@ -342193,8 +342737,180 @@
         ]
       },
       "inputHash": "ebd5fc513195b9f702e31dc5448fa6bf56e99337d257e857e81f5162646f675b",
-      "lastAttemptAt": "2026-12-13T15:13:28Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:39:42Z",
+      "lastVerified": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:42Z",
+        "companyId": "74152dd5f44719321ce24c8c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 2,
+            "productStatements": 40,
+            "readablePages": 9,
+            "unmatchedStatements": 38
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "e650a38763c676d34ad625ce1344be12cb4b840354c688b1045653ff4e80ccda",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T15:39:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "7月18日,2026世界人工智能大会火热举行期间, 江苏省委副书记、省长刘小涛,副省长赵岩,南京市委副书记、市长李忠军,省政府秘书长赵建军,省发展改革委主任朱爱勋,省工业和信息化厅厅长蔡剑峰等领导一行 ,莅临优理奇机器人展位实地走访调研。",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/161"
+          },
+          {
+            "contentHash": "437879196405a9446ffb8c999ed0f2df31bb20dd4a368ca61bd04f598646e14e",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T15:39:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "技术走进生活,智能重塑日常——优理奇机器人亮相2025 WRC世界机器人大会 发布时间: 2025-08-09 08:42:00",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 404",
+            "url": "https://news.pedaily.cn/202603/548031.shtml"
+          }
+        ],
+        "inputFingerprint": "ec36976ad780eddcc75a3762ae17ce54c17b823bd6d19357ce28d2c8cc2735af",
+        "name": "优理奇机器人",
+        "nextCheckAt": "2027-01-12T15:39:42Z",
+        "products": [
+          {
+            "description": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "2024.12.30 全新通用人形机器人 Wanda 2.0 ..."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "633f1c521cc9abe5",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Wanda 2.0",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "industrial",
+        "sourceAssessments": [
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/161",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/161"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/108",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://jg-static.eeo.com.cn/article/info",
+            "url": "https://jg-static.eeo.com.cn/article/info"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202603023658300881.html",
+            "url": "https://finance.eastmoney.com/a/202603023658300881.html"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "中国电子学会 © 2015-2026 All rights reserved 备案号： 京ICP备12041980号-10",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://wrc.cie.org.cn/expo/company/445.html",
+            "url": "https://wrc.cie.org.cn/expo/company/445.html"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © UniX AI All Rights Reserved | Site Map | Privacy Policy",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.unix-group.ai/",
+            "url": "https://www.unix-group.ai/"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/About-UNIX-AI",
+            "url": "https://www.unix-group.ai/cn/About-UNIX-AI"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Entertainment",
+            "url": "https://www.unix-group.ai/cn/Entertainment"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Household-Hotel",
+            "url": "https://www.unix-group.ai/cn/Household-Hotel"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
+      },
+      "nextCheckAt": "2027-01-12T15:39:42Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "9f408c6332fc7537f7eb9491db3b190a51d05e71016182d3ed6bd078b238569f",
@@ -342683,17 +343399,181 @@
           "validatedRuleVersion": "bdfbfe053b334942653ab833"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:39:42Z",
         "companyId": "74152dd5f44719321ce24c8c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 2,
+            "productStatements": 40,
+            "readablePages": 9,
+            "unmatchedStatements": 38
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "e650a38763c676d34ad625ce1344be12cb4b840354c688b1045653ff4e80ccda",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T15:39:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "7月18日,2026世界人工智能大会火热举行期间, 江苏省委副书记、省长刘小涛,副省长赵岩,南京市委副书记、市长李忠军,省政府秘书长赵建军,省发展改革委主任朱爱勋,省工业和信息化厅厅长蔡剑峰等领导一行 ,莅临优理奇机器人展位实地走访调研。",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/161"
+          },
+          {
+            "contentHash": "437879196405a9446ffb8c999ed0f2df31bb20dd4a368ca61bd04f598646e14e",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T15:39:25Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "技术走进生活,智能重塑日常——优理奇机器人亮相2025 WRC世界机器人大会 发布时间: 2025-08-09 08:42:00",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 404",
+            "url": "https://news.pedaily.cn/202603/548031.shtml"
+          }
+        ],
+        "inputFingerprint": "ec36976ad780eddcc75a3762ae17ce54c17b823bd6d19357ce28d2c8cc2735af",
         "name": "优理奇机器人",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:39:42Z",
+        "products": [
+          {
+            "description": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "2024.12.30 全新通用人形机器人 Wanda 2.0 ..."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "633f1c521cc9abe5",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Wanda 2.0",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/161",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/161"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/108",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://jg-static.eeo.com.cn/article/info",
+            "url": "https://jg-static.eeo.com.cn/article/info"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202603023658300881.html",
+            "url": "https://finance.eastmoney.com/a/202603023658300881.html"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "中国电子学会 © 2015-2026 All rights reserved 备案号： 京ICP备12041980号-10",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://wrc.cie.org.cn/expo/company/445.html",
+            "url": "https://wrc.cie.org.cn/expo/company/445.html"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © UniX AI All Rights Reserved | Site Map | Privacy Policy",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.unix-group.ai/",
+            "url": "https://www.unix-group.ai/"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/About-UNIX-AI",
+            "url": "https://www.unix-group.ai/cn/About-UNIX-AI"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Entertainment",
+            "url": "https://www.unix-group.ai/cn/Entertainment"
+          },
+          {
+            "companyId": "74152dd5f44719321ce24c8c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Household-Hotel",
+            "url": "https://www.unix-group.ai/cn/Household-Hotel"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "verified"
     },
     "74171b3898d60b033a2411d7": {
       "active": true,
@@ -751422,7 +752302,7 @@
       "status": "queued"
     }
   },
-  "cursor": "5e54636ebe238b311cdf316e",
+  "cursor": "74152dd5f44719321ce24c8c",
   "inventoryHash": "c9cb64caa3c99a6726042934c22c8f0acebef8d4277489ccd796de357723764f",
   "ruleCalibration": {
     "attempted": 27,
