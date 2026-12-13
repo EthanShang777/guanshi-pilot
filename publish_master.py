@@ -232,7 +232,13 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     label['aliases'] = list(dict.fromkeys([*label.get('aliases', []), previous]))
                 for field in ('sources', 'aliases', 'formerNames'):
                     label[field] = list(dict.fromkeys(label.get(field, []) + reviewed_names[old].get(field, [])))
-        event_merges.update(reconcile_disclosures(active_rows, archive_groups))
+        import os
+        review_path = os.environ.get('DISCLOSURE_REVIEW_PATH')
+        review = [] if review_path else None
+        event_merges.update(reconcile_disclosures(active_rows, archive_groups, review=review))
+        if review:
+            Path(review_path).write_text(json.dumps(review, ensure_ascii=False, indent=2))
+            print(f'::warning::{len(review)} disclosure groups retained separately for review')
     merged_company_ids = set(company_merges.values())
     redirect_path = Path('historical-financing/reviewed-redirects.json')
     redirects = json.loads(redirect_path.read_text()) if redirect_path.is_file() else {}

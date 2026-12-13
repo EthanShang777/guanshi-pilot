@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+    inputs:
+      recompute:
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -30,6 +34,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       resume: ${{ steps.drain.outputs.resume }}
+      recompute: ${{ steps.drain.outputs.recompute }}
       preflight: ${{ steps.drain.outputs.preflight }}
     permissions:
       contents: write
@@ -113,6 +118,17 @@ jobs:
             if [[ "$(cat "$RUNNER_TEMP/continue-history")" != yes ]]; then exit 0; fi
           done
           echo "resume=yes" >> "$GITHUB_OUTPUT"
+  recompute:
+    needs: prepare
+    if: failure() && needs.prepare.outputs.recompute == 'yes' && !inputs.recompute && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY" -f recompute=true
   continue:
     needs: prepare
     if: (needs.prepare.outputs.resume == 'yes' || needs.prepare.outputs.preflight == 'yes') && github.ref == 'refs/heads/main'

@@ -28,7 +28,13 @@ def publish(repo, candidate=None, attempts=4):
         if ancestor(head):return
         if base==tip or not ancestor(base):raise ValueError('Queue did not advance normally')
         other=changed(base,tip)
+        # A concurrent acknowledgment changes ready/ and receipts/. Recompute
+        # from a fresh checkout, never rebase a stale plan over those changes.
         if other & local or (not candidate and any(not x.startswith(PREFIX) for x in other)):
+            import os
+            if not candidate and os.environ.get('GITHUB_OUTPUT'):
+                with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+                    print('recompute=yes', file=output)
             raise ValueError('Queue inputs changed; recompute from latest snapshot')
         if git('status','--porcelain','--untracked-files=no'):
             raise ValueError('Modified checkpoint files')
