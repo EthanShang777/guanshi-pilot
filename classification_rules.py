@@ -14,7 +14,7 @@ RULESET_REVISION = '2026-12-13-internal-model-components'
 
 from company_classification import (
     DIRECTION_CUES, FACET_CUES, LEGAL_SUFFIX, SOURCE_INSTRUCTIONS,
-    _affirmed, _catalog_rows, _has_name, _has_term, _key, _names, _normalized,
+    _affirmed, _catalog_rows, _has_name, _has_term, _internal_model_component, _key, _names, _normalized,
     _official_kind, _stage, _supports_at, _term_pattern,
 )
 
@@ -112,6 +112,8 @@ def _matches(quote, paths, company, root=''):
     """Keep occurrences separate so a partner cannot borrow our release verb."""
     rows, seen = [], set()
     for group, direction, aliases, terms in paths:
+        if _internal_model_component(direction, quote):
+            continue
         for term in terms:
             for match in _pattern(term).finditer(quote):
                 key = (root, group, direction, match.start(), match.end())
@@ -325,9 +327,13 @@ def _scopes(quote, rows):
     return scopes
 
 
-def _facets(scope, direction):
+def _facets(scope, direction, group):
     output = {facet: [] for facet in FACET_GROUPS}
     for facet, values in FACET_GROUPS.items():
+        # Forms describe the delivered physical object. A controller or model
+        # does not acquire its customer's robot morphology from the same line.
+        if facet == 'forms' and group not in PHYSICAL_GROUPS:
+            continue
         for value in values:
             terms = [value, *FACET_CUES.get(value, [])]
             if not any(_affirmed(scope, term) for term in terms):
@@ -458,7 +464,7 @@ def propose(company, pages):
                 product = {'rootId': root, 'group': group, 'direction': direction,
                            'productName': name, 'topicGroup': topic_group, 'topicDirection': topic_direction,
                            'stage': stage, 'description': scope, 'factQuote': scope, 'factQuotes': [scope], 'stageQuote': stage_quote,
-                           'evidenceRefs': [key], **_facets(scope, direction)}
+                           'evidenceRefs': [key], **_facets(scope, direction, group)}
                 # Named variants remain distinct. Rewording the same product
                 # does not create another business; retain source observations
                 # separately when their lifecycle claims actually disagree.

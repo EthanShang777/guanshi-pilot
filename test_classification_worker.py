@@ -319,6 +319,70 @@ class FetchBoundaryTests(unittest.TestCase):
 
 
 class WorkerRecoveryTests(unittest.TestCase):
+    def test_second_rejected_release_keeps_only_url_leads_and_refetches_current_ownership(self):
+        rejected = '4432c3567cac5821c5a571a3'
+        self.assertIn(rejected, w.REJECTED_RULE_VERSIONS)
+        original = 'https://galaxea-ai.com/zh/company.html'
+        old_quote = 'ARCHIVED PROOF MUST NOT BECOME CURRENT EVIDENCE'
+        fresh_text = QUOTE + '\nCopyright © 2026 Example Robotics Inc.'
+        foreign_text = QUOTE + '\nCopyright © 2026 Independent Research Media.'
+        for body, expected_owner in [(fresh_text, 'official'), (foreign_text, 'third_party')]:
+            with self.subTest(owner=expected_owner):
+                state = make_state(A)
+                worker(state).run(1)
+                task = state['companies'][A]
+                task['result']['validatedRuleVersion'] = rejected
+                for entry in (task['result'], task['lastVerified']):
+                    entry['evidence'][0].update(url=original, quote=old_quote,
+                                                 sourceKind='official_product', boundOfficial=True)
+                w.reconcile_inventory(state, {A: company(A)}, 'fixed-rules', NOW)
+                w.restore_verified(state, {})
+                self.assertNotIn('lastVerified', task)
+                self.assertFalse(w.public_output(state)['companies'][A]['products'])
+                self.assertEqual(w.evidence_url_leads(task), [original])
+                self.assertEqual(task['quarantinedClassifications'][0]['validatedRuleVersion'], rejected)
+                fetcher = Fetcher()
+                product_urls = [f'https://example.com/products/{index}' for index in range(8)]
+                fetcher.profiles[A].update(website='', nameSources=product_urls)
+                original_page = fetcher.page
+                def fresh_page(url, now):
+                    value = original_page(url, now)
+                    value['text'] = body if url == original else 'No current product disclosure.'
+                    value['contentHash'] = hashlib.sha256(value['text'].encode()).hexdigest()
+                    return value
+                task['sourceCursor'] = 4  # Previously this original was rotated out.
+                with patch.object(fetcher, 'page', side_effect=fresh_page):
+                    job = worker(state, fetcher, now=NOW + timedelta(hours=1))
+                    job.run(1)
+                self.assertIn(original, fetcher.page_calls)
+                self.assertLessEqual(len(fetcher.page_calls), 6)
+                current = task['result']
+                self.assertEqual(current['validatedRuleVersion'], 'fixed-rules')
+                assessed = {row['url']: row for row in current['sourceAssessments']}
+                self.assertEqual(assessed[original]['kind'], expected_owner)
+                self.assertNotIn(old_quote, json.dumps(current))
+                self.assertTrue(all('officialBinding' not in page and 'boundOfficial' not in page
+                                    for page in job.documents.values()))
+                if expected_owner == 'official':
+                    self.assertEqual(current['status'], 'verified')
+                    self.assertIn(original, [row['url'] for row in current['evidence']])
+                    self.assertEqual(task['lastVerified']['validatedRuleVersion'], 'fixed-rules')
+                else:
+                    self.assertNotIn(current['status'], w.GOOD)
+                    self.assertFalse(w.public_output(state)['companies'][A]['products'])
+                    self.assertNotIn('lastVerified', task)
+                self.assertIn(old_quote, json.dumps(task['quarantinedClassifications']))
+
+    def test_quarantined_url_leads_retain_request_safety_boundaries(self):
+        task = {'quarantinedClassifications': [{'result': {'evidence': [
+            {'url': SOURCE, 'quote': OFFICIAL_QUOTE},
+            {'url': 'http://127.0.0.1/private'},
+            {'url': 'https://user:password@example.com/products'},
+            {'url': 'https://example.com/products?token=private'},
+            {'url': 'https://api.openai.com/v1/responses'},
+        ]}}]}
+        self.assertEqual(w.evidence_url_leads(task), [SOURCE])
+
     def test_rejected_release_is_quarantined_before_reconcile_changes_task_version(self):
         state = make_state(A)
         worker(state).run(1)
@@ -508,10 +572,17 @@ class WorkerRecoveryTests(unittest.TestCase):
                     patch('socket.getaddrinfo', side_effect=AssertionError('unexpected external request')):
                 args = ['--state', str(state), '--output', str(out), '--report', str(report), '--prior', str(prior)]
                 self.assertEqual(w.main(args), 0)
+                first_report = json.loads(report.read_text())
+                self.assertEqual(first_report['batchMode'], 'rule_calibration')
+                self.assertEqual(first_report['timeBudgetSeconds'], 180)
+                self.assertEqual(json.loads(state.read_text())['ruleCalibration']['status'], 'completed')
                 first = state.read_bytes(), out.read_bytes()
                 self.assertEqual(w.main(args), 0)
                 self.assertEqual((state.read_bytes(), out.read_bytes()), first)
-            self.assertEqual(json.loads(report.read_text())['attempted'], 0)
+            final_report = json.loads(report.read_text())
+            self.assertEqual(final_report['attempted'], 0)
+            self.assertEqual(final_report['batchMode'], 'normal')
+            self.assertEqual(final_report['timeBudgetSeconds'], 900)
             self.assertEqual(json.loads(out.read_text())['companies'][A]['products'][0]['direction'], '人形机器人')
             self.assertEqual(fetcher.page_calls, [SOURCE])
             self.assertEqual([path.read_text() for path in files], ['{"unchanged":true}'] * 3)
@@ -715,6 +786,87 @@ class WorkerRecoveryTests(unittest.TestCase):
         self.assertFalse(state['companies'][A]['result']['products'])
         page = {'text': 'Example Robotics files its product disclosure.\nCopyright © 2026 Securities regulator.'}
         self.assertEqual(w.source_ownership(company(A), page, 'https://www.sec.gov/Archives/example.xml')['kind'], 'regulatory')
+
+
+class RuleCalibrationTests(unittest.TestCase):
+    def inventory(self, count):
+        return {format(index, '024x'): company(format(index, '024x')) for index in range(1, count + 1)}
+
+    def test_first_version_batch_is_small_then_same_version_runs_normal_throughput(self):
+        inventory = self.inventory(200)
+        state = {}
+        w.reconcile_inventory(state, inventory, 'v1', NOW)
+        checkpoints = []
+        job = w.Worker(state, Fetcher(inventory), lambda current: checkpoints.append(deepcopy(current)),
+                       now=lambda: NOW, monotonic=lambda: 0, max_seconds=900)
+        job.run(160)
+        self.assertEqual((job.report['batchMode'], job.report['batchLimit'], job.report['timeBudgetSeconds']),
+                         ('rule_calibration', 32, 180))
+        self.assertEqual((job.report['selected'], job.report['attempted'], job.report['timeLimitReached']),
+                         (32, 32, False))
+        self.assertEqual(checkpoints[0]['ruleCalibration']['status'], 'pending')
+        resumed = checkpoints[-1]
+        self.assertEqual(resumed['ruleCalibration']['status'], 'completed')
+        self.assertEqual(resumed['ruleCalibration']['attempted'], 32)
+        w.reconcile_inventory(resumed, inventory, 'v1', NOW)
+        normal = w.Worker(resumed, Fetcher(inventory), lambda _: None, now=lambda: NOW,
+                          monotonic=lambda: 0, max_seconds=900)
+        normal.run(160)
+        self.assertEqual((normal.report['batchMode'], normal.report['batchLimit'], normal.report['timeBudgetSeconds']),
+                         ('normal', 160, 900))
+        self.assertEqual((normal.report['selected'], normal.report['attempted']), (160, 160))
+        self.assertEqual(normal.report['queued'], 8)
+        w.reconcile_inventory(resumed, inventory, 'v2', NOW)
+        self.assertEqual(resumed['ruleCalibration'], {'ruleVersion': 'v2', 'status': 'pending', 'createdAt': w.iso(NOW)})
+
+    def test_interrupted_calibration_resumes_pending_then_completes_once(self):
+        inventory = self.inventory(40)
+        state = {}
+        w.reconcile_inventory(state, inventory, 'new-rules', NOW)
+        checkpoints = []
+        def interrupted(current):
+            checkpoints.append(deepcopy(current))
+            raise w.CheckpointError('simulated checkpoint interruption')
+        job = worker(state, Fetcher(inventory), interrupted)
+        with self.assertRaises(w.CheckpointError):
+            job.run(160)
+        resumed = checkpoints[-1]
+        self.assertEqual(job.report['attempted'], 8)
+        self.assertEqual(resumed['ruleCalibration']['status'], 'pending')
+        w.reconcile_inventory(resumed, inventory, 'new-rules', NOW)
+        next_run = worker(resumed, Fetcher(inventory))
+        next_run.run(160)
+        self.assertEqual(next_run.report['batchMode'], 'rule_calibration')
+        self.assertEqual((next_run.report['selected'], next_run.report['attempted']), (32, 32))
+        self.assertEqual(resumed['ruleCalibration']['status'], 'completed')
+        self.assertEqual(worker(resumed, Fetcher(inventory)).report['batchMode'], 'normal')
+
+    def test_calibration_reports_actual_time_limited_attempts_and_zero_work_stays_pending(self):
+        inventory = self.inventory(40)
+        state = {}
+        w.reconcile_inventory(state, inventory, 'v1', NOW)
+        clock = [0]
+        job = w.Worker(state, Fetcher(inventory), lambda _: None, now=lambda: NOW,
+                       monotonic=lambda: clock[0], max_seconds=900)
+        process = job.process
+        def slow_process(key):
+            process(key)
+            clock[0] += 60
+        with patch.object(job, 'process', side_effect=slow_process):
+            job.run(160)
+        self.assertEqual(job.deadline, 180)
+        self.assertEqual((job.report['selected'], job.report['attempted'], job.report['timeLimitReached']),
+                         (32, 3, True))
+        self.assertEqual(state['ruleCalibration']['attempted'], 3)
+        self.assertEqual(state['ruleCalibration']['status'], 'completed')
+        w.reconcile_inventory(state, inventory, 'v2', NOW)
+        empty = w.Worker(state, Fetcher(inventory), lambda _: None, now=lambda: NOW,
+                         monotonic=lambda: clock[0])
+        clock[0] = empty.deadline
+        empty.run(160)
+        self.assertEqual((empty.report['selected'], empty.report['attempted'], empty.report['timeLimitReached']),
+                         (32, 0, True))
+        self.assertEqual(state['ruleCalibration']['status'], 'pending')
 
 
 class AnonymousRestoreTests(unittest.TestCase):

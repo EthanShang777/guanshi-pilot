@@ -178,6 +178,41 @@ class CompanyClassification(unittest.TestCase):
         self.assertTrue(_supports('基础模型', [],
             '我们开发适配控制器的基础模型。', self.company))
 
+    def test_internal_control_model_does_not_survive_product_name_fallback(self):
+        for quote in [
+                'We developed Cortex1, a whole-body control foundation model for our humanoid robot, Atlas.',
+                'We developed Cortex1, a foundation model for our own humanoid robot and will release a model API next year.',
+                'We developed Cortex1, a foundation model for our humanoid robot using an open-source foundation model.',
+                'We developed Cortex1, a foundation model for our humanoid robot using an open-source simulator.',
+                '我们开发用于自家人形机器人的Cortex1基础模型，基于开源仿真器训练。']:
+            pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + quote)}
+            proposal = deepcopy(self.proposal)
+            proposal['evidence'][0]['quote'] = quote
+            proposal['products'][0].update(group='基础与专用模型', direction='基础模型',
+                                           productName='Cortex1', factQuote=quote, forms=['人形'])
+            result = self.verify(proposal=proposal, pages=pages)
+            self.assertEqual(result['products'], [], quote)
+            self.assertNotIn(result['status'], {'verified', 'multi_business'}, quote)
+
+    def test_independent_model_is_retained_without_target_hardware_morphology(self):
+        quote = 'We released Control1 as a standalone foundation model API for our humanoid robot and other manufacturers.'
+        pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + quote)}
+        proposal = deepcopy(self.proposal)
+        proposal['evidence'][0]['quote'] = quote
+        proposal['products'][0].update(group='基础与专用模型', direction='基础模型',
+                                       productName='Control1', factQuote=quote, forms=['人形'])
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(result['products'][0]['productName'], 'Control1')
+        self.assertEqual(result['products'][0]['forms'], [])
+        proposal['products'][0].update(rootId='robotics-automation', group='机器人整机', direction='人形机器人',
+                                       productName='Atlas', factQuote='We released Atlas, our humanoid robot.')
+        hardware_quote = proposal['products'][0]['factQuote']
+        proposal['evidence'][0]['quote'] = hardware_quote
+        pages[self.url]['text'] = self.subject + '\n' + hardware_quote
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(result['products'][0]['forms'], ['人形'])
+
     def test_future_release_is_not_a_completed_release(self):
         for quote in ['我们预计明年推出人形机器人，目前仍处于研发中。',
                       'We will introduce our humanoid robot next year.',

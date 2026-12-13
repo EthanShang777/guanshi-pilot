@@ -401,6 +401,43 @@ def _self_subjects(text):
     return subjects
 
 
+def _internal_model_component(direction, text):
+    """A model controlling our own product is not a separate model offering."""
+    if '模型' not in _text(direction) and not _has_term(direction, ['model']):
+        return False
+    text = _key(text)
+    internal_target = re.search(
+        r'\b(?:for|to control|to operate|to power|controlling|inside|within)\s+our\s+'
+        r'(?:(?:own|humanoid|quadruped|bipedal|industrial|mobile|service)\s+){0,3}'
+        r'(?:robots?|hardware|products?)\b|'
+        r'(?:用于|为|给|服务于|控制|驱动)(?:我们(?:的)?|本公司(?:的)?|自家|自身|自有|自研)(?:的)?'
+        r'[^，,。；;\n]{0,14}(?:机器人|整机|硬件|产品)', text)
+    if not internal_target:
+        return False
+
+    def positive(match):
+        prefix = re.split(r'[,，。.!?;；\n]', text[max(0, match.start() - 45):match.start()])[-1]
+        following = re.split(r'[,，。.!?;；\n]', text[match.end():match.end() + 70])[0]
+        return not re.search(
+            r'不|未|没有|并非|预计|计划|将|明年|希望|使用|采用|依赖|基于|'
+            r'\b(?:not|never|without|no longer|will|plans? to|planning to|hopes? to|using|uses?|based on|powered by)\b', prefix
+        ) and not re.search(r'明年|未来|\b(?:next year|in the future)\b', following)
+
+    independent = (
+        r'\b(?:standalone|independent)\s+(?:(?:foundation|control|world|whole-body|robot|robotics|general-purpose|multimodal)\s+){0,4}models?\b|'
+        r'(?:开源|开放)(?:了|该|这个|这|本|其|我们的|自研|全身控制|控制|基础|具身|世界){0,5}模型(?:权重)?|'
+        r'独立模型|模型[^，。；;\n]{0,12}(?:独立产品|独立供应)|'
+        r'\bopen[\s-]sourc(?:e|ed|ing)\s+(?:(?:our|the|this|its|foundation|control|world|whole-body|robot|robotics|general-purpose|multimodal)\s+){0,5}models?(?:\s+weights)?\b|'
+        r'(?:对外|向其他[^，。；;\n]{0,20})(?:提供|供应|开放|授权)[^，。；;\n]{0,30}(?:模型|模型接口)|'
+        r'模型[^，。；;\n]{0,20}(?:对外提供|对外供应|对外开放)|'
+        r'\b(?:offer\w*|provid\w*|releas\w*|licens\w*)\b[^.;\n]{0,60}'
+        r'\b(?:model api|api access to (?:our|the|this) model|model (?:as|via|through) an? api)\b|'
+        r'\b(?:model|controller)\b[^.;\n]{0,45}\b(?:available|provided|licensed|supplied)\b'
+        r'[^.;\n]{0,30}\b(?:other|external|customers?|developers?|manufacturers?)\b'
+    )
+    return not any(positive(match) for match in re.finditer(independent, text))
+
+
 def _supports(direction, aliases, text, company):
     # Retain the grammatical subject while masking industry words inside a
     # company name. A third party's release on our site is not our product.
@@ -408,6 +445,8 @@ def _supports(direction, aliases, text, company):
         text = re.sub(re.escape(name), '__company__', text, flags=re.I)
     text = _key(text)
     if SOURCE_INSTRUCTIONS.search(text):
+        return False
+    if _internal_model_component(direction, text):
         return False
     for term in [direction, *aliases, *DIRECTION_CUES.get(direction, [])]:
         term = _key(term)
@@ -745,6 +784,10 @@ def validate_proposal(company, proposal, pages, checked_at):
         scoped_text = '\n'.join(scopes) if scopes else quotes
         root = _text(proposed.get('rootId')) or entry['rootId']
         group, direction = _text(proposed.get('group')), _text(proposed.get('direction'))
+        if _internal_model_component(direction, scoped_text):
+            errors.append('模型仅披露为自家产品的内部组件，缺少独立模型供应依据')
+            missing = True
+            continue
         allowed = roots.get(root, {}).get(group, {})
         def supported_path(label, aliases):
             if not scopes:
@@ -799,6 +842,10 @@ def validate_proposal(company, proposal, pages, checked_at):
                    'evidenceRefs': refs, **{facet: _supported_facet(proposed.get(facet), scoped_text) for facet in FACETS},
                    'topicGroup': topic_group if valid_topic else '', 'topicDirection': topic_direction if valid_topic else '',
                    'factsVerified': True, 'pathVerified': bool(valid_path), 'topicVerified': bool(valid_topic)}
+        if product['group'] not in {'核心零部件', '机器人整机', '核心硬件与部件', '智能终端'}:
+            # A software/model product does not acquire the morphology of the
+            # hardware it controls or serves.
+            product['forms'] = []
         if scopes:
             product['factQuotes'] = scopes
         # An absent name is not evidence of a shared identity. Keep separately

@@ -83,7 +83,8 @@ jobs:
             --state "$state" \
             --output "$RUNNER_TEMP/company-classification/company-classifications.json" \
             --report "$RUNNER_TEMP/company-classification/report.json" \
-            --roots all --limit "$limit" --max-seconds 900
+            --roots all --limit "$limit" --max-seconds 900 \
+            --calibration-limit 32 --calibration-seconds 180
       - name: Publish classifications through the current Pages snapshot
         if: inputs.verify_only != true
         env:

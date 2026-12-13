@@ -38,6 +38,7 @@ MODEL_HOSTS = {'api.openai.com', 'api.anthropic.com', 'generativelanguage.google
 # private checkpoint evidence for diagnosis, but never reuse it as verified.
 REJECTED_RULE_VERSIONS = {
     'f8995885caf825de93410399': '该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。',
+    '4432c3567cac5821c5a571a3': '该规则版本将内部使用的控制模型误核为独立交付，结果已隔离并等待重新核查。',
 }
 LEGACY_PUBLISHED_VERSION = 'legacy-published'
 
@@ -595,6 +596,8 @@ def load_inventory(fetch_json, public_base, roots=ROOTS_DEFAULT):
 
 def reconcile_inventory(state, inventory, version, now):
     state.setdefault('schemaVersion', 1)
+    if state.get('ruleVersion') != version:
+        state['ruleCalibration'] = {'ruleVersion': version, 'status': 'pending', 'createdAt': iso(now)}
     tasks = state.setdefault('companies', {})
     for key, company in sorted(inventory.items()):
         company = sanitize_company_sources(company)
@@ -690,6 +693,25 @@ def source_urls(profile, rejected=None):
     return list(dict.fromkeys(urls))
 
 
+def evidence_url_leads(task):
+    """Keep old source locations, never old text or ownership, for a fresh GET."""
+    entries = [task.get('lastVerified') or {}]
+    entries.extend(item.get('result') or {} for item in reversed(task.get('quarantinedClassifications', []))
+                   if isinstance(item, dict))
+    urls = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        for row in entry.get('evidence', []):
+            if not isinstance(row, dict):
+                continue
+            try:
+                urls.append(source_document(row.get('url')))
+            except FetchError:
+                continue
+    return list(dict.fromkeys(urls))
+
+
 def company_context(company, profile):
     value = dict(company)
     exclusions = diagnostic_rows(company.get('sourceExclusions', []))
@@ -768,19 +790,28 @@ def source_ownership(company, page, url):
 
 class Worker:
     def __init__(self, state, fetcher, checkpoint, public_base=DEFAULT_BASE, max_seconds=900,
-                 now=lambda: datetime.now(UTC), monotonic=time.monotonic):
+                 now=lambda: datetime.now(UTC), monotonic=time.monotonic,
+                 calibration_limit=32, calibration_seconds=180):
         self.state, self.fetcher, self.checkpoint = state, fetcher, checkpoint
         self.base = public_base.rstrip('/') + '/'
         self.now, self.monotonic = now, monotonic
+        calibration = state.get('ruleCalibration') or {}
+        self.calibrating = (calibration.get('ruleVersion') == state.get('ruleVersion')
+                            and calibration.get('status') == 'pending')
+        self.calibration_limit = calibration_limit
+        if self.calibrating:
+            max_seconds = min(max_seconds, calibration_seconds)
         self.deadline = monotonic() + max_seconds
         self.shards, self.documents = {}, {}
         self.document_errors = {}
         self.cache_lock = Lock()
         self.host_limits = {}
         self.report = {'attempted': 0, 'verified': 0, 'awaitingEvidence': 0, 'fetchErrors': 0,
-                       'cachedDocuments': 0, 'cachedSourceErrors': 0, 'statusCounts': {}}
+                       'cachedDocuments': 0, 'cachedSourceErrors': 0, 'statusCounts': {},
+                       'batchMode': 'rule_calibration' if self.calibrating else 'normal',
+                       'timeBudgetSeconds': max_seconds}
 
-    def pages(self, company, urls, offset=0):
+    def pages(self, company, urls, offset=0, preferred_urls=()):
         pages, errors = {}, {}
         page_deadline = min(self.deadline - 15, self.monotonic() + 60)
         def read(url):
@@ -831,7 +862,8 @@ class Worker:
                         pages[url] = results[url]
                         pages[url]['sourceOwnership'] = source_ownership(company, pages[url], url)
 
-        urls = list(dict.fromkeys(urls))
+        preferred = list(dict.fromkeys(preferred_urls))[:2]
+        urls = list(dict.fromkeys([*preferred_urls, *urls]))
         def rank(url):
             try:
                 host = urlsplit(url).hostname or ''
@@ -842,6 +874,10 @@ class Worker:
             product = bool(re.search(r'products?|platform|models?|solutions?|/docs?(?:/|$)|/api/', url, re.I))
             return (not official, not product)
         urls.sort(key=rank)
+        # A revoked result's source is still only a lead. Pin at most two
+        # exact locations so rotation cannot lose a previously found original;
+        # their current content and publisher go through the same checks.
+        urls = [*preferred, *(url for url in urls if url not in preferred)]
         # Retain the best two known leads and rotate the rest, so a fifth or
         # later source is not permanently starved by an unchanged URL order.
         pinned, rotating = urls[:2], urls[2:]
@@ -948,9 +984,10 @@ class Worker:
         previous = task.get('lastVerified') or {}
         try:
             company = company_context(company, self.profile(task))
-            prior_urls = [row['url'] for row in previous.get('evidence', [])
-                          if row.get('url') and row.get('sourceKind') in {'official_product', 'regulatory_filing'}]
-            pages, errors = self.pages(company, [*prior_urls[:2], *company['sourceUrls']], task.get('sourceCursor', 0))
+            prior_urls = evidence_url_leads(task)
+            company['sourceUrls'] = list(dict.fromkeys([*prior_urls, *company['sourceUrls']]))
+            pages, errors = self.pages(company, company['sourceUrls'], task.get('sourceCursor', 0),
+                                       preferred_urls=prior_urls)
             task['sourceCursor'] = task.get('sourceCursor', 0) + 4
             proposal = propose(company, pages)
             result = validate_proposal(company, proposal, pages, iso(self.now()))
@@ -1009,6 +1046,9 @@ class Worker:
         self.state['cursor'] = key
 
     def run(self, limit):
+        if self.calibrating:
+            limit = min(limit, self.calibration_limit)
+        self.report['batchLimit'] = limit
         batch = choose_tasks(self.state, self.now(), limit)
         self.report['selected'] = len(batch)
         self.report['timeLimitReached'] = False
@@ -1019,7 +1059,15 @@ class Worker:
             self.process(key)
             if index % 8 == 0:
                 self.checkpoint(self.state)
-        if not batch or self.report['attempted'] == 0 or self.report['attempted'] % 8:
+        completed_calibration = self.calibrating and (self.report['attempted'] > 0 or (not batch and limit > 0))
+        if completed_calibration:
+            # Intermediate checkpoints retain pending. A crashed first batch
+            # resumes with the small budget; only its completed checkpoint
+            # enables normal automatic throughput for this same rule version.
+            self.state['ruleCalibration'].update(status='completed', completedAt=iso(self.now()),
+                                                  selected=self.report['selected'], attempted=self.report['attempted'],
+                                                  timeLimitReached=self.report['timeLimitReached'])
+        if completed_calibration or not batch or self.report['attempted'] == 0 or self.report['attempted'] % 8:
             self.checkpoint(self.state)
         self.report['queued'] = sum(task['status'] == 'queued' for task in self.state['companies'].values()
                                     if task.get('active'))
@@ -1146,10 +1194,13 @@ def main(argv=None):
     parser.add_argument('--prior', type=Path, default=Path(__file__).with_name('company-classifications.json'))
     parser.add_argument('--roots', default=','.join(ROOTS_DEFAULT))
     parser.add_argument('--max-seconds', type=int, default=900)
+    parser.add_argument('--calibration-limit', type=int, default=32)
+    parser.add_argument('--calibration-seconds', type=int, default=180)
     parser.add_argument('--checkpoint-command', default=os.getenv('CLASSIFICATION_CHECKPOINT_COMMAND', ''),
                         help='JSON argv array. Executed without a shell after each durable state write.')
     args = parser.parse_args(argv)
-    if not (0 <= args.limit <= 200 and 60 <= args.max_seconds <= 3600):
+    if not (0 <= args.limit <= 200 and 60 <= args.max_seconds <= 3600
+            and 1 <= args.calibration_limit <= 200 and 60 <= args.calibration_seconds <= 3600):
         parser.error('Invalid batch or time limit')
     from company_classification import classification_catalog
     version = rule_version(classification_catalog())
@@ -1177,7 +1228,8 @@ def main(argv=None):
         except (OSError, subprocess.SubprocessError) as error:
             raise CheckpointError('Classification checkpoint failed: ' + type(error).__name__) from None
 
-    worker = Worker(state, fetcher, checkpoint, public_base=args.public_base, max_seconds=args.max_seconds)
+    worker = Worker(state, fetcher, checkpoint, public_base=args.public_base, max_seconds=args.max_seconds,
+                    calibration_limit=args.calibration_limit, calibration_seconds=args.calibration_seconds)
     try:
         worker.run(args.limit)
     except CheckpointError as error:

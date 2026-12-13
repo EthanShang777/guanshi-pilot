@@ -314,6 +314,33 @@ class DeterministicRules(unittest.TestCase):
         result, _ = extract('发布全自研轮式人形机器人“协作2号”、高自由度五指灵巧手。')
         self.assertEqual({p['direction'] for p in result['products']}, {'人形机器人', '灵巧手'})
 
+    def test_internal_robot_control_model_is_not_an_independent_product(self):
+        cases = [
+            'We developed a whole-body control foundation model for our humanoid robot, Atlas, to keep it stable during work.',
+            'We developed Cortex1, a foundation model for our own humanoid robot.',
+            '我们研发用于自家人形机器人全身控制的基础模型。',
+        ]
+        for quote in cases:
+            with self.subTest(quote=quote):
+                result, proposal = extract(quote)
+                self.assertFalse(proposal['products'])
+                self.assertFalse(result['products'])
+
+    def test_standalone_model_keeps_delivery_but_not_the_target_robot_form(self):
+        cases = [
+            'We released Control1 as a standalone foundation model API for our humanoid robot and other manufacturers.',
+            'We released Control1, our open-source foundation model for humanoid robots.',
+        ]
+        for quote in cases:
+            with self.subTest(quote=quote):
+                result, proposal = extract(quote, {'rootId': 'ai'})
+                self.assertEqual(result['status'], 'verified')
+                self.assertEqual(len(proposal['products']), 1)
+                self.assertEqual(result['products'][0]['productName'], 'Control1')
+                self.assertEqual(result['products'][0]['direction'], '基础模型')
+                self.assertEqual(result['products'][0]['forms'], [])
+                self.assertEqual(proposal['products'][0]['forms'], [])
+
     def test_unmatched_official_description_has_rule_diagnostic(self):
         result, proposal = extract('Acme offers an innovative orchestration workbench for teams.')
         self.assertEqual(proposal['diagnostics']['status'], 'rule_unmatched')
