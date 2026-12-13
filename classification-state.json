@@ -17,7 +17,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "a713a61e5fb8a0c4fabc900ca0c4f50f548385ef2c85a569c9aaf559fd692514",
-      "nextCheckAt": "2026-12-13T12:57:09Z",
+      "lastAttemptAt": "2026-12-13T12:57:16Z",
+      "nextCheckAt": "2026-12-13T13:57:16Z",
       "requestBaseHash": "a713a61e5fb8a0c4fabc900ca0c4f50f548385ef2c85a569c9aaf559fd692514",
       "requestId": "420d9fba-a651-42cc-9da8-7056f2a2aa62",
       "requestInputHash": "f8cf9d5b94748f56244e5fc20977dacaa5d30a67664feae4fd094f22b7bfaf6e",
@@ -27,14 +28,17 @@
       },
       "requestStartedAt": "2026-12-13T12:57:14Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T12:57:16Z",
         "companyId": "0001d13485d0a17b5dab423c",
         "name": "Relevance AI",
-        "reason": "正在核查公开产品资料",
+        "nextCheckAt": "2026-12-13T13:57:16Z",
+        "reason": "Model service HTTP 401: expired_secret_key",
         "rootId": "ai",
-        "status": "in_progress"
+        "status": "service_blocked"
       },
       "ruleVersion": "371c7746c373d5b8b4d8da5c",
-      "status": "submitting"
+      "status": "service_blocked"
     },
     "000c5e8b2679758e1d5d0b72": {
       "active": true,
@@ -37143,5 +37147,13 @@
   },
   "inventoryHash": "a9deaeefc7d665450366490e52ec80e48e3fd26762755d40b955eefa75d36767",
   "ruleVersion": "371c7746c373d5b8b4d8da5c",
-  "schemaVersion": 1
+  "schemaVersion": 1,
+  "service": {
+    "blockedCompanyId": "0001d13485d0a17b5dab423c",
+    "checkedAt": "2026-12-13T12:57:16Z",
+    "kind": "provider",
+    "reason": "Model service HTTP 401: expired_secret_key",
+    "retryAt": "2026-12-13T13:57:16Z",
+    "status": "blocked"
+  }
 }
