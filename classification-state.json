@@ -18676,7 +18676,7 @@
     },
     "054301664619216863cf1bd4": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "054301664619216863cf1bd4",
@@ -18693,8 +18693,8 @@
         ]
       },
       "inputHash": "32a7307193b2f99724466fc2e595ffb4bf5fceabb4effbd1bc951fa617133de1",
-      "lastAttemptAt": "2026-12-13T15:00:04Z",
-      "nextCheckAt": "2026-12-13T15:25:17Z",
+      "lastAttemptAt": "2026-12-13T15:27:58Z",
+      "nextCheckAt": "2026-12-20T15:27:58Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "56f1fb777f97a12eb9f6ed73ce0eb7f6e4f7fffb6350437797fdecf720e7a690",
@@ -18870,15 +18870,73 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:27:58Z",
         "companyId": "054301664619216863cf1bd4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          },
+          {
+            "reason": "source HTTP 404",
+            "url": "https://www.agibot.com.cn/products"
+          },
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/1981241"
+          },
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.qcc.com/product/dc68d214dac3e002b95ddb1ca51d0052.html"
+          },
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.qcc.com/firm/f24b74d1dbef45f5eac0c228ed780bad.html"
+          }
+        ],
+        "inputFingerprint": "88a93deb3edc0e25318313b8d31b59ad77ee8bd0222ecffc7f6cd1a2a42618f4",
         "name": "智元机器人",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:27:58Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "054301664619216863cf1bd4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright 财新网 All Rights Reserved 版权所有 复制必究",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.caixin.com/2025-03-25/102301793.html",
+            "url": "https://www.caixin.com/2025-03-25/102301793.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "f801bcfa0cf5e5767defc3bb"
       },
       "ruleVersion": "f801bcfa0cf5e5767defc3bb",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "054320296752568f8396f2d1": {
       "active": true,
@@ -750490,12 +750548,16 @@
       "status": "queued"
     }
   },
-  "cursor": "040cd41f925c82c5a91c4b9b",
+  "cursor": "054301664619216863cf1bd4",
   "inventoryHash": "91b8825bbca0566c6a083ba86fd8e023f8a471e62c16122dd1dbc303d198795d",
   "ruleCalibration": {
+    "attempted": 25,
+    "completedAt": "2026-12-13T15:27:58Z",
     "createdAt": "2026-12-13T15:25:17Z",
     "ruleVersion": "f801bcfa0cf5e5767defc3bb",
-    "status": "pending"
+    "selected": 32,
+    "status": "completed",
+    "timeLimitReached": true
   },
   "ruleVersion": "f801bcfa0cf5e5767defc3bb",
   "schemaVersion": 1
