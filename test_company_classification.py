@@ -544,6 +544,57 @@ class CompanyClassification(unittest.TestCase):
             publish(records, {'ai': [['a100', 'Acme', '旧方向', '', []]]}, {})
             self.assertIn('a100', json.loads((records/'industry-taxonomy.json').read_text())['companyClassifications'])
 
+    def test_empty_projection_removes_only_managed_business_facts(self):
+        manual = {'text': 'Independent reviewed business', 'kind': '人工核查', 'sources': ['https://manual.example']}
+        old = {'name': 'Acme', 'events': [['unchanged']], 'classification': self.verify(),
+               'research': {'documents': ['keep'], 'fields': {
+                   'business': [manual, {'text': 'Withdrawn automatic claim', 'classificationProductId': 'old-product'}],
+                   'technology': ['independent research']}}}
+        for status in ('queued', 'rule_unmatched', 'evidence_gap', 'verified'):
+            with self.subTest(status=status), TemporaryDirectory() as directory:
+                records = Path(directory)
+                shard_path = records / 'company-a1.json'
+                shard_path.write_text(json.dumps({'a100': old, 'a101': {'name': 'No research'}}))
+                empty = {'status': status, 'products': [], 'evidence': [], 'checkedAt': '2026-12-14T00:00:00Z'}
+                result_path = records / 'input.json'
+                result_path.write_text(json.dumps({'schemaVersion': 1, 'companies': {'a100': empty, 'a101': empty}}))
+                apply_to_records(records, result_path)
+                after = json.loads(shard_path.read_text())
+                self.assertEqual(after['a100']['classification']['products'], [])
+                self.assertEqual(after['a100']['classification']['evidence'], [])
+                self.assertEqual(after['a100']['research'], {
+                    'documents': ['keep'], 'fields': {'business': [manual], 'technology': ['independent research']}})
+                self.assertEqual(after['a100']['events'], old['events'])
+                self.assertNotIn('research', after['a101'])
+                snapshot = shard_path.read_bytes()
+                self.assertEqual(apply_to_records(records, result_path)['changedShards'], 0)
+                self.assertEqual(shard_path.read_bytes(), snapshot)
+
+    def test_projection_rebuilds_explicit_reliable_fallback_without_stale_generated_facts(self):
+        verified = self.verify()
+        failed = dict(verified, status='fetch_error', products=[], evidence=[],
+                      checkedAt='2026-12-14T00:00:00Z', lastVerified=verified)
+        manual = {'text': 'Independent manual research'}
+        with TemporaryDirectory() as directory:
+            records = Path(directory)
+            shard_path = records / 'company-a1.json'
+            shard_path.write_text(json.dumps({'a100': {'research': {'fields': {'business': [
+                manual, {'text': 'Withdrawn automatic claim', 'classificationProductId': 'withdrawn'}]}}}}))
+            result_path = records / 'input.json'
+            result_path.write_text(json.dumps({'schemaVersion': 1, 'companies': {'a100': failed}}))
+            apply_to_records(records, result_path)
+            after = json.loads(shard_path.read_text())['a100']
+            facts = after['research']['fields']['business']
+            self.assertEqual(facts[0], manual)
+            self.assertEqual(len(facts), 2)
+            self.assertEqual(facts[1]['classificationProductId'], verified['products'][0]['id'])
+            self.assertEqual(facts[1]['text'], self.quote)
+            self.assertEqual(facts[1]['sources'], [self.url])
+            self.assertTrue(facts[1]['usingLastVerified'])
+            self.assertTrue(after['classification']['usingLastVerified'])
+            self.assertEqual(after['classification']['checkedAt'], failed['checkedAt'])
+            self.assertEqual(after['classification']['verifiedAt'], verified['checkedAt'])
+
     def test_embodied_projection_consumes_multiple_verified_products_without_rewriting_origin(self):
         result = self.verify()
         first = dict(result['products'][0], topicGroup='具身模型与控制软件', topicDirection='具身基础模型', topicVerified=True)

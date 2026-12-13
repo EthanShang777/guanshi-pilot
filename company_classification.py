@@ -1066,8 +1066,14 @@ def apply_to_records(records, result_path=DEFAULT_RESULT_PATH):
             row['classification'] = entry
             accepted = [p for p in entry['products'] if isinstance(p, dict) and
                         (p.get('factsVerified') or entry['status'] in VERIFIED or entry['usingLastVerified'])]
+            research = row.get('research')
+            fields = research.get('fields') if isinstance(research, dict) else None
+            if isinstance(fields, dict) and isinstance(fields.get('business'), list):
+                fields['business'] = [fact for fact in fields['business']
+                                      if not (isinstance(fact, dict) and fact.get('classificationProductId'))]
             if not accepted:
-                # A temporary error must not erase previously published facts.
+                # Reliable fallback facts are already included in accepted by
+                # public_index; stale managed facts must not outlive that index.
                 continue
             research = row.setdefault('research', {})
             if research is None:
