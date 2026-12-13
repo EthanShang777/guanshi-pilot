@@ -1715,7 +1715,7 @@
     },
     "00722db5f777fbf2f7cc2035": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "00722db5f777fbf2f7cc2035",
@@ -1730,8 +1730,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "be970e648249d11e091626ae9504b0d5015cb406cfc4a9aeecae12c929af53a4",
-      "lastAttemptAt": "2026-12-13T15:13:42Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:20:09Z",
+      "nextCheckAt": "2026-12-20T15:20:09Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "918c3a3e085e0696d717f33f693ea21b2b6284bd69cd95649995466aed4b9bfa",
@@ -1837,15 +1837,38 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-13T15:20:09Z",
         "companyId": "00722db5f777fbf2f7cc2035",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "0134948ed54d520879a37306b33887430062c25c97b239c83d021f4d28f68fd7",
         "name": "新禾米业",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:20:09Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "agriculture-food",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "evidence_gap"
     },
     "00729ef3038ef424600afeb4": {
       "active": true,
@@ -445760,7 +445783,7 @@
     },
     "97fb72699a91cbf4150d32bc": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "97fb72699a91cbf4150d32bc",
@@ -445777,8 +445800,8 @@
         ]
       },
       "inputHash": "86ed49927a5c581be6f98e57b8629c701eef11fb5266f6793f045d8945082f72",
-      "lastAttemptAt": "2026-12-13T14:53:16Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:19:44Z",
+      "nextCheckAt": "2026-12-16T15:19:44Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "0d0aaeed01dd303acd9770420867a2c48eda3b7948ae9dd8485714f993c4f0d5",
@@ -445841,15 +445864,129 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:19:44Z",
         "companyId": "97fb72699a91cbf4150d32bc",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 0,
+            "productStatements": 51,
+            "readablePages": 9,
+            "unmatchedStatements": 51
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://m.toutiao.com/article/7672962662065635891"
+          }
+        ],
+        "inputFingerprint": "028c759689864d591fa5d5f2864006d86be01d7c0726ec8caea48ed3cf0ce2ec",
         "name": "KNOWIN",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-16T15:19:44Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://knowinai.com/",
+            "url": "https://knowinai.com/"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/company/819613.html",
+            "url": "https://m.pedaily.cn/vc/company/819613.html"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202603/561445.shtml",
+            "url": "https://news.pedaily.cn/202603/561445.shtml"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © DoNews 2000-2026 All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.donews.com/news/detail/1/6454998.html",
+            "url": "https://www.donews.com/news/detail/1/6454998.html"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://knowinai.com/",
+            "url": "https://knowinai.com/"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://knowinai.com/product.html",
+            "url": "https://knowinai.com/product.html"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://knowinai.com/tech.html",
+            "url": "https://knowinai.com/tech.html"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · Shenzhen Knowin AI Co., Ltd. 粤ICP备2026014989号-2",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://knowinai.com/en/product.html",
+            "url": "https://knowinai.com/en/product.html"
+          },
+          {
+            "companyId": "97fb72699a91cbf4150d32bc",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://knowinai.com/company.html",
+            "url": "https://knowinai.com/company.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "rule_unmatched"
     },
     "9802141dd31f76f7174fe08b": {
       "active": true,
@@ -447393,7 +447530,7 @@
     },
     "98a2708bc7079bc61708a436": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "98a2708bc7079bc61708a436",
@@ -447412,8 +447549,8 @@
         ]
       },
       "inputHash": "1311b875550a73028a50295c45559b7b703f7cb9eb10f53c94584f28d5749903",
-      "lastAttemptAt": "2026-12-13T14:53:19Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:19:47Z",
+      "nextCheckAt": "2026-12-20T15:19:47Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "5ec1048fe3d83869a2c1a2bdb57794d6eb9b5be9dc25dbe5e3f4db772dd73f69",
@@ -447472,15 +447609,68 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:19:47Z",
         "companyId": "98a2708bc7079bc61708a436",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "18980ef5b78fafe1d9d11c545d25813d1adb4815eadd9543349c29efb4f91f20",
         "name": "诺因智能 KNOWIN",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:19:47Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "98a2708bc7079bc61708a436",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202609293886326054.html",
+            "url": "https://finance.eastmoney.com/a/202609293886326054.html"
+          },
+          {
+            "companyId": "98a2708bc7079bc61708a436",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://knowinai.com/",
+            "url": "https://knowinai.com/"
+          },
+          {
+            "companyId": "98a2708bc7079bc61708a436",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/newsflashes/4003917666881414",
+            "url": "https://www.36kr.com/newsflashes/4003917666881414"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "98a307fdf1a90654c263727a": {
       "active": true,
@@ -473244,7 +473434,7 @@
     },
     "a1c6a1546b25ea267891219e": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "a1c6a1546b25ea267891219e",
@@ -473261,8 +473451,8 @@
         ]
       },
       "inputHash": "8bdaf050c067af324699d85488539b7006979c6adc70152dab584af0e7566cc7",
-      "lastAttemptAt": "2026-12-13T14:53:23Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:19:51Z",
+      "nextCheckAt": "2026-12-16T15:19:51Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "d76580faf023a579193942d7a209717fff27fcf6611c7e453799bbcfee7d412b",
@@ -473325,15 +473515,102 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:19:51Z",
         "companyId": "a1c6a1546b25ea267891219e",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 3,
+            "matchedProducts": 0,
+            "productStatements": 8,
+            "readablePages": 6,
+            "unmatchedStatements": 8
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 3,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://casbot.tech/news"
+          }
+        ],
+        "inputFingerprint": "768b7919a8ef3af91eb2dbaa33f047f480360b44b8a4ef53ae07fa6349dbebfe",
         "name": "中科慧灵",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-16T15:19:51Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.cs.com.cn/ssgs/01/2026/10/26/detail_2026102610047252.html",
+            "url": "https://www.cs.com.cn/ssgs/01/2026/10/26/detail_2026102610047252.html"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2024 北京中科慧灵机器人技术有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://casbot.tech/about",
+            "url": "https://casbot.tech/about"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/tech/roll/2025-02-18/doc-inekxfhz5666667.shtml",
+            "url": "https://finance.sina.com.cn/tech/roll/2025-02-18/doc-inekxfhz5666667.shtml"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202610263908570452.html",
+            "url": "https://finance.eastmoney.com/a/202610263908570452.html"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2024 北京中科慧灵机器人技术有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://casbot.tech/join",
+            "url": "https://casbot.tech/join"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2024 北京中科慧灵机器人技术有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://casbot.tech/",
+            "url": "https://casbot.tech/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "rule_unmatched"
     },
     "a1c8097d8e0637f34a03d737": {
       "active": true,
@@ -477901,7 +478178,7 @@
     },
     "a33d68c4ae216a94dc713359": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "a33d68c4ae216a94dc713359",
@@ -477921,8 +478198,8 @@
         ]
       },
       "inputHash": "8f7b387aeef7e86fdf60ce3ae2f6822d2a01e5ecd8dc12374975774b4e7b9917",
-      "lastAttemptAt": "2026-12-13T14:53:36Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:19:58Z",
+      "nextCheckAt": "2026-12-20T15:19:58Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "26bfb542655a3d6853e22824eb9e06cdc5e31f9916df37477979be85c769b7ed",
@@ -477992,15 +478269,66 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:19:58Z",
         "companyId": "a33d68c4ae216a94dc713359",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source DNS lookup failed",
+            "url": "https://www.xgsynbot.tech/news_details_23.html"
+          },
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/12da23feb64fafb9eb47a769e077ed38.html"
+          }
+        ],
+        "inputFingerprint": "6d9dea3f2c0056c8e5725702c65d00b677f97491fe5c575bd0dfe06a55b48848",
         "name": "星工聚将",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:19:58Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a33d68c4ae216a94dc713359",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.leaderobot.com/news/7761",
+            "url": "https://www.leaderobot.com/news/7761"
+          },
+          {
+            "companyId": "a33d68c4ae216a94dc713359",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/467bb2534cf715a3868d500059b1f6c6.html",
+            "url": "https://www.qcc.com/firm/467bb2534cf715a3868d500059b1f6c6.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "a33e3f9e69b6668f418a2df6": {
       "active": true,
@@ -483240,7 +483568,7 @@
     },
     "a5372034b85ff14b2f5c0104": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "a5372034b85ff14b2f5c0104",
@@ -483257,8 +483585,8 @@
         ]
       },
       "inputHash": "8794cbb0a046f0e2abac5e4f5040a2456cfb2c09d207c40089b5357dece1b0d6",
-      "lastAttemptAt": "2026-12-13T14:53:43Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:19:58Z",
+      "nextCheckAt": "2026-12-20T15:19:58Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "7b60725179a7511432de477bd2edaa4a81576aa2b18088183be70e269afe0a88",
@@ -483315,15 +483643,51 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:19:58Z",
         "companyId": "a5372034b85ff14b2f5c0104",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "2cd81abe0ac1c6e1ea9b6cfff706c8809e29d37dbd106c0a7f81624b96c14b0a",
         "name": "擎天智能",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:19:58Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a5372034b85ff14b2f5c0104",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202611/571452.shtml",
+            "url": "https://news.pedaily.cn/202611/571452.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "a538d9e87e9cfbd8ff8aafb8": {
       "active": true,
@@ -483383,7 +483747,7 @@
     },
     "a53f0b179d8a40e6ed648cc4": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "a53f0b179d8a40e6ed648cc4",
@@ -483402,8 +483766,380 @@
         ]
       },
       "inputHash": "d362a803afbfd9508febdd3af3ce63f2812a0f03188ab1954d544ed857adb2c3",
-      "lastAttemptAt": "2026-12-13T14:53:54Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:20:09Z",
+      "lastVerified": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:20:09Z",
+        "companyId": "a53f0b179d8a40e6ed648cc4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 8,
+            "productStatements": 34,
+            "readablePages": 10,
+            "unmatchedStatements": 27
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "发布全自研新一代具身轮式仿人形机器人“量子2号”、高自由度五指灵巧手(单手20个自由度)",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "实现机器人本体、核心零部件、数采设备等全栈自研与算法深度适配",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "自研端到端具身智能基础模型WALL-OSS开源,并公开相关训练代码",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e5",
+            "publishedOn": "",
+            "quote": "发布全球首个搭载世界统一模型架构的WALL-B 具身基础模型",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e6",
+            "publishedOn": "",
+            "quote": "发布“事件级”世界模型WALL-WM",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "3073b9fbad29cca73bfce0a6214bce81a18cdd216568f4b287eec54bd3112f1e",
+            "id": "e7",
+            "publishedOn": "",
+            "quote": "发布国内最早的具身智能基础大模型",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/models"
+          }
+        ],
+        "inputFingerprint": "22a1aa104856543577e4a06de82aa713aed8e16babbeab8c97a9fa64b2d94416",
+        "name": "自变量机器人",
+        "nextCheckAt": "2027-01-12T15:20:09Z",
+        "products": [
+          {
+            "description": "发布全自研新一代具身轮式仿人形机器人“量子2号”",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "发布全自研新一代具身轮式仿人形机器人“量子2号”"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形",
+              "轮式"
+            ],
+            "group": "机器人整机",
+            "id": "d3bbec3e1ad1ebd2",
+            "models": [],
+            "pathVerified": true,
+            "productName": "量子2号",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "高自由度五指灵巧手(单手20个自由度)",
+            "direction": "灵巧手",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "高自由度五指灵巧手(单手20个自由度)"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "灵巧手"
+            ],
+            "group": "核心零部件",
+            "id": "ff0e5108fd441f4c",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "末端执行器",
+            "topicGroup": "核心硬件与部件",
+            "topicVerified": true
+          },
+          {
+            "description": "实现机器人本体、核心零部件、数采设备等全栈自研与算法深度适配",
+            "direction": "机器人本体",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "实现机器人本体、核心零部件、数采设备等全栈自研与算法深度适配"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "af2b089b051f20ba",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "机器人本体",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "自研端到端具身智能基础模型WALL-OSS开源,并公开相关训练代码",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e4"
+            ],
+            "factQuotes": [
+              "自研端到端具身智能基础模型WALL-OSS开源,并公开相关训练代码"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "eb6255e3245411ce",
+            "models": [
+              "开源"
+            ],
+            "pathVerified": true,
+            "productName": "WALL-OSS",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型",
+              "端到端"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "发布全球首个搭载世界统一模型架构的WALL-B 具身基础模型",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e5"
+            ],
+            "factQuotes": [
+              "发布全球首个搭载世界统一模型架构的WALL-B 具身基础模型"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "0f7218e33ab735d0",
+            "models": [],
+            "pathVerified": true,
+            "productName": "WALL-B",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "发布“事件级”世界模型WALL-WM",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e6"
+            ],
+            "factQuotes": [
+              "发布“事件级”世界模型WALL-WM"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "e4c614098646f104",
+            "models": [],
+            "pathVerified": true,
+            "productName": "WALL-WM",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "发布国内最早的具身智能基础大模型",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e7"
+            ],
+            "factQuotes": [
+              "发布国内最早的具身智能基础大模型"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "716ec41b83997305",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/about",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/models",
+            "url": "https://x2robot.com/models"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.legendstar.com.cn/news/474647759594247875",
+            "url": "https://www.legendstar.com.cn/news/474647759594247875"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/jjxw/2025-05-12/doc-inewhnuz5490736.shtml",
+            "url": "https://finance.sina.com.cn/jjxw/2025-05-12/doc-inewhnuz5490736.shtml"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/roll/2025-05-12/doc-inewhnuz5470093.shtml",
+            "url": "https://finance.sina.com.cn/roll/2025-05-12/doc-inewhnuz5470093.shtml"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.legendstar.com.cn/news/469309796534592021",
+            "url": "https://www.legendstar.com.cn/news/469309796534592021"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/models",
+            "url": "https://x2robot.com/cn/models"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/product/68ad9a319d9a1f1ecd40c31d",
+            "url": "https://x2robot.com/cn/product/68ad9a319d9a1f1ecd40c31d"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/product/quantum2",
+            "url": "https://x2robot.com/product/quantum2"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/purchase",
+            "url": "https://x2robot.com/purchase"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
+      },
+      "nextCheckAt": "2027-01-12T15:20:09Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "a9908a0b3e698403b17a5ff563b47a9d25951abed1086b50986dcb46961f99c8",
@@ -484292,17 +485028,381 @@
           "validatedRuleVersion": "4432c3567cac5821c5a571a3"
         }
       ],
-      "requeueReason": "该规则版本将内部使用的控制模型误核为独立交付，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:20:09Z",
         "companyId": "a53f0b179d8a40e6ed648cc4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 8,
+            "productStatements": 34,
+            "readablePages": 10,
+            "unmatchedStatements": 27
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "发布全自研新一代具身轮式仿人形机器人“量子2号”、高自由度五指灵巧手(单手20个自由度)",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "实现机器人本体、核心零部件、数采设备等全栈自研与算法深度适配",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "自研端到端具身智能基础模型WALL-OSS开源,并公开相关训练代码",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e5",
+            "publishedOn": "",
+            "quote": "发布全球首个搭载世界统一模型架构的WALL-B 具身基础模型",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "048da880b87d989ab4bee0693d4beba46c1baadca1260c237b50100081e38a62",
+            "id": "e6",
+            "publishedOn": "",
+            "quote": "发布“事件级”世界模型WALL-WM",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "contentHash": "3073b9fbad29cca73bfce0a6214bce81a18cdd216568f4b287eec54bd3112f1e",
+            "id": "e7",
+            "publishedOn": "",
+            "quote": "发布国内最早的具身智能基础大模型",
+            "retrievedAt": "2026-12-13T15:19:58Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "自变量机器人官网 全球首个世界统一模型WALL-B",
+            "title": "x2robot.com",
+            "url": "https://x2robot.com/models"
+          }
+        ],
+        "inputFingerprint": "22a1aa104856543577e4a06de82aa713aed8e16babbeab8c97a9fa64b2d94416",
         "name": "自变量机器人",
-        "reason": "该规则版本将内部使用的控制模型误核为独立交付，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:20:09Z",
+        "products": [
+          {
+            "description": "发布全自研新一代具身轮式仿人形机器人“量子2号”",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "发布全自研新一代具身轮式仿人形机器人“量子2号”"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形",
+              "轮式"
+            ],
+            "group": "机器人整机",
+            "id": "d3bbec3e1ad1ebd2",
+            "models": [],
+            "pathVerified": true,
+            "productName": "量子2号",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "高自由度五指灵巧手(单手20个自由度)",
+            "direction": "灵巧手",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "高自由度五指灵巧手(单手20个自由度)"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "灵巧手"
+            ],
+            "group": "核心零部件",
+            "id": "ff0e5108fd441f4c",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "末端执行器",
+            "topicGroup": "核心硬件与部件",
+            "topicVerified": true
+          },
+          {
+            "description": "实现机器人本体、核心零部件、数采设备等全栈自研与算法深度适配",
+            "direction": "机器人本体",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "实现机器人本体、核心零部件、数采设备等全栈自研与算法深度适配"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "af2b089b051f20ba",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "机器人本体",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "自研端到端具身智能基础模型WALL-OSS开源,并公开相关训练代码",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e4"
+            ],
+            "factQuotes": [
+              "自研端到端具身智能基础模型WALL-OSS开源,并公开相关训练代码"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "eb6255e3245411ce",
+            "models": [
+              "开源"
+            ],
+            "pathVerified": true,
+            "productName": "WALL-OSS",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型",
+              "端到端"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "发布全球首个搭载世界统一模型架构的WALL-B 具身基础模型",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e5"
+            ],
+            "factQuotes": [
+              "发布全球首个搭载世界统一模型架构的WALL-B 具身基础模型"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "0f7218e33ab735d0",
+            "models": [],
+            "pathVerified": true,
+            "productName": "WALL-B",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "发布“事件级”世界模型WALL-WM",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e6"
+            ],
+            "factQuotes": [
+              "发布“事件级”世界模型WALL-WM"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "e4c614098646f104",
+            "models": [],
+            "pathVerified": true,
+            "productName": "WALL-WM",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "发布国内最早的具身智能基础大模型",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e7"
+            ],
+            "factQuotes": [
+              "发布国内最早的具身智能基础大模型"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "716ec41b83997305",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/about",
+            "url": "https://x2robot.com/about"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/models",
+            "url": "https://x2robot.com/models"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.legendstar.com.cn/news/474647759594247875",
+            "url": "https://www.legendstar.com.cn/news/474647759594247875"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/jjxw/2025-05-12/doc-inewhnuz5490736.shtml",
+            "url": "https://finance.sina.com.cn/jjxw/2025-05-12/doc-inewhnuz5490736.shtml"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/roll/2025-05-12/doc-inewhnuz5470093.shtml",
+            "url": "https://finance.sina.com.cn/roll/2025-05-12/doc-inewhnuz5470093.shtml"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.legendstar.com.cn/news/469309796534592021",
+            "url": "https://www.legendstar.com.cn/news/469309796534592021"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/models",
+            "url": "https://x2robot.com/cn/models"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/product/68ad9a319d9a1f1ecd40c31d",
+            "url": "https://x2robot.com/cn/product/68ad9a319d9a1f1ecd40c31d"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/product/quantum2",
+            "url": "https://x2robot.com/product/quantum2"
+          },
+          {
+            "companyId": "a53f0b179d8a40e6ed648cc4",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 自变量机器人科技（深圳）有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://x2robot.com/purchase",
+            "url": "https://x2robot.com/purchase"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "multi_business"
     },
     "a54180f6e7ae51003e1cc1f0": {
       "active": true,
@@ -492426,7 +493526,7 @@
     },
     "a860919cc20758fd1353467b": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "a860919cc20758fd1353467b",
@@ -492443,8 +493543,8 @@
         ]
       },
       "inputHash": "32aa4fa4867f4b980c29cff836c782db3d536f17fbca3f15413ee9fcc12a7013",
-      "lastAttemptAt": "2026-12-13T14:53:55Z",
-      "nextCheckAt": "2026-12-13T15:18:49Z",
+      "lastAttemptAt": "2026-12-13T15:20:10Z",
+      "nextCheckAt": "2026-12-20T15:20:10Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "141115c82245a275b63272e68ff96c75566a1d202a137b369f6c1af1f5bd3d47",
@@ -492501,15 +493601,51 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:20:10Z",
         "companyId": "a860919cc20758fd1353467b",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "1d65578eb297a357836dbacb784525330a0871f332d0de7bb861709a1c72ecc8",
         "name": "九天创智",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:20:10Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a860919cc20758fd1353467b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202611/572348.shtml",
+            "url": "https://news.pedaily.cn/202611/572348.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "dedab7d5a437f86c27510439"
       },
       "ruleVersion": "dedab7d5a437f86c27510439",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "identity_conflict"
     },
     "a864de42f3282045b983e7fb": {
       "active": true,
@@ -745973,7 +747109,7 @@
       "status": "queued"
     }
   },
-  "cursor": "9681d07780da947a56aed1a9",
+  "cursor": "a860919cc20758fd1353467b",
   "inventoryHash": "e11b87623d4f851f41d13ed4494504678599e02037ee3838d649e051c6b0b461",
   "ruleCalibration": {
     "createdAt": "2026-12-13T15:18:49Z",
