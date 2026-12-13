@@ -28,6 +28,7 @@ MORE_SPECIFIC = {
     '多模态基础模型': {'基础模型'},
     '生命科学基础模型': {'基础模型'},
     '科研基础模型': {'基础模型'},
+    '具身世界与动作模型': {'具身基础模型', '具身智能模型', '基础模型', '世界模型'},
 }
 FACET_GROUPS = {
     'technology': ('视觉语言动作模型', '多模态', '基础模型', '世界模型', '遥操作',
@@ -39,15 +40,32 @@ FACET_GROUPS = {
 PREDICATE = re.compile(
     r'推出|发布|提供|开发|研发|销售|自研|自主生产|打造|产品(?:是|为|包括)|'
     r'\b(?:launch\w*|releas\w*|offer\w*|provid\w*|develop\w*|introduc\w*|build|built|'
-    r'design\w*|manufactur\w*|is an?|our)\b', re.I)
+    r'design\w*|manufactur\w*|train\w*|is an?)\b', re.I)
 TECH_RELATION = re.compile(
     r'采用|基于|使用|搭载|运用|融合|通过|\b(?:using|uses?|based on|powered by|incorporat\w*|'
-    r'combines?|with|via|built on)\b', re.I)
+    r'combines?|with|via|built on|empowered by)\b', re.I)
 JOINER = re.compile(r'[,，;；、]|(?:以及|并且|与|和|及)|\b(?:and|plus)\b', re.I)
 EXTERNAL_CLAUSE = re.compile(
     r'[,，;；]\s*(?:(?:我们的?)?(?:合作伙伴|客户|用户|竞争对手|第三方)|'
     r'(?:our\s+)?(?:partners?|customers?|competitors?|third.part(?:y|ies))\b)', re.I)
-EN_NAME = r'[A-Z][A-Za-z0-9]*(?:[._+\-][A-Za-z0-9]+)*(?:\s+[A-Z0-9][A-Za-z0-9._+\-]*){0,3}'
+EN_NAME = r'[A-ZΑ-Ωα-ω][A-Za-zΑ-Ωα-ω0-9]*(?:[._+\-][A-Za-z0-9]+)*(?:\s+[A-Z0-9][A-Za-z0-9._+\-]*){0,3}'
+NAME_END = (r'(?=$|\s*[,，。;；:：（(）)」”’"—–]|\s*\.(?![0-9])|'
+            r'\s+(?i:as|our|a|an|the|for|is|are|was|were|with|that|which|has|to)\b|'
+            r'是|用于|面向|采用|搭载|具备|开源|已|正式)')
+NOUN_MODIFIER = (r'(?:(?:第[一二三四五六七八九十0-9]+代|全新|新一代|通用|专用|高精度|高性能|'
+                 r'全尺寸|先进|自主|动作条件|视觉语言动作|旗舰|新款|双臂|双足|智能|多模态|端到端|的)\s*)*')
+ASPIRATION = re.compile(r'希望|愿景|致力于未来|计划(?:在|与|将|合作|推出|发布|研发|开发)|'
+                       r'未来.{0,120}(?:合作|协同)|将(?:与|和).{0,60}(?:合作|协同)|'
+                       r'目标是|目标为|使命是|\b(?:our|the)\s+(?:goal|mission|objective|ambition)\b|'
+                       r'\b(?:hopes?|wish(?:es)?|aims?|aspires?|plans?)\b.{0,100}\bto\b|'
+                       r'\b(?:will|going to)\b.{0,70}\b(?:launch|release|develop|build)\b', re.I)
+FUNDING_PURPOSE = re.compile(
+    r'融资|领投|跟投|资金.{0,30}(?:用于|投入)|'
+    r'\b(?:funding|financing|fundrais\w*|pre.seed round|seed round|series [a-z] round|'
+    r'round led by)\b', re.I)
+PRESENT_PRODUCT = re.compile(r'目前.{0,12}(?:研发中|正在研发|已发布|已推出)|正在研发|在研|'
+                             r'\b(?:currently (?:develop\w*|offer\w*|provid\w*)|under development|'
+                             r'now available|already (?:released|available))\b', re.I)
 GENERIC_NAMES = {
     'we', 'our', 'today', 'now', 'new', 'the', 'a', 'an', 'ai', 'api', 'vla', 'saas',
     'robot', 'robots', 'model', 'models', 'platform', 'foundation', 'humanoid',
@@ -55,7 +73,22 @@ GENERIC_NAMES = {
     'search api', 'retrieval api', 'vision language action', 'vision-language-action',
     'accurate', 'reliable', 'flexible', 'fast', 'secure', 'affordable', 'powerful',
     'advanced', 'simple', 'general', 'generalist', 'intelligent', 'latest', 'efficient',
+    'build', 'built', 'train', 'trained', 'develop', 'developed', 'launch', 'launched',
+    'release', 'released', 'design', 'designed', 'embodied', 'large', 'visual',
 }
+PHYSICAL_GROUPS = {'核心零部件', '机器人整机', '核心硬件与部件', '智能终端'}
+DEPENDENT_HEAD = re.compile(
+    r'^\s*(?:的)?(?:(?:通用|操作|控制|遥操作|视觉|仿真|模拟|数据采集|采集|数采|训练|评测|'
+    r'驱动|力反馈|触觉|感知|智能|基础|全栈|生产|与|和|及|/|的)\s*)*'
+    r'(?:模型|策略|软件|平台|系统|方案|算法|数据集|手套|采集设备|仿真器)|'
+    r'^\s+(?:(?:general.purpose|general|control|manipulation|teleoperation|simulation|'
+    r'data collection|training|evaluation|design|and|/|&)\s+)*'
+    r'(?:models?|polic(?:y|ies)|software|platforms?|systems?|algorithms?|datasets?|gloves?|simulators?)\b', re.I)
+ROBOT_COMPONENT_HEAD = re.compile(
+    r'^\s*(?:的)?(?:(?:核心|智能|感知|运动|控制|驱动|执行|关键|通用|内部|底层|硬件|软件)\s*)*'
+    r'(?:模块|模组|组件|部件|芯片|控制器|电机|执行器|关节|手部)|'
+    r"^\s*(?:['’]s\s*)?(?:(?:core|intelligence|intelligent|control|motion|actuation|internal)\s+)*"
+    r'(?:modules?|components?|parts?|chips?|controllers?|actuators?|joints?)\b', re.I)
 
 
 def index_paths(groups):
@@ -85,6 +118,32 @@ def _matches(quote, paths, company, root=''):
                 if key in seen:
                     continue
                 seen.add(key)
+                # In a compound noun the terminal head determines the
+                # deliverable. "Dexterous-hand policy" or a capture glove is
+                # not the hardware being controlled, even in a named heading.
+                if group in PHYSICAL_GROUPS and DEPENDENT_HEAD.match(quote[match.end():]):
+                    continue
+                if group == '机器人整机' and ROBOT_COMPONENT_HEAD.match(quote[match.end():]):
+                    continue
+                before = re.split(r'[,，;；。\n]', quote[:match.start()])[-1]
+                after = re.split(r'[,，;；。\n]', quote[match.end():])[0]
+                # Chinese dependency and ecosystem phrases have their own
+                # objects; a distant release predicate cannot supply these.
+                if (re.search(r'以[^，,。；;]{0,60}$', before)
+                        and re.search(r'为(?:底座|基础|基座|核心|底层|引擎)', after)):
+                    continue
+                if (re.search(r'适配\s*$', before)
+                        and re.match(r'\s*(?:控制|驱动|引导)的', after)):
+                    continue
+                if (re.search(r'从[^，,。；;]{0,40}$', before)
+                        and re.search(r'到[^，,。；;]{0,60}(?:生态|体系|闭环|布局|积累|能力|自研)', after)):
+                    continue
+                if re.search(r'(?:提升|优化|改善|提高|增强)\s*$', before):
+                    continue
+                # The 大 in 扩大/增大/加大/放大 belongs to a verb, not the
+                # beginning of the controlled noun 大数据.
+                if term == '大数据' and re.search(r'[扩增加放]$', quote[:match.start()]):
+                    continue
                 # A tool for simulating/designing a thing is not that thing.
                 if re.match(r'\s*(?:的)?(?:仿真|模拟|设计)(?:软件|平台|工具|服务)|'
                             r'\s+(?:simulation|design)\s+(?:software|platforms?|tools?|services?)\b',
@@ -139,6 +198,23 @@ def _resolve(rows, company):
     return sorted(chosen, key=lambda row: (row['start'], row['end'])), ambiguous
 
 
+def _independent_mentions(quote, rows):
+    """A relative clause can describe a product again without creating another."""
+    result = []
+    for row in rows:
+        if result:
+            previous = result[-1]
+            same_path = all(row[key] == previous[key] for key in ('rootId', 'group', 'direction'))
+            between = quote[previous['end']:row['start']]
+            reference = re.search(r'[,，]\s*(?:(?:which|that|it)\b|它|该产品|该机器人|该型号|这款|其)', between, re.I)
+            if same_path and reference and not re.search(
+                    r'推出|发布|提供|销售|研发|\b(?:launch\w*|releas\w*|offer\w*|provid\w*|develop\w*)\b',
+                    between[reference.end():], re.I):
+                continue
+        result.append(row)
+    return result
+
+
 def path_for(quote, paths, company):
     """Compatibility helper for callers needing exactly one controlled path."""
     matches, _ = _resolve(_matches(quote, paths, company), company)
@@ -147,8 +223,10 @@ def path_for(quote, paths, company):
 
 def _clean_name(value):
     value = value.strip(' \t\n,，;；:：.。\"“”‘’「」《》（）()')
+    value = re.sub(r'^(?:Our|The|New)\s+', '', value)
     if (not 2 <= len(value) <= 64 or _key(value) in GENERIC_NAMES
-            or re.fullmatch(r'\d+(?:st|nd|rd|th)?(?: generation)?', value, re.I)):
+            or re.fullmatch(r'\d+(?:st|nd|rd|th)?(?: generation)?', value, re.I)
+            or len(re.findall(r'[—–→]|->|=>', value)) >= 2):
         return ''
     return value
 
@@ -157,31 +235,47 @@ def _product_name(quote, row, left=0, right=None):
     """Names need an explicit noun relation; category labels are never names."""
     right = len(quote) if right is None else right
     before, after = quote[left:row['start']], quote[row['end']:right]
+    # Do not take the first word of a quoted category description as a brand
+    # (e.g. "Embodied" from "Embodied World Model").
+    for quoted in re.finditer(r'[「“‘\"]([^\n「」“”‘’\"]{2,70})[」”’\"]', quote):
+        if quoted.start() < row['start'] and row['end'] < quoted.end():
+            return ''
     # Chinese model identifiers before the product category, e.g. A型 / X1型.
     match = re.search(r'([A-Za-z][A-Za-z0-9_\-]*型)\s*$', before)
     if match:
         return match[1]
     # Named release prefixes and suffixes, including Figure 03 / DexHand021 Pro.
-    match = re.match(r'\s*(?:[-—–:]\s*)?(?:[（(「“‘\"])?(' + EN_NAME + r')(?=$|[,，。;；:：.）)」”’\"]|\s+(?:for|is|are|with|that|which|has)\b|是|用于|面向|采用|搭载|具备)', after)
+    match = re.match(r'\s*(?:[-—–:]\s*)?(?:[（(「“‘\"])?(' + EN_NAME + r')' + NAME_END, after)
     if match:
         name = _clean_name(match[1])
         if name:
             return name
-    match = re.search(r'(' + EN_NAME + r')\s*$', before)
+    match = re.search(r'(' + EN_NAME + r')\s*' + NOUN_MODIFIER + r'$', before)
     if match:
         name = _clean_name(match[1])
         if name:
             return name
-    # Quoted Chinese/English brand names adjacent to a category or named release.
-    for match in re.finditer(r'[「“‘\"]([^\n「」“”‘’\"]{2,50})[」”’\"]', quote[left:right]):
-        name = _clean_name(match[1])
-        if name and not _has_term(name, [row['direction'], row['term']]):
-            return name
+    # Quotes may describe a workflow, slogan or customer testimony. Only an
+    # adjacent product noun or an explicit naming construction establishes a name.
+    quoted = r'[「“‘\"]([^\n「」“”‘’\"]{2,50})[」”’\"]'
+    quoted_matches = [re.search(quoted + r'\s*(?:的)?' + NOUN_MODIFIER + r'$', before),
+                      re.match(r'\s*' + quoted, after),
+                      re.search(r'(?i:名为|命名为|called|named)\s*' + quoted, before)]
+    for match in quoted_matches:
+        if match:
+            name = _clean_name(match[1])
+            if name and not _has_term(name, [row['direction'], row['term']]):
+                return name
     announcement = re.search(
-        r'(?i:(?:introduc\w*|launch\w*|releas\w*|推出|发布|名为|命名为))\s*'
-        r'(?i:(?:our|the|a|new)\s+)*(' + EN_NAME + r')(?=$|[\s,，。;；:：.])', before)
+        r'(?i:(?:introduc\w*|launch\w*|releas\w*|develop\w*|design\w*|built|build|'
+        r'train\w*|推出|发布|研发|构建|训练|名为|命名为))\s*'
+        r'(?i:(?:our|the|a|an|its|first|new|prototype(?:\s+of)?)\s+)*(' + EN_NAME + r')' + NAME_END, before)
     if announcement:
         return _clean_name(announcement[1])
+    appositive = re.search(r'(?:^|[;；])\s*(' + EN_NAME + r'),\s*(?i:our)\s+'
+                          r'(?i:(?:ai\s+)?(?:system|model|product|robot|platform))\b', before)
+    if appositive:
+        return _clean_name(appositive[1])
     # A brand explicitly defined as a product can share the company name.
     definition = re.search(r'(' + EN_NAME + r')\s+(?i:is an?)\s+', before)
     if definition:
@@ -195,6 +289,22 @@ def _strong_heading_name(name, quote):
     # token or a quoted name; arbitrary title case is not product identity.
     return bool(name and (re.search(r'\d|[a-z][A-Z]|[A-Za-z]型', name)
                           or any(mark + name in quote for mark in ('“', '「', '"', '‘'))))
+
+
+def _product_declaration(quote, row):
+    """An unnamed concept needs a relevant product declaration.
+
+    A verb after the object may belong to another platform or to internal
+    research. Only a bounded Chinese postposed R&D construction can establish
+    that relation; shared opening release lists continue to use their verb.
+    Ownership and the verb's actual subject remain the validator's checks.
+    """
+    if PREDICATE.search(quote[:row['start']]):
+        return True
+    if re.match(r'[^,，。.!?;；\n]{0,45}(?:自主研发|自主开发|自研|自主生产|研发[、和及与]生产)',
+                quote[row['end']:]):
+        return True
+    return _strong_heading_name(_product_name(quote, row), quote)
 
 
 def _scopes(quote, rows):
@@ -242,6 +352,45 @@ def _stage_for(scope, quote, shared):
     return '未明确', scope
 
 
+def _merge_same_product(target, incoming):
+    for field in ('evidenceRefs', 'factQuotes', *FACET_GROUPS):
+        target[field] = list(dict.fromkeys(target.get(field, []) + incoming.get(field, [])))
+    if target['stage'] == '未明确' and incoming['stage'] != '未明确':
+        target.update(stage=incoming['stage'], stageQuote=incoming['stageQuote'])
+
+
+def _specific_named_products(products):
+    """One named model keeps its most specific supported controlled path.
+
+    This only combines explicit parent/child paths in the same product group.
+    Unnamed observations and unrelated product paths are never joined.
+    """
+    removed = set()
+    for index, product in enumerate(products):
+        if not product['productName']:
+            continue
+        targets = [candidate for candidate in products
+                   if candidate is not product
+                   and candidate['rootId'] == product['rootId']
+                   and candidate['group'] == product['group']
+                   and _key(candidate['productName']) == _key(product['productName'])
+                   and product['direction'] in MORE_SPECIFIC.get(candidate['direction'], set())]
+        targets = [candidate for candidate in targets if not any(
+            candidate['direction'] in MORE_SPECIFIC.get(other['direction'], set())
+            for other in targets if other is not candidate)]
+        if len(targets) != 1:
+            continue
+        target = targets[0]
+        # Preserve competing lifecycle observations for the validator rather
+        # than choosing an undated release/discontinuation by traversal order.
+        if (target['stage'] != '未明确' and product['stage'] != '未明确'
+                and target['stage'] != product['stage']):
+            continue
+        _merge_same_product(target, product)
+        removed.add(index)
+    return [product for index, product in enumerate(products) if index not in removed]
+
+
 def _sentences(text):
     # Keep source spelling; normalize only whitespace, as the validator does.
     for line in re.split(r'\n|(?<=[。！？!?；;])\s*|(?<=\.)\s+(?=[A-Z“\"‘])', text):
@@ -270,17 +419,16 @@ def propose(company, pages):
             continue
         counts['boundPages'] += 1
         for quote in lines:
-            if SOURCE_INSTRUCTIONS.search(quote):
+            if (SOURCE_INSTRUCTIONS.search(quote) or FUNDING_PURPOSE.search(quote)
+                    or (ASPIRATION.search(quote) and not PRESENT_PRODUCT.search(quote))):
                 continue
             # A controlled label alone may be a navigation item. A product
             # predicate or an explicit named product heading is necessary.
-            if not PREDICATE.search(quote) and len(quote) > 100:
-                continue
             rows = [row for root, paths in ROOT_PATHS.items()
                     for row in _matches(quote, paths, company, root)]
             selected, unclear = _resolve(rows, company)
-            if not PREDICATE.search(quote):
-                selected = [row for row in selected if _strong_heading_name(_product_name(quote, row), quote)]
+            selected = _independent_mentions(quote, selected)
+            selected = [row for row in selected if _product_declaration(quote, row)]
             if not selected and not PREDICATE.search(quote):
                 continue
             counts['productStatements'] += 1
@@ -321,18 +469,12 @@ def propose(company, pages):
                 previous = by_product.get(signature)
                 conflict = previous and stage != '未明确' and previous['stage'] != '未明确' and stage != previous['stage']
                 if previous is not None and not conflict:
-                    previous['evidenceRefs'].append(key)
-                    for facet in FACET_GROUPS:
-                        previous[facet] = list(dict.fromkeys(previous[facet] + product[facet]))
-                    if previous['stage'] == '未明确' and stage != '未明确':
-                        previous.update(stage=stage, stageQuote=stage_quote)
-                    # The validator checks each field against the separately
-                    # scoped observations; descriptions cannot join raw text.
-                    previous['factQuotes'] = list(dict.fromkeys(previous['factQuotes'] + product['factQuotes']))
+                    _merge_same_product(previous, product)
                 else:
                     products.append(product)
                     by_product[signature] = product
                 counts['matchedProducts'] += 1
+    products = _specific_named_products(products)
     if products and not counts['ambiguousMatches']:
         status, reason = '', '已从官方原文识别产品；未出现的名称和维度保留为空。'
     elif counts['ambiguousMatches']:

@@ -39,7 +39,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_company_classification test_classification_rules test_classification_acceptance test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:

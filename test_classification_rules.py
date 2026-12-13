@@ -141,14 +141,13 @@ class DeterministicRules(unittest.TestCase):
         self.assertNotEqual(result['products'][0]['stage'], '已发布')
 
     def test_future_launch_is_not_current_release(self):
-        for quote in ('我们预计明年推出人形机器人，目前仍处于研发中。',
-                      'We will launch Alpha, our humanoid robot next year.'):
-            with self.subTest(quote=quote):
-                result, _ = extract(quote)
-                self.assertEqual(result['status'], 'verified')
-                self.assertNotEqual(result['products'][0]['stage'], '已发布')
         result, _ = extract('我们预计明年推出人形机器人，目前仍处于研发中。')
+        self.assertEqual(result['status'], 'verified')
         self.assertEqual(result['products'][0]['stage'], '研发中')
+        result, proposal = extract('We will launch Alpha, our humanoid robot next year.')
+        self.assertFalse(proposal['products'])
+        self.assertFalse(result['products'])
+
 
     def test_negative_customer_dependency_and_instructions_do_not_create_products(self):
         quotes = [
@@ -196,6 +195,124 @@ class DeterministicRules(unittest.TestCase):
             with self.subTest(quote=quote):
                 result, _ = extract(quote)
                 self.assertNotIn('灵巧手', {p['direction'] for p in result['products']})
+
+    def test_compound_noun_head_distinguishes_capture_gloves_and_policies(self):
+        for quote in ('NovaDex 灵巧手数据采集手套 - Acme',
+                      '我们发布双灵巧手通用模型和全栈系统 EgoControl。',
+                      '我们在灵巧手通用操作策略上建立技术能力。',
+                      'We introduce dexterous hand manipulation policies.'):
+            with self.subTest(quote=quote):
+                result, _ = extract(quote)
+                self.assertNotIn('灵巧手', {p['direction'] for p in result['products']})
+
+    def test_verb_substring_is_not_a_big_data_product(self):
+        result, proposal = extract('我们通过自研采集设备持续扩大数据规模。')
+        self.assertFalse(proposal['products'])
+        self.assertFalse(result['products'])
+
+    def test_workflow_quote_cannot_become_product_name(self):
+        result, _ = extract('我们提供人形机器人，采用“感知—规划—动作”的流程。')
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(result['products'][0]['productName'], '')
+
+    def test_release_name_stops_after_full_variant_before_em_dash(self):
+        result, _ = extract('发布 X0 Plus——全新具身基础模型。', {'rootId': 'ai'})
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(result['products'][0]['productName'], 'X0 Plus')
+
+    def test_same_named_model_uses_specific_path_across_product_verbs(self):
+        text = ('We trained Nova-Aurora, our first world-action model.\n'
+                'Today we are introducing Nova-Aurora, our robot foundation model.\n'
+                'We built Nova-Aurora as a unified world–action model.')
+        result, proposal = extract(text, {'rootId': 'ai'})
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(len(proposal['products']), 1)
+        self.assertEqual(len(result['products']), 1)
+        product = result['products'][0]
+        self.assertEqual(product['productName'], 'Nova-Aurora')
+        self.assertEqual(product['direction'], '具身世界与动作模型')
+        self.assertEqual(len(product['evidenceRefs']), 3)
+
+    def test_quoted_name_needs_product_noun_or_explicit_naming_relation(self):
+        result, _ = extract('我们发布名为“协作一号”的人形机器人。')
+        self.assertEqual(result['products'][0]['productName'], '协作一号')
+
+    def test_relative_description_does_not_create_another_unnamed_product(self):
+        result, proposal = extract('Acme launched humanoid robot H1, which is known as a full-size humanoid robot.')
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(len(proposal['products']), 1)
+        self.assertEqual(len(result['products']), 1)
+        self.assertEqual(result['products'][0]['productName'], 'H1')
+
+    def test_downstream_customer_products_and_model_dependencies_are_not_ours(self):
+        cases = [('Many developers build on Acme, from banks to the personal agents serving their users.',
+                  '个人助手与智能体'),
+                 ('Acme launched quadruped robot Q2, empowered by AI foundation models.', '基础模型')]
+        for quote, forbidden in cases:
+            with self.subTest(quote=quote):
+                result, _ = extract(quote)
+                self.assertNotIn(forbidden, {p['direction'] for p in result['products']})
+
+    def test_model_dependencies_goals_components_and_ecosystems_are_not_delivery(self):
+        cases = [('以 Base2.1-I2V-14B 视频生成模型为底座，输入多路图像。', '视频生成模型'),
+                 ('Our goal is to build a video dataset, providing training data to fuel our world model.', '训练数据'),
+                 ('Acme开发人形机器人的核心智能模块。', '人形机器人'),
+                 ('Acme正式推出集成开发环境 Nova Studio，进一步完善从机器人本体到开发工具的生态。', '机器人本体'),
+                 ('Acme基于自研控制技术，不断提升末端执行器的执行准确率。', '末端执行器')]
+        for quote, forbidden in cases:
+            with self.subTest(quote=quote):
+                result, _ = extract(quote)
+                self.assertNotIn(forbidden, {p['direction'] for p in result['products']})
+
+    def test_financing_lists_and_plans_are_not_product_headings(self):
+        for quote in ('某公司获得融资，甲资本领投，A8音乐跟投。',
+                      'Acme Emerges With Seed Round Led by Investors to Build Humanoid Robots.'):
+            with self.subTest(quote=quote):
+                result, proposal = extract(quote)
+                self.assertFalse(proposal['products'])
+                self.assertFalse(result['products'])
+
+    def test_names_preserve_decimal_versions_and_open_source_suffix(self):
+        for quote, name in [('全新通用人形机器人 Wanda 2.0 ...', 'Wanda 2.0'),
+                            ('自研具身基础模型WALL-OSS开源，并公开训练代码。', 'WALL-OSS'),
+                            ('We introduce WALL-OSS , an embodied foundation model.', 'WALL-OSS')]:
+            with self.subTest(quote=quote):
+                result, _ = extract(quote)
+                self.assertEqual(result['products'][0]['productName'], name)
+
+    def test_appositive_and_prototype_product_names_remain_explicit(self):
+        cases = [('Helix, our AI system, is a humanoid Vision-Language-Action model.', 'Helix'),
+                 ('Acme developed its first prototype of Roger, a purpose-built humanoid robot.', 'Roger')]
+        for quote, name in cases:
+            with self.subTest(quote=quote):
+                result, _ = extract(quote)
+                self.assertEqual(result['products'][0]['productName'], name)
+
+    def test_quoted_category_description_does_not_become_partial_name(self):
+        result, _ = extract('Our “Embodied World Model” takes images as input.', {'rootId': 'ai'})
+        self.assertNotIn('Embodied', {p['productName'] for p in result['products']})
+
+    def test_capability_paragraphs_and_other_object_verbs_are_not_products(self):
+        cases = [
+            'As our video dataset expands, the capabilities of our world model will improve, providing robots with better prediction.',
+            'Acme已经完成灵巧手软硬件技术积累，针对核心上游零部件实现自研自产。',
+            'Acme | 人形机器人与具身开发平台',
+        ]
+        for quote in cases:
+            with self.subTest(quote=quote):
+                result, proposal = extract(quote)
+                self.assertFalse(proposal['products'])
+                self.assertFalse(result['products'])
+
+    def test_adapted_control_model_is_a_dependency_of_the_delivered_robot(self):
+        quote = '我们自主研发、持续优化原生适配基础模型控制的机器人本体。'
+        result, proposal = extract(quote)
+        self.assertNotIn('基础模型', {p['direction'] for p in proposal['products']})
+        self.assertNotIn('基础模型', {p['direction'] for p in result['products']})
+
+    def test_shared_release_verb_still_applies_to_a_second_component(self):
+        result, _ = extract('发布全自研轮式人形机器人“协作2号”、高自由度五指灵巧手。')
+        self.assertEqual({p['direction'] for p in result['products']}, {'人形机器人', '灵巧手'})
 
     def test_unmatched_official_description_has_rule_diagnostic(self):
         result, proposal = extract('Acme offers an innovative orchestration workbench for teams.')

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import hashlib
 from html.parser import HTMLParser
@@ -33,6 +34,12 @@ GOOD = {'verified', 'multi_business'}
 LOCAL_GAPS = {'rule_unmatched', 'taxonomy_ambiguous', 'identity_conflict', 'evidence_gap'}
 MODEL_HOSTS = {'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com',
                'api.deepseek.com', 'api.moonshot.cn', 'api.mistral.ai', 'api.x.ai'}
+# Revoke a whole validator release, not individual company IDs. Retain its
+# private checkpoint evidence for diagnosis, but never reuse it as verified.
+REJECTED_RULE_VERSIONS = {
+    'f8995885caf825de93410399': '该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。',
+}
+LEGACY_PUBLISHED_VERSION = 'legacy-published'
 
 
 class InventoryError(RuntimeError):
@@ -164,6 +171,74 @@ def sanitize_task_diagnostics(task):
             entry['reason'] = diagnostic_reason(entry['reason'])
 
 
+def validation_version(entry, verified=False):
+    if not isinstance(entry, dict):
+        return ''
+    return str((entry.get('verifiedRuleVersion') if verified else None)
+               or entry.get('validatedRuleVersion') or entry.get('ruleVersion') or '')
+
+
+def published_verified(entry):
+    return (isinstance(entry, dict) and bool(entry.get('products'))
+            and (entry.get('status') in GOOD or entry.get('usingLastVerified'))
+            and validation_version(entry) not in REJECTED_RULE_VERSIONS
+            and validation_version(entry, verified=True) not in REJECTED_RULE_VERSIONS)
+
+
+def same_published_facts(entry, published):
+    return (published_verified(published) and entry.get('products') == published.get('products')
+            and entry.get('evidence', []) == published.get('evidence', []))
+
+
+def quarantine_result(task, field, version, reason, now):
+    entry = task.get(field)
+    if not isinstance(entry, dict):
+        return
+    snapshot = deepcopy(entry)
+    fingerprint = digest({'result': snapshot, 'inputHash': task.get('inputHash', '')})
+    quarantined = task.setdefault('quarantinedClassifications', [])
+    if not any(item.get('fingerprint') == fingerprint for item in quarantined):
+        quarantined.append({'fingerprint': fingerprint, 'validatedRuleVersion': version,
+                            'reason': reason, 'quarantinedAt': iso(now), 'sourceField': field,
+                            'inputHash': task.get('inputHash', ''),
+                            'input': deepcopy(task.get('company', {})), 'result': snapshot})
+    task['requeueReason'] = reason
+    task.pop(field, None)
+
+
+def quarantine_rejected(task, now):
+    """Capture legacy provenance before reconcile changes task.ruleVersion."""
+    sanitize_task_diagnostics(task)
+    old_version = str(task.get('ruleVersion') or '')
+    result = task.get('result') or {}
+    previous = task.get('lastVerified') or {}
+    if result.get('status') not in (None, 'queued') and not validation_version(result):
+        # A queued result was reset by reconcile and cannot identify the
+        # version which produced an older lastVerified entry.
+        if old_version:
+            result['validatedRuleVersion'] = old_version
+    if previous and not validation_version(previous, verified=True):
+        matched_current = (result.get('status') in GOOD and previous.get('checkedAt')
+                           and previous.get('checkedAt') == result.get('checkedAt'))
+        if old_version in REJECTED_RULE_VERSIONS or matched_current:
+            previous['validatedRuleVersion'] = old_version
+    rejected_current = False
+    for field in ('result', 'lastVerified'):
+        entry = task.get(field) or {}
+        version = next((candidate for candidate in (validation_version(entry), validation_version(entry, verified=True))
+                        if candidate in REJECTED_RULE_VERSIONS), '')
+        if version in REJECTED_RULE_VERSIONS:
+            quarantine_result(task, field, version, REJECTED_RULE_VERSIONS[version], now)
+            rejected_current = rejected_current or field == 'result'
+    if rejected_current or (task.get('status') in GOOD and not task.get('result')):
+        company = task.get('company') or {}
+        task.update(status='queued', nextCheckAt=iso(now), result={
+            'companyId': company.get('companyId', ''), 'name': company.get('name', ''),
+            'rootId': company.get('rootId', ''), 'status': 'queued',
+            'reason': task.get('requeueReason', '历史核准结果已隔离，等待重新核查。'),
+            'attempts': task.get('attempts', 0)})
+
+
 def source_document(url):
     parts = urlsplit(safe_url(url))
     host = parts.hostname.lower().rstrip('.')
@@ -235,6 +310,7 @@ class _PageParser(HTMLParser):
         self.anchor = None
         self.json_ld = None
         self.organizations = []
+        self.subject_organizations = []
         self.navigation = 0
 
     def handle_starttag(self, tag, attrs):
@@ -258,10 +334,11 @@ class _PageParser(HTMLParser):
             self.navigation -= 1
         if tag == 'script' and self.json_ld is not None:
             try:
-                pending = [(json.loads(''.join(self.json_ld)), 0)]
+                pending = [(json.loads(''.join(self.json_ld)), 0, 'root')]
+                organization_nodes, publisher_ids = [], set()
                 count = 0
-                while pending and count < 2000 and len(self.organizations) < 20:
-                    value, depth = pending.pop()
+                while pending and count < 2000:
+                    value, depth, relation = pending.pop()
                     count += 1
                     if depth > 15:
                         continue
@@ -269,13 +346,38 @@ class _PageParser(HTMLParser):
                         types = value.get('@type', [])
                         types = [types] if isinstance(types, str) else types
                         if isinstance(types, list) and set(types) & {'Organization', 'Corporation'}:
-                            record = {key: value[key][:500] for key in ('name', 'legalName', 'url')
-                                      if isinstance(value.get(key), str)}
-                            if record.get('url') and (record.get('name') or record.get('legalName')):
-                                self.organizations.append(record)
-                        pending.extend((item, depth + 1) for item in value.values() if isinstance(item, (list, dict)))
+                            organization_nodes.append((value, relation))
+                        if isinstance(types, list) and set(types) & {'WebSite', 'WebPage', 'Article', 'NewsArticle', 'Blog'}:
+                            for key in ('publisher', 'copyrightHolder'):
+                                publisher = value.get(key)
+                                if isinstance(publisher, dict) and isinstance(publisher.get('@id'), str):
+                                    publisher_ids.add(publisher['@id'])
+                        for key, item in value.items():
+                            if not isinstance(item, (list, dict)):
+                                continue
+                            child_relation = ('subject' if relation == 'subject' or key in
+                                              {'mainEntity', 'about', 'mentions', 'author', 'itemListElement'} else
+                                              key if key in {'publisher', 'copyrightHolder'} else relation)
+                            pending.append((item, depth + 1, child_relation))
                     elif isinstance(value, list):
-                        pending.extend((item, depth + 1) for item in value if isinstance(item, (list, dict)))
+                        pending.extend((item, depth + 1, relation) for item in value if isinstance(item, (list, dict)))
+                base = urlsplit(self.base)
+                for value, relation in organization_nodes[:40]:
+                    record = {key: value[key][:500] for key in ('name', 'legalName', 'url')
+                              if isinstance(value.get(key), str)}
+                    if not record.get('url') or not (record.get('name') or record.get('legalName')):
+                        continue
+                    declared = urlsplit(record['url'])
+                    root_identity = (base.path.rstrip('/') in {'', '/en', '/cn', '/zh'}
+                                     and declared.hostname == base.hostname
+                                     and declared.path.rstrip('/') in {'', '/en', '/cn', '/zh'}
+                                     and relation != 'subject')
+                    role = ('publisher' if relation in {'publisher', 'copyrightHolder'} or value.get('@id') in publisher_ids
+                            else 'site_owner' if root_identity else 'subject')
+                    record['role'] = role
+                    target = self.organizations if role != 'subject' else self.subject_organizations
+                    if len(target) < 20:
+                        target.append(record)
             except (ValueError, RecursionError, TypeError):
                 pass
             self.json_ld = None
@@ -411,7 +513,7 @@ class PublicFetcher:
             text = body.decode(charset[1] if charset else 'utf-8', errors='replace')
         except LookupError:
             text = body.decode('utf-8', errors='replace')
-        organizations = []
+        organizations, subject_organizations = [], []
         if kind in ('application/json', 'application/ld+json'):
             text, links = structured_document(text, 'json')
         elif kind in ('application/xml', 'text/xml'):
@@ -421,13 +523,14 @@ class PublicFetcher:
             parser.feed(text)
             text, links = parser.result()
             organizations = parser.organizations
+            subject_organizations = parser.subject_organizations
         else:
             links = []
         if len(text.strip()) < 30:
             raise FetchError('source body contains insufficient readable text')
         return {'text': text, 'contentHash': hashlib.sha256(text.encode()).hexdigest(),
                 'finalUrl': final, 'retrievedAt': iso(now), 'links': links,
-                'organizations': organizations}
+                'organizations': organizations, 'subjectOrganizations': subject_organizations}
 
 
 def load_inventory(fetch_json, public_base, roots=ROOTS_DEFAULT):
@@ -500,15 +603,16 @@ def reconcile_inventory(state, inventory, version, now):
                                      'nextCheckAt': iso(now), 'result': {'companyId': key,
                                      'name': company['name'], 'rootId': company['rootId'],
                                      'status': 'queued', 'reason': '等待自动核查'}})
+        quarantine_rejected(task, now)
         changed = task.get('inputHash') != fingerprint
         task.update(company=company, active=True, inputHash=fingerprint, ruleVersion=version)
         if changed:
             task.update(status='queued', nextCheckAt=iso(now))
             task['result'] = {'companyId': key, 'name': company['name'], 'rootId': company['rootId'],
-                              'status': 'queued', 'reason': '资料或分类规则更新，等待核查'}
+                              'status': 'queued', 'reason': task.get('requeueReason') or '资料或分类规则更新，等待核查'}
     # An inventory is authoritative only after every shard and the identity index loaded.
     for key, task in tasks.items():
-        sanitize_task_diagnostics(task)
+        quarantine_rejected(task, now)
         if key not in inventory:
             task['active'] = False
     state['ruleVersion'] = version
@@ -527,7 +631,8 @@ def choose_tasks(state, now, limit):
         has_fine = any(product.get('direction') and product.get('pathVerified', True)
                        for product in task.get('lastVerified', {}).get('products', []))
         has_lead = bool(task.get('company', {}).get('seedSourceUrls'))
-        return (not priority_company(task.get('company', {})), has_fine, not has_lead, key <= cursor, key)
+        return (not priority_company(task.get('company', {})), not bool(task.get('requeueReason')),
+                has_fine, not has_lead, key <= cursor, key)
     # Interleave from the very first company: a time-limited batch must not
     # spend its whole budget on a contiguous reservation of background work.
     buckets = {
@@ -594,13 +699,13 @@ def company_context(company, profile):
     value['sourceUrls'] = list(dict.fromkeys([*source_urls({'nameSources': profile.get('nameSources', [])}, exclusions),
                                              *company.get('seedSourceUrls', []), *source_urls(profile, exclusions)]))
     value['officialDomains'] = []
-    # Only explicit archived website fields constitute a prior official binding.
+    # Archived website fields are discovery leads. Ownership is verified from
+    # the fetched page before any part of that host is trusted for products.
     for field in ('officialWebsite', 'website', 'websiteUrl'):
         url = profile.get(field)
         if isinstance(url, str) and url.startswith(('https://', 'http://')):
             try:
                 url = source_document(url)
-                value['officialDomains'].append(urlsplit(url).hostname)
                 value['sourceUrls'].insert(0, url)
             except FetchError as error:
                 exclusions.append({'url': diagnostic_url(url), 'reason': diagnostic_reason(error)})
@@ -610,6 +715,55 @@ def company_context(company, profile):
         value['namesakes'] = profile.get('namesakes', [])
         value['identityWarning'] = '存在同名档案，必须按法律主体和资料定位，不得合并。'
     return value
+
+
+def source_ownership(company, page, url):
+    """Distinguish the publisher/site owner from a company described on it."""
+    from company_classification import LEGAL_SUFFIX, REGULATORY_DOMAINS, _host, _key, _names
+    final = page.get('finalUrl') or url
+    host = _host(final)
+    base = {'companyId': company['companyId'], 'sourceUrl': diagnostic_url(final)}
+    if any(host == domain or host.endswith('.' + domain) for domain in REGULATORY_DOMAINS):
+        return {**base, 'kind': 'regulatory', 'reason': '监管原文，需另行核对文件中的公司主体。'}
+    names = _names(company)
+    names += [re.sub(r'(?:,\s*|\s+)(?:incorporated|inc\.?|limited|ltd\.?|llc|corporation)\s*$', '', name, flags=re.I)
+              for name in names]
+    if company.get('namesakes') or company.get('identityCandidates'):
+        names = [name for name in names if LEGAL_SUFFIX.search(name)]
+    names = [name for name in dict.fromkeys(names) if len(_key(name)) >= (3 if name.isascii() else 2)]
+    tail = str(page.get('text', ''))[-6000:]
+    markers = list(re.finditer(r'©|\bcopyright\b|版权所有|本网站由|网站运营主体|operated by|owned by', tail, re.I))
+    owner_quote = ''
+    if markers:
+        marker = markers[-1]
+        left = max(tail.rfind('\n', 0, marker.start()) + 1, marker.start() - 120)
+        right = tail.find('\n', marker.end())
+        owner_quote = tail[left:right if right >= 0 else marker.end() + 300].strip()[:420]
+        normalized = _key(owner_quote)
+        for name in names:
+            term = re.escape(_key(name)) + (r'(?![a-z0-9])' if name[-1:].isascii() else '')
+            if (re.search(r'(?:©|copyright|版权所有)[\s\d©,，.：:\-–]*' + term, normalized)
+                    or re.search(term + r'\s*[,，:：]?\s*(?:版权所有|©|copyright)', normalized)
+                    or re.search(r'(?:本网站由|网站运营主体[:：]?|operated by|owned by)\s*' + term, normalized)):
+                return {**base, 'kind': 'official', 'method': 'copyright', 'ownerQuote': owner_quote,
+                        'reason': '页面明确的版权或运营主体与公司一致。'}
+        residual = re.sub(r'copyright|all (?:rights|copyrights) reserved|rights reserved|版权所有|'
+                          r'privacy|terms|cookies?|policy|©|[\d\s\W_]+', '', normalized)
+        if len(residual) >= 2:
+            return {**base, 'kind': 'third_party', 'method': 'copyright', 'ownerQuote': owner_quote,
+                    'reason': '页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。'}
+    for organization in page.get('organizations', []) or []:
+        if (not isinstance(organization, dict) or organization.get('role') not in {'publisher', 'copyrightHolder', 'site_owner'}
+                or _host(organization.get('url')) != host):
+            continue
+        declared = [_key(organization.get(field, '')) for field in ('name', 'legalName')]
+        if any(_key(name) in declared for name in names):
+            return {**base, 'kind': 'official', 'method': 'publisher', 'ownerQuote': organization.get('name', ''),
+                    'reason': '站点发布者的结构化身份与公司一致。'}
+        if any(declared):
+            return {**base, 'kind': 'third_party', 'method': 'publisher', 'ownerQuote': organization.get('name', ''),
+                    'reason': '站点发布者与被介绍公司不同，保留为第三方来源。'}
+    return {**base, 'kind': 'unresolved', 'reason': '尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。'}
 
 
 class Worker:
@@ -648,6 +802,10 @@ class Worker:
                     with self.cache_lock:
                         self.document_errors[url] = str(error)
                     raise
+                # Cached source content is reusable across companies; any
+                # ownership claim is recomputed on each company's copy.
+                page = {key: value for key, value in page.items() if key not in
+                        {'sourceOwnership', 'officialBinding', 'boundOfficial', 'officialDomainVerified', 'companyId'}}
                 with self.cache_lock:
                     self.documents[url] = page
                 return dict(page)
@@ -671,6 +829,7 @@ class Worker:
                 for url in targets:
                     if url in results:
                         pages[url] = results[url]
+                        pages[url]['sourceOwnership'] = source_ownership(company, pages[url], url)
 
         urls = list(dict.fromkeys(urls))
         def rank(url):
@@ -698,15 +857,18 @@ class Worker:
                 continue
             for link in page.get('links', []):
                 context = link.get('context', '')
-                if re.search(r'官网|官方网站|official website|company website', context, re.I) and any(name and name in context for name in names):
+                if (not link.get('navigation')
+                        and re.search(r'官网|官方网站|official website|company website', link.get('text', ''), re.I)
+                        and any(name and name in context for name in names)):
                     official_links.append((url, link['url'], context))
         for origin, target, quote in official_links[:2]:
             if target in pages or self.monotonic() >= page_deadline:
                 continue
             try:
                 page = read(target)
-                page['officialBinding'] = {'kind': 'linked_official_site', 'sourceUrl': origin,
-                                           'quote': quote, 'targetUrl': target}
+                page['sourceOwnership'] = source_ownership(company, page, target)
+                page['officialBinding'] = {'kind': 'official_site_lead', 'sourceUrl': origin,
+                                          'quote': quote, 'targetUrl': target}
                 pages[target] = page
             except FetchError as error:
                 errors[target] = str(error)
@@ -739,7 +901,9 @@ class Worker:
                                         and (link.get('navigation') or occurrences[target] > 1)
                                         and not re.fullmatch(r'news|blog|company|about|home|index|learn more|more|首页|新闻|公司|关于', title, re.I))
                     if direct or home or secondary or named_navigation:
-                        targets[target] = (host, 0 if direct else 0.5 if named_navigation else 1 if home else 2)
+                        parent = page.get('officialBinding', {})
+                        owner_url = parent.get('sourceUrl') if parent.get('kind') == 'same_host_owner' else url
+                        targets[target] = (host, 0 if direct else 0.5 if named_navigation else 1 if home else 2, owner_url)
             ranked = sorted(targets, key=lambda url: (targets[url][1], url))
             # Second hop opens product/model links discovered on an official
             # home/product page. Rotation also reaches name-only news links.
@@ -752,8 +916,15 @@ class Worker:
             read_many(selected)
             for target in selected:
                 page = pages.get(target)
-                if page and _host(page.get('finalUrl') or target) == targets[target][0]:
-                    page.update(boundOfficial=True, companyId=company['companyId'])
+                if (page and page.get('sourceOwnership', {}).get('kind') != 'third_party'
+                        and _host(page.get('finalUrl') or target) == targets[target][0]):
+                    owner_url = targets[target][2]
+                    owner = pages.get(owner_url, {})
+                    ownership = owner.get('sourceOwnership', {})
+                    page['officialBinding'] = {'kind': 'same_host_owner', 'sourceUrl': owner_url,
+                                              'companyId': company['companyId'],
+                                              'ownerQuote': ownership.get('ownerQuote', '') if ownership.get('method') == 'copyright' else '',
+                                              'parentContentHash': hashlib.sha256(owner.get('text', '').encode()).hexdigest()}
         return pages, errors
 
     def profile(self, task):
@@ -804,8 +975,18 @@ class Worker:
                                          for url, reason in errors.items()]
             if company.get('sourceExclusions'):
                 result['sourceExclusions'] = company['sourceExclusions']
+            source_types = {}
+            for page in pages.values():
+                kind = page.get('sourceOwnership', {}).get('kind', 'unresolved')
+                source_types[kind] = source_types.get(kind, 0) + 1
+            if source_types:
+                diagnostic['sourceTypes'] = source_types
+            if not result.get('products') and source_types and set(source_types) == {'third_party'}:
+                result.update(status='identity_conflict', reason='当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。')
             if diagnostic:
                 result['diagnostics'] = diagnostic
+            result['sourceAssessments'] = [dict(page['sourceOwnership'], url=diagnostic_url(url))
+                                           for url, page in pages.items() if page.get('sourceOwnership')]
         except FetchError as error:
             result = {'status': 'fetch_error', 'reason': diagnostic_reason(error)}
         now = self.now()
@@ -819,10 +1000,12 @@ class Worker:
             delay = timedelta(hours=min(72, 6 * 2 ** min(task['attempts'], 5)))
         next_check = iso(now + delay)
         result.update(companyId=key, name=company['name'], rootId=company['rootId'],
-                      checkedAt=iso(now), nextCheckAt=next_check, attempts=task['attempts'])
+                      checkedAt=iso(now), nextCheckAt=next_check, attempts=task['attempts'],
+                      validatedRuleVersion=task.get('ruleVersion') or self.state.get('ruleVersion', ''))
         task.update(result=result, status=result['status'], lastAttemptAt=iso(now), nextCheckAt=next_check)
         if success:
             task['lastVerified'] = prior_if_unchanged(previous, result)
+            task.pop('requeueReason', None)
         self.state['cursor'] = key
 
     def run(self, limit):
@@ -856,7 +1039,8 @@ def restore_verified(state, prior):
     state.pop('service', None)
     state.pop('dailyUsage', None)
     for key, task in state['companies'].items():
-        sanitize_task_diagnostics(task)
+        now = datetime.now(UTC)
+        quarantine_rejected(task, now)
         for field in ('pendingResponseId', 'cachedProposal', 'cachedInputHash', 'needsValidation', 'requestId'):
             task.pop(field, None)
         if task.get('status') in {'service_blocked', 'unknown_outcome', 'in_progress'}:
@@ -866,10 +1050,24 @@ def restore_verified(state, prior):
                               'rootId': company.get('rootId', ''), 'status': 'queued',
                               'reason': '已切换为本地规则，等待重新核查。', 'attempts': task.get('attempts', 0)}
         previous = prior.get(key) or {}
-        if not task.get('lastVerified') and (previous.get('status') in GOOD or previous.get('usingLastVerified')):
+        last = task.get('lastVerified') or {}
+        if last and not validation_version(last, verified=True):
+            if same_published_facts(last, previous):
+                last['validatedRuleVersion'] = validation_version(previous, verified=True) or LEGACY_PUBLISHED_VERSION
+            else:
+                reason = '历史核准结果缺少规则版本且未对应已发布资料，已隔离并等待重新核查。'
+                quarantine_result(task, 'lastVerified', '', reason, now)
+                task.update(status='queued', nextCheckAt=iso(now))
+                company = task.get('company', {})
+                task['result'] = {'companyId': key, 'name': company.get('name', ''),
+                                  'rootId': company.get('rootId', ''), 'status': 'queued',
+                                  'reason': reason, 'attempts': task.get('attempts', 0)}
+        if not task.get('lastVerified') and published_verified(previous):
             verified = dict(previous)
             verified.update(status=business_status(previous.get('products', [])),
-                            checkedAt=previous.get('verifiedAt') or previous.get('checkedAt', ''))
+                            checkedAt=previous.get('verifiedAt') or previous.get('checkedAt', ''),
+                            validatedRuleVersion=validation_version(previous, verified=True) or LEGACY_PUBLISHED_VERSION)
+            verified.pop('verifiedRuleVersion', None)
             task['lastVerified'] = verified
             sanitize_task_diagnostics(task)
 
@@ -881,6 +1079,7 @@ def public_output(state, prior=None):
     prior = prior or {}
     entries = {}
     active = {key: task for key, task in state['companies'].items() if task.get('active')}
+    effective_statuses = {key: task['status'] for key, task in active.items()}
     for key, task in active.items():
         if task['status'] == 'queued' and not (key in prior or task.get('attempts') or task.get('lastVerified')):
             continue
@@ -891,10 +1090,26 @@ def public_output(state, prior=None):
         if 'reason' in result:
             result['reason'] = diagnostic_reason(result['reason'])
         verified = task.get('lastVerified')
-        if task['status'] == 'queued':
+        previous = prior.get(key) or {}
+        if verified:
+            fact_version = validation_version(verified, verified=True)
+            if (validation_version(verified) in REJECTED_RULE_VERSIONS or fact_version in REJECTED_RULE_VERSIONS
+                    or (not fact_version and not same_published_facts(verified, previous))):
+                verified = None
+        result_version = validation_version(result)
+        rejected = result_version in REJECTED_RULE_VERSIONS or (
+            not result_version and task.get('ruleVersion') in REJECTED_RULE_VERSIONS and result.get('status') in GOOD)
+        untraced = result.get('status') in GOOD and not result_version and not same_published_facts(result, previous)
+        if rejected or untraced:
+            reason = REJECTED_RULE_VERSIONS.get(result_version or task.get('ruleVersion'),
+                                               '历史核准结果缺少可追溯规则版本，等待重新核查。')
+            result = {'status': 'queued', 'reason': reason, 'products': [], 'evidence': []}
+            effective_statuses[key] = 'queued'
+        if task['status'] == 'queued' or rejected or untraced:
             company = task['company']
             result.update(companyId=key, name=company['name'], rootId=company['rootId'], status='queued',
-                          reason='资料或分类规则更新，等待本地规则核查。')
+                          reason=task.get('requeueReason') or (result.get('reason') if rejected or untraced else '')
+                          or '资料或分类规则更新，等待本地规则核查。')
         result.update(attempts=task.get('attempts', 0), nextCheckAt=task.get('nextCheckAt', ''))
         if task.get('lastAttemptAt'):
             result['checkedAt'] = task['lastAttemptAt']
@@ -906,13 +1121,13 @@ def public_output(state, prior=None):
             entries[key] = public_index({key: entry})[key]
     counts = Counter(result['status'] for result in entries.values())
     verified_count = sum(counts[status] for status in GOOD)
-    all_counts = Counter(task['status'] for task in active.values())
-    priority = [task for task in active.values() if priority_company(task.get('company', {}))]
+    all_counts = Counter(effective_statuses.values())
+    priority = [key for key, task in active.items() if priority_company(task.get('company', {}))]
     inventory_coverage = {'total': len(active), 'attempted': sum(bool(task.get('attempts')) for task in active.values()),
                           'queued': all_counts['queued'], 'verified': sum(all_counts[status] for status in GOOD),
                           'statusCounts': dict(sorted(all_counts.items())),
                           'priorityTotal': len(priority),
-                          'priorityRemaining': sum(task['status'] not in GOOD for task in priority),
+                          'priorityRemaining': sum(effective_statuses[key] not in GOOD for key in priority),
                           'publishedEntries': len(entries)}
     return {'schemaVersion': 1, 'companies': entries, 'inventoryCoverage': inventory_coverage,
             'coverage': {'total': len(entries), 'verified': verified_count,

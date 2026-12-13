@@ -176,6 +176,10 @@ def _term_pattern(term):
         pattern = r'(?<![a-z0-9])' + pattern
     if term and term[-1].isascii() and term[-1].isalnum():
         pattern += r'(?![a-z0-9])'
+    if term == '大数据':
+        # "扩大数据规模" contains these characters across two words; it is
+        # not a statement about a big-data product or business.
+        pattern = r'(?<![扩增放])' + pattern
     return pattern
 
 
@@ -208,6 +212,8 @@ def _page_for(pages, url):
 
 
 def _legal_binding(page, company, quote=''):
+    if isinstance(page.get('sourceOwnership'), dict) and page['sourceOwnership'].get('kind') == 'third_party':
+        return False
     legal_names = [n for n in _names(company) if LEGAL_SUFFIX.search(n)]
     text = _text(page.get('text'))
     if not legal_names:
@@ -228,6 +234,8 @@ def _legal_binding(page, company, quote=''):
 
 def _brand_binding(page, company, url=''):
     """Bind an existing source host to its explicit owner, never a mere mention."""
+    if isinstance(page.get('sourceOwnership'), dict) and page['sourceOwnership'].get('kind') == 'third_party':
+        return False
     if company.get('namesakes') or company.get('identityCandidates'):
         return False
     host = _host(page.get('finalUrl') or page.get('url') or url)
@@ -260,32 +268,46 @@ def _brand_binding(page, company, url=''):
                 exact + r'\s*[,，:：]?\s*(?:版权所有|©|copyright)', owner_text) or re.search(
                 r'(?:本网站由|网站运营主体[:：]?|operated by|owned by)\s*' + exact, owner_text):
             return True
-        for organization in page.get('organizations', []) or []:
-            if (isinstance(organization, dict) and _key(organization.get('name')) == _key(name)
-                    and _host(organization.get('url')) == host):
-                return True
+    # A company profiled in a directory may appear in Organization metadata;
+    # it cannot override that directory publisher's explicit copyright.
+    if owner_text:
+        return False
+    for organization in page.get('organizations', []) or []:
+        if not isinstance(organization, dict):
+            continue
+        organization_url = _url(organization.get('url'))
+        root_owner = bool(organization_url and urlsplit(organization_url).path in {'', '/'}
+                          and not urlsplit(organization_url).query)
+        publisher = organization.get('role') in {'publisher', 'copyrightHolder', 'site_owner'}
+        if (root_owner or publisher) and _host(organization_url) == host and any(
+                _key(organization.get('name')) == _key(name) for name in names):
+            return True
     return False
 
 
-def _official_kind(company, page, url, pages, subject_quote):
+def _official_kind(company, page, url, pages, subject_quote, _seen=None):
     final = _url(page.get('finalUrl') or page.get('url') or url)
     host = _host(final)
     if not host:
         return ''
+    seen = set(_seen or ())
+    if final in seen:
+        return ''
+    seen.add(final)
+    ownership = page.get('sourceOwnership') or {}
+    if isinstance(ownership, dict) and ownership.get('kind') == 'third_party':
+        return ''
     if any(_domain_matches(host, d) for d in company.get('officialDomains', []) or []):
         return 'official_product'
-    if page.get('boundOfficial') is True or page.get('officialDomainVerified') is True:
-        # Only a trusted fetcher may supply this metadata. Model evidence fields
-        # of the same names are deliberately never consulted.
-        if not page.get('companyId') or page['companyId'] == (company.get('companyId') or company.get('id')):
-            return 'official_product'
+    # A bare boundOfficial flag is not an ownership credential. Same-host
+    # inheritance must identify the fetched parent carrying its real proof.
     if any(_domain_matches(host, d) for d in REGULATORY_DOMAINS) and _has_name(subject_quote, _names(company)):
         return 'regulatory_filing'
     binding = page.get('officialBinding') or {}
     if isinstance(binding, dict):
         source_url = _url(binding.get('sourceUrl'))
         source = _page_for(pages, source_url)
-        quote = _text(binding.get('quote'))
+        quote = _text(binding.get('quote') or binding.get('ownerQuote'))
         if binding.get('kind') == 'linked_official_site':
             existing_urls = {_url(v) for v in company.get('sourceUrls', []) or [] if isinstance(v, str)}
             linked = _url(binding.get('targetUrl'))
@@ -294,7 +316,15 @@ def _official_kind(company, page, url, pages, subject_quote):
             if (source_url in existing_urls and _excerpt(quote, source.get('text', ''), 2)
                     and _has_name(quote, _names(company)) and OFFICIAL_LINK_MARKERS.search(quote)
                     and linked in linked_urls and _host(linked) == host):
-                return 'official_product'
+                linked_company = {**company, 'sourceUrls': [*(company.get('sourceUrls') or []), linked]}
+                if _legal_binding(page, company, subject_quote) or _brand_binding(page, linked_company, url):
+                    return 'official_product'
+        if (binding.get('kind') == 'same_host_owner' and _host(source_url) == host and _text(source.get('text'))
+                and (not binding.get('companyId') or binding['companyId'] == (company.get('companyId') or company.get('id')))
+                and (not quote or _excerpt(quote, source.get('text', ''), 2))
+                and (not binding.get('parentContentHash') or binding['parentContentHash'] == sha256(source['text'].encode()).hexdigest())
+                and _official_kind(company, source, source_url, pages, quote, seen)):
+            return 'official_product'
         if (binding.get('kind') == 'legal_identity' and _host(source_url) == host
                 and _legal_binding(source, company, quote)):
             return 'official_product'
@@ -355,6 +385,22 @@ def _affirmed(text, term):
     return False
 
 
+def _self_subjects(text):
+    """Find grammatical self subjects, excluding companies named as objects."""
+    pattern = r'__company__|我们|本公司|本产品|自主(?:研发|开发)|\b(?:we|our)\b'
+    subjects = []
+    for match in re.finditer(pattern, text):
+        before, after = text[max(0, match.start() - 70):match.start()], text[match.end():match.end() + 50]
+        if match.group() == '__company__' and (
+                re.search(r'\b(?:of|at|on|by|from|to|for|with|using)\s*(?:the\s*)?$|(?:基于|使用|来自|服务于)\s*$', before)
+                or re.match(r'(?:[\'’]s)?\s*(?:founder|co-founder|ceo|chief|employee)|(?:的)?(?:创始人|联合创始人|董事长|首席|员工)', after)):
+            continue
+        if match.group() == 'our' and re.match(r'\s+(?:customers?|partners?|clients?|users?)\b', after):
+            continue
+        subjects.append(match)
+    return subjects
+
+
 def _supports(direction, aliases, text, company):
     # Retain the grammatical subject while masking industry words inside a
     # company name. A third party's release on our site is not our product.
@@ -368,14 +414,27 @@ def _supports(direction, aliases, text, company):
         if not _affirmed(text, term):
             continue
         for match in _term_matches(text, term):
-            before = re.split(r'[。.!?;；\n]', text[max(0, match.start()-100):match.start()])[-1]
-            after = re.split(r'[。.!?;；\n]', text[match.end():match.end()+70])[0]
+            before = re.split(r'[。.!?;；\n]', text[max(0, match.start()-400):match.start()])[-1]
+            after = re.split(r'[。.!?;；\n]', text[match.end():match.end()+160])[0]
             matched = match.group()
             clause = before + matched + after
             if not _affirmed(clause, term):
                 continue
+            prospective = re.search(
+                r'愿景|希望|梦想|旨在|目标是|拟|计划|未来|将(?:与|和|要|会|于|在)?|'
+                r'\b(?:hope\w*|aspir\w*|aim\w*|intend\w*|wish\w*|vision|mission|goal|objective|ambition|will|would|'
+                r'plans? to|planning to|expects? to|expected to|next year)\b', before)
+            current_development = re.search(
+                r'目前(?:仍)?(?:处于)?研发中|正在研发|已(?:开始|进入)研发|'
+                r'\b(?:currently developing|currently under development|already in development)\b', clause)
+            if prospective and not current_development:
+                continue
+            # In "以 X 为底座" the model X is a dependency. The closing
+            # complement establishes that role even without a preceding use verb.
+            if re.match(r'\s*(?:作为|作|为)(?:底座|基础|依赖|支撑|输入|训练素材|训练数据)', after):
+                continue
             if direction in {'训练数据', '数据采集与标注', '合成与仿真数据', '具身训练数据',
-                             '数据采集与管理', '仿真与合成数据'}:
+                             '数据采集与管理', '仿真与合成数据', '大数据'}:
                 # Internal collection/research is an input to a company's
                 # product, not automatically an independently supplied data
                 # business. Require an explicit deliverable or supply verb.
@@ -383,8 +442,25 @@ def _supports(direction, aliases, text, company):
                 supplied = re.search(r'提供|交付|销售|售卖|许可|开放|'
                                      r'\b(?:offer\w*|provid\w*|suppl\w*|sell\w*|licens\w*)\b', before)
                 internal = re.search(r'内部(?:研发|训练|采集)|自身(?:研发|训练)|用于自(?:有|研)|'
-                                     r'\b(?:internal research|our own (?:research|training)|for our (?:robots?|models?))\b', clause)
+                                     r'\b(?:internal research|our own (?:research|training)|for our (?:robots?|models?)|'
+                                     r'to (?:fuel|train|advance|improve|power|support)[^.;\n]{0,90}\bour\b[^.;\n]{0,30}\bmodels?)\b', clause)
                 if internal or not (carrier or supplied):
+                    continue
+            component = direction in {
+                '灵巧手', '末端执行器', '关节与执行器', '机器人关节模组', '关节模组', '机器人执行器',
+                '精密减速器', '机器人精密传动', '机器人运动控制部件', '机器人伺服电机',
+                '机器人减速器', '机器人丝杠', '末端执行器与关节', '机器人灵巧手与执行器'}
+            if component:
+                internal_part = re.search(
+                    r'从[^。；;\n]{0,60}到(?:整机|本体)|全自研|全栈自研|内部(?:团队|研发)|自用|'
+                    r'用于自(?:有|研)|\b(?:in-house components?|internal (?:team|development)|for our (?:robots?|hardware))\b', clause)
+                separate_release = re.search(r'(?:推出|发布|提供|交付|销售|供应)[^，,。；;\n]{0,32}$|'
+                                             r'\b(?:offer\w*|provid\w*|sell\w*|suppl\w*|releas\w*|launch\w*)\b[^,;\n]{0,40}$', before)
+                independent_supply = re.search(r'独立(?:供货|交付|产品)|对外(?:提供|销售|供应)|'
+                                               r'\b(?:standalone product|sold separately|supplied to customers)\b', after)
+                dependent = re.search(r'(?:包含|搭载|配备|采用|使用)[^，,。；;\n]{0,24}$|'
+                                      r'\b(?:include\w*|equipped with|using|incorporat\w*)\b[^,;\n]{0,25}$', before)
+                if internal_part and not (independent_supply or (separate_release and not dependent)):
                     continue
             # A model may be a customer, dependency, or an investment subject.
             # Its presence in a product paragraph does not mean we supply it.
@@ -392,20 +468,29 @@ def _supports(direction, aliases, text, company):
                                   r'产品(?:是|为|包括|[:：])|平台(?:是|为)|'
                                   r'\bour\b|\b(?:introduc\w*|launch\w*|releas\w*|offer\w*|provid\w*|develop\w*|'
                                   r'build|built|designed|proprietary|in-house|present\w*)\b|\bis an?\b', before))
-            objects = list(re.finditer(r'为|针对|基于|使用|采用|兼容|支持|赋能|面向|用于|服务于|利用|投资|'
-                                      r'\b(?:for|using|supports?|supporting|integrat\w*|based on|powered by|built on|'
+            action_own = [item for item in own if item.group() not in {
+                '我们', '我们的', '本公司', 'our', '自有', '旗下', 'proprietary', 'in-house'}
+                and not (item.start() and before[item.start() - 1] in '-‐‑–—')]
+            objects = list(re.finditer(r'(?<![名称因认成作之])为|针对|基于|使用|采用|兼容|支持|赋能|面向|用于|服务于|利用|投资|'
+                                      r'\b(?:for|us(?:e|es|ed|ing)|in which|where|supports?|supporting|integrat\w*|based on|'
+                                      r'(?:powered|empowered|enabled|driven) by|built on|build(?:s|ing)? on|'
                                       r'invest\w* in|customers? use|customers? build|customers? train)\b', before))
-            if objects and (not own or objects[-1].start() > own[-1].start()):
+            if objects and (not action_own or objects[-1].end() >= action_own[-1].end()):
+                continue
+            relative = re.split(r'\b(?:in which|where)\b', before)
+            if len(relative) > 1 and not re.search(
+                    r'\b(?:we|our company|__company__)\b.{0,25}\b(?:offer\w*|provid\w*|develop\w*|build|built|launch\w*|releas\w*)\b',
+                    relative[-1]):
                 continue
             if re.search(r'(?:客户|用户|合作伙伴|竞争对手)(?:使用|构建|训练|研发|的)|'
-                         r'\b(?:customers? (?:use|build|train|develop)|competitor[\'’]?s?|partner[\'’]s)\b', before):
+                         r'\b(?:customers? (?:use|build|train|develop)|customers?[\'’]s?|competitor[\'’]?s?|partner[\'’]s)\b', before):
                 continue
             # An earlier "we" must not lend ownership to a later partner's
             # announcement in the same sentence.
-            if re.search(r'(?<!为)(?:合作伙伴|客户|用户|竞争对手|第三方)[^，,；;\n]{0,30}'
+            if re.search(r'(?<![为向给对])(?:合作伙伴|客户|用户|竞争对手|第三方)[^，,；;\n]{0,30}'
                          r'(?:推出|发布|提供|开发|研发|销售|打造)|'
                          r'\b(?:partners?|customers?|competitors?|third.part(?:y|ies))\b[^,;\n]{0,40}'
-                         r'\b(?:launch\w*|releas\w*|introduc\w*|offer\w*|develop\w*|build\w*)\b', before):
+                         r'\b(?:launch\w*|releas\w*|introduc\w*|offer\w*|provid\w*|sell\w*|suppl\w*|develop\w*|build\w*)\b', before):
                 continue
             if re.match(r'\s*(?:的)?(?:研发|开发|训练|标注|测试|评测|仿真|模拟|设计|验证|控制|数据采集)'
                         r'(?:(?:与|和|及|、|/)(?:研发|开发|训练|标注|测试|评测|仿真|模拟|设计|验证|控制|数据采集))*'
@@ -414,20 +499,41 @@ def _supports(direction, aliases, text, company):
                         r'(?:\s*(?:and|/|&)\s*(?:development|training|annotation|evaluation|simulation|design|validation|control|data collection))*'
                         r'\s+(?:services?|tools?|software|platforms?|systems?)\b', after):
                 continue
-            if direction in {'人形机器人', '四足机器人', '机器人本体', '机器人整机', '灵巧手',
-                             '机器人关节模组', '关节与执行器', '末端执行器', '计算与控制硬件'} and re.match(
-                    r'\s*(?:的)?软件|\s+software\b', after):
+            if (component or direction in {'人形机器人', '四足机器人', '机器人本体', '机器人整机', '计算与控制硬件'}) and re.match(
+                    r'\s*(?:的)?(?:(?:核心|通用|全栈|端到端|高性能|基础|操作|控制|运动|感知|行为|导航|定位|数据|采集|数采|训练|智能)[\s\-]*){0,6}'
+                    r'(?:软件|模型|算法|策略|系统|平台|手套|模块|组件|零部件|产业链|行业生态)|'
+                    r'\s+(?:(?:generalist|general-purpose|universal|full-stack|foundation|control|motion|manipulation|'
+                    r'data|collection|training|simulation)\s+){0,6}(?:software|models?|algorithms?|polic(?:y|ies)|systems?|platforms?|gloves?)\b', after):
                 continue
             # Short official product headings are declarations too. Longer
             # statements need an ownership/delivery predicate before the noun.
-            self_subject = re.search(r'__company__|我们|本公司|本产品|自研|自有|自主(?:研发|开发)|旗下|\b(?:we|our|proprietary|in-house)\b', before)
+            subjects = _self_subjects(before)
+            self_subject = subjects[0] if subjects else None
             # Product announcements may omit the company subject at the start
             # ("Introducing ..."). A named external subject cannot do so.
             implicit = False
-            if own:
-                prefix = before[:own[0].start()].strip(' :：,，')
+            if action_own:
+                prefix = before[:action_own[0].start()].strip(' :：,，')
                 implicit = bool(re.fullmatch(r'(?:今天|今日|现|现已|正式|全新|today|now|newly|now available|we are proud to|we are excited to)?', prefix))
-            owned = bool(own and (self_subject or implicit))
+            # A distant "our" or "we" in a research/background paragraph
+            # does not assign every later keyword to an independently supplied
+            # product. Possessive declarations must be adjacent to the object.
+            adjacent_possessive = re.search(r'(?:我们的|本公司的|自有|旗下|\bour\b|\bproprietary\b|\bin-house\b)'
+                                            r'[^，,。；;\n]{0,45}$', before)
+            clause_start = max(before.rfind(','), before.rfind('，')) + 1
+            local_actions = [item for item in action_own if item.start() >= clause_start]
+            subject_before_predicate = False
+            if local_actions:
+                predicate = local_actions[-1]
+                local_subject = any(clause_start <= subject.start() < predicate.start() for subject in subjects)
+                prefix = before[clause_start:predicate.start()].strip()
+                inherited = bool(subjects and re.fullmatch(
+                    r'(?:并|并且|同时|也|还|进一步|正式|现已|then|also|and|now|officially)?\s*', prefix))
+                subject_before_predicate = local_subject or inherited
+            appositive = bool(action_own and not local_actions and re.match(
+                r'\s*(?:an?\b|our\b|一款|一种|一台|一个)', before[clause_start:])
+                and any(subject.start() < action_own[-1].start() for subject in subjects))
+            owned = bool((local_actions and (subject_before_predicate or implicit)) or appositive or adjacent_possessive)
             # Chinese company descriptions commonly put the R&D predicate
             # after a list of the objects, e.g. "公司专注于人形机器人的自主研发".
             post_owned = bool(self_subject and re.match(
@@ -438,6 +544,7 @@ def _supports(direction, aliases, text, company):
                 owned = False
             heading = len(clause.strip()) <= max(45, len(term)+20) and not re.search(
                 r'客户|合作伙伴|竞品|竞争对手|愿景|战略|发布|推出|提供|销售|研发|负责|采用|来自|第三方|'
+                r'产业链|生态|布局|探索|覆盖|资金用于|从.{0,50}到|'
                 r'customer|partner|competitor|strategy|vision|\b(?:releas\w*|launch\w*|offer\w*|provid\w*|develop\w*|from|is|are)\b', clause)
             if owned or (heading and not objects):
                 return True
@@ -506,6 +613,10 @@ def business_status(products):
     named = {_key(product.get('productName')) for product in rows if _text(product.get('productName'))}
     if len(named) > 1:
         return 'multi_business'
+    if named and all(_text(product.get('productName')) for product in rows):
+        # Multiple supported descriptions of the same named product are not
+        # multiple products or businesses merely because their paths differ.
+        return 'verified'
     paths = set()
     for product in rows:
         root, group, direction = (_text(product.get(field)) for field in ('rootId', 'group', 'direction'))
@@ -791,6 +902,11 @@ def public_index(entries):
                        'nextCheckAt': _text(entry.get('nextCheckAt')), 'attempts': entry.get('attempts', 0),
                        'products': products, 'evidence': evidence, 'usingLastVerified': bool(using_previous or already_projected),
                        'verifiedAt': (_text(entry.get('verifiedAt')) if already_projected else _text(source.get('checkedAt'))) if expose else ''}
+        result[key]['validatedRuleVersion'] = _text(entry.get('validatedRuleVersion'))
+        result[key]['verifiedRuleVersion'] = (
+            _text(entry.get('verifiedRuleVersion')) if already_projected else
+            _text(source.get('verifiedRuleVersion') or source.get('validatedRuleVersion'))
+            if using_previous else _text(entry.get('validatedRuleVersion')))
         if original_status != status:
             result[key]['taskState'] = original_status
         elif entry.get('taskState'):

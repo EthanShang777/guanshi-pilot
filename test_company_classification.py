@@ -71,6 +71,8 @@ class CompanyClassification(unittest.TestCase):
         pages['https://news.example/acme'] = {'text': article, 'links': [{'url': self.url}]}
         pages[self.url]['officialBinding'] = {'kind': 'linked_official_site', 'sourceUrl': 'https://news.example/acme',
                                               'quote': article, 'targetUrl': self.url}
+        self.assertEqual(self.verify(company=company, pages=pages)['status'], 'evidence_gap')
+        pages[self.url]['text'] += '\n© 2026 Acme.'
         self.assertEqual(self.verify(company=company, pages=pages)['status'], 'verified')
         pages['https://news.example/acme']['links'] = []
         self.assertEqual(self.verify(company=company, pages=pages)['status'], 'evidence_gap')
@@ -142,6 +144,34 @@ class CompanyClassification(unittest.TestCase):
                       'We attended an event where our partner launched humanoid robots.']:
             self.assertFalse(_supports('人形机器人', [], quote, self.company), quote)
 
+    def test_customer_recipient_is_not_confused_with_customer_actor(self):
+        for quote in ['我们向客户销售机器人关节模组。', '我们给客户提供机器人关节模组。',
+                      'We provide our customers with robot joint modules.']:
+            self.assertTrue(_supports('机器人关节模组', [], quote, self.company), quote)
+        for quote in ['我们的客户销售机器人关节模组。', 'Our customers sell robot joint modules.']:
+            self.assertFalse(_supports('机器人关节模组', [], quote, self.company), quote)
+
+    def test_long_aspiration_and_internal_components_are_not_independent_products(self):
+        quote = ('We hope, through original work that is long-term and systematic, to build world models '
+                 'that are truly generalizable, deployable, and continually evolving — with home service as the core place they take root.')
+        self.assertFalse(_supports('世界模型', [], quote, self.company))
+        for quote in ['从核心关节模组到整机全自研。', '我们发布R2人形机器人，核心关节模组由内部团队自研。']:
+            self.assertFalse(_supports('机器人关节模组', ['关节模组'], quote, self.company), quote)
+        self.assertTrue(_supports('机器人关节模组', [], '我们发布JM1机器人关节模组，采用内部团队自研方案并对外销售。', self.company))
+        self.assertFalse(_has_term('持续扩大数据规模', ['大数据']))
+        self.assertTrue(_supports('大数据', [], '我们提供大数据分析平台。', self.company))
+
+    def test_company_objects_and_relative_dependencies_do_not_borrow_self_subject(self):
+        cases = [
+            ('个人助手与智能体', 'Many developers build on Acme, from banks to the personal agents serving their users.'),
+            ('基础模型', 'Acme launched quadruped robot Q2, empowered by AI foundation models.'),
+            ('世界模型', 'We were among the first to explore world models in a unified modality, to build frameworks in which world models drive policy training.'),
+            ('四足机器人', 'During his master degree, Alex, the current CEO of Acme, independently developed XDog, a quadruped robot.'),
+        ]
+        for direction, quote in cases:
+            self.assertFalse(_supports(direction, [], quote, self.company), quote)
+        self.assertTrue(_supports('世界模型', [], 'We have developed WorldOne, a world model.', self.company))
+
     def test_future_release_is_not_a_completed_release(self):
         for quote in ['我们预计明年推出人形机器人，目前仍处于研发中。',
                       'We will introduce our humanoid robot next year.',
@@ -201,6 +231,29 @@ class CompanyClassification(unittest.TestCase):
         self.assertEqual(self.verify(company=company, pages=pages)['status'], 'verified')
         pages[self.url]['organizations'][0]['url'] = 'https://unrelated.example/'
         self.assertNotEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+
+    def test_profile_organization_cannot_override_directory_publisher(self):
+        company = dict(self.company, officialDomains=[], sourceUrls=[self.url])
+        pages = deepcopy(self.pages)
+        pages[self.url]['organizations'] = [{'name': 'Acme', 'url': self.url}]
+        self.assertNotEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+        pages[self.url]['organizations'][0]['url'] = 'https://acme.example/'
+        pages[self.url]['text'] += '\n© 2026 Independent Publisher.'
+        self.assertNotEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+
+    def test_bare_official_flag_is_not_a_parent_ownership_credential(self):
+        company = dict(self.company, officialDomains=[], sourceUrls=[self.url])
+        pages = deepcopy(self.pages)
+        pages[self.url].update(boundOfficial=True, officialDomainVerified=True, companyId='a100')
+        self.assertNotEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+        parent = 'https://acme.example/'
+        pages[parent] = {'text': '© 2026 Acme.', 'finalUrl': parent}
+        pages[self.url]['officialBinding'] = {'kind': 'same_host_owner', 'sourceUrl': parent,
+            'ownerQuote': '© 2026 Acme.', 'companyId': 'a100',
+            'parentContentHash': sha256(pages[parent]['text'].encode()).hexdigest()}
+        self.assertEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+        pages[self.url]['sourceOwnership'] = {'kind': 'third_party', 'reason': 'explicit unrelated publisher'}
+        self.assertNotEqual(self.verify(company=self.company, pages=pages)['status'], 'verified')
 
     def test_same_product_merges_evidence_and_has_stable_id_across_wording(self):
         proposal, pages = deepcopy(self.proposal), deepcopy(self.pages)
@@ -269,6 +322,11 @@ class CompanyClassification(unittest.TestCase):
         unrelated = [dict(rootId='ai', group='基础与专用模型', direction='基础模型'),
                      dict(rootId='ai', group='模型工程与运行', direction='搜索与检索API')]
         self.assertEqual(business_status(unrelated), 'multi_business')
+        same_named = [dict(rootId='ai', group='基础与专用模型', direction='具身基础模型', productName='Example-Aurora'),
+                      dict(rootId='ai', group='基础与专用模型', direction='具身世界与动作模型', productName='Example-Aurora')]
+        self.assertEqual(business_status(same_named), 'verified')
+        same_named.append(unrelated[1])
+        self.assertEqual(business_status(same_named), 'multi_business')
 
     def test_invented_product_scope_is_rejected(self):
         proposal = deepcopy(self.proposal)
@@ -362,6 +420,17 @@ class CompanyClassification(unittest.TestCase):
         self.assertTrue(first['a100']['usingLastVerified'])
         self.assertEqual(first['a100']['verifiedAt'], verified['checkedAt'])
         self.assertEqual(first, public_index(first))
+
+    def test_public_projection_keeps_immutable_rule_version_for_previous_facts(self):
+        verified = dict(self.verify(), validatedRuleVersion='rules-original')
+        failed = dict(verified, status='fetch_error', products=[], evidence=[],
+                      validatedRuleVersion='rules-current', checkedAt='2026-12-14T00:00:00Z', lastVerified=verified)
+        first = public_index({'a100': failed})
+        self.assertEqual(first['a100']['validatedRuleVersion'], 'rules-current')
+        self.assertEqual(first['a100']['verifiedRuleVersion'], 'rules-original')
+        self.assertEqual(public_index(first), first)
+        fresh = public_index({'a100': verified})['a100']
+        self.assertEqual(fresh['validatedRuleVersion'], fresh['verifiedRuleVersion'])
 
     def test_partial_new_facts_survive_while_previous_path_is_kept(self):
         verified = self.verify()
