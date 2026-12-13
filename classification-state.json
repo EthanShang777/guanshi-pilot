@@ -1965,7 +1965,7 @@
     },
     "008a50155329a271a85f381c": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "008a50155329a271a85f381c",
@@ -1980,16 +1980,39 @@
         "seedSourceUrls": []
       },
       "inputHash": "d9a53d6d17b5196d2aa8ec4b10ff13a2c75c9a7032b4460be588f1d93aa1fad3",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:13:49Z",
+      "nextCheckAt": "2026-12-20T14:13:49Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:13:49Z",
         "companyId": "008a50155329a271a85f381c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "257407494dcef9e38a24a8503a559d71f12ec9cdae5ae27ff04fb521755ac92d",
         "name": "Cardless",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:13:49Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "finance",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "evidence_gap"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "008ac7db507567a241630331": {
       "active": true,
@@ -625418,7 +625441,7 @@
     },
     "da0ae98cbd8e611bba40210a": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "da0ae98cbd8e611bba40210a",
@@ -625435,16 +625458,45 @@
         ]
       },
       "inputHash": "440c00ceb0f253b498db4bf31990b796ff3544bde62b0cf59ce93f675ec3e7a4",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:13:49Z",
+      "nextCheckAt": "2026-12-20T14:13:49Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:13:49Z",
         "companyId": "da0ae98cbd8e611bba40210a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225055885.PDF"
+          }
+        ],
+        "inputFingerprint": "b2425bc7b8054176755d0cf29ea18feeacaad4c714f3b2461a4638350958bdff",
         "name": "墨甲机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:13:49Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "da0cfd27e642013df648cd79": {
       "active": true,
@@ -632364,7 +632416,7 @@
     },
     "dc938535ad022d5d4158b862": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "dc938535ad022d5d4158b862",
@@ -632384,16 +632436,45 @@
         ]
       },
       "inputHash": "41019ce312a660d3bb2c1cf93854caee66be066509ec42246abb13e399430e78",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:13:58Z",
+      "nextCheckAt": "2026-12-16T14:13:58Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:13:58Z",
         "companyId": "dc938535ad022d5d4158b862",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 3,
+            "matchedProducts": 0,
+            "productStatements": 8,
+            "readablePages": 7,
+            "unmatchedStatements": 8
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://vc.pedaily.cn/invest/v44869-y2026-b2748"
+          }
+        ],
+        "inputFingerprint": "ed904dec54d561f6a79843e7288e873dca76be7adf23b672fbd6d71efaf8142c",
         "name": "厘清智能",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-16T14:13:58Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "rule_unmatched"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "rule_unmatched"
     },
     "dc9400cafd43760ca4f2157d": {
       "active": true,
@@ -637017,7 +637098,7 @@
     },
     "de317bdb7defa19380c679ec": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "de317bdb7defa19380c679ec",
@@ -637037,16 +637118,157 @@
         ]
       },
       "inputHash": "97db3d1e57b3d551d0fc3bdf27f1163e67821adda3bbe32e4e71edc26734fcbb",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
-      "result": {
+      "lastAttemptAt": "2026-12-13T14:14:00Z",
+      "lastVerified": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:00Z",
         "companyId": "de317bdb7defa19380c679ec",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 131,
+            "readablePages": 7,
+            "unmatchedStatements": 130
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "ce47a526bebe326ed761226dd6fa73b84c6ce4f1248902e91a26b2c8b96cf76e",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。",
+            "retrievedAt": "2026-12-13T14:12:42Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。",
+            "title": "vc.pedaily.cn",
+            "url": "https://vc.pedaily.cn/company/865567.html"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          }
+        ],
+        "inputFingerprint": "a34e7ce942880f35933d577e1aa244214501c432e17c2e01447c7b7d3defc43e",
         "name": "悟空御天",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2027-01-12T14:14:00Z",
+        "products": [
+          {
+            "description": "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "726083fdfd775614",
+            "models": [],
+            "pathVerified": true,
+            "productName": "AI大模型+自动化实验",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceCount": 1,
+        "status": "verified"
+      },
+      "nextCheckAt": "2027-01-12T14:14:00Z",
+      "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:00Z",
+        "companyId": "de317bdb7defa19380c679ec",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 131,
+            "readablePages": 7,
+            "unmatchedStatements": 130
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "ce47a526bebe326ed761226dd6fa73b84c6ce4f1248902e91a26b2c8b96cf76e",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。",
+            "retrievedAt": "2026-12-13T14:12:42Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。",
+            "title": "vc.pedaily.cn",
+            "url": "https://vc.pedaily.cn/company/865567.html"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          }
+        ],
+        "inputFingerprint": "a34e7ce942880f35933d577e1aa244214501c432e17c2e01447c7b7d3defc43e",
+        "name": "悟空御天",
+        "nextCheckAt": "2027-01-12T14:14:00Z",
+        "products": [
+          {
+            "description": "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。",
+            "direction": "基础模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "核心优势: 全球领先的材料数据与基础模型资产(ELEMENTA约 2.1亿个 第一性原理构型)+“AI大模型+自动化实验”闭环,叠加全栈稀缺团队与累计 10.78亿元 融资背书。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "726083fdfd775614",
+            "models": [],
+            "pathVerified": true,
+            "productName": "AI大模型+自动化实验",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "基础模型"
+            ],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "ai",
+        "sourceCount": 1,
+        "status": "verified"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "verified"
     },
     "de34506572b8189def67b1cf": {
       "active": true,
@@ -642594,7 +642816,7 @@
     },
     "e01b3953484c6267366101f8": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "e01b3953484c6267366101f8",
@@ -642613,16 +642835,39 @@
         ]
       },
       "inputHash": "241fd98c554bc9514076c2f7ef6e1dbe3fc98a9c9cd78a09360718fc23f5cbaa",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:03Z",
+      "nextCheckAt": "2026-12-20T14:14:03Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:03Z",
         "companyId": "e01b3953484c6267366101f8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "43346683af1788fb074f65b6f0310a9c4bb41929c7cd44818850002e3a1a6e3b",
         "name": "知跃空间智能",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:03Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "e01bd72f4635d318fc77e9c6": {
       "active": true,
@@ -645146,7 +645391,7 @@
     },
     "e128f8ec8bc9ceac7e29b86d": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "e128f8ec8bc9ceac7e29b86d",
@@ -645164,16 +645409,45 @@
         ]
       },
       "inputHash": "f7119c435f56aee5a975887e0a45506b3d643a2b2a4abf7c5b7f9455e2478aaa",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:07Z",
+      "nextCheckAt": "2026-12-20T14:14:07Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:07Z",
         "companyId": "e128f8ec8bc9ceac7e29b86d",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 405",
+            "url": "https://m.qixin.com/financing/39044eb7-5eb0-4df9-b89b-7a686a90fd41"
+          }
+        ],
+        "inputFingerprint": "6718d96d9f08c1019d2ae1d14b17545ba8a6a8e1e980621bfaf72809605f2bdc",
         "name": "众擎机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:07Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "e12b1eb0bff19dc38407616d": {
       "active": true,
@@ -655285,7 +655559,7 @@
     },
     "e481403d4c11c413042fd1aa": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "e481403d4c11c413042fd1aa",
@@ -655303,16 +655577,39 @@
         ]
       },
       "inputHash": "2d8036bd9c1587034024e5400b8dd1c98393d938db936aa6a356b4e31cf88e5c",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:10Z",
+      "nextCheckAt": "2026-12-20T14:14:10Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:10Z",
         "companyId": "e481403d4c11c413042fd1aa",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "57211d588c348b4852559be08ed253309ce28da5ff5a12e4615f7861927f5306",
         "name": "魔法原子MagicLab",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:10Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "e48449865d38e4584b25df5f": {
       "active": true,
@@ -657668,7 +657965,7 @@
     },
     "e553580c68bb20559d596e19": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "e553580c68bb20559d596e19",
@@ -657686,16 +657983,39 @@
         ]
       },
       "inputHash": "67977e6fafff50312f48e72961ec6b4bbcaf84e529f4e679c5734a04747ee1e9",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:13Z",
+      "nextCheckAt": "2026-12-20T14:14:13Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:13Z",
         "companyId": "e553580c68bb20559d596e19",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "393b76d2bfdaf3225c15ffa624f54315253fcc530a4521bd11046d7b1b2430a7",
         "name": "格物通智",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:13Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "e555416ebca6a51f6fde8447": {
       "active": true,
@@ -734001,7 +734321,7 @@
       "status": "queued"
     }
   },
-  "cursor": "d90cdb1ab4a9066f4b5799ec",
+  "cursor": "e553580c68bb20559d596e19",
   "inventoryHash": "8f1a4dcbb67a60b13ff8093f386579947a76c9d1acc013e1e349d0f3be5c506c",
   "ruleVersion": "f8995885caf825de93410399",
   "schemaVersion": 1
