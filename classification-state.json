@@ -705,7 +705,7 @@
     },
     "002c098d03848b578e4b50f5": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "002c098d03848b578e4b50f5",
@@ -723,8 +723,8 @@
         ]
       },
       "inputHash": "eb419402cac4a8bb67986a46ce7418abf5c7ad98c861b3be876fbbaa60468bbe",
-      "lastAttemptAt": "2026-12-13T14:15:09Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:33Z",
+      "nextCheckAt": "2026-12-20T14:57:33Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "8ecac05295fd31a4ac0681d4bbd64192a173428f27004481454571bb32ce0487",
@@ -782,15 +782,59 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T14:57:33Z",
         "companyId": "002c098d03848b578e4b50f5",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "20e0a628f51b85494d202f88a7631dad4323c701f09cddcecd72521e1735416d",
         "name": "磐虎智能",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:57:33Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "002c098d03848b578e4b50f5",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://api3.cls.cn/share/article/2507017",
+            "url": "https://api3.cls.cn/share/article/2507017"
+          },
+          {
+            "companyId": "002c098d03848b578e4b50f5",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "京ICP备05007579号 | 京ICP证110169号 | 京公网安备11010802009008 | Copyright © 2005-2026 泰伯网 taibo.cn",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.taibo.cn/newsflashes/31681883",
+            "url": "https://www.taibo.cn/newsflashes/31681883"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "002d5df2256e8d03ad63a3f6": {
       "active": true,
@@ -2745,7 +2789,7 @@
     },
     "008ac7db507567a241630331": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "008ac7db507567a241630331",
@@ -2760,8 +2804,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "697a716d3e6250ccf7916dda4773262279e325ef2695514734e2997cbdb32eb6",
-      "lastAttemptAt": "2026-12-13T14:14:30Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:11Z",
+      "nextCheckAt": "2026-12-14T14:57:11Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "65115cf159f9382a4ed9ba09fa197185b4db45bab5ca75170c311d5c4d742da9",
@@ -2822,15 +2866,44 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:11Z",
         "companyId": "008ac7db507567a241630331",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.szse.cn/market/product/stock/list/index.html"
+          }
+        ],
+        "inputFingerprint": "b3a87d657820f9448148fd0d6d802c941ec44ce70063e9781fee867bacc16a57",
         "name": "创益通",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-14T14:57:11Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "fetch_error"
     },
     "008c437c11d026e910b77e30": {
       "active": true,
@@ -701321,7 +701394,7 @@
     },
     "f0c14f88d954fb99909988f8": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "f0c14f88d954fb99909988f8",
@@ -701339,8 +701412,8 @@
         ]
       },
       "inputHash": "2dd6e2fda385f9137a60323a7d1692b68222b30cf7aeae6f44383b5bc47efc5e",
-      "lastAttemptAt": "2026-12-13T14:14:34Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:56:55Z",
+      "nextCheckAt": "2026-12-20T14:56:55Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "776ecb3d69b543639758a29a2cba39d2f64ec9f7f72b243c30dd2861b47331d4",
@@ -701408,15 +701481,88 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:56:55Z",
         "companyId": "f0c14f88d954fb99909988f8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.cnenergynews.cn/article/4TmqjBXzOp9"
+          },
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://baike.sogou.com/v225548297.htm"
+          }
+        ],
+        "inputFingerprint": "21ca10fa96a7e6fa952baaedbbc138a4ab26d01bf10bd6acdd633df9ac0ffa2a",
         "name": "松延动力",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:56:55Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "f0c14f88d954fb99909988f8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/roll/2025-08-05/doc-infixcsv4843709.shtml",
+            "url": "https://finance.sina.com.cn/roll/2025-08-05/doc-infixcsv4843709.shtml"
+          },
+          {
+            "companyId": "f0c14f88d954fb99909988f8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/jjxw/2025-08-05/doc-infixqhv0938309.shtml",
+            "url": "https://finance.sina.com.cn/jjxw/2025-08-05/doc-infixqhv0938309.shtml"
+          },
+          {
+            "companyId": "f0c14f88d954fb99909988f8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "张通社 ©上海张通社信息科技有限公司 版权所有 沪ICP备18000374号-7 沪ICP证B2-20250061号 沪公网安备31011502401558号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.zhangtongshe.com/article/detail",
+            "url": "https://www.zhangtongshe.com/article/detail"
+          },
+          {
+            "companyId": "f0c14f88d954fb99909988f8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright©2015- - 英诺创新空间 - 京ICP备17025107号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.innospace.cn/news/detail/04d093c1b69d653cbdea5f134130fc32/2",
+            "url": "https://www.innospace.cn/news/detail/04d093c1b69d653cbdea5f134130fc32/2"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "f0c2063da5d7ed2fe5f5d45c": {
       "active": true,
@@ -707916,7 +708062,7 @@
     },
     "f2e3bdf88d35c2b986f98a50": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "f2e3bdf88d35c2b986f98a50",
@@ -707941,8 +708087,214 @@
         ]
       },
       "inputHash": "32917e24697dc8e836630f6e29da6679dc9fff6d06de0a21377eebd03f3298ac",
-      "lastAttemptAt": "2026-12-13T14:14:37Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:07Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:07Z",
+        "companyId": "f2e3bdf88d35c2b986f98a50",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 7,
+            "matchedProducts": 5,
+            "productStatements": 60,
+            "readablePages": 10,
+            "unmatchedStatements": 55
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 7,
+            "unresolved": 3
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "5f1ced6ba6fbf060723a195ade139e4e225804ecbaa1494aca40b880ac24c5e3",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:56:56Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/176"
+          },
+          {
+            "contentHash": "334b4b8f1ebddce1b825d2144b546b339e84da7bf58478cb49e107ea66a19808",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:56:57Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "﻿ UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unixai.net",
+            "url": "https://www.unixai.net/cn/article/196/detail/176"
+          },
+          {
+            "contentHash": "38c542108f99ac8aaadb9355f88a28eaff67b68c01f6b345ab8424272f5178ed",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:57:00Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/145"
+          },
+          {
+            "contentHash": "437879196405a9446ffb8c999ed0f2df31bb20dd4a368ca61bd04f598646e14e",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:57:03Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          },
+          {
+            "contentHash": "f3fcf43658ac8bbd816547ffd95be77a168383601d2425995c8ff7e03ec67157",
+            "id": "e5",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:57:03Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "﻿ UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unixai.net",
+            "url": "https://www.unixai.net/cn/article/196/detail/108"
+          }
+        ],
+        "inputFingerprint": "624949c819cd1bcf0589e41b715f4a86d1a4ff5e1c4d1b9e17a2f3b970a4cf2e",
+        "name": "优理奇",
+        "nextCheckAt": "2027-01-12T14:57:07Z",
+        "products": [
+          {
+            "description": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2",
+              "e3",
+              "e4",
+              "e5"
+            ],
+            "factQuotes": [
+              "2024.12.30 全新通用人形机器人 Wanda 2.0 ..."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "d19e6c03c9c25523",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Wanda 2.0",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://36kr.com/newsflashes/4061954636649607",
+            "url": "https://36kr.com/newsflashes/4061954636649607"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://aifundingwatch.com/daily/2026-11-10",
+            "url": "https://aifundingwatch.com/daily/2026-11-10"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.sipac.gov.cn/kjzszx/jqhd/202611/da8aeeeb916f4283952f570aac135860.shtml",
+            "url": "https://www.sipac.gov.cn/kjzszx/jqhd/202611/da8aeeeb916f4283952f570aac135860.shtml"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/176",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/176"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇智能科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unixai.net/cn/article/196/detail/176",
+            "url": "https://www.unixai.net/cn/article/196/detail/176"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/145",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/145"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/108",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇智能科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unixai.net/cn/article/196/detail/108",
+            "url": "https://www.unixai.net/cn/article/196/detail/108"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Household-Hotel",
+            "url": "https://www.unix-group.ai/cn/Household-Hotel"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Martian",
+            "url": "https://www.unix-group.ai/cn/Martian"
+          }
+        ],
+        "sourceCount": 5,
+        "status": "verified",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
+      },
+      "nextCheckAt": "2027-01-12T14:57:07Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "58c7be7892493a165e5519de59510291ef561f14109cf8df1df5c6a95861af27",
@@ -708005,17 +708357,215 @@
           "validatedRuleVersion": "f8995885caf825de93410399"
         }
       ],
-      "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:07Z",
         "companyId": "f2e3bdf88d35c2b986f98a50",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 7,
+            "matchedProducts": 5,
+            "productStatements": 60,
+            "readablePages": 10,
+            "unmatchedStatements": 55
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 7,
+            "unresolved": 3
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "5f1ced6ba6fbf060723a195ade139e4e225804ecbaa1494aca40b880ac24c5e3",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:56:56Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/176"
+          },
+          {
+            "contentHash": "334b4b8f1ebddce1b825d2144b546b339e84da7bf58478cb49e107ea66a19808",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:56:57Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "﻿ UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unixai.net",
+            "url": "https://www.unixai.net/cn/article/196/detail/176"
+          },
+          {
+            "contentHash": "38c542108f99ac8aaadb9355f88a28eaff67b68c01f6b345ab8424272f5178ed",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:57:00Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/145"
+          },
+          {
+            "contentHash": "437879196405a9446ffb8c999ed0f2df31bb20dd4a368ca61bd04f598646e14e",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:57:03Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unix-group.ai",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          },
+          {
+            "contentHash": "f3fcf43658ac8bbd816547ffd95be77a168383601d2425995c8ff7e03ec67157",
+            "id": "e5",
+            "publishedOn": "",
+            "quote": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "retrievedAt": "2026-12-13T14:57:03Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "﻿ UniX AI优理奇具身智能机器人公司-以创新科技构筑人类智能新世界",
+            "title": "www.unixai.net",
+            "url": "https://www.unixai.net/cn/article/196/detail/108"
+          }
+        ],
+        "inputFingerprint": "624949c819cd1bcf0589e41b715f4a86d1a4ff5e1c4d1b9e17a2f3b970a4cf2e",
         "name": "优理奇",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T14:57:07Z",
+        "products": [
+          {
+            "description": "2024.12.30 全新通用人形机器人 Wanda 2.0 ...",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2",
+              "e3",
+              "e4",
+              "e5"
+            ],
+            "factQuotes": [
+              "2024.12.30 全新通用人形机器人 Wanda 2.0 ..."
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "d19e6c03c9c25523",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Wanda 2.0",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://36kr.com/newsflashes/4061954636649607",
+            "url": "https://36kr.com/newsflashes/4061954636649607"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://aifundingwatch.com/daily/2026-11-10",
+            "url": "https://aifundingwatch.com/daily/2026-11-10"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.sipac.gov.cn/kjzszx/jqhd/202611/da8aeeeb916f4283952f570aac135860.shtml",
+            "url": "https://www.sipac.gov.cn/kjzszx/jqhd/202611/da8aeeeb916f4283952f570aac135860.shtml"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/176",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/176"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇智能科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unixai.net/cn/article/196/detail/176",
+            "url": "https://www.unixai.net/cn/article/196/detail/176"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/145",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/145"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/article/196/detail/108",
+            "url": "https://www.unix-group.ai/cn/article/196/detail/108"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇智能科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unixai.net/cn/article/196/detail/108",
+            "url": "https://www.unixai.net/cn/article/196/detail/108"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Household-Hotel",
+            "url": "https://www.unix-group.ai/cn/Household-Hotel"
+          },
+          {
+            "companyId": "f2e3bdf88d35c2b986f98a50",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2025 优理奇机器人科技（苏州）有限公司 版权所有 苏ICP备2026042081号 | 网站地图 | 隐私政策",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.unix-group.ai/cn/Martian",
+            "url": "https://www.unix-group.ai/cn/Martian"
+          }
+        ],
+        "sourceCount": 5,
+        "status": "verified",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "verified"
     },
     "f2e571a6b242d6ab633fa9ad": {
       "active": true,
@@ -718939,7 +719489,7 @@
     },
     "f65d6d1b78cc925861e50132": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "f65d6d1b78cc925861e50132",
@@ -718956,8 +719506,8 @@
         ]
       },
       "inputHash": "11d43a85c9446ef14094a51864fbf23b4e499ab56d894cb3719dd9f94e587d4d",
-      "lastAttemptAt": "2026-12-13T14:14:39Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:12Z",
+      "nextCheckAt": "2026-12-20T14:57:12Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "17cf582ef58f035fa01e7f295d032f24ca696a50079edb82ff98f48d6702a306",
@@ -719014,15 +719564,49 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:12Z",
         "companyId": "f65d6d1b78cc925861e50132",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "7ccdc2ac2f2558a85a43aefe7a931a3e6600392a65a7e0080d5d53d5e2c52874",
         "name": "海猛机器人",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:57:12Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "f65d6d1b78cc925861e50132",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v108492-y2014",
+            "url": "https://m.pedaily.cn/vc/invest/v108492-y2014"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "f65ebfd7030b94aa519e860a": {
       "active": true,
@@ -724738,7 +725322,7 @@
     },
     "f839a2d1ed972ecbfb761b84": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "f839a2d1ed972ecbfb761b84",
@@ -724755,8 +725339,8 @@
         ]
       },
       "inputHash": "c372dd98465a4641d348b6d83b4fe64f93294657e5c9961033ebfdef9b78b59d",
-      "lastAttemptAt": "2026-12-13T14:14:43Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:16Z",
+      "nextCheckAt": "2026-12-20T14:57:16Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "80285ea09ea37bbcf520aeb02f5c2f1e4b15b9e51661eb31526d12a0f6734acf",
@@ -724823,15 +725407,93 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:16Z",
         "companyId": "f839a2d1ed972ecbfb761b84",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 5
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.dexmal.com/"
+          }
+        ],
+        "inputFingerprint": "fe33a613c7be5346eda57f31456e527e3bf1a3ff52d3344d1dd7cf40a909e3d0",
         "name": "原力灵机",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:57:16Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "f839a2d1ed972ecbfb761b84",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2019启明维创创业投资管理（北京）有限公司，版权所有 网站地图 隐私 沪ICP备12032307号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.qimingvc.com/cn/news/202503-QM-cn",
+            "url": "https://www.qimingvc.com/cn/news/202503-QM-cn"
+          },
+          {
+            "companyId": "f839a2d1ed972ecbfb761b84",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202511143564722071.html",
+            "url": "https://finance.eastmoney.com/a/202511143564722071.html"
+          },
+          {
+            "companyId": "f839a2d1ed972ecbfb761b84",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "上海界面财联社科技股份有限公司 版权所有 © 2014-2026 JIEMIAN.COM",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.jiemian.com/article/13286647.html",
+            "url": "https://www.jiemian.com/article/13286647.html"
+          },
+          {
+            "companyId": "f839a2d1ed972ecbfb761b84",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 中伦律师事务所版权所有 京ICP备05006255号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.zhonglun.com/news/trade/54338.html",
+            "url": "https://www.zhonglun.com/news/trade/54338.html"
+          },
+          {
+            "companyId": "f839a2d1ed972ecbfb761b84",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© Copyright 2026 Law.asia Limited. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://law.asia/zh-hans/press-release/%E4%B8%AD%E4%BC%A6-%E5%90%9B%E8%81%94%E8%B5%84%E6%9C%AC-%E5%8E%9F%E5%8A%9B%E7%81%B5%E6%9C%BA/",
+            "url": "https://law.asia/zh-hans/press-release/%E4%B8%AD%E4%BC%A6-%E5%90%9B%E8%81%94%E8%B5%84%E6%9C%AC-%E5%8E%9F%E5%8A%9B%E7%81%B5%E6%9C%BA/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "f83cc857648e01448938dd64": {
       "active": true,
@@ -726963,7 +727625,7 @@
     },
     "f90fcf4d286d2832166feb43": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "f90fcf4d286d2832166feb43",
@@ -726981,8 +727643,8 @@
         ]
       },
       "inputHash": "947f668df62c1b0ffc093a1bbec12901d3f77a20094fae70b95f87711226fe40",
-      "lastAttemptAt": "2026-12-13T14:14:45Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:18Z",
+      "nextCheckAt": "2026-12-20T14:57:18Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "5b6e362e05ec4918beadbc377fde23b08797379407b90b84c6350598591c809e",
@@ -727040,15 +727702,60 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:18Z",
         "companyId": "f90fcf4d286d2832166feb43",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "49d192b4ab3f76f09012fd4e49ffa57daf89de7f50bd82c5b8af096703502e73",
         "name": "诺因智能",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T14:57:18Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "f90fcf4d286d2832166feb43",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202608103836381252.html",
+            "url": "https://finance.eastmoney.com/a/202608103836381252.html"
+          },
+          {
+            "companyId": "f90fcf4d286d2832166feb43",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 KNOWIN · 深圳诺因智能有限公司 粤ICP备2026014989号-2",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://knowinai.com/",
+            "url": "https://knowinai.com/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "f913c043afdf62568a8110ac": {
       "active": true,
@@ -728284,7 +728991,7 @@
     },
     "f97946b91ece24af0a72946c": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "f97946b91ece24af0a72946c",
@@ -728304,8 +729011,259 @@
         ]
       },
       "inputHash": "61145d818d997004e5284800d7aa32e6062e4d7b49212b25ac3f4a92292ac3bf",
-      "lastAttemptAt": "2026-12-13T14:15:07Z",
-      "nextCheckAt": "2026-12-13T14:44:40Z",
+      "lastAttemptAt": "2026-12-13T14:57:32Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:32Z",
+        "companyId": "f97946b91ece24af0a72946c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 4,
+            "matchedProducts": 4,
+            "productStatements": 38,
+            "readablePages": 10,
+            "unmatchedStatements": 34
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 4,
+            "third_party": 5,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "e4542e5e2e7e02113790f1d427ff4118d53806d0e240fdce003f7a211f391f06",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。",
+            "retrievedAt": "2026-12-13T14:57:18Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "6 月 北京加速进化科技有限公司成立",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/zh/about-us/"
+          },
+          {
+            "contentHash": "e4542e5e2e7e02113790f1d427ff4118d53806d0e240fdce003f7a211f391f06",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。",
+            "retrievedAt": "2026-12-13T14:57:24Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "6 月 北京加速进化科技有限公司成立",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/cn/about-us?target=cn"
+          },
+          {
+            "contentHash": "286b107df78edeedb4d967be3393e7c2deefd260c8c93b99835e97f49bb70c23",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "打造从小学启蒙至职业教育、高校科研的全龄段教学路径,培养 AI 素养。",
+            "retrievedAt": "2026-12-13T14:57:28Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "教育解决方案 | 加速进化",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/cn/education?target=cn"
+          },
+          {
+            "contentHash": "286b107df78edeedb4d967be3393e7c2deefd260c8c93b99835e97f49bb70c23",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "场景开发·系统集成·装调维修·运维服务",
+            "retrievedAt": "2026-12-13T14:57:28Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "教育解决方案 | 加速进化",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/cn/education?target=cn"
+          }
+        ],
+        "inputFingerprint": "7411d85b3820e5c79b78aa91f4c0b6e65e828ac4c2d08ef1c0c4f9f90432b3a9",
+        "name": "加速进化",
+        "nextCheckAt": "2027-01-12T14:57:32Z",
+        "products": [
+          {
+            "description": "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "b737d95706dafb86",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [
+              "教育",
+              "科研"
+            ],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "打造从小学启蒙至职业教育、高校科研的全龄段教学路径,培养 AI 素养。",
+            "direction": "职业教育",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "打造从小学启蒙至职业教育、高校科研的全龄段教学路径,培养 AI 素养。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "教育产品与服务",
+            "id": "b6615a621a4c8e6a",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "education-talent",
+            "scenarios": [
+              "教育",
+              "科研"
+            ],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "场景开发·系统集成·装调维修·运维服务",
+            "direction": "系统集成",
+            "evidenceRefs": [
+              "e4"
+            ],
+            "factQuotes": [
+              "场景开发·系统集成·装调维修·运维服务"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "技术与开发服务",
+            "id": "034c012a4b8d6816",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "系统集成",
+            "topicGroup": "应用方案与系统交付",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/zh/about-us/",
+            "url": "https://www.booster.tech/zh/about-us/"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023 Current 合肥风潮数据. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://k1wave.com/vc/hua-kong-ji-jin",
+            "url": "https://k1wave.com/vc/hua-kong-ji-jin"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2019 深圳商道创投发展有限公司-商道创投网-版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://shangdaovc.icoc.me/nd.jsp",
+            "url": "https://shangdaovc.icoc.me/nd.jsp"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2011–2026 盖世汽车 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.gasgoo.com/robot/news/70437255-seeds-%E5%8D%8A%E5%B9%B4%E5%AE%8C%E6%88%90%E4%B8%89%E8%BD%AE%E8%9E%8D%E8%B5%84/",
+            "url": "https://www.gasgoo.com/robot/news/70437255-seeds-%E5%8D%8A%E5%B9%B4%E5%AE%8C%E6%88%90%E4%B8%89%E8%BD%AE%E8%9E%8D%E8%B5%84/"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/newsflashes/3392590816217473",
+            "url": "https://www.36kr.com/newsflashes/3392590816217473"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright 财新网 All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://companies.caixin.com/m/2025-07-24/102344846.html",
+            "url": "https://companies.caixin.com/m/2025-07-24/102344846.html"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 BOOSTER ROBOTICS All Rights Reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.booster.tech/about-us",
+            "url": "https://www.booster.tech/about-us"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/cn/about-us",
+            "url": "https://www.booster.tech/cn/about-us"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/cn/education",
+            "url": "https://www.booster.tech/cn/education"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/cn/events",
+            "url": "https://www.booster.tech/cn/events"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
+      },
+      "nextCheckAt": "2027-01-12T14:57:32Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "7b04a5b886b61733119f4cf3765a88824a2d89a28929750b6db566ed1ea53b1d",
@@ -728524,17 +729482,260 @@
           "validatedRuleVersion": "f8995885caf825de93410399"
         }
       ],
-      "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-13T14:57:32Z",
         "companyId": "f97946b91ece24af0a72946c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 4,
+            "matchedProducts": 4,
+            "productStatements": 38,
+            "readablePages": 10,
+            "unmatchedStatements": 34
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 4,
+            "third_party": 5,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "e4542e5e2e7e02113790f1d427ff4118d53806d0e240fdce003f7a211f391f06",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。",
+            "retrievedAt": "2026-12-13T14:57:18Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "6 月 北京加速进化科技有限公司成立",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/zh/about-us/"
+          },
+          {
+            "contentHash": "e4542e5e2e7e02113790f1d427ff4118d53806d0e240fdce003f7a211f391f06",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。",
+            "retrievedAt": "2026-12-13T14:57:24Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "6 月 北京加速进化科技有限公司成立",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/cn/about-us?target=cn"
+          },
+          {
+            "contentHash": "286b107df78edeedb4d967be3393e7c2deefd260c8c93b99835e97f49bb70c23",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "打造从小学启蒙至职业教育、高校科研的全龄段教学路径,培养 AI 素养。",
+            "retrievedAt": "2026-12-13T14:57:28Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "教育解决方案 | 加速进化",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/cn/education?target=cn"
+          },
+          {
+            "contentHash": "286b107df78edeedb4d967be3393e7c2deefd260c8c93b99835e97f49bb70c23",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "场景开发·系统集成·装调维修·运维服务",
+            "retrievedAt": "2026-12-13T14:57:28Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "教育解决方案 | 加速进化",
+            "title": "www.booster.tech",
+            "url": "https://www.booster.tech/cn/education?target=cn"
+          }
+        ],
+        "inputFingerprint": "7411d85b3820e5c79b78aa91f4c0b6e65e828ac4c2d08ef1c0c4f9f90432b3a9",
         "name": "加速进化",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T14:57:32Z",
+        "products": [
+          {
+            "description": "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "我们早期战略面向科研教育场景,基于团队在机器人、软件、芯片和商业化等全方位经验,打造人形机器人、操作系统、开发工具等软硬件平台,加速具身智能的落地。"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "b737d95706dafb86",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [
+              "教育",
+              "科研"
+            ],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "打造从小学启蒙至职业教育、高校科研的全龄段教学路径,培养 AI 素养。",
+            "direction": "职业教育",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "打造从小学启蒙至职业教育、高校科研的全龄段教学路径,培养 AI 素养。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "教育产品与服务",
+            "id": "b6615a621a4c8e6a",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "education-talent",
+            "scenarios": [
+              "教育",
+              "科研"
+            ],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "场景开发·系统集成·装调维修·运维服务",
+            "direction": "系统集成",
+            "evidenceRefs": [
+              "e4"
+            ],
+            "factQuotes": [
+              "场景开发·系统集成·装调维修·运维服务"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "技术与开发服务",
+            "id": "034c012a4b8d6816",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "系统集成",
+            "topicGroup": "应用方案与系统交付",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/zh/about-us/",
+            "url": "https://www.booster.tech/zh/about-us/"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023 Current 合肥风潮数据. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://k1wave.com/vc/hua-kong-ji-jin",
+            "url": "https://k1wave.com/vc/hua-kong-ji-jin"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2019 深圳商道创投发展有限公司-商道创投网-版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://shangdaovc.icoc.me/nd.jsp",
+            "url": "https://shangdaovc.icoc.me/nd.jsp"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2011–2026 盖世汽车 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.gasgoo.com/robot/news/70437255-seeds-%E5%8D%8A%E5%B9%B4%E5%AE%8C%E6%88%90%E4%B8%89%E8%BD%AE%E8%9E%8D%E8%B5%84/",
+            "url": "https://www.gasgoo.com/robot/news/70437255-seeds-%E5%8D%8A%E5%B9%B4%E5%AE%8C%E6%88%90%E4%B8%89%E8%BD%AE%E8%9E%8D%E8%B5%84/"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/newsflashes/3392590816217473",
+            "url": "https://www.36kr.com/newsflashes/3392590816217473"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright 财新网 All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://companies.caixin.com/m/2025-07-24/102344846.html",
+            "url": "https://companies.caixin.com/m/2025-07-24/102344846.html"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 BOOSTER ROBOTICS All Rights Reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.booster.tech/about-us",
+            "url": "https://www.booster.tech/about-us"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/cn/about-us",
+            "url": "https://www.booster.tech/cn/about-us"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/cn/education",
+            "url": "https://www.booster.tech/cn/education"
+          },
+          {
+            "companyId": "f97946b91ece24af0a72946c",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2023-2026 加速进化版权所有 京ICP备2023025860号-3 京公网安备11010802050717号",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.booster.tech/cn/events",
+            "url": "https://www.booster.tech/cn/events"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "4432c3567cac5821c5a571a3"
       },
       "ruleVersion": "4432c3567cac5821c5a571a3",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "multi_business"
     },
     "f97b98cddb91e7576f5a5ed0": {
       "active": true,
@@ -747045,7 +748246,7 @@
       "status": "queued"
     }
   },
-  "cursor": "ebd0bf1f2ab9182d9059a169",
+  "cursor": "002c098d03848b578e4b50f5",
   "inventoryHash": "e7faced61e6bca025e3fb67a9fd3ad65d1f3eea532d59606e6d801ce6a400614",
   "ruleVersion": "4432c3567cac5821c5a571a3",
   "schemaVersion": 1
