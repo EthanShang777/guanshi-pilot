@@ -8,6 +8,10 @@ import re
 from collections import Counter
 from functools import lru_cache
 
+# Evidence-contract changes invalidate an in-flight batch before publication.
+# The worker fingerprints this file and rechecks affected entries automatically.
+RULESET_REVISION = '2026-12-13-delivery-boundaries'
+
 from company_classification import (
     DIRECTION_CUES, FACET_CUES, LEGAL_SUFFIX, SOURCE_INSTRUCTIONS,
     _affirmed, _catalog_rows, _has_name, _has_term, _key, _names, _normalized,
