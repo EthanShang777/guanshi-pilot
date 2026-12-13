@@ -11,7 +11,7 @@ function browser(records, watches = [], industryLayout) {
       const key=path.replace(/^records\//,'').replace(/\.json$/,'');
       return {ok:key in records,json:async()=>records[key]};
     },
-    faStore:{listResearch:async()=>watches},industryLayout
+    faStore:{listResearch:async()=>watches},industryLayout:industryLayout?{...require('./industry-layout'),...industryLayout}:industryLayout
   };
   runInNewContext(readFileSync(__dirname+'/answer-work.js','utf8'),scope);
   return Object.assign(window.answerWorkEvaluate,{parse:window.answerWorkParse,intent:window.answerWorkIntent,resolve:window.answerWorkResolve});

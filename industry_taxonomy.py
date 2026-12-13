@@ -9,7 +9,7 @@ import sys
 
 from sector_taxonomy import ROOTS
 
-VERSION = 'business-paths-2-2026-12-13'
+VERSION = 'business-paths-3-2026-12-13'
 ROOT_DISPLAY = {**ROOTS, 'consumer':'消费与零售', 'consumer-lifestyle':'消费与零售',
                 'consumer-services':'消费与零售', 'transport':'汽车与出行'}
 # These are product families, not inclusion quotas. Terms on the right are source vocabulary.
@@ -52,6 +52,7 @@ AI_DATA = '数据与评测'
 AI_APPLICATION = '应用软件与智能体'
 AI_DEVICE = '智能终端'
 AI_SERVICE = '技术与开发服务'
+AI_ASSET = '研发资产'
 AI_DELIVERY_PENDING = '方向已知 · 交付待核'
 
 # Exact, reviewed source vocabulary only. A known task such as video generation
@@ -86,6 +87,7 @@ AI_PRODUCTS = (
  (AI_ENGINEERING, '模型训练与推理', 'AI 模型推理与训练'),
  (AI_ENGINEERING, '模型算力与运行', '大模型算力基础设施|生成式AI算力平台'),
  (AI_ENGINEERING, '智能体运行基础设施', '智能体基础设施|智能体长时记忆'),
+ (AI_ENGINEERING, '搜索与检索API', '搜索与检索API|搜索API|检索API'),
  (AI_DATA, '训练数据', 'AI训练数据服务|大模型训练数据|机器人训练数据|物理 AI 训练数据|训练数据/环境'),
  (AI_DATA, '数据采集与标注', 'AI 数据采集网络|训练数据标注|训练数据采集标注与内容审核|训练数据标注与内容审核|AI训练数据与内容审核'),
  (AI_DATA, '合成与仿真数据', 'AI合成数据与标注平台|具身仿真训练数据'),
@@ -94,6 +96,7 @@ AI_PRODUCTS = (
  (AI_DATA, '模型与智能体评测', 'AI 测试评估|AI 评估与可观测性|大模型评测|智能体训练数据与评测|语音AI质量评估与监测'),
  (AI_DATA, '训练与评测', '大模型训练与评测|大模型训练数据与评测'),
  (AI_DATA, '仿真训练平台', '机器人仿真训练平台'),
+ (AI_DATA, '训练数据处理平台', '训练数据处理平台|训练数据策展平台'),
  (AI_APPLICATION, '编程工具', 'AI 编程工具|AI编程工具|AI编码工具|自然语言软件需求分析工具'),
  (AI_APPLICATION, '软件开发智能体', '编程智能体|软件开发智能体|软件研发智能体'),
  (AI_APPLICATION, '内容创作工具', '生成式内容工具|AI社交媒体内容创作工具|三维视觉与内容生产工具'),
@@ -128,6 +131,7 @@ AI_PRODUCTS = (
  (AI_SERVICE, '识别与验证服务', '图像识别与验证服务'),
  (AI_SERVICE, '知识检索服务', '半导体产业AI搜索与知识服务'),
  (AI_SERVICE, '系统集成', '具身智能系统集成'),
+ (AI_ASSET, '自研药物资产', '自研药物资产|自有药物管线'),
  (AI_DELIVERY_PENDING, '企业智能体平台', '企业智能体平台'),
  (AI_DELIVERY_PENDING, '通用智能体平台', '通用智能体平台'),
  (AI_DELIVERY_PENDING, '企业AI平台', '企业AI应用平台|企业级AI应用平台|企业人工智能平台|企业级生成式AI平台|企业机器学习平台'),
@@ -221,6 +225,7 @@ def pack(path):
     return [path[k] for k in ('root','group','direction','tags','technology','scenarios')]
 def publish(records,players,events):
     from industry_disclosures import EVENT_DIRECTIONS
+    from company_classification import load_public_index
     seen=defaultdict(set)
     shards=defaultdict(dict)
     for root,rows in players.items():
@@ -244,7 +249,8 @@ def publish(records,players,events):
     latest = {key: derive_stage(events.values(), conflicts) for key, events in history.items()}
     mapped={root:{raw:pack(classify(root,raw)) for raw in sorted(seen[root]|{''})} for root in ROOTS}
     data={'version':VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,
-          'legacyGroups':LEGACY_GROUPS,'rows':mapped}
+          'legacyGroups':LEGACY_GROUPS,'rows':mapped,
+          'companyClassifications':load_public_index(records)}
     def save(name,value):
         (records/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')))
     save('industry-taxonomy',data)

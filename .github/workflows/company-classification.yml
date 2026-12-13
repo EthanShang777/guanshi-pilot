@@ -1,0 +1,104 @@
+name: Verify company product classifications
+on:
+  schedule:
+    - cron: '25 */4 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Daily financing update']
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: company-classification-auto
+  cancel-in-progress: false
+  queue: max
+jobs:
+  classify:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'workflow_dispatch'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate classification and publication boundaries
+        run: |
+          python3 -m unittest test_company_classification test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow
+          node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
+      - name: Restore durable classification state
+        env:
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          set +e
+          git ls-remote --exit-code origin refs/heads/codex/company-classification-state > /dev/null
+          remote_status=$?
+          set -e
+          if [ "$remote_status" -eq 0 ]; then
+            git fetch --no-tags origin refs/heads/codex/company-classification-state
+            git worktree add --detach "$CLASSIFICATION_STATE_DIR" FETCH_HEAD
+          elif [ "$remote_status" -eq 2 ]; then
+            git worktree add --detach "$CLASSIFICATION_STATE_DIR" HEAD
+          else
+            echo '::error::Cannot read the durable classification state branch.'
+            exit "$remote_status"
+          fi
+          mkdir -p "$RUNNER_TEMP/company-classification"
+      - name: Discover all companies and verify the next due batch
+        id: classify
+        continue-on-error: true
+        env:
+          OPENAI_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+          CLASSIFICATION_CHECKPOINT_COMMAND: '["python3","classification_checkpoint.py"]'
+        run: |
+          set +e
+          python3 classification_worker.py \
+            --public-base https://ethanshang777.github.io/guanshi-pilot/ \
+            --state "$CLASSIFICATION_STATE_DIR/classification-state.json" \
+            --output "$RUNNER_TEMP/company-classification/company-classifications.json" \
+            --report "$RUNNER_TEMP/company-classification/report.json" \
+            --roots ai,robotics-automation --limit 8 --daily-limit 48 --max-seconds 900
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Confirm the final durable checkpoint
+        if: always()
+        env:
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+        run: |
+          if [ -d "$CLASSIFICATION_STATE_DIR" ]; then
+            python3 classification_checkpoint.py
+          fi
+      - name: Publish classifications through the current Pages snapshot
+        if: success() && (steps.classify.outcome == 'success' || steps.classify.outputs.exit_code == '2')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
+      - name: Retain exact run results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: company-classification-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/company-classification/
+            ${{ runner.temp }}/company-classification-state/classification-state.json
+          if-no-files-found: warn
+      - name: Report an unavailable classification service
+        if: always() && steps.classify.outcome == 'failure'
+        run: |
+          echo '::error::Classification batch could not finish. The exact inventory and reason are retained in its state and run artifact.'
+          exit 1

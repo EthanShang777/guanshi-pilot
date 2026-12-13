@@ -3,11 +3,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from answer_work import recent_examples, peer_rows, company_suggestions
+from answer_work import recent_examples, peer_rows, company_suggestions, classification_input_fingerprint
 from investor_today import publish, roles_for
 
 
 class ResearchFlow(unittest.TestCase):
+    def test_new_source_requeues_classification_but_generated_facts_do_not(self):
+        row = {'name': 'Example', 'research': {'fields': {'business': [
+            {'text': '原产品', 'sources': ['https://example.com/product']}]}}}
+        initial = classification_input_fingerprint(row)
+        row['classification'] = {'status': 'verified', 'checkedAt': '2026-12-13'}
+        row['research']['fields']['business'].append({'text': '自动核准产品', 'classificationProductId': 'p1'})
+        self.assertEqual(classification_input_fingerprint(row), initial)
+        row['research']['fields']['business'][0]['sources'].append('https://example.com/new-product')
+        self.assertNotEqual(classification_input_fingerprint(row), initial)
+
     def test_search_evidence_only_for_shared_names(self):
         rows = [(key,name,[], '', '工业') for key,name in [('a','ＡＢ'),('b','ab'),('c','唯一')]]
         options = list(company_suggestions(rows, {'a':('2020-01-01','A轮'), 'c':('2022','B轮')}, {'b':'乙公司'}))

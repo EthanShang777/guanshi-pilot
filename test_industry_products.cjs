@@ -1,6 +1,28 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {productFacts,productDirection,productSources,classify}=require('./industry-layout');
+const {productFacts,productDirection,productSources,classify,companyClassification,matchingPaths,classificationLabel}=require('./industry-layout');
+
+test('核准的多项产品各自筛选，技术与场景不能跨产品凑条件',()=>{
+  const base={root:'人工智能',rootId:'ai',group:'待细分',direction:'',raw:'原有复合描述',technology:[],scenarios:[]};
+  const evidence=[{id:'e1',url:'https://example.com/product'},{id:'e2',url:'https://example.com/pipeline'}];
+  const products=[
+    {id:'p1',rootId:'ai',group:'应用软件与智能体',direction:'药物研发软件',productName:'设计平台',description:'我们提供药物设计软件。',pathVerified:true,factsVerified:true,evidenceRefs:['e1'],technology:['分子生成'],scenarios:['药物设计']},
+    {id:'p2',rootId:'ai',group:'自研资产与研发服务',direction:'自研药物资产',productName:'自研管线',description:'我们拥有自主研发的药物管线。',pathVerified:true,factsVerified:true,evidenceRefs:['e2'],technology:['抗体设计'],scenarios:['临床开发']}
+  ];
+  const entry={status:'multi_business',products,evidence,verifiedAt:'2026-12-13T00:00:00Z'};
+  const map={roots:{ai:'人工智能'},companyClassifications:{a:entry}};
+  const row=companyClassification(map,'a',base);
+  assert.equal(row.group,'多项业务');assert.equal(row.raw,base.raw);assert.equal(row.businessPaths.length,2);
+  assert.equal(matchingPaths(row,{tech:'分子生成',scene:'临床开发'}).length,0);
+  assert.equal(matchingPaths(row,{group:'自研资产与研发服务',scene:'临床开发'}).length,1);
+  const facts=productFacts(row,null,null,{archive:'error',brief:'error'});
+  assert.equal(facts.business.items.length,2);assert.equal(facts.commercial.state,'error');
+  assert.deepEqual(facts.business.items.map(p=>p.sources[0].url),evidence.map(e=>e.url));
+  const failed={...entry,status:'fetch_error',usingLastVerified:true};
+  assert.match(classificationLabel(failed),/沿用已核资料.*来源读取失败/);
+  assert.equal(productFacts({...row,automaticClassification:failed}).business.items.length,2);
+  assert.equal(base.group,'待细分');
+});
 
 test('产品列表保留原业务描述，缺少研究不从融资阶段推断客户或商业化',()=>{
   const row={raw:'AI视频生成',group:'视觉与内容工具',direction:'',stage:'C轮',latest:'2026-12-01',name:'某某工业大模型'};
