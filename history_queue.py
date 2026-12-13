@@ -404,9 +404,13 @@ def main():
     if args.phase == 'verify':
         run, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']
         post = read_database(plan['checks'], 'post', pre=plan['d1Pre'])
+        from history_projection_guard import reviewable
+        expected = reviewable(plan['web'],plan['entries'])
+        changes = {ref:[plan['web'][ref],value] for ref,value in expected.items() if value!=plan['web'][ref]}
+        if changes:save(args.state/'projection-deltas.json',changes)
         for retry in range(3):
             try:
-                count, manifest, financings = verify_public(plan['web'], f'{run}-{attempt}-{retry}')
+                count, manifest, financings = verify_public(expected, f'{run}-{attempt}-{retry}')
                 break
             except (ValueError, OSError):
                 if retry == 2:

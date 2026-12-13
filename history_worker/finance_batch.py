@@ -223,12 +223,22 @@ def packet(queue,rows,funds,chosen,entries,n,project):
         facts=ie.compile_evidence(q.load(seed))
         public=project(rows+chosen,funds,facts)
         web,browser=web_scope(chosen,public)
+        from history_projection_guard import backlinks
+        links={'deal.html?id='+stable_id('event',r['event_id']) for r in chosen}
+        pins={}
+        for filename in sorted({ref.split(':')[0] for ref in web if ref.startswith('records/institution-')}):
+            records=q.public_rows((public/filename).read_bytes())
+            for ref in web:
+                if ref.startswith(filename+':'):
+                    signature=backlinks(records[ref.split(':')[1]],links)
+                    if not signature:raise ValueError('Missing or duplicate company backlink')
+                    pins[ref]=signature
         head=os.environ['GITHUB_SHA']
         stamp=datetime.now(timezone.utc).isoformat()
         stats=dict(eventInserts=len(chosen),eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=0,sameInputWrites=0)
         scope=dict(eventKeys=checks[0]['newEventIds'],journalDigests=[h],fundKeys=[],institutionKeys=[],records=sorted(web))
         proof=dict(candidate=head,readyAt=stamp,replay=stats)
-        entry=dict(schema=1,batches=[n],files={str(ROOT/path.name):[None,h]},checks=checks,web=web,
+        entry=dict(schema=1,pinnedBacklinks=pins,batches=[n],files={str(ROOT/path.name):[None,h]},checks=checks,web=web,
                    browser=browser,perBatch={str(n):scope},perBatchProof={str(n):proof},**proof)
         q.verify_batch_scope(entry|dict(entry=str(n)))
         return entry,payload
