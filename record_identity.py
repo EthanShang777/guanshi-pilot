@@ -233,6 +233,10 @@ def reconcile_disclosures(active, groups):
                     and correction['value'].strip()):
                 raise ValueError('Unverified amount correction')
         def supported(row, index):
+            if index == 1 and 'otherSource' in pair:
+                url = pair['otherSource']
+                if not url or url not in evidence.get(owner, ()) or url not in source_urls(row):
+                    return False
             if pair.get('source'):
                 return pair['source'] in source_urls(row)
             signature = pair.get('signature')
