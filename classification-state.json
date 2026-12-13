@@ -1592,7 +1592,7 @@
     },
     "0073367cafc28d5c85a0289c": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "0073367cafc28d5c85a0289c",
@@ -1607,16 +1607,39 @@
         "seedSourceUrls": []
       },
       "inputHash": "1575ea32c03c230f7685f4f2cecb71c742b2b967d5ab3cf93c51ab3710fcde76",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:20Z",
+      "nextCheckAt": "2026-12-20T14:08:20Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:20Z",
         "companyId": "0073367cafc28d5c85a0289c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "33d7a075f2560fc2852643f97d1dd574000527dda7200f5d48263f1b9f68f546",
         "name": "中芯越州",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:08:20Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "chips-computing",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "evidence_gap"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "0075589c0413afd17383e10a": {
       "active": true,
@@ -219156,7 +219179,7 @@
     },
     "4bf0e7c32a0be12a1aa09fb0": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "4bf0e7c32a0be12a1aa09fb0",
@@ -219176,20 +219199,49 @@
         ]
       },
       "inputHash": "4544a7ba539ca387d22e51464125751acdb6431823c20208b3f8672bd2acd3c4",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:19Z",
+      "nextCheckAt": "2026-12-20T14:08:19Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:19Z",
         "companyId": "4bf0e7c32a0be12a1aa09fb0",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2040830"
+          }
+        ],
+        "inputFingerprint": "5ef31e904e11c59a4aab650b7ac5064ba39dddae966e3b180699ffd873d536a5",
         "name": "四川具身科技(EIR)",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:08:19Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "4bf3e6e060fc07e104c70b0f": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "4bf3e6e060fc07e104c70b0f",
@@ -219211,16 +219263,49 @@
         ]
       },
       "inputHash": "b6459a45a78f902f881c0d06f7d987dff83ded2844fea646b69c01ed6a23f902",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:20Z",
+      "nextCheckAt": "2026-12-16T14:08:20Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:20Z",
         "companyId": "4bf3e6e060fc07e104c70b0f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 8,
+            "matchedProducts": 0,
+            "productStatements": 204,
+            "readablePages": 8,
+            "unmatchedStatements": 204
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://www.sec.gov/Archives/edgar/data/2074973/000121390026120832/ea0312345-s1a1_agility.htm"
+          },
+          {
+            "reason": "source HTTP 403",
+            "url": "https://www.sec.gov/Archives/edgar/data/2074973/000121390026116898/ea0311204-8k_churchill11.htm"
+          }
+        ],
+        "inputFingerprint": "1e2f1f644498aecfb86f25c97028063813cfcd528afd579ccfa423bd9807caf3",
         "name": "Agility Robotics",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-16T14:08:20Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "rule_unmatched"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "rule_unmatched"
     },
     "4bf6ecf6cbdab8ff479956e3": {
       "active": true,
@@ -220904,7 +220989,7 @@
     },
     "4c62fb8093c00a938d0b83c0": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "4c62fb8093c00a938d0b83c0",
@@ -220921,16 +221006,39 @@
         ]
       },
       "inputHash": "b40bf3cb04750edd1db151acad742d3f60d869f4b50d2c91686ad0a6c7882385",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:21Z",
+      "nextCheckAt": "2026-12-20T14:08:21Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:21Z",
         "companyId": "4c62fb8093c00a938d0b83c0",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "d7947f4ce71b3dc56b732d8bea522f9cca976675ad7492aa385c6632b6954eeb",
         "name": "LiberAI",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:08:21Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "4c631a234af9aa57ce12e684": {
       "active": true,
@@ -221382,7 +221490,7 @@
     },
     "4c846ecfb0a9ddf025ec06dd": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "4c846ecfb0a9ddf025ec06dd",
@@ -221402,16 +221510,39 @@
         ]
       },
       "inputHash": "811dae4a4ef486d717c6a2600c6869dcd5718f41dd765d021845ee70b8b605fe",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:24Z",
+      "nextCheckAt": "2026-12-20T14:08:24Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:24Z",
         "companyId": "4c846ecfb0a9ddf025ec06dd",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "62e861123e1bca7b351603dc13f262c80e103d3bb3abb8be1713e266e0fba743",
         "name": "星灿智能",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:08:24Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "4c85431368a9a3505ad138cf": {
       "active": true,
@@ -222731,7 +222862,7 @@
     },
     "4cf71a90ea20ef432f879361": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "4cf71a90ea20ef432f879361",
@@ -222748,16 +222879,39 @@
         ]
       },
       "inputHash": "3a28c2516db594ec8ba9ebe92eef8ae98e6869b48bc79d6d68efd7fc904412c0",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:26Z",
+      "nextCheckAt": "2026-12-20T14:08:26Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:26Z",
         "companyId": "4cf71a90ea20ef432f879361",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "c520ddf201ec98a287414113ee32f0271e43b0e7551b76d192610f7e01a6a692",
         "name": "成都具身智能公司(奇林波名称仅旁证线索,未升级核验)",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:08:26Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "4cf7c9d9d9c656e44ca6f0fd": {
       "active": true,
@@ -237769,7 +237923,7 @@
     },
     "5244f30b3dfdb4c0daa28dcc": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "5244f30b3dfdb4c0daa28dcc",
@@ -237788,16 +237942,39 @@
         ]
       },
       "inputHash": "5183bf22f620bb0afab1198b8b14d7ad6980f4ebc4e3fec6f139c406920f54d7",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:29Z",
+      "nextCheckAt": "2026-12-20T14:08:29Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:29Z",
         "companyId": "5244f30b3dfdb4c0daa28dcc",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "70e27ab26de11e9d64f95cbe6033e442ea4ecc082974c26c3f981ce18fa31985",
         "name": "RoboParty / 萝博派对",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:08:29Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "52463e95df7c40793947ec7e": {
       "active": true,
@@ -239369,7 +239546,7 @@
     },
     "52b7832012b2738bb9250f17": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "52b7832012b2738bb9250f17",
@@ -239386,16 +239563,39 @@
         ]
       },
       "inputHash": "cf0e59071dc336d05510adec5dc74fb32a00b191fed46c97f1cd9556df57b018",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:08:39Z",
+      "nextCheckAt": "2026-12-16T14:08:39Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:08:39Z",
         "companyId": "52b7832012b2738bb9250f17",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 0,
+            "productStatements": 48,
+            "readablePages": 10,
+            "unmatchedStatements": 48
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6cf4c00b8e3d66ec32fdfbfbdf777c180b6c5a189019805e075dda5bfe635708",
         "name": "智平方",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-16T14:08:39Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "rule_unmatched"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "rule_unmatched"
     },
     "52b9b783d38bcdac0725758f": {
       "active": true,
@@ -727773,7 +727973,7 @@
       "status": "queued"
     }
   },
-  "cursor": "4a0252d1460e8143daa8043c",
+  "cursor": "52b7832012b2738bb9250f17",
   "inventoryHash": "8f1a4dcbb67a60b13ff8093f386579947a76c9d1acc013e1e349d0f3be5c506c",
   "ruleVersion": "f8995885caf825de93410399",
   "schemaVersion": 1
