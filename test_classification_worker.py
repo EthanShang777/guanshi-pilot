@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import datetime, timedelta
 import hashlib
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -251,6 +252,66 @@ class FetchBoundaryTests(unittest.TestCase):
             fetcher.raw(SOURCE)
         self.assertEqual(calls, [SOURCE])
 
+    def test_real_http_request_encodes_chinese_path_query_and_idna_without_double_encoding(self):
+        sent, resolved = [], []
+        body = OFFICIAL_QUOTE.encode()
+        class Socket:
+            def sendall(self, value):
+                sent.append(value)
+            def makefile(self, mode):
+                return io.BytesIO(b'HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n'
+                                  b'Content-Length: ' + str(len(body)).encode() + b'\r\n\r\n' + body)
+            def settimeout(self, value):
+                pass
+            def close(self):
+                pass
+        def resolve(host, port, **kwargs):
+            resolved.append(host)
+            return self.resolve(host, port, **kwargs)
+        url = 'http://例子.测试/源/产品%20A?类=机器人&ref=a%2Fb&tags=x+y'
+        target = '/%E6%BA%90/%E4%BA%A7%E5%93%81%20A?%E7%B1%BB=%E6%9C%BA%E5%99%A8%E4%BA%BA&ref=a%2Fb&tags=x+y'
+        fetcher = w.PublicFetcher(resolver=resolve)
+        with patch.object(w.socket, 'create_connection', return_value=Socket()):
+            page = fetcher.page(url, NOW)
+        request = b''.join(sent).decode('ascii')
+        self.assertTrue(request.startswith('GET ' + target + ' HTTP/1.1\r\n'))
+        self.assertIn('\r\nHost: xn--fsqu00a.xn--0zwm56d\r\n', request)
+        self.assertEqual(resolved, ['xn--fsqu00a.xn--0zwm56d'])
+        self.assertEqual(page['finalUrl'], 'http://xn--fsqu00a.xn--0zwm56d' + target)
+        self.assertIn(QUOTE, page['text'])
+
+    def test_unencodable_source_is_local_fetch_error_and_diagnostics_remain_writable(self):
+        invalid = 'https://example.com/\ud800'
+        for url in (invalid, 'https://\ud800.example/products'):
+            with self.subTest(url=repr(url)), self.assertRaisesRegex(w.FetchError, 'cannot be encoded'):
+                w.safe_url(url)
+            w.diagnostic_url(url).encode('utf-8')
+        fetcher = w.PublicFetcher(resolver=self.resolve,
+                                  transport=lambda *args: (200, {'content-type': 'text/plain'}, OFFICIAL_QUOTE.encode()))
+        state = make_state(A, B)
+        profiles = {key: {'name': 'Example Robotics', 'registeredName': 'Example Robotics Inc.',
+                          'nameSources': [invalid, SOURCE]} for key in (A, B)}
+        with patch.object(fetcher, 'json', return_value=profiles):
+            job = worker(state, fetcher)
+            pages, errors = job.pages(company(A), [invalid, SOURCE])
+            self.assertEqual(set(pages), {SOURCE})
+            self.assertEqual(set(errors), {invalid})
+            self.assertIn('cannot be encoded', errors[invalid])
+            job.run(2)
+        self.assertEqual(job.report['attempted'], 2)
+        self.assertTrue(all(task['status'] == 'verified' for task in state['companies'].values()))
+        for task in state['companies'].values():
+            self.assertIn('cannot be encoded', task['result']['sourceExclusions'][0]['reason'])
+        json.dumps(state, ensure_ascii=False).encode('utf-8')
+        json.dumps(w.public_output(state), ensure_ascii=False).encode('utf-8')
+
+    def test_transport_programming_errors_are_not_converted_to_source_failures(self):
+        def broken(*args):
+            raise RuntimeError('programming defect')
+        fetcher = w.PublicFetcher(resolver=self.resolve, transport=broken)
+        with self.assertRaisesRegex(RuntimeError, 'programming defect'):
+            worker(make_state(A), fetcher).pages(company(A), [SOURCE])
+
     def test_extracted_hash_ignores_scripts_and_retains_real_links(self):
         body = ('<html><body><p>Example Robotics official website '
                 '<a href="https://robot.example.com/">Our products</a></p>'
@@ -476,6 +537,54 @@ class WorkerRecoveryTests(unittest.TestCase):
         w.reconcile_inventory(state, {A: company(A)}, 'v2', NOW)
         self.assertEqual(state['companies'][A]['ruleVersion'], 'v2')
         self.assertEqual(state['companies'][A]['lastVerified']['validatedRuleVersion'], 'v1')
+
+    def test_any_unpublished_old_version_is_quarantined_without_a_hash_blacklist(self):
+        self.assertNotIn('v1', w.REJECTED_RULE_VERSIONS)
+        self.assertIn('664939ffa77c746588f1919f', w.REJECTED_RULE_VERSIONS)
+        state = make_state(A)
+        worker(state).run(1)
+        task = state['companies'][A]
+        w.reconcile_inventory(state, {A: company(A)}, 'v2', NOW)
+        # Projection also refuses unpublished fallback before migration runs.
+        pending = w.public_output(state)['companies'][A]
+        self.assertFalse(pending['usingLastVerified'])
+        self.assertFalse(pending['products'])
+        w.restore_verified(state, {})
+        self.assertNotIn('lastVerified', task)
+        self.assertEqual(task['status'], 'queued')
+        archived = task['quarantinedClassifications'][0]
+        self.assertEqual(archived['validatedRuleVersion'], 'v1')
+        self.assertEqual(archived['result']['validatedRuleVersion'], 'v1')
+        self.assertIn('旧规则', archived['reason'])
+        self.assertEqual(w.evidence_url_leads(task), [SOURCE])
+        worker(state, now=NOW + timedelta(days=1)).run(1)
+        self.assertEqual(task['lastVerified']['validatedRuleVersion'], 'v2')
+        self.assertEqual(archived['result']['validatedRuleVersion'], 'v1')
+
+    def test_same_rule_version_or_exact_published_facts_remain_usable(self):
+        for changed, matching_published in [(False, False), (True, True), (True, False)]:
+            with self.subTest(changed=changed, matching_published=matching_published):
+                state = make_state(A)
+                worker(state).run(1)
+                task = state['companies'][A]
+                prior = deepcopy(w.public_output(state)['companies'])
+                if changed:
+                    w.reconcile_inventory(state, {A: company(A)}, 'v2', NOW)
+                    if not matching_published:
+                        prior[A]['evidence'][0]['quote'] += ' different published evidence'
+                else:
+                    prior = {}
+                w.restore_verified(state, prior)
+                if not changed or matching_published:
+                    self.assertEqual(task['lastVerified']['validatedRuleVersion'], 'v1')
+                    self.assertFalse(task.get('quarantinedClassifications'))
+                    self.assertTrue(w.public_output(state, prior)['companies'][A]['products'])
+                else:
+                    # The mismatching old candidate is archived; a separately
+                    # published prior can still be used on its own provenance.
+                    self.assertEqual(task['quarantinedClassifications'][0]['validatedRuleVersion'], 'v1')
+                    self.assertNotEqual(task['quarantinedClassifications'][0]['result']['evidence'],
+                                        prior[A]['evidence'])
 
     def test_quarantined_focus_companies_are_rechecked_before_untouched_focus_backlog(self):
         state = make_state(A, B)

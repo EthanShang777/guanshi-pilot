@@ -23,7 +23,7 @@ import ssl
 import subprocess
 from threading import BoundedSemaphore, Lock
 import time
-from urllib.parse import parse_qsl, unquote, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urljoin, urlsplit, urlunsplit
 import xml.etree.ElementTree as ET
 
 
@@ -39,6 +39,7 @@ MODEL_HOSTS = {'api.openai.com', 'api.anthropic.com', 'generativelanguage.google
 REJECTED_RULE_VERSIONS = {
     'f8995885caf825de93410399': '该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。',
     '4432c3567cac5821c5a571a3': '该规则版本将内部使用的控制模型误核为独立交付，结果已隔离并等待重新核查。',
+    '664939ffa77c746588f1919f': '该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。',
 }
 LEGACY_PUBLISHED_VERSION = 'legacy-published'
 
@@ -101,7 +102,7 @@ def safe_url(url):
             raise ValueError('source URL contains credentials')
         if parts.port not in (None, 80, 443):
             raise ValueError('nonstandard source port')
-        host = parts.hostname.rstrip('.').lower()
+        host = parts.hostname.encode('idna').decode('ascii').rstrip('.').lower()
         if host in {'localhost', 'metadata.google.internal'} or host.endswith(('.localhost', '.local', '.internal')):
             raise ValueError('source host is not public')
         try:
@@ -110,7 +111,16 @@ def safe_url(url):
             address = None
         if address is not None and not address.is_global:
             raise ValueError('source address is not public')
-        return urlunsplit((parts.scheme, parts.netloc, parts.path or '/', parts.query, ''))
+        authority = '[' + host + ']' if ':' in host else host
+        if parts.port is not None:
+            authority += ':' + str(parts.port)
+        # http.client requires an ASCII request target. Preserve existing
+        # percent escapes and URI separators while encoding Unicode as UTF-8.
+        path = quote(parts.path or '/', safe="/:@!$&'()*+,;=%", encoding='utf-8', errors='strict')
+        query = quote(parts.query, safe="/?:@!$&'()*+,;=[]%", encoding='utf-8', errors='strict')
+        return urlunsplit((parts.scheme, authority, path, query, ''))
+    except UnicodeError:
+        raise FetchError('source URL cannot be encoded') from None
     except (TypeError, ValueError) as error:
         raise FetchError(str(error)) from None
 
@@ -121,11 +131,12 @@ def diagnostic_url(url):
         parts = urlsplit(str(url))
         if parts.scheme not in ('http', 'https') or not parts.hostname:
             return '[invalid source URL]'
-        host = parts.hostname
+        host = parts.hostname.encode('idna').decode('ascii')
         host = '[' + host + ']' if ':' in host else host
         if parts.port not in (None, 80, 443):
             host += ':' + str(parts.port)
-        return urlunsplit((parts.scheme, host, parts.path or '/', '', ''))
+        path = quote(parts.path or '/', safe="/:@!$&'()*+,;=%", encoding='utf-8', errors='replace')
+        return urlunsplit((parts.scheme, host, path, '', ''))
     except (TypeError, ValueError):
         return '[invalid source URL]'
 
@@ -1099,12 +1110,15 @@ def restore_verified(state, prior):
                               'reason': '已切换为本地规则，等待重新核查。', 'attempts': task.get('attempts', 0)}
         previous = prior.get(key) or {}
         last = task.get('lastVerified') or {}
-        if last and not validation_version(last, verified=True):
+        fact_version = validation_version(last, verified=True)
+        if last and fact_version != state.get('ruleVersion'):
             if same_published_facts(last, previous):
-                last['validatedRuleVersion'] = validation_version(previous, verified=True) or LEGACY_PUBLISHED_VERSION
+                if not fact_version:
+                    last['validatedRuleVersion'] = validation_version(previous, verified=True) or LEGACY_PUBLISHED_VERSION
             else:
-                reason = '历史核准结果缺少规则版本且未对应已发布资料，已隔离并等待重新核查。'
-                quarantine_result(task, 'lastVerified', '', reason, now)
+                reason = ('历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。' if fact_version else
+                          '历史核准结果缺少规则版本且未对应已发布资料，已隔离并等待重新核查。')
+                quarantine_result(task, 'lastVerified', fact_version, reason, now)
                 task.update(status='queued', nextCheckAt=iso(now))
                 company = task.get('company', {})
                 task['result'] = {'companyId': key, 'name': company.get('name', ''),
@@ -1142,7 +1156,7 @@ def public_output(state, prior=None):
         if verified:
             fact_version = validation_version(verified, verified=True)
             if (validation_version(verified) in REJECTED_RULE_VERSIONS or fact_version in REJECTED_RULE_VERSIONS
-                    or (not fact_version and not same_published_facts(verified, previous))):
+                    or (fact_version != state.get('ruleVersion') and not same_published_facts(verified, previous))):
                 verified = None
         result_version = validation_version(result)
         rejected = result_version in REJECTED_RULE_VERSIONS or (

@@ -1,5 +1,13 @@
 name: Verify company product classifications
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/company-classification.yml'
+      - 'classification_*.py'
+      - 'company_classification.py'
+      - 'industry_taxonomy.py'
+      - 'embodied_taxonomy.py'
   schedule:
     - cron: '25 * * * *'
   workflow_dispatch:
@@ -15,8 +23,9 @@ permissions:
   contents: read
 concurrency:
   group: company-classification-auto
-  cancel-in-progress: false
-  queue: max
+  # A rule update supersedes obsolete code immediately. Ordinary scheduled
+  # scans remain serial; coalesced triggers resume the same durable task queue.
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   classify:
     if: >-
