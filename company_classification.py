@@ -1,6 +1,6 @@
 """Evidence-bound company product classification and additive publication projection.
 
-The model proposes facts; this module alone assigns public verification states.
+Deterministic rules propose facts; this module assigns public verification states.
 It neither fetches pages nor changes company identities or financing records.
 ``pages`` is trusted fetcher output, never a field accepted from model output.
 """
@@ -18,7 +18,8 @@ SCHEMA_VERSION = 1
 DEFAULT_RESULT_PATH = Path(__file__).with_name('company-classifications.json')
 VERIFIED = {'verified', 'multi_business'}
 PUBLIC_STATUSES = {'queued', 'verified', 'multi_business', 'taxonomy_gap', 'evidence_gap',
-                   'identity_conflict', 'source_conflict', 'fetch_error', 'service_blocked'}
+                   'rule_unmatched', 'taxonomy_ambiguous', 'identity_conflict',
+                   'source_conflict', 'fetch_error', 'service_blocked'}
 STAGES = ['已发布', '研发中', '预订', '停止服务', '未明确']
 FACETS = ('technology', 'scenarios', 'forms', 'models')
 STATUS_ALIASES = {'pending': 'queued', 'in_progress': 'queued', 'unknown_outcome': 'service_blocked',
@@ -42,19 +43,21 @@ DIRECTION_CUES = {
     '多模态生成模型': ['multimodal generative model'], '实时交互模型': ['real-time interactive model'],
     '视频生成模型': ['video generation model', 'video model'], '语音生成模型': ['speech generation model', 'speech model'],
     '世界模型': ['world model'], '具身智能模型': ['embodied model', 'robotics foundation model'],
-    '具身基础模型': ['embodied foundation model', 'robot foundation model', 'robotics foundation model', 'vision-language-action model', '视觉语言动作模型'],
+    '具身基础模型': ['embodied foundation model', 'robot foundation model', 'robotics foundation model',
+                     'robotic foundation model', 'vision-language-action model', 'VLA model', '视觉语言动作模型', '视觉-语言-动作模型'],
     '具身世界与动作模型': ['world action model', 'world-action model'],
     '生命科学基础模型': ['biology foundation model', 'foundation model for biology'],
     '科研基础模型': ['scientific foundation model'], '工业模型': ['industrial foundation model'],
     '端侧模型': ['on-device model'], '决策模型': ['decision model'], '结构化数据模型': ['tabular model'],
     'AI开发与编排': ['workflow orchestration', 'ai development platform'],
-    '智能体开发工具': ['agent framework', 'agent development platform', 'agent builder'],
+    '智能体开发工具': ['agent framework', 'agent development platform', 'agent builder',
+                     'platform where you can build AI agents', 'platform for building AI agents'],
     '推理优化与调度': ['inference platform', 'inference optimization', 'inference engine'],
     '模型部署': ['model deployment', 'deploy models'], '模型训练与适配': ['fine-tuning platform', 'post-training platform'],
     '模型训练与推理': ['training and inference'], '模型算力与运行': ['ai compute platform'],
     '智能体运行基础设施': ['agent infrastructure', 'agent memory'],
     '搜索与检索API': ['search api', 'retrieval api'], '训练数据处理平台': ['data curation', 'training data platform'],
-    '训练数据': ['training data'], '数据采集与标注': ['data annotation', 'data labeling', 'data collection'],
+    '训练数据': ['training data'], '数据采集与标注': ['data annotation', 'data labeling', 'data collection', '数据采集', '数据标注'],
     '合成与仿真数据': ['synthetic data'], '具身训练数据': ['robot training data', 'robotics training data'],
     '数据管理与特征平台': ['feature store', 'training data management'],
     '模型与智能体评测': ['model evaluation', 'agent evaluation'], '训练与评测': ['training and evaluation'],
@@ -90,11 +93,19 @@ DIRECTION_CUES = {
 FACET_CUES = {
     '人形': ['humanoid'], '四足': ['quadruped'], '双臂': ['dual-arm', 'dual arm'], '双足': ['biped'],
     '轮式': ['wheeled'], '多模态': ['multimodal'], '基础模型': ['foundation model'],
-    '世界模型': ['world model'], '视觉语言动作模型': ['vision-language-action', 'vision language action'],
+    '世界模型': ['world model'], '视觉语言动作模型': ['vision-language-action', 'vision language action', 'VLA', '视觉-语言-动作模型'],
     '数据采集': ['data collection'], '合成数据': ['synthetic data'], '训练数据': ['training data'],
     '工业': ['industrial'], '农业': ['agriculture', 'agricultural'], '医疗': ['medical'],
     '仓储': ['warehouse', 'warehousing'], '物流': ['logistics'], '家庭': ['household', 'home use'],
     '遥操作': ['teleoperation'], '设备租赁': ['equipment rental', 'robot rental'],
+    '强化学习': ['reinforcement learning'], '模仿学习': ['imitation learning'],
+    '检索增强生成': ['retrieval-augmented generation', 'RAG'], '扩散模型': ['diffusion model'],
+    '端到端': ['end-to-end'], '灵巧手': ['dexterous hand'], '机械臂': ['robotic arm', 'robot arm'],
+    '智能眼镜': ['smart glasses'], '可穿戴': ['wearable'], '教育': ['education', 'educational'],
+    '零售': ['retail'], '金融': ['finance', 'financial'], '科研': ['scientific research'],
+    'API': ['api'], 'SaaS': ['saas'], '开源': ['open-source', 'open source'],
+    '订阅': ['subscription'], '软件许可': ['software licensing', 'software license'],
+    '数据服务': ['data services'], '硬件销售': ['hardware sales'],
 }
 
 
@@ -145,6 +156,37 @@ def _has_name(text, names):
     return False
 
 
+def _term_pattern(term):
+    """Match controlled concepts, without loosening exact company identities."""
+    term = _key(term)
+    chunks = re.split(r'([\s\-‐‑–—]+)', term)
+    pattern = ''.join(r'[\s\-‐‑–—]+' if re.fullmatch(r'[\s\-‐‑–—]+', part or 'x')
+                      else re.escape(part) for part in chunks)
+    plural_nouns = {'robot', 'model', 'hand', 'tool', 'agent', 'platform', 'module', 'controller',
+                    'gripper', 'actuator', 'service', 'system', 'application', 'framework', 'editor',
+                    'assistant', 'engine', 'store', 'recorder', 'workstation', 'api', 'team',
+                    'warehouse', 'arm'}
+    last = re.search(r'([a-z]+)$', term)
+    if last and last[1] in plural_nouns:
+        pattern += 's?'
+    if term.startswith('vision-language-action') or term.startswith('vision language action'):
+        # The abbreviation is commonly inserted into the spelled-out name.
+        pattern = pattern.replace('action', r'action(?:\s*\(vla\))?', 1)
+    if term and term[0].isascii() and term[0].isalnum():
+        pattern = r'(?<![a-z0-9])' + pattern
+    if term and term[-1].isascii() and term[-1].isalnum():
+        pattern += r'(?![a-z0-9])'
+    return pattern
+
+
+def _term_matches(text, term):
+    return list(re.finditer(_term_pattern(term), _key(text))) if _text(term) else []
+
+
+def _has_term(text, terms):
+    return any(_term_matches(text, term) for term in terms)
+
+
 def _names(company):
     aliases = company.get('aliases') or []
     if not isinstance(aliases, list):
@@ -184,6 +226,47 @@ def _legal_binding(page, company, quote=''):
     return False
 
 
+def _brand_binding(page, company, url=''):
+    """Bind an existing source host to its explicit owner, never a mere mention."""
+    if company.get('namesakes') or company.get('identityCandidates'):
+        return False
+    host = _host(page.get('finalUrl') or page.get('url') or url)
+    known_hosts = {_host(value) for value in company.get('sourceUrls', []) or [] if isinstance(value, str)}
+    if not host or host not in known_hosts:
+        return False
+    generic = {'ai', 'robot', 'robotics', 'technology', 'technologies', 'research', 'labs', '科技', '智能', '公司', '中国', '技术'}
+    known_names = _names(company)
+    # A source may print the exact legal-name stem in its copyright, omitting
+    # only a conventional terminal entity suffix ("Exa Labs, Inc." -> "Exa Labs").
+    # This normalization is restricted to ownership binding, never entity IDs.
+    stems = [re.sub(r'(?:,\s*|\s+)(?:incorporated|inc\.?|limited|ltd\.?|llc|corporation)\s*$', '', name, flags=re.I)
+             for name in known_names]
+    names = [name for name in dict.fromkeys([*known_names, *stems]) if _key(name) not in generic and
+             (len(_key(name)) >= 3 if name.isascii() else len(_key(name)) >= 2)]
+    # Prefer the final explicit owner statement, so an article quoting the
+    # company's copyright cannot override the publisher's own footer.
+    tail = _text(page.get('text'))[-6000:]
+    owner_markers = list(re.finditer(r'©|\bcopyright\b|版权所有|本网站由|网站运营主体|operated by|owned by', tail, re.I))
+    if owner_markers:
+        owner = owner_markers[-1]
+        left = tail.rfind('\n', 0, owner.start()) + 1
+        right = tail.find('\n', owner.end())
+        owner_text = _key(tail[max(left, owner.start() - 120):right if right >= 0 else owner.end() + 300])
+    else:
+        owner_text = ''
+    for name in names:
+        exact = re.escape(_key(name)) + (r'(?![a-z0-9])' if name[-1:].isascii() else '')
+        if re.search(r'(?:©|copyright|版权所有)[\s\d©,，.：:\-–]*' + exact, owner_text) or re.search(
+                exact + r'\s*[,，:：]?\s*(?:版权所有|©|copyright)', owner_text) or re.search(
+                r'(?:本网站由|网站运营主体[:：]?|operated by|owned by)\s*' + exact, owner_text):
+            return True
+        for organization in page.get('organizations', []) or []:
+            if (isinstance(organization, dict) and _key(organization.get('name')) == _key(name)
+                    and _host(organization.get('url')) == host):
+                return True
+    return False
+
+
 def _official_kind(company, page, url, pages, subject_quote):
     final = _url(page.get('finalUrl') or page.get('url') or url)
     host = _host(final)
@@ -217,9 +300,12 @@ def _official_kind(company, page, url, pages, subject_quote):
             return 'official_product'
     if _legal_binding(page, company, subject_quote):
         return 'official_product'
+    if _brand_binding(page, company, url):
+        return 'official_product'
     # Product pages can share an exact legal footer with a fetched about/terms
     # page. This is a same-host binding, never a name similarity/domain guess.
-    if any(_host(other.get('finalUrl') or other.get('url') or key) == host and _legal_binding(other, company)
+    if any(_host(other.get('finalUrl') or other.get('url') or key) == host and
+           (_legal_binding(other, company) or _brand_binding(other, company, key))
            for key, other in pages.items() if isinstance(other, dict)):
         return 'official_product'
     return ''
@@ -261,7 +347,7 @@ def _affirmed(text, term):
     text, term = _key(text), _key(term)
     if not term:
         return False
-    for match in re.finditer(re.escape(term), text):
+    for match in _term_matches(text, term):
         preceding = re.split(r'[。.!?;；\n]', text[max(0, match.start() - 45):match.start()])[-1]
         if not re.search(r'不(?:是|提供|销售|开发|研发|涉及|属于)|并非|并不|不再|没有|并未|尚未|未(?:发布|推出|开发|研发|销售)|'
                          r'\b(?:not a|do not|does not|never|no longer|have not|has not)\b', preceding):
@@ -281,12 +367,25 @@ def _supports(direction, aliases, text, company):
         term = _key(term)
         if not _affirmed(text, term):
             continue
-        for match in re.finditer(re.escape(term), text):
+        for match in _term_matches(text, term):
             before = re.split(r'[。.!?;；\n]', text[max(0, match.start()-100):match.start()])[-1]
             after = re.split(r'[。.!?;；\n]', text[match.end():match.end()+70])[0]
-            clause = before + term + after
+            matched = match.group()
+            clause = before + matched + after
             if not _affirmed(clause, term):
                 continue
+            if direction in {'训练数据', '数据采集与标注', '合成与仿真数据', '具身训练数据',
+                             '数据采集与管理', '仿真与合成数据'}:
+                # Internal collection/research is an input to a company's
+                # product, not automatically an independently supplied data
+                # business. Require an explicit deliverable or supply verb.
+                carrier = re.search(r'平台|产品|服务|工具|数据集|\b(?:platform|products?|services?|tools?|datasets?|api)\b', clause)
+                supplied = re.search(r'提供|交付|销售|售卖|许可|开放|'
+                                     r'\b(?:offer\w*|provid\w*|suppl\w*|sell\w*|licens\w*)\b', before)
+                internal = re.search(r'内部(?:研发|训练|采集)|自身(?:研发|训练)|用于自(?:有|研)|'
+                                     r'\b(?:internal research|our own (?:research|training)|for our (?:robots?|models?))\b', clause)
+                if internal or not (carrier or supplied):
+                    continue
             # A model may be a customer, dependency, or an investment subject.
             # Its presence in a product paragraph does not mean we supply it.
             own = list(re.finditer(r'自研|自有|自主(?:研发|开发)|旗下|我们的?|本公司|推出|发布|提供|开发|研发|销售|打造|'
@@ -301,8 +400,23 @@ def _supports(direction, aliases, text, company):
             if re.search(r'(?:客户|用户|合作伙伴|竞争对手)(?:使用|构建|训练|研发|的)|'
                          r'\b(?:customers? (?:use|build|train|develop)|competitor[\'’]?s?|partner[\'’]s)\b', before):
                 continue
-            if re.match(r'\s*(?:的)?(?:研发|开发|训练|标注|测试|评测)(?:服务|工具)|'
-                        r'\s+(?:development|training|annotation|evaluation)\s+(?:services?|tools?)\b', after):
+            # An earlier "we" must not lend ownership to a later partner's
+            # announcement in the same sentence.
+            if re.search(r'(?<!为)(?:合作伙伴|客户|用户|竞争对手|第三方)[^，,；;\n]{0,30}'
+                         r'(?:推出|发布|提供|开发|研发|销售|打造)|'
+                         r'\b(?:partners?|customers?|competitors?|third.part(?:y|ies))\b[^,;\n]{0,40}'
+                         r'\b(?:launch\w*|releas\w*|introduc\w*|offer\w*|develop\w*|build\w*)\b', before):
+                continue
+            if re.match(r'\s*(?:的)?(?:研发|开发|训练|标注|测试|评测|仿真|模拟|设计|验证|控制|数据采集)'
+                        r'(?:(?:与|和|及|、|/)(?:研发|开发|训练|标注|测试|评测|仿真|模拟|设计|验证|控制|数据采集))*'
+                        r'(?:服务|工具|软件|平台|系统)|'
+                        r'\s+(?:development|training|annotation|evaluation|simulation|design|validation|control|data collection)'
+                        r'(?:\s*(?:and|/|&)\s*(?:development|training|annotation|evaluation|simulation|design|validation|control|data collection))*'
+                        r'\s+(?:services?|tools?|software|platforms?|systems?)\b', after):
+                continue
+            if direction in {'人形机器人', '四足机器人', '机器人本体', '机器人整机', '灵巧手',
+                             '机器人关节模组', '关节与执行器', '末端执行器', '计算与控制硬件'} and re.match(
+                    r'\s*(?:的)?软件|\s+software\b', after):
                 continue
             # Short official product headings are declarations too. Longer
             # statements need an ownership/delivery predicate before the noun.
@@ -314,6 +428,12 @@ def _supports(direction, aliases, text, company):
                 prefix = before[:own[0].start()].strip(' :：,，')
                 implicit = bool(re.fullmatch(r'(?:今天|今日|现|现已|正式|全新|today|now|newly|now available|we are proud to|we are excited to)?', prefix))
             owned = bool(own and (self_subject or implicit))
+            # Chinese company descriptions commonly put the R&D predicate
+            # after a list of the objects, e.g. "公司专注于人形机器人的自主研发".
+            post_owned = bool(self_subject and re.match(
+                r'(?:(?!客户|伙伴|第三方).){0,45}(?:的)?(?:自主研发|自主开发|自研|自主生产|研发[、和及与]生产)', after))
+            if not own and post_owned and not re.search(r'为|针对|基于|采用|使用|面向|用于|服务于', before):
+                owned = True
             if re.search(r'支持.{0,30}(?:推出|发布|研发)|\bsupport\w* .{0,30}(?:launch|release|develop)', before):
                 owned = False
             heading = len(clause.strip()) <= max(45, len(term)+20) and not re.search(
@@ -324,6 +444,18 @@ def _supports(direction, aliases, text, company):
     return False
 
 
+def _supports_at(direction, aliases, text, company, start, end):
+    """Validate one category occurrence without borrowing another product's verb."""
+    normalized = _key(text)
+    spans = set()
+    for term in [direction, *aliases, *DIRECTION_CUES.get(direction, [])]:
+        spans.update((match.start(), match.end()) for match in _term_matches(normalized, term)
+                     if match.end() <= start or match.start() >= end)
+    for left, right in sorted(spans, reverse=True):
+        normalized = normalized[:left] + ('_' * (right - left)) + normalized[right:]
+    return _supports(direction, aliases, normalized, company)
+
+
 def _supported_facet(values, quotes):
     if not isinstance(values, list):
         return []
@@ -332,11 +464,26 @@ def _supported_facet(values, quotes):
 
 
 def _stage(value, quotes):
-    cues = {'已发布': ['已发布', '正式发布', '推出', '现已', 'now available', 'released', 'launched'],
+    cues = {'已发布': ['已发布', '正式发布', '发布', '推出', '现已', 'now available', 'released', 'launched',
+                     'introducing', 'introduces', 'introduced'],
             '研发中': ['研发中', '正在研发', '在研', 'under development', 'developing'],
             '预订': ['预订', '预售', 'preorder', 'pre-order'],
             '停止服务': ['停止服务', '停止销售', '停售', '停用', 'discontinued', 'no longer available']}
-    return value if value in cues and any(_affirmed(quotes, cue) for cue in cues[value]) else '未明确'
+    if value not in cues:
+        return '未明确'
+    text = _key(quotes)
+    for cue in cues[value]:
+        for match in _term_matches(text, cue):
+            before = re.split(r'[。.!?;；\n]', text[max(0, match.start() - 80):match.start()])[-1]
+            clause = before + match.group()
+            if not _affirmed(clause, cue) or re.search(r'(?:尚|暂|仍)?未\s*$|没有\s*$|\bnot\s*$', before):
+                continue
+            if value != '研发中' and re.search(
+                    r'预计|计划|拟|将(?:于|在)?|明年|未来|即将|有望|希望|考虑|'
+                    r'\b(?:will|would|plans? to|planning to|expects? to|expected to|aims? to|hopes? to|next year|upcoming)\b', before):
+                continue
+            return value
+    return '未明确'
 
 
 def _next_check(checked_at, days):
@@ -349,10 +496,42 @@ def _next_check(checked_at, days):
         return ''
 
 
-def validate_proposal(company, proposal, pages, checked_at):
-    """Validate a model proposal against fetched text and return a public entry.
+def business_status(products):
+    """Count demonstrated businesses without turning ancestor labels into peers.
 
-    No network calls, clock reads, record writes, or model-declared positive
+    This affects only the summary status. Every independently scoped product
+    fact and its original classification remains intact.
+    """
+    rows = [product for product in (products or []) if isinstance(product, dict)]
+    named = {_key(product.get('productName')) for product in rows if _text(product.get('productName'))}
+    if len(named) > 1:
+        return 'multi_business'
+    paths = set()
+    for product in rows:
+        root, group, direction = (_text(product.get(field)) for field in ('rootId', 'group', 'direction'))
+        if not group or not direction:
+            root, group, direction = 'topic', _text(product.get('topicGroup')), _text(product.get('topicDirection'))
+        if not group or not direction:
+            continue
+        if group == '机器人整机' and direction in {'机器人整机', '机器人本体'}:
+            direction = '机器人整机'
+        paths.add((root, group, direction))
+    # "Foundation model" and "robot hardware" are umbrella disclosures.
+    # A more specific path may describe the same unnamed product; the broader
+    # statement is neither upgraded nor counted as a separate business.
+    for root, group, generic in [('ai', '基础与专用模型', '基础模型'),
+                                 ('robotics-automation', '机器人整机', '机器人整机'),
+                                 ('topic', '机器人整机', '机器人整机')]:
+        if any(path_root == root and path_group == group and direction != generic
+               for path_root, path_group, direction in paths):
+            paths.discard((root, group, generic))
+    return 'multi_business' if len(paths) > 1 else 'verified'
+
+
+def validate_proposal(company, proposal, pages, checked_at):
+    """Validate a rules proposal against fetched text and return a public entry.
+
+    No network calls, clock reads, record writes, or proposer-declared positive
     statuses are used. A single bound official source can establish a disclosed
     product; no count of repeated/rewritten articles can establish ownership.
     """
@@ -426,8 +605,8 @@ def validate_proposal(company, proposal, pages, checked_at):
         if source_kind:
             official.add(evidence_id)
     roots, topics = _catalog_rows()
-    gap, missing, product_seen = False, False, set()
-    stage_by_product = defaultdict(set)
+    gap, missing, product_seen = False, False, {}
+    stage_by_product = defaultdict(list)
     for proposed in proposal.get('products', []) if isinstance(proposal.get('products'), list) else []:
         if not isinstance(proposed, dict):
             continue
@@ -439,38 +618,102 @@ def validate_proposal(company, proposal, pages, checked_at):
         refs = list(dict.fromkeys(accepted[ref]['id'] for ref in bound_refs))
         evidence_rows = [accepted[ref] for ref in bound_refs]
         quotes = '\n'.join(dict.fromkeys(e['quote'] for e in evidence_rows))
+        scopes = proposed.get('factQuotes', [])
+        scopes = list(scopes) if isinstance(scopes, list) else []
+        if proposed.get('factQuote'):
+            scopes.append(proposed['factQuote'])
+        scopes = list(dict.fromkeys(_text(value) for value in scopes if _text(value)))
+        if scopes and any(not any(_excerpt(scope, row['quote'], 2) for row in evidence_rows) for scope in scopes):
+            errors.append('产品片段未逐字匹配引用证据')
+            missing = True
+            continue
+        scoped_text = '\n'.join(scopes) if scopes else quotes
         root = _text(proposed.get('rootId')) or entry['rootId']
         group, direction = _text(proposed.get('group')), _text(proposed.get('direction'))
         allowed = roots.get(root, {}).get(group, {})
-        valid_path = direction in allowed and _supports(direction, allowed[direction], quotes, company)
+        def supported_path(label, aliases):
+            if not scopes:
+                return _supports(label, aliases, quotes, company)
+            terms = [label, *aliases, *DIRECTION_CUES.get(label, [])]
+            for row in evidence_rows:
+                normalized = _key(row['quote'])
+                for scope in scopes:
+                    scoped = _key(scope)
+                    start = normalized.find(scoped)
+                    if start < 0:
+                        continue
+                    end = start + len(scoped)
+                    for term in terms:
+                        for match in _term_matches(normalized, term):
+                            if start <= match.start() and match.end() <= end and _supports_at(
+                                    label, aliases, row['quote'], company, match.start(), match.end()):
+                                return True
+            return False
+        valid_path = direction in allowed and supported_path(direction, allowed[direction])
         topic_group, topic_direction = _text(proposed.get('topicGroup')), _text(proposed.get('topicDirection'))
         topic_allowed = topics.get(topic_group, {})
-        valid_topic = topic_direction in topic_allowed and _supports(topic_direction, topic_allowed[topic_direction], quotes, company)
+        valid_topic = topic_direction in topic_allowed and supported_path(topic_direction, topic_allowed[topic_direction])
         if not valid_path:
             gap = True
             errors.append('产品事实已核，但行业路径缺少受控目录或原文支持')
         if (topic_group or topic_direction) and not valid_topic:
             errors.append('具身专题路径缺少受控目录或原文支持')
         name = _text(proposed.get('productName'))
-        if name and not _has_name(quotes, [name]):
+        if name and not _has_name(scoped_text, [name]):
             name = ''
+        owns_fact = valid_path or valid_topic or (name and supported_path(name, [])) or (
+            direction and supported_path(direction, allowed.get(direction, [])))
+        if not owns_fact:
+            errors.append('原文无法证明候选产品属于该公司')
+            missing = True
+            continue
         description = _text(proposed.get('description'))
         if not description or not any(_excerpt(description, e['quote'], 2) for e in evidence_rows):
             description = evidence_rows[0]['quote']
+        stage_text = scoped_text
+        stage_quote = _text(proposed.get('stageQuote'))
+        if stage_quote and any(_excerpt(stage_quote, row['quote'], 2) for row in evidence_rows):
+            # A shared launch predicate may apply to a list. Do not borrow it
+            # when that same sentence contains multiple lifecycle assertions.
+            stated = {stage for stage in STAGES if _stage(stage, stage_quote) == stage and stage != '未明确'}
+            if len(stated) <= 1 and (not name or _has_name(stage_quote, [name])):
+                stage_text = stage_quote
+        stage = _stage(_text(proposed.get('stage')), stage_text)
         product = {'rootId': root, 'group': group if valid_path else '', 'direction': direction if valid_path else '',
-                   'productName': name, 'description': description, 'stage': _stage(_text(proposed.get('stage')), quotes),
-                   'evidenceRefs': refs, **{facet: _supported_facet(proposed.get(facet), quotes) for facet in FACETS},
+                   'productName': name, 'description': description, 'stage': stage,
+                   'evidenceRefs': refs, **{facet: _supported_facet(proposed.get(facet), scoped_text) for facet in FACETS},
                    'topicGroup': topic_group if valid_topic else '', 'topicDirection': topic_direction if valid_topic else '',
                    'factsVerified': True, 'pathVerified': bool(valid_path), 'topicVerified': bool(valid_topic)}
-        signature = json.dumps([root, product['group'], product['direction'], name, product['topicGroup'], product['topicDirection'], description], ensure_ascii=False)
-        if signature in product_seen:
-            continue
-        product_seen.add(signature)
+        if scopes:
+            product['factQuotes'] = scopes
+        # An absent name is not evidence of a shared identity. Keep separately
+        # scoped anonymous facts separate so attributes cannot cross products.
+        identity = ['name', _key(name)] if name else ['unnamed', _key(scoped_text or description)]
+        signature = json.dumps([company_id, root, product['group'], product['direction'], identity,
+                                product['topicGroup'], product['topicDirection']], ensure_ascii=False)
         product['id'] = sha256(signature.encode()).hexdigest()[:16]
-        entry['products'].append(product)
-        if name:
-            stage_by_product[_key(name)].add(product['stage'])
-    conflict = any('停止服务' in stages and ('已发布' in stages or '预订' in stages) for stages in stage_by_product.values())
+        stage_by_product[signature].append((stage, max((row.get('publishedOn', '') for row in evidence_rows), default='')))
+        prior = product_seen.get(signature)
+        if prior is not None:
+            for field in ['evidenceRefs', 'factQuotes', *FACETS]:
+                prior[field] = list(dict.fromkeys([*prior.get(field, []), *product.get(field, [])]))
+            if prior['stage'] == '未明确':
+                prior['stage'] = stage
+        else:
+            product_seen[signature] = product
+            entry['products'].append(product)
+    conflict = False
+    for signature, observations in stage_by_product.items():
+        stages = {stage for stage, _ in observations} - {'未明确'}
+        if '停止服务' in stages and stages & {'已发布', '预订'}:
+            dated = [(stage, date) for stage, date in observations if stage != '未明确']
+            if dated and all(date for _, date in dated):
+                newest = max(date for _, date in dated)
+                latest_stages = {stage for stage, date in dated if date == newest}
+                if len(latest_stages) == 1:
+                    product_seen[signature]['stage'] = latest_stages.pop()
+                    continue
+            conflict = True
     if conflict:
         entry.update(status='source_conflict', reason='同一产品存在相互冲突的在售或停用披露，需要补充时点证据。')
     elif entry['products'] and gap:
@@ -478,7 +721,9 @@ def validate_proposal(company, proposal, pages, checked_at):
     elif entry['products'] and missing:
         entry.update(status='evidence_gap', reason='已核准部分产品；其余候选业务缺少可绑定的官方原文证据。')
     elif entry['products']:
-        status = 'multi_business' if len(entry['products']) > 1 else 'verified'
+        # Several anonymous disclosures on one path establish neither equal
+        # product identity nor multiple distinct commercial businesses.
+        status = business_status(entry['products'])
         entry.update(status=status, reason='已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。',
                      nextCheckAt=_next_check(checked_at, 30))
     elif identity_failed:
@@ -487,6 +732,12 @@ def validate_proposal(company, proposal, pages, checked_at):
         entry.update(status='fetch_error', reason='候选来源读取失败，尚不能完成原文核准。')
     else:
         entry.update(status='evidence_gap', reason='缺少包含明确产品事实、并可绑定公司主体的官方原文短引句。')
+        diagnostics = proposal.get('diagnostics')
+        if isinstance(diagnostics, dict) and diagnostics.get('status') in {
+                'rule_unmatched', 'taxonomy_ambiguous', 'identity_conflict', 'evidence_gap'}:
+            entry.update(status=diagnostics['status'], reason=_text(diagnostics.get('reason')) or entry['reason'])
+    if isinstance(proposal.get('diagnostics'), dict):
+        entry['diagnostics'] = deepcopy(proposal['diagnostics'])
     entry['sourceCount'] = len({e['contentHash'] for e in entry['evidence']})
     if errors:
         entry['validationNotes'] = list(dict.fromkeys(errors))
@@ -546,6 +797,9 @@ def public_index(entries):
             result[key]['taskState'] = entry['taskState']
         if entry.get('sourceLinks'):
             result[key]['sourceLinks'] = deepcopy(entry['sourceLinks'])
+        for field in ('diagnostics', 'fetchErrors', 'sourceExclusions'):
+            if entry.get(field):
+                result[key][field] = deepcopy(entry[field])
     return result
 
 
@@ -614,7 +868,10 @@ def apply_to_records(records, result_path=DEFAULT_RESULT_PATH):
             changed += 1
     coverage = {'companies': len(index), 'products': sum(len(v['products']) for v in index.values()),
                 'statusCounts': dict(Counter(v['status'] for v in index.values()))}
+    projection = {'schemaVersion': SCHEMA_VERSION, 'sourceHash': source_hash, 'companies': index, 'coverage': coverage}
+    if isinstance(raw.get('inventoryCoverage'), dict):
+        projection['inventoryCoverage'] = deepcopy(raw['inventoryCoverage'])
     (records / 'company-classifications.json').write_text(json.dumps(
-        {'schemaVersion': SCHEMA_VERSION, 'sourceHash': source_hash, 'companies': index, 'coverage': coverage},
+        projection,
         ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     return {**coverage, 'changedShards': changed, 'projectedProducts': products}

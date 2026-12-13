@@ -6,6 +6,8 @@ classification projection. It never imports the financing writer or queue.
 from __future__ import annotations
 
 import argparse
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import hashlib
 from html.parser import HTMLParser
@@ -18,14 +20,19 @@ import re
 import socket
 import ssl
 import subprocess
+from threading import BoundedSemaphore, Lock
 import time
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit, urlunsplit
+import xml.etree.ElementTree as ET
 
 
 UTC = timezone.utc
 DEFAULT_BASE = 'https://ethanshang777.github.io/guanshi-pilot/'
 ROOTS_DEFAULT = ('ai', 'robotics-automation')
 GOOD = {'verified', 'multi_business'}
+LOCAL_GAPS = {'rule_unmatched', 'taxonomy_ambiguous', 'identity_conflict', 'evidence_gap'}
+MODEL_HOSTS = {'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com',
+               'api.deepseek.com', 'api.moonshot.cn', 'api.mistral.ai', 'api.x.ai'}
 
 
 class InventoryError(RuntimeError):
@@ -100,17 +107,113 @@ def safe_url(url):
         raise FetchError(str(error)) from None
 
 
+def diagnostic_url(url):
+    """Diagnostics retain only the public location, never URL credentials."""
+    try:
+        parts = urlsplit(str(url))
+        if parts.scheme not in ('http', 'https') or not parts.hostname:
+            return '[invalid source URL]'
+        host = parts.hostname
+        host = '[' + host + ']' if ':' in host else host
+        if parts.port not in (None, 80, 443):
+            host += ':' + str(parts.port)
+        return urlunsplit((parts.scheme, host, parts.path or '/', '', ''))
+    except (TypeError, ValueError):
+        return '[invalid source URL]'
+
+
+def diagnostic_reason(reason):
+    return re.sub(r'https?://[^\s<>"\']+', lambda match: diagnostic_url(match.group()), str(reason), flags=re.I)
+
+
+def diagnostic_rows(rows):
+    return [{**row, 'url': diagnostic_url(row.get('url', '')),
+             'reason': diagnostic_reason(row.get('reason', ''))}
+            for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def sanitize_company_sources(company):
+    company = dict(company)
+    excluded = diagnostic_rows(company.get('sourceExclusions', []))
+    for field in ('seedSourceUrls', 'sourceUrls'):
+        if field not in company:
+            continue
+        allowed = []
+        for url in company[field] if isinstance(company[field], list) else []:
+            try:
+                allowed.append(source_document(url))
+            except FetchError as error:
+                excluded.append({'url': diagnostic_url(url), 'reason': diagnostic_reason(error)})
+        company[field] = list(dict.fromkeys(allowed))
+    if excluded:
+        company['sourceExclusions'] = excluded
+    return company
+
+
+def sanitize_task_diagnostics(task):
+    if isinstance(task.get('company'), dict):
+        task['company'] = sanitize_company_sources(task['company'])
+    for field in ('result', 'lastVerified'):
+        entry = task.get(field)
+        if not isinstance(entry, dict):
+            continue
+        for key in ('fetchErrors', 'sourceExclusions'):
+            if key in entry:
+                entry[key] = diagnostic_rows(entry[key])
+        if 'reason' in entry:
+            entry['reason'] = diagnostic_reason(entry['reason'])
+
+
 def source_document(url):
     parts = urlsplit(safe_url(url))
     host = parts.hostname.lower().rstrip('.')
     path = unquote(unquote(parts.path)).lower()
-    if (any(re.fullmatch(r'(?:api|apis|graphql|search)[0-9-]*', label) for label in host.split('.'))
-            or re.search(r'/(?:api|apis|graphql|search|responses|completions|v[0-9]+)(?:[/.;]|$)', path)
-            or path.endswith(('.json', '.xml'))
-            or any(key.lower() in {'q', 'query', 'keyword', 'search', 'api_key', 'apikey', 'access_token'}
+    documentation = (any(label in {'docs', 'documentation', 'developers'} for label in host.split('.'))
+                     or bool(re.search(r'/(?:docs?|documentation|api-reference|reference)(?:/|$)', path)))
+    # A public document may be XML/JSON, or explain an API under /docs/api/.
+    # Those are ordinary GET evidence sources, not model inference requests.
+    if (host in MODEL_HOSTS
+            or (not documentation and
+                (re.search(r'/(?:responses|completions|generatecontent|graphql)(?:[/.;]|$)', path)
+                 or re.search(r'/(?:api|v[0-9]+)/(?:chat|generate|classify|inference|predict)(?:[/.;]|$)', path)))
+            or any(key.lower() in {'q', 'query', 'keyword', 'search', 'api_key', 'apikey', 'access_token',
+                                  'token', 'auth', 'authorization', 'password', 'secret', 'x-amz-credential', 'x-amz-security-token'}
                    for key, _ in parse_qsl(parts.query))):
         raise FetchError('source must be a direct public document URL')
     return parts.geturl()
+
+
+def structured_document(text, kind):
+    """Read bounded public structured documents without entity expansion."""
+    if kind == 'json':
+        try:
+            value = json.loads(text)
+        except (ValueError, RecursionError):
+            raise FetchError('source returned invalid or excessively nested JSON') from None
+        parts, pending, count = [], [(value, 0)], 0
+        while pending:
+            item, depth = pending.pop()
+            count += 1
+            if count > 30000 or depth > 30:
+                raise FetchError('source structured document exceeds complexity limit')
+            if isinstance(item, str):
+                if item.strip():
+                    parts.append(item.strip())
+            elif isinstance(item, dict):
+                pending.extend((value, depth + 1) for key, value in reversed(list(item.items()))
+                               if key.lower() not in {'password', 'secret', 'token', 'api_key', 'access_token'})
+            elif isinstance(item, list):
+                pending.extend((value, depth + 1) for value in reversed(item))
+        return '\n'.join(parts), []
+    if re.search(r'<!\s*(?:DOCTYPE|ENTITY)\b', text, re.I):
+        raise FetchError('source XML contains unsupported entity declarations')
+    try:
+        root = ET.fromstring(text)
+    except (ET.ParseError, ValueError):
+        raise FetchError('source returned invalid XML') from None
+    if sum(1 for _ in root.iter()) > 30000:
+        raise FetchError('source structured document exceeds complexity limit')
+    return '\n'.join(part.strip() for part in root.itertext() if part.strip()), []
 
 
 def public_addresses(host, port, resolver=socket.getaddrinfo):
@@ -130,8 +233,15 @@ class _PageParser(HTMLParser):
         self.base, self.parts, self.links = base, [], []
         self.skip = 0
         self.anchor = None
+        self.json_ld = None
+        self.organizations = []
+        self.navigation = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag in ('nav', 'header'):
+            self.navigation += 1
+        if tag == 'script' and dict(attrs).get('type', '').lower() == 'application/ld+json':
+            self.json_ld = []
         if tag in ('script', 'style', 'noscript', 'svg'):
             self.skip += 1
         if self.skip:
@@ -141,17 +251,43 @@ class _PageParser(HTMLParser):
         if tag == 'a':
             href = dict(attrs).get('href', '')
             if href:
-                self.anchor = (urljoin(self.base, href), len(self.parts))
+                self.anchor = (urljoin(self.base, href), len(self.parts), bool(self.navigation))
 
     def handle_endtag(self, tag):
+        if tag in ('nav', 'header') and self.navigation:
+            self.navigation -= 1
+        if tag == 'script' and self.json_ld is not None:
+            try:
+                pending = [(json.loads(''.join(self.json_ld)), 0)]
+                count = 0
+                while pending and count < 2000 and len(self.organizations) < 20:
+                    value, depth = pending.pop()
+                    count += 1
+                    if depth > 15:
+                        continue
+                    if isinstance(value, dict):
+                        types = value.get('@type', [])
+                        types = [types] if isinstance(types, str) else types
+                        if isinstance(types, list) and set(types) & {'Organization', 'Corporation'}:
+                            record = {key: value[key][:500] for key in ('name', 'legalName', 'url')
+                                      if isinstance(value.get(key), str)}
+                            if record.get('url') and (record.get('name') or record.get('legalName')):
+                                self.organizations.append(record)
+                        pending.extend((item, depth + 1) for item in value.values() if isinstance(item, (list, dict)))
+                    elif isinstance(value, list):
+                        pending.extend((item, depth + 1) for item in value if isinstance(item, (list, dict)))
+            except (ValueError, RecursionError, TypeError):
+                pass
+            self.json_ld = None
         if tag in ('script', 'style', 'noscript', 'svg') and self.skip:
             self.skip -= 1
             return
         if tag == 'a' and self.anchor:
-            url, start = self.anchor
+            url, start, navigation = self.anchor
             try:
                 url = safe_url(url)
-                self.links.append({'url': url, 'text': ' '.join(self.parts[start:]).strip(), '_start': start})
+                self.links.append({'url': url, 'text': ' '.join(self.parts[start:]).strip(),
+                                   'navigation': navigation, '_start': start})
             except FetchError:
                 pass
             self.anchor = None
@@ -159,6 +295,8 @@ class _PageParser(HTMLParser):
             self.parts.append('\n')
 
     def handle_data(self, value):
+        if self.json_ld is not None:
+            self.json_ld.append(value)
         if not self.skip and value.strip():
             self.parts.append(value.strip())
 
@@ -179,6 +317,7 @@ class PublicFetcher:
         self.json_max_bytes = json_max_bytes
         self.resolver, self.transport = resolver, transport
         self.reads = {'staticJsonGets': 0, 'sourceDocumentGets': 0}
+        self.reads_lock = Lock()
 
     def _request(self, url, addresses, max_bytes, deadline):
         if self.transport is not None:
@@ -198,7 +337,7 @@ class PublicFetcher:
                 connection.sock = sock
                 path = urlunsplit(('', '', parts.path or '/', parts.query, ''))
                 connection.request('GET', path, headers={'Host': parts.netloc,
-                    'User-Agent': 'Guanshi-ProductResearch/1.0', 'Accept': 'text/html,application/json,text/plain',
+                    'User-Agent': 'Guanshi-ProductResearch/1.0', 'Accept': 'text/html,application/json,application/xml,text/plain',
                     'Accept-Encoding': 'identity'})
                 response = connection.getresponse()
                 headers = {key.lower(): value for key, value in response.getheaders()}
@@ -235,7 +374,8 @@ class PublicFetcher:
             if document:
                 source_document(current)
             addresses = public_addresses(parts.hostname, parts.port or (443 if parts.scheme == 'https' else 80), self.resolver)
-            self.reads['sourceDocumentGets' if document else 'staticJsonGets'] += 1
+            with self.reads_lock:
+                self.reads['sourceDocumentGets' if document else 'staticJsonGets'] += 1
             status, headers, body = self._request(current, addresses, max_bytes, deadline)
             if len(body) > max_bytes:
                 raise FetchError('source exceeds size limit')
@@ -263,23 +403,31 @@ class PublicFetcher:
     def page(self, url, now):
         final, headers, body = self.raw(url, document=True)
         kind = headers.get('content-type', '').split(';')[0].lower()
-        if kind not in ('text/html', 'application/xhtml+xml', 'text/plain'):
+        if kind not in ('text/html', 'application/xhtml+xml', 'text/plain', 'application/json',
+                        'application/ld+json', 'application/xml', 'text/xml'):
             raise FetchError('source format is not supported: ' + kind)
         charset = re.search(r'charset\s*=\s*([\w-]+)', headers.get('content-type', ''), re.I)
         try:
             text = body.decode(charset[1] if charset else 'utf-8', errors='replace')
         except LookupError:
             text = body.decode('utf-8', errors='replace')
-        if kind in ('text/html', 'application/xhtml+xml') or re.search(r'<(?:html|body|div|p)\b', text[:2000], re.I):
+        organizations = []
+        if kind in ('application/json', 'application/ld+json'):
+            text, links = structured_document(text, 'json')
+        elif kind in ('application/xml', 'text/xml'):
+            text, links = structured_document(text, 'xml')
+        elif kind in ('text/html', 'application/xhtml+xml') or re.search(r'<(?:html|body|div|p)\b', text[:2000], re.I):
             parser = _PageParser(final)
             parser.feed(text)
             text, links = parser.result()
+            organizations = parser.organizations
         else:
             links = []
         if len(text.strip()) < 30:
             raise FetchError('source body contains insufficient readable text')
         return {'text': text, 'contentHash': hashlib.sha256(text.encode()).hexdigest(),
-                'finalUrl': final, 'retrievedAt': iso(now), 'links': links}
+                'finalUrl': final, 'retrievedAt': iso(now), 'links': links,
+                'organizations': organizations}
 
 
 def load_inventory(fetch_json, public_base, roots=ROOTS_DEFAULT):
@@ -346,6 +494,7 @@ def reconcile_inventory(state, inventory, version, now):
     state.setdefault('schemaVersion', 1)
     tasks = state.setdefault('companies', {})
     for key, company in sorted(inventory.items()):
+        company = sanitize_company_sources(company)
         fingerprint = digest({'company': company, 'version': version})
         task = tasks.setdefault(key, {'status': 'queued', 'attempts': 0,
                                      'nextCheckAt': iso(now), 'result': {'companyId': key,
@@ -359,6 +508,7 @@ def reconcile_inventory(state, inventory, version, now):
                               'status': 'queued', 'reason': '资料或分类规则更新，等待核查'}
     # An inventory is authoritative only after every shard and the identity index loaded.
     for key, task in tasks.items():
+        sanitize_task_diagnostics(task)
         if key not in inventory:
             task['active'] = False
     state['ruleVersion'] = version
@@ -366,22 +516,58 @@ def reconcile_inventory(state, inventory, version, now):
 
 
 def choose_tasks(state, now, limit):
-    due = sorted(key for key, item in state['companies'].items()
-                 if item.get('active') and date_value(item.get('nextCheckAt')) <= now)
+    if limit <= 0:
+        return []
+    tasks = state['companies']
+    due = [key for key, item in tasks.items()
+           if item.get('active') and date_value(item.get('nextCheckAt')) <= now]
     cursor = state.get('cursor', '')
-    due.sort(key=lambda key: (state['companies'][key]['status'] != 'queued', key <= cursor))
-    return due[:limit]
+    def order(key):
+        task = tasks[key]
+        has_fine = any(product.get('direction') and product.get('pathVerified', True)
+                       for product in task.get('lastVerified', {}).get('products', []))
+        has_lead = bool(task.get('company', {}).get('seedSourceUrls'))
+        return (not priority_company(task.get('company', {})), has_fine, not has_lead, key <= cursor, key)
+    # Interleave from the very first company: a time-limited batch must not
+    # spend its whole budget on a contiguous reservation of background work.
+    buckets = {
+        'priority': deque(sorted((key for key in due if tasks[key]['status'] == 'queued'
+                                  and priority_company(tasks[key].get('company', {}))), key=order)),
+        'recheck': deque(sorted((key for key in due if tasks[key]['status'] != 'queued'),
+                               key=lambda key: (date_value(tasks[key].get('nextCheckAt')), order(key)))),
+        'background': deque(sorted((key for key in due if tasks[key]['status'] == 'queued'
+                                    and not priority_company(tasks[key].get('company', {}))), key=order)),
+    }
+    # 13 priority / 5 overdue / 2 background per 20, with early representation
+    # of each group and immediate borrowing whenever a bucket is empty.
+    pattern = ('priority', 'recheck', 'priority', 'priority', 'priority', 'background',
+               'priority', 'recheck', 'priority', 'priority', 'priority', 'recheck',
+               'priority', 'priority', 'background', 'priority', 'recheck', 'priority',
+               'priority', 'recheck')
+    selected = []
+    while len(selected) < limit:
+        wanted = pattern[len(selected) % len(pattern)]
+        bucket = next((name for name in (wanted, 'priority', 'recheck', 'background') if buckets[name]), None)
+        if bucket is None:
+            break
+        selected.append(buckets[bucket].popleft())
+    return selected
 
 
-def source_urls(profile):
+def priority_company(company):
+    return company.get('rootId') in ROOTS_DEFAULT or bool(company.get('inEmbodiedTopic'))
+
+
+def source_urls(profile, rejected=None):
     urls = []
     def visit(value):
         if isinstance(value, str):
             if value.startswith(('https://', 'http://')):
                 try:
                     urls.append(source_document(value))
-                except FetchError:
-                    pass
+                except FetchError as error:
+                    if rejected is not None:
+                        rejected.append({'url': diagnostic_url(value), 'reason': diagnostic_reason(error)})
         elif isinstance(value, list):
             for item in value:
                 visit(item)
@@ -401,11 +587,12 @@ def source_urls(profile):
 
 def company_context(company, profile):
     value = dict(company)
+    exclusions = diagnostic_rows(company.get('sourceExclusions', []))
     value['registeredName'] = profile.get('registeredName') or value.get('registeredName', '')
     value['aliases'] = list(dict.fromkeys([*company.get('aliases', []), *profile.get('aliases', []),
                                          *filter(None, [value['registeredName']])]))
-    value['sourceUrls'] = list(dict.fromkeys([*source_urls({'nameSources': profile.get('nameSources', [])}),
-                                             *company.get('seedSourceUrls', []), *source_urls(profile)]))
+    value['sourceUrls'] = list(dict.fromkeys([*source_urls({'nameSources': profile.get('nameSources', [])}, exclusions),
+                                             *company.get('seedSourceUrls', []), *source_urls(profile, exclusions)]))
     value['officialDomains'] = []
     # Only explicit archived website fields constitute a prior official binding.
     for field in ('officialWebsite', 'website', 'websiteUrl'):
@@ -415,9 +602,10 @@ def company_context(company, profile):
                 url = source_document(url)
                 value['officialDomains'].append(urlsplit(url).hostname)
                 value['sourceUrls'].insert(0, url)
-            except FetchError:
-                pass
+            except FetchError as error:
+                exclusions.append({'url': diagnostic_url(url), 'reason': diagnostic_reason(error)})
     value['sourceUrls'] = list(dict.fromkeys(value['sourceUrls']))
+    value['sourceExclusions'] = list({(item['url'], item['reason']): item for item in exclusions}.values())
     if profile.get('namesakes') or company.get('identityCandidates'):
         value['namesakes'] = profile.get('namesakes', [])
         value['identityWarning'] = '存在同名档案，必须按法律主体和资料定位，不得合并。'
@@ -432,26 +620,76 @@ class Worker:
         self.now, self.monotonic = now, monotonic
         self.deadline = monotonic() + max_seconds
         self.shards, self.documents = {}, {}
-        self.report = {'attempted': 0, 'verified': 0, 'awaitingEvidence': 0, 'fetchErrors': 0, 'cachedDocuments': 0}
+        self.document_errors = {}
+        self.cache_lock = Lock()
+        self.host_limits = {}
+        self.report = {'attempted': 0, 'verified': 0, 'awaitingEvidence': 0, 'fetchErrors': 0,
+                       'cachedDocuments': 0, 'cachedSourceErrors': 0, 'statusCounts': {}}
 
-    def pages(self, company, urls):
+    def pages(self, company, urls, offset=0):
         pages, errors = {}, {}
+        page_deadline = min(self.deadline - 15, self.monotonic() + 60)
         def read(url):
             url = source_document(url)
-            if url in self.documents:
-                self.report['cachedDocuments'] += 1
-            else:
-                self.documents[url] = self.fetcher.page(url, self.now())
-            return dict(self.documents[url])
+            with self.cache_lock:
+                if url in self.documents:
+                    self.report['cachedDocuments'] += 1
+                    return dict(self.documents[url])
+                if url in self.document_errors:
+                    self.report['cachedSourceErrors'] += 1
+                    raise FetchError(self.document_errors[url])
+                gate = self.host_limits.setdefault(urlsplit(url).hostname, BoundedSemaphore(2))
+            with gate:
+                if self.monotonic() >= page_deadline:
+                    raise FetchError('company source time budget reached')
+                try:
+                    page = self.fetcher.page(url, self.now())
+                except FetchError as error:
+                    with self.cache_lock:
+                        self.document_errors[url] = str(error)
+                    raise
+                with self.cache_lock:
+                    self.documents[url] = page
+                return dict(page)
 
-        for url in list(dict.fromkeys(urls))[:4]:
-            if self.monotonic() > self.deadline - 20:
-                errors[url] = 'run time budget reached'
-                break
+        def read_many(targets):
+            targets = [url for url in dict.fromkeys(targets) if url not in pages]
+            if not targets:
+                return
+            # Only source GETs are concurrent. Queue mutation, validation and
+            # checkpoints remain serial; each host has at most two requests.
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                futures = {executor.submit(read, url): url for url in targets}
+                results = {}
+                for future in as_completed(futures):
+                    url = futures[future]
+                    try:
+                        results[url] = future.result()
+                    except FetchError as error:
+                        errors[url] = str(error)
+                # Deterministic document order must not depend on response speed.
+                for url in targets:
+                    if url in results:
+                        pages[url] = results[url]
+
+        urls = list(dict.fromkeys(urls))
+        def rank(url):
             try:
-                pages[url] = read(url)
-            except FetchError as error:
-                errors[url] = str(error)
+                host = urlsplit(url).hostname or ''
+            except ValueError:
+                return (True, True)
+            official = any(host == domain or host.endswith('.' + domain)
+                           for domain in company.get('officialDomains', []))
+            product = bool(re.search(r'products?|platform|models?|solutions?|/docs?(?:/|$)|/api/', url, re.I))
+            return (not official, not product)
+        urls.sort(key=rank)
+        # Retain the best two known leads and rotate the rest, so a fifth or
+        # later source is not permanently starved by an unchanged URL order.
+        pinned, rotating = urls[:2], urls[2:]
+        if rotating:
+            start = offset % len(rotating)
+            rotating = rotating[start:] + rotating[:start]
+        read_many([*pinned, *rotating[:4]])
         # Follow only explicit official-site links in an already associated source.
         names = [company['name'], company.get('registeredName', ''), *company.get('aliases', [])]
         official_links = []
@@ -463,7 +701,7 @@ class Worker:
                 if re.search(r'官网|官方网站|official website|company website', context, re.I) and any(name and name in context for name in names):
                     official_links.append((url, link['url'], context))
         for origin, target, quote in official_links[:2]:
-            if target in pages or self.monotonic() > self.deadline - 20:
+            if target in pages or self.monotonic() >= page_deadline:
                 continue
             try:
                 page = read(target)
@@ -473,23 +711,49 @@ class Worker:
             except FetchError as error:
                 errors[target] = str(error)
         from company_classification import _host, _official_kind
-        linked = []
-        for url, page in list(pages.items()):
-            if _official_kind(company, page, url, pages, '') != 'official_product':
-                continue
-            host = _host(page.get('finalUrl') or url)
-            for link in page.get('links', []):
-                target = link['url']
-                if (_host(target) == host and target not in pages
-                        and re.search(r'产品|解决方案|products?|solutions?|about', link.get('text', ''), re.I)):
-                    linked.append(target)
-        for target in list(dict.fromkeys(linked))[:2]:
-            if self.monotonic() > self.deadline - 20:
+        for wave in range(2):
+            targets = {}
+            for url, page in list(pages.items()):
+                if _official_kind(company, page, url, pages, '') != 'official_product':
+                    continue
+                host = _host(page.get('finalUrl') or url)
+                occurrences = {}
+                for link in page.get('links', []):
+                    occurrences[link['url']] = occurrences.get(link['url'], 0) + 1
+                for link in page.get('links', []):
+                    target = link['url']
+                    if _host(target) != host or target in pages or target in errors:
+                        continue
+                    path = urlsplit(target).path.rstrip('/')
+                    title = link.get('text', '').strip()
+                    label = title + ' ' + target
+                    if re.search(r'careers?|jobs?|privacy|terms|contact|investors?|fundrais|series-[a-z]|accessibility|login|sign.?up|sign.?in', label, re.I):
+                        continue
+                    direct = bool(re.search(r'产品|解决方案|技术|文档|products?|solutions?|platform|models?|documentation|docs?', label, re.I))
+                    home = path in {'', '/en', '/cn', '/zh'}
+                    secondary = bool(re.search(r'关于|about|company|/blogs?/|/news/|introducing|launch', label, re.I))
+                    # Product names such as a model family often have no
+                    # "product" token. Real navigation structure (or repeated
+                    # header/footer links) supplies a bounded discovery lead.
+                    named_navigation = (2 <= len(title) <= 50 and path.count('/') <= 2
+                                        and (link.get('navigation') or occurrences[target] > 1)
+                                        and not re.fullmatch(r'news|blog|company|about|home|index|learn more|more|首页|新闻|公司|关于', title, re.I))
+                    if direct or home or secondary or named_navigation:
+                        targets[target] = (host, 0 if direct else 0.5 if named_navigation else 1 if home else 2)
+            ranked = sorted(targets, key=lambda url: (targets[url][1], url))
+            # Second hop opens product/model links discovered on an official
+            # home/product page. Rotation also reaches name-only news links.
+            if wave and ranked:
+                shift = offset % len(ranked)
+                ranked = ranked[shift:] + ranked[:shift]
+            selected = ranked[:2]
+            if not selected or self.monotonic() >= page_deadline:
                 break
-            try:
-                pages[target] = read(target)
-            except FetchError as error:
-                errors[target] = str(error)
+            read_many(selected)
+            for target in selected:
+                page = pages.get(target)
+                if page and _host(page.get('finalUrl') or target) == targets[target][0]:
+                    page.update(boundOfficial=True, companyId=company['companyId'])
         return pages, errors
 
     def profile(self, task):
@@ -515,16 +779,17 @@ class Worker:
             company = company_context(company, self.profile(task))
             prior_urls = [row['url'] for row in previous.get('evidence', [])
                           if row.get('url') and row.get('sourceKind') in {'official_product', 'regulatory_filing'}]
-            pages, errors = self.pages(company, [*prior_urls[:2], *company['sourceUrls']])
+            pages, errors = self.pages(company, [*prior_urls[:2], *company['sourceUrls']], task.get('sourceCursor', 0))
+            task['sourceCursor'] = task.get('sourceCursor', 0) + 4
             proposal = propose(company, pages)
             result = validate_proposal(company, proposal, pages, iso(self.now()))
-            stages_by_path = {}
-            for product in result['products']:
-                path = product['group'], product['direction']
-                stages_by_path.setdefault(path, set()).add(product['stage'])
-            if any('停止服务' in stages and stages & {'已发布', '预订'} for stages in stages_by_path.values()):
-                result.update(status='source_conflict', reason='同一产品方向的发布与停用原文有冲突，待核实。')
-            if result['status'] == 'evidence_gap' and errors:
+            diagnostic = proposal.get('diagnostics') or {}
+            if not result.get('products') and diagnostic.get('status') in LOCAL_GAPS:
+                result.update(status=diagnostic['status'], reason=diagnostic.get('reason') or result['reason'])
+            # Different products in one direction may legitimately have
+            # different life cycles. Product-level conflicts are validated
+            # by validate_proposal, never by a direction-level union here.
+            if not result.get('products') and not pages and errors:
                 result.update(status='fetch_error', reason='部分候选来源未能读取，产品证据待核。')
             if result['status'] == 'evidence_gap' and (company.get('namesakes') or company.get('identityCandidates')):
                 result.update(status='identity_conflict', reason='证据不足以区分同名主体并核准产品。')
@@ -534,19 +799,27 @@ class Worker:
                                        for p in entry['products'] if p.get('direction')}
                 if not paths(previous) <= paths(result):
                     result.update(status='source_conflict', reason='本次证据未覆盖原已核分类，保留上次结果。')
-            if result['status'] == 'fetch_error':
-                result['fetchErrors'] = [{'url': url, 'reason': reason} for url, reason in errors.items()]
+            if errors:
+                result['fetchErrors'] = [{'url': diagnostic_url(url), 'reason': diagnostic_reason(reason)}
+                                         for url, reason in errors.items()]
+            if company.get('sourceExclusions'):
+                result['sourceExclusions'] = company['sourceExclusions']
+            if diagnostic:
+                result['diagnostics'] = diagnostic
         except FetchError as error:
-            result = {'status': 'fetch_error', 'reason': str(error)}
+            result = {'status': 'fetch_error', 'reason': diagnostic_reason(error)}
         now = self.now()
         success = result['status'] in GOOD
         self.report['verified' if success else 'fetchErrors' if result['status'] == 'fetch_error' else 'awaitingEvidence'] += 1
-        delay = timedelta(days=30 if success else 90)
+        self.report['statusCounts'][result['status']] = self.report['statusCounts'].get(result['status'], 0) + 1
+        retry_days = {'rule_unmatched': 3, 'taxonomy_ambiguous': 7, 'identity_conflict': 7,
+                      'evidence_gap': 7, 'taxonomy_gap': 7, 'source_conflict': 1}
+        delay = timedelta(days=30 if success else retry_days.get(result['status'], 7))
         if result['status'] == 'fetch_error':
-            delay = timedelta(hours=min(168, 6 * 2 ** min(task['attempts'], 5)))
+            delay = timedelta(hours=min(72, 6 * 2 ** min(task['attempts'], 5)))
         next_check = iso(now + delay)
         result.update(companyId=key, name=company['name'], rootId=company['rootId'],
-                      checkedAt=iso(now), nextCheckAt=next_check)
+                      checkedAt=iso(now), nextCheckAt=next_check, attempts=task['attempts'])
         task.update(result=result, status=result['status'], lastAttemptAt=iso(now), nextCheckAt=next_check)
         if success:
             task['lastVerified'] = prior_if_unchanged(previous, result)
@@ -554,8 +827,11 @@ class Worker:
 
     def run(self, limit):
         batch = choose_tasks(self.state, self.now(), limit)
+        self.report['selected'] = len(batch)
+        self.report['timeLimitReached'] = False
         for index, key in enumerate(batch, start=1):
             if self.monotonic() >= self.deadline - 30:
+                self.report['timeLimitReached'] = True
                 break
             self.process(key)
             if index % 8 == 0:
@@ -567,50 +843,78 @@ class Worker:
 
 
 def prior_if_unchanged(prior, result):
-    def stable(entry):
-        evidence = [{k: v for k, v in row.items() if k not in {'retrievedAt', 'contentHash'}} for row in entry.get('evidence', [])]
-        return (entry.get('status'), entry.get('products'), evidence)
-    return prior if stable(prior) == stable(result) else result
+    # Unchanged product facts still have a new successful source check.
+    # Returning the old entry discarded retrievedAt/contentHash and made the
+    # public nextCheckAt stale even after the queue had successfully advanced.
+    return result
 
 
 def restore_verified(state, prior):
+    from company_classification import business_status
     # The old remote queue is retained. Obsolete paid job metadata has no
     # effect on local retries, and already verified classifications survive.
     state.pop('service', None)
     state.pop('dailyUsage', None)
     for key, task in state['companies'].items():
+        sanitize_task_diagnostics(task)
         for field in ('pendingResponseId', 'cachedProposal', 'cachedInputHash', 'needsValidation', 'requestId'):
             task.pop(field, None)
+        if task.get('status') in {'service_blocked', 'unknown_outcome', 'in_progress'}:
+            task.update(status='queued', nextCheckAt=iso(datetime.now(UTC)))
+            company = task.get('company', {})
+            task['result'] = {'companyId': key, 'name': company.get('name', ''),
+                              'rootId': company.get('rootId', ''), 'status': 'queued',
+                              'reason': '已切换为本地规则，等待重新核查。', 'attempts': task.get('attempts', 0)}
         previous = prior.get(key) or {}
         if not task.get('lastVerified') and (previous.get('status') in GOOD or previous.get('usingLastVerified')):
             verified = dict(previous)
-            verified.update(status='verified' if len(previous.get('products', [])) == 1 else 'multi_business',
+            verified.update(status=business_status(previous.get('products', [])),
                             checkedAt=previous.get('verifiedAt') or previous.get('checkedAt', ''))
             task['lastVerified'] = verified
+            sanitize_task_diagnostics(task)
 
 
 def public_output(state, prior=None):
     from collections import Counter
     from company_classification import public_index
 
-    entries = dict(prior or {})
-    for key, task in state['companies'].items():
-        if not task.get('active') or task['status'] == 'queued':
+    prior = prior or {}
+    entries = {}
+    active = {key: task for key, task in state['companies'].items() if task.get('active')}
+    for key, task in active.items():
+        if task['status'] == 'queued' and not (key in prior or task.get('attempts') or task.get('lastVerified')):
             continue
-        result = task['result']
+        result = dict(task['result'])
+        for field in ('fetchErrors', 'sourceExclusions'):
+            if field in result:
+                result[field] = diagnostic_rows(result[field])
+        if 'reason' in result:
+            result['reason'] = diagnostic_reason(result['reason'])
         verified = task.get('lastVerified')
+        if task['status'] == 'queued':
+            company = task['company']
+            result.update(companyId=key, name=company['name'], rootId=company['rootId'], status='queued',
+                          reason='资料或分类规则更新，等待本地规则核查。')
+        result.update(attempts=task.get('attempts', 0), nextCheckAt=task.get('nextCheckAt', ''))
+        if task.get('lastAttemptAt'):
+            result['checkedAt'] = task['lastAttemptAt']
         if result['status'] in GOOD:
-            entries[key] = public_index({key: verified})[key]
-        elif verified or key in entries:
+            entries[key] = public_index({key: dict(verified or result, attempts=result['attempts'],
+                                                  checkedAt=result.get('checkedAt', ''), nextCheckAt=result['nextCheckAt'])})[key]
+        else:
             entry = dict(result, lastVerified=verified or {})
-            new = public_index({key: entry})[key]
-            existing = entries.get(key, {})
-            if (new['status'], new['products'], new['reason']) != (
-                    existing.get('status'), existing.get('products'), existing.get('reason')):
-                entries[key] = new
+            entries[key] = public_index({key: entry})[key]
     counts = Counter(result['status'] for result in entries.values())
     verified_count = sum(counts[status] for status in GOOD)
-    return {'schemaVersion': 1, 'companies': entries,
+    all_counts = Counter(task['status'] for task in active.values())
+    priority = [task for task in active.values() if priority_company(task.get('company', {}))]
+    inventory_coverage = {'total': len(active), 'attempted': sum(bool(task.get('attempts')) for task in active.values()),
+                          'queued': all_counts['queued'], 'verified': sum(all_counts[status] for status in GOOD),
+                          'statusCounts': dict(sorted(all_counts.items())),
+                          'priorityTotal': len(priority),
+                          'priorityRemaining': sum(task['status'] not in GOOD for task in priority),
+                          'publishedEntries': len(entries)}
+    return {'schemaVersion': 1, 'companies': entries, 'inventoryCoverage': inventory_coverage,
             'coverage': {'total': len(entries), 'verified': verified_count,
                          'multiBusiness': counts['multi_business'],
                          'awaitingVerification': len(entries) - verified_count,
@@ -630,7 +934,7 @@ def main(argv=None):
     parser.add_argument('--checkpoint-command', default=os.getenv('CLASSIFICATION_CHECKPOINT_COMMAND', ''),
                         help='JSON argv array. Executed without a shell after each durable state write.')
     args = parser.parse_args(argv)
-    if not (0 <= args.limit <= 100 and 60 <= args.max_seconds <= 3600):
+    if not (0 <= args.limit <= 200 and 60 <= args.max_seconds <= 3600):
         parser.error('Invalid batch or time limit')
     from company_classification import classification_catalog
     version = rule_version(classification_catalog())
@@ -667,7 +971,8 @@ def main(argv=None):
         return 4
     atomic_json(args.output, public_output(state, prior))
     report = {**worker.report, **getattr(fetcher, 'reads', {}),
-              'inventory': len(inventory), 'ruleVersion': version}
+              'inventory': len(inventory), 'inventoryCoverage': public_output(state, prior)['inventoryCoverage'],
+              'ruleVersion': version}
     atomic_json(args.report, report)
     print(json.dumps(report, ensure_ascii=False))
     return 0

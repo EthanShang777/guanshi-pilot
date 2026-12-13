@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from company_classification import (apply_to_records, classification_catalog,
-                                    public_index, validate_proposal)
+                                    public_index, validate_proposal, business_status, _supports, _stage, _has_term, _has_name)
 from embodied_taxonomy import build as build_embodied
 from industry_taxonomy import publish
 
@@ -125,7 +125,178 @@ class CompanyClassification(unittest.TestCase):
         proposal = deepcopy(self.proposal)
         proposal['evidence'][0].update(quote=quote, subjectQuote=quote)
         proposal['products'][0].update(group='基础与专用模型', direction='通用基础模型')
-        self.assertEqual(self.verify(company=company, proposal=proposal, pages=pages)['status'], 'taxonomy_gap')
+        result = self.verify(company=company, proposal=proposal, pages=pages)
+        self.assertEqual(result['status'], 'evidence_gap')
+        self.assertEqual(result['products'], [])
+
+    def test_concept_plural_and_vla_spelling_do_not_loosen_identity_names(self):
+        self.assertTrue(_has_term('humanoid robots', ['humanoid robot']))
+        self.assertTrue(_has_term('Vision-Language-Action (VLA) model', ['vision-language-action model']))
+        self.assertFalse(_has_name('Acmes', ['Acme']))
+        for quote in ['We develop humanoid robots for industrial applications.',
+                      'Acme专注于人形机器人及灵巧机械臂的自主研发、生产和销售。']:
+            self.assertTrue(_supports('人形机器人', [], quote, self.company), quote)
+
+    def test_partner_predicate_cannot_borrow_earlier_self_subject(self):
+        for quote in ['我们受邀参加发布会，合作伙伴正式推出人形机器人。',
+                      'We attended an event where our partner launched humanoid robots.']:
+            self.assertFalse(_supports('人形机器人', [], quote, self.company), quote)
+
+    def test_future_release_is_not_a_completed_release(self):
+        for quote in ['我们预计明年推出人形机器人，目前仍处于研发中。',
+                      'We will introduce our humanoid robot next year.',
+                      'We plan to launch humanoid robots.', '我们尚未发布人形机器人。']:
+            self.assertEqual(_stage('已发布', quote), '未明确', quote)
+        self.assertEqual(_stage('研发中', '我们预计明年推出人形机器人，目前仍处于研发中。'), '研发中')
+        self.assertEqual(_stage('已发布', 'Today we are introducing our humanoid robot.'), '已发布')
+
+    def test_internal_data_collection_is_not_a_data_service_business(self):
+        for quote in [
+                'We will double down on our foundational research on model architectures, algorithms, and data collection.',
+                'Launching advanced data collection efforts.',
+                'We provide data collection for our robots.',
+                '我们开展内部研发和数据采集。']:
+            self.assertFalse(_supports('数据采集与标注', [], quote, self.company), quote)
+        for quote in ['We provide data collection services for customers.',
+                      'We offer training data to enterprise customers.',
+                      'Acme推出数据采集平台，帮助客户获取训练数据。']:
+            direction = '训练数据' if 'training data to' in quote else '数据采集与标注'
+            self.assertTrue(_supports(direction, [], quote, self.company), quote)
+
+    def test_hardware_target_of_simulation_and_design_software_is_not_hardware_delivery(self):
+        examples = [
+            ('灵巧手', '我们提供灵巧手仿真软件。'),
+            ('灵巧手', 'We offer dexterous hand simulation software.'),
+            ('人形机器人', '我们提供人形机器人的仿真与训练平台。'),
+            ('人形机器人', 'We offer humanoid robot design and validation tools.'),
+            ('人形机器人', '我们开发人形机器人数据采集工具。'),
+            ('人形机器人', 'We provide humanoid robot control software.'),
+            ('人形机器人', '我们提供人形机器人软件。'),
+        ]
+        for direction, quote in examples:
+            self.assertFalse(_supports(direction, [], quote, self.company), quote)
+        for quote in ['我们研发人形机器人，同时提供独立的控制软件。',
+                      'We develop humanoid robots and provide our control software.',
+                      '我们推出A型人形机器人，以及机器人仿真软件。']:
+            self.assertTrue(_supports('人形机器人', [], quote, self.company), quote)
+
+    def test_exact_brand_owner_on_existing_host_is_not_a_name_mention(self):
+        company = dict(self.company, name='Acme Labs, Inc.', registeredName='', aliases=[],
+                       officialDomains=[], sourceUrls=[self.url])
+        pages = deepcopy(self.pages)
+        proposal = deepcopy(self.proposal)
+        proposal['evidence'][0]['quote'] = self.quote.replace('Acme offers', 'Acme Labs, Inc. offers')
+        pages[self.url]['text'] = self.subject + '\n' + proposal['evidence'][0]['quote']
+        pages[self.url]['text'] += '\n© 2026 Acme Labs. All rights reserved.'
+        self.assertEqual(self.verify(company=company, pages=pages, proposal=proposal)['status'], 'verified')
+        self.assertNotEqual(self.verify(company=dict(company, namesakes=['Other Acme Labs']), pages=pages, proposal=proposal)['status'], 'verified')
+        self.assertNotEqual(self.verify(company=dict(company, sourceUrls=['https://elsewhere.example']), pages=pages, proposal=proposal)['status'], 'verified')
+        pages[self.url]['text'] += '\n© 2026 Other Publisher.'
+        self.assertNotEqual(self.verify(company=company, pages=pages, proposal=proposal)['status'], 'verified')
+
+    def test_schema_organization_requires_exact_name_and_existing_same_host(self):
+        company = dict(self.company, officialDomains=[], sourceUrls=[self.url])
+        pages = deepcopy(self.pages)
+        pages[self.url]['organizations'] = [{'name': 'Acme', 'url': 'https://acme.example/'}]
+        self.assertEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+        pages[self.url]['organizations'][0]['url'] = 'https://unrelated.example/'
+        self.assertNotEqual(self.verify(company=company, pages=pages)['status'], 'verified')
+
+    def test_same_product_merges_evidence_and_has_stable_id_across_wording(self):
+        proposal, pages = deepcopy(self.proposal), deepcopy(self.pages)
+        second = 'Acme provides Search API for searching websites.'
+        pages[self.url]['text'] += '\n' + second
+        proposal['evidence'].append(dict(proposal['evidence'][0], id='e2', quote=second))
+        proposal['products'].append(dict(proposal['products'][0], description=second, evidenceRefs=['e2']))
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(len(result['products']), 1)
+        self.assertEqual(result['products'][0]['evidenceRefs'], ['e1', 'e2'])
+        self.assertEqual(result['products'][0]['id'], self.verify()['products'][0]['id'])
+
+    def test_distinct_names_in_same_direction_keep_separate_product_ids(self):
+        quote = 'Acme推出A型人形机器人和B型人形机器人。'
+        pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + quote)}
+        proposal = deepcopy(self.proposal)
+        proposal['evidence'][0]['quote'] = quote
+        proposal['products'] = [dict(rootId='robotics-automation', group='机器人整机', direction='人形机器人',
+                                     productName=name, factQuote=scope, stageQuote=quote,
+                                     evidenceRefs=['e1'], stage='已发布')
+                                for name, scope in [('A型', 'A型人形机器人'), ('B型', 'B型人形机器人')]]
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(result['status'], 'multi_business')
+        self.assertEqual(len({product['id'] for product in result['products']}), 2)
+        self.assertEqual([product['stage'] for product in result['products']], ['已发布', '已发布'])
+
+    def test_unnamed_disclosures_do_not_merge_facets_or_assert_distinct_businesses(self):
+        quotes = ['我们推出人形机器人，用于仓储场景。',
+                  '我们推出另一款人形机器人，采用视觉语言动作模型，用于家庭场景。']
+        pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + '\n'.join(quotes))}
+        proposal = {'evidence': [dict(self.proposal['evidence'][0], id='e' + str(i), quote=quote)
+                                  for i, quote in enumerate(quotes)],
+                    'products': [dict(rootId='robotics-automation', group='机器人整机', direction='人形机器人',
+                                      productName='', factQuote=quote, stageQuote=quote,
+                                      evidenceRefs=['e' + str(i)], stage='已发布',
+                                      scenarios=['仓储'] if i == 0 else ['家庭'],
+                                      technology=[] if i == 0 else ['视觉语言动作模型'])
+                                 for i, quote in enumerate(quotes)]}
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(len(result['products']), 2)
+        self.assertEqual(len({product['id'] for product in result['products']}), 2)
+        self.assertEqual(result['products'][0]['scenarios'], ['仓储'])
+        self.assertEqual(result['products'][0]['technology'], [])
+        self.assertEqual(result['products'][1]['scenarios'], ['家庭'])
+        self.assertEqual(result['products'][1]['technology'], ['视觉语言动作模型'])
+
+    def test_umbrella_and_specific_disclosures_do_not_count_as_peer_businesses(self):
+        examples = [
+            [('ai', '基础与专用模型', '基础模型'), ('ai', '基础与专用模型', '具身基础模型')],
+            [('robotics-automation', '机器人整机', '机器人本体'),
+             ('robotics-automation', '机器人整机', '人形机器人')],
+            [('robotics-automation', '机器人整机', '机器人本体'),
+             ('robotics-automation', '机器人整机', '机器人整机')],
+        ]
+        for paths in examples:
+            products = [dict(rootId=root, group=group, direction=direction, productName='',
+                             technology=['基础模型'] if i == 0 else ['视觉语言动作模型'])
+                        for i, (root, group, direction) in enumerate(paths)]
+            before = deepcopy(products)
+            self.assertEqual(business_status(products), 'verified')
+            self.assertEqual(products, before)
+            products[0]['productName'], products[1]['productName'] = 'Alpha', 'Beta'
+            self.assertEqual(business_status(products), 'multi_business')
+        unrelated = [dict(rootId='ai', group='基础与专用模型', direction='基础模型'),
+                     dict(rootId='ai', group='模型工程与运行', direction='搜索与检索API')]
+        self.assertEqual(business_status(unrelated), 'multi_business')
+
+    def test_invented_product_scope_is_rejected(self):
+        proposal = deepcopy(self.proposal)
+        proposal['products'][0]['factQuote'] = 'Search API uses a world model for medical research.'
+        result = self.verify(proposal=proposal)
+        self.assertEqual(result['products'], [])
+        self.assertIn('产品片段未逐字匹配引用证据', result['validationNotes'])
+
+    def test_product_scoped_quotes_keep_facets_separate_and_reject_partner_product(self):
+        quote = 'Acme推出A型人形机器人用于仓储，合作伙伴推出B型人形机器人用于医疗。'
+        pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + quote)}
+        proposal = deepcopy(self.proposal)
+        proposal['evidence'][0]['quote'] = quote
+        proposal['products'] = [dict(rootId='robotics-automation', group='机器人整机', direction='人形机器人',
+                                     productName=name, factQuote=scope, evidenceRefs=['e1'],
+                                     scenarios=['仓储', '医疗'], stage='已发布')
+                                for name, scope in [('A型', 'A型人形机器人用于仓储'),
+                                                    ('B型', 'B型人形机器人用于医疗')]]
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(len(result['products']), 1)
+        self.assertEqual(result['products'][0]['productName'], 'A型')
+        self.assertEqual(result['products'][0]['scenarios'], ['仓储'])
+
+    def test_rule_failure_diagnostic_is_distinct_from_missing_disclosure(self):
+        result = self.verify(proposal={'products': [], 'evidence': [], 'diagnostics': {
+            'status': 'rule_unmatched', 'reason': '已读取官网，但描述尚未命中受控规则。', 'counts': {'readable': 1}}})
+        self.assertEqual(result['status'], 'rule_unmatched')
+        self.assertEqual(public_index({'a100': result})['a100']['diagnostics']['counts']['readable'], 1)
 
     def test_tags_require_their_own_quote_support(self):
         proposal = deepcopy(self.proposal)
@@ -210,7 +381,9 @@ class CompanyClassification(unittest.TestCase):
         self.assertEqual(public_index({'a100': result})['a100'], result)
 
     def test_projection_is_additive_idempotent_and_hashes_the_actual_source(self):
-        source = {'schemaVersion': 1, 'companies': {'a100': self.verify()}, 'coverage': {}}
+        source = {'schemaVersion': 1, 'companies': {'a100': self.verify()}, 'coverage': {},
+                  'inventoryCoverage': {'total': 25882, 'attempted': 48, 'queued': 25834, 'verified': 1,
+                                        'statusCounts': {'queued': 25834}, 'publishedEntries': 1}}
         old = {'name': 'Acme', 'sub': '旧方向', 'events': [['unchanged', '2026-01-01']],
                'research': {'documents': ['keep'], 'fields': {'business': [{'text': '人工保留', 'kind': '人工核查'}], 'technology': ['keep']}}}
         with TemporaryDirectory() as directory:
@@ -231,6 +404,8 @@ class CompanyClassification(unittest.TestCase):
             public = json.loads((records/'company-classifications.json').read_text())
             expected_hash = sha256(json.dumps(source, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
             self.assertEqual(public['sourceHash'], expected_hash)
+            self.assertEqual(public['inventoryCoverage'], source['inventoryCoverage'])
+            self.assertEqual(public['coverage']['companies'], 1)
             publish(records, {'ai': [['a100', 'Acme', '旧方向', '', []]]}, {})
             self.assertIn('a100', json.loads((records/'industry-taxonomy.json').read_text())['companyClassifications'])
 

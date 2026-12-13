@@ -18,6 +18,17 @@ test('核准的多项产品各自筛选，技术与场景不能跨产品凑条�
   const facts=productFacts(row,null,null,{archive:'error',brief:'error'});
   assert.equal(facts.business.items.length,2);assert.equal(facts.commercial.state,'error');
   assert.deepEqual(facts.business.items.map(p=>p.sources[0].url),evidence.map(e=>e.url));
+  const chosen=matchingPaths(row,{group:'应用软件与智能体'});
+  const archive={research:{fields:{business:[
+    {classificationProductId:'p2',text:'B产品面向临床医院客户。',sources:[evidence[1].url]},
+    {text:'公司另一业务面向医院客户。',sources:[evidence[1].url]}],
+    technology:[{text:'B产品采用抗体设计技术。',sources:[evidence[1].url]}]}}};
+  const chosenFacts=productFacts({...row,businessPaths:chosen,technology:chosen[0].technology,scenarios:chosen[0].scenarios},archive);
+  assert.equal(chosenFacts.business.items.length,1);
+  assert.deepEqual(chosenFacts.technology.sources.map(s=>s.url),[evidence[0].url]);
+  assert.deepEqual(chosenFacts.customers.sources.map(s=>s.url),[evidence[0].url]);
+  assert.equal(chosenFacts.technology.text,'分子生成');
+  assert.equal(chosenFacts.customers.text,'药物设计');
   const failed={...entry,status:'fetch_error',usingLastVerified:true};
   assert.match(classificationLabel(failed),/沿用已核资料.*来源读取失败/);
   assert.equal(productFacts({...row,automaticClassification:failed}).business.items.length,2);

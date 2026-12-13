@@ -5,7 +5,8 @@ from pathlib import Path
 import os
 import subprocess
 import sys
-from urllib.error import HTTPError
+import time
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
@@ -17,7 +18,8 @@ def source_hash(value):
 
 
 def already_published(value, fetch=urlopen):
-    request = Request('https://ethanshang777.github.io/guanshi-pilot/records/company-classifications.json',
+    expected = source_hash(value)
+    request = Request('https://ethanshang777.github.io/guanshi-pilot/records/company-classifications.json?v=' + expected,
                       headers={'Cache-Control': 'no-cache', 'User-Agent': 'Guanshi-Classification-Publication/1'})
     try:
         with fetch(request, timeout=25) as response:
@@ -26,7 +28,34 @@ def already_published(value, fetch=urlopen):
         if error.code == 404:
             return False
         raise
-    return data.get('sourceHash') == source_hash(value)
+    return isinstance(data, dict) and data.get('sourceHash') == expected
+
+
+def wait_for_publication(value, timeout=420, interval=12, check=already_published,
+                         monotonic=time.monotonic, pause=time.sleep):
+    """A dispatched workflow is complete only when its exact data is live."""
+    deadline = monotonic() + timeout
+    last_error = ''
+    while True:
+        try:
+            if check(value):
+                return source_hash(value)
+        except (OSError, URLError, ValueError) as error:
+            last_error = type(error).__name__
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            detail = ('; last read failed: ' + last_error) if last_error else ''
+            raise RuntimeError('Classification results are saved, but matching live publication '
+                               'was not confirmed before the time limit' + detail)
+        pause(min(interval, remaining))
+
+
+def publication_report(output, value, status, **details):
+    report = {'status': status, 'expectedSourceHash': source_hash(value), **details}
+    Path(output).resolve().with_name('publication-report.json').write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    print(json.dumps(report, ensure_ascii=False))
+    return report
 
 
 def command(*args, input=None, check=True):
@@ -90,11 +119,12 @@ def publish(output, repository):
     command('git', 'fetch', '--no-tags', 'origin', 'main')
     command('git', 'checkout', '-B', 'classification-publish', 'origin/main')
     if any(Path(name).read_bytes() != before for name, before in code.items()):
-        print('Classification code changed during this batch; results remain checkpointed')
+        publication_report(output, value, 'checkpointed',
+                           reason='Classification code changed during the batch; next run will revalidate')
         return
     old = json.loads(Path(DATA).read_text()) if Path(DATA).is_file() else None
     if old == value and already_published(value):
-        print('Public classifications match the live snapshot; no publication requested')
+        publication_report(output, value, 'published', alreadyPublished=True)
         return
     run_id = snapshot_run(repository)
     if old != value:
@@ -111,7 +141,13 @@ def publish(output, repository):
             if not remote or remote[0] != head:
                 raise RuntimeError('Main changed during classification publication; saved state will retry next run')
     api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id))
-    print('Classification results saved; matching-snapshot publication requested', run_id)
+    publication_report(output, value, 'publication_requested', snapshotRun=run_id)
+    try:
+        confirmed = wait_for_publication(value)
+    except RuntimeError as error:
+        publication_report(output, value, 'saved_not_confirmed', snapshotRun=run_id, reason=str(error))
+        raise
+    publication_report(output, value, 'published', snapshotRun=run_id, confirmedSourceHash=confirmed)
 
 
 if __name__ == '__main__':

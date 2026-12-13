@@ -1,7 +1,7 @@
 import unittest
 from io import BytesIO
 import json
-from classification_publish import already_published, dispatch_payload, snapshot_run, source_hash
+from classification_publish import already_published, dispatch_payload, snapshot_run, source_hash, wait_for_publication
 
 
 class ClassificationPublication(unittest.TestCase):
@@ -54,3 +54,28 @@ class ClassificationPublication(unittest.TestCase):
         self.assertFalse(already_published(value, fetch))
         fetch = lambda *args, **kwargs: BytesIO(json.dumps({'sourceHash': source_hash(value)}).encode())
         self.assertTrue(already_published(value, fetch))
+
+    def test_publication_waits_for_exact_live_data_without_re_dispatching(self):
+        value = {'schemaVersion': 1, 'companies': {}}
+        clock, reads = [0], []
+        def check(output):
+            reads.append(output)
+            if len(reads) == 1:
+                raise OSError('temporary source read failure')
+            return len(reads) == 3
+        def pause(seconds):
+            clock[0] += seconds
+        result = wait_for_publication(value, timeout=30, interval=5, check=check,
+                                      monotonic=lambda: clock[0], pause=pause)
+        self.assertEqual(result, source_hash(value))
+        self.assertEqual(len(reads), 3)
+        self.assertEqual(clock[0], 10)
+
+    def test_dispatch_or_an_older_live_result_does_not_pass_publication(self):
+        clock = [0]
+        def pause(seconds):
+            clock[0] += seconds
+        with self.assertRaisesRegex(RuntimeError, 'saved.*not confirmed'):
+            wait_for_publication({'companies': {}}, timeout=10, interval=6,
+                                 check=lambda value: False, monotonic=lambda: clock[0], pause=pause)
+        self.assertEqual(clock[0], 10)

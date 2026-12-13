@@ -17,7 +17,7 @@ const industryLayout = (() => {
     const [root,group,direction,tags,technology=[],scenarios=[]]=result;return {root,group,direction,tags,technology,scenarios,rootId,raw:raw||'',legacyGroup:map.legacyGroups?.[rootId]?.[raw||'']||''};
   }
   function classificationLabel(value){
-    const labels={queued:'等待自动核查',verified:'产品资料已核',multi_business:'多项业务已核',taxonomy_gap:'产品已核，细分类待补',evidence_gap:'产品依据待补',identity_conflict:'公司主体待核',source_conflict:'来源存在冲突',fetch_error:'来源读取失败',service_blocked:'核查服务待恢复'};
+    const labels={queued:'等待自动核查',verified:'产品资料已核',multi_business:'多项业务已核',taxonomy_gap:'产品已核，细分类待补',rule_unmatched:'产品归类待核',taxonomy_ambiguous:'细分归属待核',evidence_gap:'产品依据待补',identity_conflict:'公司主体待核',source_conflict:'来源存在冲突',fetch_error:'来源读取失败',service_blocked:'核查服务待恢复'};
     const label=labels[value?.status]||'归类待核';
     return value?.usingLastVerified?'沿用已核资料 · '+label:label;
   }
@@ -318,9 +318,13 @@ const industryLayout = (() => {
     const reviewed=classification?.status==='产品资料已核'&&classification.basis?
       claim({text:classification.basis,sources:classification.sources},'产品归类依据',classification.asOf):null;
     const selectedProducts=new Set((row.businessPaths||[]).map(p=>p.productId).filter(Boolean));
+    const scopedFields=key=>(Array.isArray(fields[key])?fields[key]:[]).filter(item=>
+      !selectedProducts.size||selectedProducts.has(item?.classificationProductId));
     const evidence=new Map((automatic?.evidence||[]).map(e=>[e.id,e]));
-    const productClaims=(automatic?.products||[]).filter(p=>p.factsVerified&&
-      (!selectedProducts.size||selectedProducts.has(p.id))).map(p=>{
+    const selected=(automatic?.products||[]).filter(p=>p.factsVerified&&
+      (!selectedProducts.size||selectedProducts.has(p.id)));
+    const selectedEvidence=[...new Set(selected.flatMap(p=>p.evidenceRefs||[]))].map(id=>evidence.get(id)).filter(Boolean);
+    const productClaims=selected.map(p=>{
         const sources=(p.evidenceRefs||[]).map(id=>evidence.get(id)).filter(Boolean);
         return sources.length&&claim({text:p.description,sources,status:classificationLabel(automatic)},
           [p.productName,p.direction||p.topicDirection].filter(Boolean).join(' · ')||'产品原文',automatic.verifiedAt?.slice(0,10));
@@ -332,15 +336,14 @@ const industryLayout = (() => {
     const facets=(key,label)=>{
       const values=[...new Set((Array.isArray(row[key])?row[key]:classification?.tags?.[key]||[]).filter(v=>typeof v==='string'&&v.trim()))];
       return values.length?{state:'ready',text:values.join(' / '),label,
-        sources:productSources(automatic?.products?.length?automatic.evidence:classification?.sources),date:automatic?.verifiedAt?.slice(0,10)||classification?.asOf||'',
+        sources:productSources(automatic?.products?.length?selectedEvidence:classification?.sources),date:automatic?.verifiedAt?.slice(0,10)||classification?.asOf||'',
         status:automatic?.products?.length?classificationLabel(automatic):classification?.status||'原业务标签',limits:[]}:null;
     };
     const customerPattern=/客户|面向|服务于|服务对象|应用于|用于|应用场景|目标用户|工位/u;
-    const customerCandidates=[...(Array.isArray(fields.business)?fields.business:[]),
-      ...(Array.isArray(fields.commercial)?fields.commercial:[]),
-      ...productClaims.map(p=>({text:p.text,sources:p.sources,asOf:p.date,status:p.status})),
-      ...(reviewed?[{text:reviewed.text,sources:reviewed.sources,asOf:reviewed.date}]:[]),
-      ...(briefClaim?[{text:briefClaim.text,sources:briefClaim.sources,asOf:briefClaim.date}]:[])];
+    const customerCandidates=[...productClaims.map(p=>({text:p.text,sources:p.sources,asOf:p.date,status:p.status})),
+      ...scopedFields('business'),...scopedFields('commercial'),
+      ...(!selectedProducts.size&&reviewed?[{text:reviewed.text,sources:reviewed.sources,asOf:reviewed.date}]:[]),
+      ...(!selectedProducts.size&&briefClaim?[{text:briefClaim.text,sources:briefClaim.sources,asOf:briefClaim.date}]:[])];
     let customers=null;
     for(const item of customerCandidates){
       const sentence=String(item?.text||'').split(/(?<=[。！？])\s*/u).find(text=>customerPattern.test(text));
@@ -349,7 +352,8 @@ const industryLayout = (() => {
     const scenarios=facets('scenarios','场景标签');
     customers=customers||scenarios||missing('archive','brief');
     if(customers!==scenarios&&scenarios)customers={...customers,facets:scenarios};
-    const technology=claim(first(fields.technology),'技术资料',archive?.research?.asOf)||facets('technology','技术标签')||missing('archive');
+    const technology=(selectedProducts.size?facets('technology','技术标签'):null)||
+      claim(first(scopedFields('technology')),'技术资料',archive?.research?.asOf)||facets('technology','技术标签')||missing('archive');
     const commercial=claim(first(fields.commercial),'商业化资料',archive?.research?.asOf)||missing('archive');
     return {direction:productDirection(row,archive),business,customers,technology,commercial,
       classification:automatic?{text:automatic.status==='service_blocked'?'自动核查服务暂不可用，已保存的资料继续显示。':automatic.reason||'',status:classificationLabel(automatic),sources:productSources(automatic.evidence),

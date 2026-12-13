@@ -1,7 +1,7 @@
 name: Verify company product classifications
 on:
   schedule:
-    - cron: '25 */4 * * *'
+    - cron: '25 * * * *'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -25,7 +25,7 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event != 'workflow_dispatch'))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: write
       actions: write
@@ -39,7 +39,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_company_classification test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_company_classification test_classification_rules test_classification_acceptance test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:
@@ -76,7 +76,7 @@ jobs:
           else
             state="$CLASSIFICATION_STATE_DIR/classification-state.json"
             export CLASSIFICATION_CHECKPOINT_COMMAND='["python3","classification_checkpoint.py"]'
-            limit=48
+            limit=160
           fi
           python3 classification_worker.py \
             --public-base https://ethanshang777.github.io/guanshi-pilot/ \
