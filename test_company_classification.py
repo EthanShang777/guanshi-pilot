@@ -213,6 +213,31 @@ class CompanyClassification(unittest.TestCase):
         result = self.verify(proposal=proposal, pages=pages)
         self.assertEqual(result['products'][0]['forms'], ['人形'])
 
+    def test_previous_employer_context_cannot_be_bypassed_with_a_named_proposal(self):
+        quote = 'We provide Search API for retrieving web content.'
+        history = ('Interview with the founder of Acme.\n'
+                   'Interviewer: Before founding Acme, what did you build at your previous employer?\n'
+                   'Founder: When I joined Northstar Devices, its platform was young.\n')
+        pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + history + quote)}
+        proposal = deepcopy(self.proposal)
+        proposal['evidence'][0]['quote'] = quote
+        proposal['products'][0].update(factQuote=quote, productName='Search API')
+        result = self.verify(proposal=proposal, pages=pages)
+        self.assertEqual(result['products'], [])
+        self.assertTrue(any('前雇主语境' in note for note in result['validationNotes']))
+
+    def test_current_company_interview_section_restores_explicit_product_context(self):
+        quote = 'We provide Search API for retrieving web content.'
+        history = ('Interview with the founder of Acme.\n'
+                   'Interviewer: Before founding Acme, what did you do at your former employer?\n'
+                   'Founder: We developed an on-device inference engine.\n'
+                   'Interviewer: What does Acme provide today?\n')
+        pages = {self.url: dict(self.pages[self.url], text=self.subject + '\n' + history + quote)}
+        proposal = deepcopy(self.proposal)
+        proposal['evidence'][0]['quote'] = quote
+        proposal['products'][0].update(factQuote=quote, productName='Search API')
+        self.assertEqual(self.verify(proposal=proposal, pages=pages)['status'], 'verified')
+
     def test_future_release_is_not_a_completed_release(self):
         for quote in ['我们预计明年推出人形机器人，目前仍处于研发中。',
                       'We will introduce our humanoid robot next year.',

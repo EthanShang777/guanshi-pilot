@@ -15,7 +15,7 @@ RULESET_REVISION = '2026-12-13-speaker-attribution'
 from company_classification import (
     DIRECTION_CUES, FACET_CUES, LEGAL_SUFFIX, SOURCE_INSTRUCTIONS,
     _affirmed, _catalog_rows, _has_name, _has_term, _internal_model_component, _key, _names, _normalized,
-    _official_kind, _stage, _supports_at, _term_pattern,
+    _official_kind, _quote_attributable, _stage, _supports_at, _term_pattern,
 )
 
 
@@ -425,7 +425,8 @@ def propose(company, pages):
             continue
         counts['boundPages'] += 1
         for quote in lines:
-            if (SOURCE_INSTRUCTIONS.search(quote) or FUNDING_PURPOSE.search(quote)
+            if (not _quote_attributable(quote, page['text'], company)
+                    or SOURCE_INSTRUCTIONS.search(quote) or FUNDING_PURPOSE.search(quote)
                     or (ASPIRATION.search(quote) and not PRESENT_PRODUCT.search(quote))):
                 continue
             # A controlled label alone may be a navigation item. A product

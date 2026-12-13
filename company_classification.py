@@ -438,6 +438,62 @@ def _internal_model_component(direction, text):
     return not any(positive(match) for match in re.finditer(independent, text))
 
 
+def _quote_attributable(quote, full_text, company):
+    """Do not turn an interviewee's prior-employer work into site-owner products.
+
+    A historical first-person scope remains unresolved until an explicit
+    current-company section or product statement changes the attribution.
+    Ordinary product announcements without such a scope are unaffected.
+    """
+    quote, full_text = _normalized(quote), _normalized(full_text)
+    position = full_text.find(quote)
+    if not quote or position < 0:
+        return False
+    names = _names(company)
+
+    def explicit_current(fragment):
+        for name in names:
+            pattern = re.escape(_key(name))
+            if name[-1:].isascii():
+                pattern += r'(?![a-z0-9])'
+            if re.search(pattern + r'\s*(?:(?:has|have|is|are|now|currently|just|recently)\s+)*'
+                         r'(?:offer\w*|provid\w*|develop\w*|launch\w*|releas\w*|build\w*|built|'
+                         r'正式推出|推出|发布|提供|研发|开发|销售)', _key(fragment)):
+                return True
+        return False
+
+    # This is explicit attribution to the current company, not an assumption
+    # that the speaker's "we" means the publisher of the page.
+    if explicit_current(quote):
+        return True
+    previous = re.compile(
+        r'前雇主|前东家|上一家公司|上家公司|此前曾在|此前在.{1,35}任职|曾在.{1,35}任职|'
+        r'\b(?:former employer|previous employer|previous company|previous job|previous role|'
+        r'before (?:founding|starting)|prior to (?:founding|starting))\b', re.I)
+    employment = re.compile(
+        r'\b(?:i|you|he|she)\s+(?:(?:had|first|previously|initially)\s+)*'
+        r'(?:joined|worked\s+(?:at|for)|was employed by)\s+([a-z][a-z0-9 &\'’.-]{1,70})', re.I)
+    historical = False
+    # Process events in reading order. Question marks terminate interview
+    # questions, and product/company statements can safely reset the scope.
+    context = full_text[:position + len(quote)]
+    for fragment in re.split(r'(?<=[。.!?！？])\s*', context):
+        if not fragment:
+            continue
+        historical_here = bool(previous.search(fragment))
+        for match in employment.finditer(fragment):
+            employer = match[1].strip(' .')
+            if not re.match(r'(?:our|this|the current)\s+(?:company|team)\b', employer, re.I) and not _has_name(employer, names):
+                historical_here = True
+        if historical_here:
+            historical = True
+            continue
+        current_question = bool(re.search(r'[?？]\s*$', fragment) and _has_name(fragment, names))
+        if explicit_current(fragment) or current_question:
+            historical = False
+    return not historical
+
+
 def _supports(direction, aliases, text, company):
     # Retain the grammatical subject while masking industry words inside a
     # company name. A third party's release on our site is not our product.
@@ -726,6 +782,9 @@ def validate_proposal(company, proposal, pages, checked_at):
             continue
         if not _excerpt(quote, text) or not _excerpt(subject, text, 2):
             errors.append('引句未逐字匹配实际来源：' + evidence_id)
+            continue
+        if not _quote_attributable(quote, text, company):
+            errors.append('引句处于访谈或履历的前雇主语境，不能归为当前公司的产品：' + evidence_id)
             continue
         source_kind = _official_kind(company, page, url, pages, subject)
         if not _has_name(subject, _names(company)) and not source_kind:

@@ -341,6 +341,37 @@ class DeterministicRules(unittest.TestCase):
                 self.assertEqual(result['products'][0]['forms'], [])
                 self.assertEqual(proposal['products'][0]['forms'], [])
 
+    def test_interview_previous_employer_we_cannot_become_current_company_products(self):
+        contexts = [
+            ('Interview with the founder of Acme.\n'
+             'Interviewer: Before founding Acme, you joined Northstar Devices. What did your team build there?\n'
+             'Founder: When I joined Northstar Devices, its AI platform was new.\n'
+             'I led my team in building an on-device platform. First, we built a model evaluation and training system.\n'
+             'Second, we developed an on-device inference engine for Northstar devices.\n'
+             'For experienced developers, we provide a general-purpose framework to easily deploy models on devices.'),
+            ('Acme 创始人专访\n'
+             '记者：在创办 Acme 之前，你在前雇主做过什么工作？\n'
+             '创始人：我此前曾在先驱科技任职。\n'
+             '我们开发模型评测平台。\n'
+             '我们提供模型部署服务。'),
+        ]
+        for text in contexts:
+            with self.subTest(text=text):
+                result, proposal = extract(text, {'rootId': 'ai'})
+                self.assertFalse(proposal['products'])
+                self.assertFalse(result['products'])
+
+    def test_interview_can_keep_explicit_current_company_product(self):
+        text = ('Interview with the founder of Acme.\n'
+                'Interviewer: Before founding Acme, you worked at Northstar Devices.\n'
+                'Founder: At my former employer, we developed an on-device inference engine.\n'
+                'Today Acme released humanoid robot R7.')
+        result, proposal = extract(text)
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(len(proposal['products']), 1)
+        self.assertEqual(result['products'][0]['productName'], 'R7')
+        self.assertEqual(result['products'][0]['direction'], '人形机器人')
+
     def test_unmatched_official_description_has_rule_diagnostic(self):
         result, proposal = extract('Acme offers an innovative orchestration workbench for teams.')
         self.assertEqual(proposal['diagnostics']['status'], 'rule_unmatched')
