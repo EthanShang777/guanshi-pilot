@@ -93,7 +93,7 @@
     function included(path,branches,deep=true){
       if(sub){if(scope==='branch'){if(!branches.includes(sub))return false;}
         else if(canonicalDirection(tax,id,path.raw)!==canonicalDirection(tax,id,sub))return false;}
-      return !deep||(!domain||path.root===domain)&&(!group||path.group===group)&&(!dir||path.direction===dir)&&(!tech||path.technology.includes(tech))&&(!scene||path.scenarios.includes(scene))&&(!form||path.forms?.includes(form))&&(!model||path.models?.includes(model));
+      return !deep||(!domain||path.root===domain)&&(!group||path.group===group||path.legacyGroup===group)&&(!dir||path.direction===dir)&&(!tech||path.technology.includes(tech))&&(!scene||path.scenarios.includes(scene))&&(!form||path.forms?.includes(form))&&(!model||path.models?.includes(model));
     }
     const embodied=id==='topic-embodied-intelligence';
     const current=new Map(players.map(p=>{
@@ -752,7 +752,7 @@
     };
   }
   async function sector(id){
-    const c={id,domain:params.get('domain')||'',tech:params.get('tech')||'',scene:params.get('scene')||'',form:params.get('form')||'',model:params.get('model')||'',group:params.get('group')||'',dir:params.get('dir')||'',sub:params.get('sub')||'',scope:params.get('scope')||'',basis:params.get('basis')==='historical'?'historical':'current'};
+    const c={id,domain:params.get('domain')||'',tech:params.get('tech')||'',scene:params.get('scene')||'',form:params.get('form')||'',model:params.get('model')||'',group:params.get('group')||'',dir:params.get('dir')||'',sub:params.get('sub')||'',scope:params.get('scope')||'',basis:params.get('basis')==='historical'?'historical':'current',layout:params.get('layout')==='financing'||(!params.has('layout')&&params.has('selected'))?'financing':'products'};
     const data=await industryScope(c),{rows,events,title,concept,available}=data;
     const link=(change={})=>route('sector',id,{...c,...change});
     const name=[title,c.domain,c.group,c.dir,c.tech,c.scene,c.form,c.model,c.sub&&(!c.group&&!c.dir)?c.sub:''].filter(Boolean).join(' / ');
@@ -762,9 +762,21 @@
       const spec={question:name+(c.basis==='historical'?' · 历史分类':''),mode:'industry',conditions:c,timeRange:'最新完整公开快照',targets:[{type:'sector',id,name:title}],verificationPoints:[],href:link()};
       bar.append(watchWork.queryButton(spec,{version:(await record('answer-version')).version,complete:true,rows:industryWatchRows(rows,events)}),anchor('全部'+title,route('sector',id)));
     }
-    const layout=make('section',null,'industry-main');layout.setAttribute('aria-label','产业布局');layout.id='structure';host.append(layout);
+    const layout=make('section',null,'industry-main');layout.setAttribute('aria-label','公司与产品');layout.id='structure';host.append(layout);
+    const views=make('nav',null,'industry-view-switch');views.setAttribute('aria-label','赛道查看方式');
+    for(const [value,label] of [['products','公司与产品'],['financing','融资分布']]){
+      const a=anchor(label,link({layout:value})+'#structure');
+      if(c.layout===value)a.setAttribute('aria-current','page');views.append(a);
+    }
+    layout.append(views);
+    if(c.layout==='products')layout.append(make('p','先按业务类型与产品方向找到同类，再比较技术方向、客户场景和商业化证据。','industry-reading-guide'));
+    if(id==='ai'||id==='robotics-automation'){
+      const related=make('div',null,'industry-topic-links');related.append(anchor('具身智能专题',route('sector','topic-embodied-intelligence')));layout.append(related);
+    }else if(id==='topic-embodied-intelligence'){
+      const related=make('div',null,'industry-topic-links');related.append(anchor('全部机器人与自动化',route('sector','robotics-automation')),anchor('人工智能',route('sector','ai')));layout.append(related);
+    }
     const filters=make('form',null,'industry-scope');filters.action='answer-work.html';
-    for(const [key,value] of Object.entries({type:'sector',id,scope:c.scope,sub:c.sub})){
+    for(const [key,value] of Object.entries({type:'sector',id,scope:c.scope,sub:c.sub,layout:c.layout})){
       if(!value)continue;const h=make('input');h.type='hidden';h.name=key;h.value=value;filters.append(h);}
     function select(label,key,opts,value){
       const l=make('label',label+'　'),el=make('select');el.name=key;
@@ -775,10 +787,12 @@
     const domain=concept&&domains.length>1?select('业务领域','domain',[['','全部'],...domains.map(v=>[v,v])],c.domain):null;
     const target=available.filter(r=>!c.domain||r.root===c.domain);
     const groups=[...new Set(target.map(r=>r.group))].sort((a,b)=>a.localeCompare(b,'zh'));
-    const group=select('产业环节','group',[['','全部'],...groups.map(v=>[v,v])],c.group);
-    const directions=[...new Set(target.filter(r=>(!c.group||r.group===c.group)&&r.direction).map(r=>r.direction))].sort((a,b)=>a.localeCompare(b,'zh'));
-    const direction=select('具体方向','dir',[['','全部'],...directions.map(v=>[v,v])],c.dir);
-    const applied=[['技术标签','tech','technology'],['场景标签','scene','scenarios']];
+    const groupOptions=[['','全部'],...groups.map(v=>[v,v])];
+    if(c.group&&!groups.includes(c.group)&&target.some(r=>r.legacyGroup===c.group))groupOptions.push([c.group,'原分组：'+c.group]);
+    const group=select('业务类型','group',groupOptions,c.group);
+    const directions=[...new Set(target.filter(r=>(!c.group||r.group===c.group||r.legacyGroup===c.group)&&r.direction).map(r=>r.direction))].sort((a,b)=>a.localeCompare(b,'zh'));
+    const direction=select('产品方向','dir',[['','全部'],...directions.map(v=>[v,v])],c.dir);
+    const applied=[['技术方向','tech','technology'],['应用场景','scene','scenarios']];
     if(id==='topic-embodied-intelligence')applied.push(['机器人形态','form','forms'],['商业模式','model','models']);
     for(const [label,key,field] of applied){
       const list=[...new Set(target.flatMap(r=>r[field]||[]))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'zh'));
@@ -787,23 +801,28 @@
     if(domain)domain.onchange=()=>{group.value='';direction.value='';filters.requestSubmit();};
     group.onchange=()=>{direction.value='';filters.requestSubmit();};basis.onchange=()=>filters.requestSubmit();direction.onchange=()=>filters.requestSubmit();
     const advanced=make('details',null,'industry-advanced');
-    const active=[c.basis==='historical'?'事件记录':'',c.dir,c.tech,c.scene,c.form,c.model].filter(Boolean);
+    const active=[c.basis==='historical'?'事件记录':'',c.form,c.model].filter(Boolean);
     advanced.append(make('summary','更多筛选'+(active.length?' · '+active.join(' / '):'')));
-    for(const field of ['basis','dir','tech','scene','form','model']){
+    for(const field of ['basis','form','model']){
       const control=filters.elements.namedItem(field);if(control)advanced.append(control.closest('label'));
     }
     filters.append(advanced);layout.append(filters);
     const matrix=make('div');layout.append(matrix);
-    const stages=Object.assign({},...await Promise.all([...new Set(rows.map(r=>r.id[0]))]
-      .map(prefix=>record('industry-latest-'+prefix))));
-    const changes=new Map();
-    for(const {e} of events){
-      if(!changes.has(e[8]))changes.set(e[8],[]);
-      changes.get(e[8]).push({date:e[2],kind:'融资披露',label:e[3]||'阶段未披露',href:'deal.html?id='+e[0]});
+    let displayRows=rows;
+    if(c.layout==='financing'){
+      const stages=Object.assign({},...await Promise.all([...new Set(rows.map(r=>r.id[0]))]
+        .map(prefix=>record('industry-latest-'+prefix))));
+      const changes=new Map();
+      for(const {e} of events){
+        if(!changes.has(e[8]))changes.set(e[8],[]);
+        changes.get(e[8]).push({date:e[2],kind:'融资披露',label:e[3]||'阶段未披露',href:'deal.html?id='+e[0]});
+      }
+      displayRows=rows.map(r=>({...r,stage:stages[r.id]?.[1],latest:stages[r.id]?.[0],stageMeta:stages[r.id]?.[2],noFinancing:!stages[r.id],changes:changes.get(r.id)||[]}));
     }
-    const matrixRows=rows.map(r=>({...r,stage:stages[r.id]?.[1],latest:stages[r.id]?.[0],stageMeta:stages[r.id]?.[2],noFinancing:!stages[r.id],changes:changes.get(r.id)||[]}));
-    industryLayout.render(matrix,{rows:matrixRows,scopeKey:'sector:'+id,sortLabel:'按最新可定位融资事件的阶段归列',detail:sectorHistory});
-    const tools=make('div',null,'industry-controls industry-layout');layout.insertBefore(tools,filters);tools.append(filters,matrix.querySelector('.industry-toolbar'));
+    const options={rows:displayRows,scopeKey:'sector:'+id,sortLabel:'按最新可定位融资事件的阶段归列',detail:sectorHistory};
+    if(c.layout==='products')industryLayout.renderProducts(matrix,options);else industryLayout.render(matrix,options);
+    const tools=make('div',null,'industry-controls industry-layout');layout.insertBefore(tools,filters);tools.append(filters);
+    const toolbar=matrix.querySelector('.industry-toolbar');if(toolbar)tools.append(toolbar);
     const g=grid(),fin=card(g,'financing','最新融资'),research=card(g,'research','研究进展',false);
     const pageSize=10,limit=Math.max(pageSize,Number(history.state?.industryEvents)||pageSize);
     const eventRows=items=>items.map(({e,path,name})=>{

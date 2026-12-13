@@ -61,14 +61,7 @@ def publish(out):
                                   section=report['title'].split('｜')[0],
                                   dateKind='发布', detail=material.get('summary') or report.get('summary',''), href=f'answer-work.html?type=research&id={key}',
                                   sources=[s['url'] for s in references if s.get('url')],sourceLabels={s['url']:s.get('title','') for s in references if s.get('url')}, targets=[key,report.get('topic')]))
-    for fund in load(Path('institution-fund-lps.json')) + load(Path('capital-work-disclosures.json')):
-        source = fund['source']
-        day = source['date']
-        if first <= day <= last.isoformat():
-            days[day].append(dict(kind='资金', id=fund['fundId'], title=fund['fundName'],
-                                  section='基金出资披露', detail=source['issuer'], dateKind=source.get('dateKind','披露'),
-                                  href='capital.html?kind=fund&id='+fund['fundId'],
-                                  sources=[source['url']], targets=[fund['fundId'],fund.get('managerId')]))
+    # Fund and LP disclosures remain in capital/institution projections, not the home edition.
     for day, rows in days.items():
         (records / f'today-{day}.json').write_text(json.dumps(rows,ensure_ascii=False,separators=(',',':')))
     # Bundle the current week only when small. Keep daily shards for longer windows.

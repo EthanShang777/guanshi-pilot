@@ -1,0 +1,119 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {productFacts,productDirection,productSources,classify}=require('./industry-layout');
+
+test('产品列表保留原业务描述，缺少研究不从融资阶段推断客户或商业化',()=>{
+  const row={raw:'AI视频生成',group:'视觉与内容工具',direction:'',stage:'C轮',latest:'2026-12-01',name:'某某工业大模型'};
+  assert.deepEqual(productDirection(row),{text:'AI视频生成',label:'原业务标签'});
+  const facts=productFacts(row,{},null);
+  for(const field of ['business','customers','technology','commercial'])assert.equal(facts[field].state,'missing');
+});
+
+test('研究原句、限制、来源和日期保留，技术与场景独立',()=>{
+  const business={text:'开发编程工具。面向软件团队提供代码审查。',sources:['https://example.com/product'],limits:['客户数量未披露']};
+  const technology={text:'基于检索增强生成，仍在研发。',sources:[{url:'https://example.com/technology',title:'技术说明'}],status:'研发中'};
+  const commercial={text:'披露了测试客户，未披露收费收入。',sources:['https://example.com/customer'],limits:['试用不等于付费'],kind:'企业披露',date:'2026-11-18'};
+  const facts=productFacts({scenarios:['代码审查'],technology:['检索增强生成']},{research:{asOf:'2026-11-20',fields:{business:[business],technology:[technology],commercial:[commercial]}}});
+  assert.equal(facts.business.text,business.text);
+  assert.equal(facts.customers.text,'面向软件团队提供代码审查。');
+  assert.deepEqual(facts.customers.limits,business.limits);
+  assert.equal(facts.customers.facets.text,'代码审查');
+  assert.equal(facts.technology.text,technology.text);
+  assert.equal(facts.technology.status,'研发中');
+  assert.equal(facts.technology.date,'2026-11-20');
+  assert.deepEqual(facts.technology.sources,technology.sources);
+  assert.deepEqual(facts.commercial.limits,['试用不等于付费']);
+  assert.equal(facts.commercial.text,commercial.text);
+  assert.equal(facts.commercial.kind,'企业披露');
+  assert.equal(facts.commercial.date,'2026-11-18');
+});
+
+test('已核归类在补充读取失败时仍可用，读取失败与未收录分开',()=>{
+  const row={raw:'具身智能',topicClassification:{status:'产品资料已核',basis:'向制造客户提供柔性工业工作站，实现质检和分拣。',asOf:'2026-12-02',reviewedOn:'2026-12-03',sources:['https://example.com/workstation'],tags:{technology:['多模态感知'],scenarios:['工业','质检','分拣']}}};
+  const failed=productFacts(row,null,null,{archive:'error',brief:'ready'});
+  assert.equal(failed.business.text,row.topicClassification.basis);
+  assert.equal(failed.customers.facets.text,'工业 / 质检 / 分拣');
+  assert.equal(failed.technology.text,'多模态感知');
+  assert.equal(failed.commercial.state,'error');
+  assert.equal(failed.classification.reviewedOn,'2026-12-03');
+  assert.equal(productFacts(row,{},{}).commercial.state,'missing');
+  assert.equal(productFacts({},null,null,{archive:'loading',brief:'loading'}).business.state,'loading');
+});
+
+test('证据链接过滤危险协议、带凭证URL，保留本地档案来源',()=>{
+  const sources=productSources(['javascript:alert(1)','data:text/html,a','https://user:secret@example.com','https://example.com/evidence','https://example.com/evidence','deal.html?id=abc']);
+  assert.equal(sources.length,2);
+  assert.equal(sources[0].url,'https://example.com/evidence');
+  assert.match(sources[1].url,/\/deal\.html\?id=abc$/);
+});
+
+test('分类保留旧产品组用于旧筛选链接兼容',()=>{
+  const map={roots:{ai:'人工智能'},sourceRoots:{},rows:{ai:{AI编程:['人工智能','开发者工具','AI编程',[]]}},legacyGroups:{ai:{AI编程:'待细分'}}};
+  assert.equal(classify(map,'ai','AI编程').legacyGroup,'待细分');
+  assert.equal(classify(map,'ai','未知方向').legacyGroup,'');
+});
+
+// A small DOM fixture exercises fetch boundaries and pagination without a browser
+// or third-party package. It deliberately omits layout and styling assertions.
+class Element{
+  constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.className='';this.parentNode=null;this.ownText='';}
+  get textContent(){return this.ownText+this.children.map(child=>child.textContent).join('');}
+  set textContent(value){this.ownText=String(value);this.children=[];}
+  append(...children){for(const child of children){const el=typeof child==='string'?Object.assign(new Element('text'),{ownText:child}):child;if(el.parentNode)el.parentNode.children=el.parentNode.children.filter(item=>item!==el);el.parentNode=this;this.children.push(el);}}
+  prepend(...children){this.append(...children);this.children=[...children,...this.children.filter(child=>!children.includes(child))];}
+  replaceChildren(...children){this.children=[];this.ownText='';this.append(...children);}
+  after(child){const parent=this.parentNode;if(!parent)return;child.parentNode=parent;parent.children.splice(parent.children.indexOf(this)+1,0,child);}
+  setAttribute(key,value){this.attributes[key]=String(value);}
+  addEventListener(){}
+  scrollIntoView(){}
+  createTHead(){const child=new Element('thead');this.append(child);return child;}
+  createTBody(){const child=new Element('tbody');this.append(child);return child;}
+  insertRow(){const child=new Element('tr');this.append(child);return child;}
+  insertCell(){const child=new Element('td');this.append(child);return child;}
+  all(predicate){return [...(predicate(this)?[this]:[]),...this.children.flatMap(child=>child.all(predicate))];}
+  querySelector(selector){return this.all(el=>selector.startsWith('.')?el.className.split(' ').includes(selector.slice(1)):el.tagName===selector)[0]||null;}
+}
+function environment(t,fetch){
+  const keys=['document','window','location','history','fetch'],saved=new Map(keys.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  Object.assign(globalThis,{document:{createElement:tag=>new Element(tag)},window:{addEventListener(){}},location:new URL('https://example.com/answer-work.html?type=sector&id=ai'),history:{state:null,replaceState(state){this.state=state;}},fetch});
+  t.after(()=>{for(const key of keys){const old=saved.get(key);if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key];}});
+  delete require.cache[require.resolve('./industry-layout')];
+  return require('./industry-layout');
+}
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('分页只加载可见前缀并复用缓存，稳定ID去重，失败允许重试',async t=>{
+  const calls=[],rows=Array.from({length:21},(_,index)=>({id:(index<20?'aa':'bb')+String(index).padStart(22,'0'),name:'公司'+String(index).padStart(2,'0'),group:'开发者工具',direction:'AI编程',raw:'企业代码审查软件'}));
+  rows[0]={...rows[0],direction:'',raw:'面向工程团队的原始业务描述'};
+  rows[1]={...rows[1],direction:'',raw:'面向开发者的另一段原始业务描述'};
+  let fail=true;
+  const api=environment(t,async url=>{calls.push(url);return {ok:!(url==='records/company-bb.json'&&fail),json:async()=>({})};});
+  const host=new Element('div');
+  await api.renderProducts(host,{rows:[...rows,rows[0]],scopeKey:'test'}).ready;
+  assert.deepEqual(calls,['records/company-aa.json','records/answer-briefs.json']);
+  assert.equal(host.all(el=>el.dataset.companyId).length,20);
+  assert.match(host.textContent,/共 21 家/);
+  assert.match(host.textContent,/原记录 · 企业代码审查软件/);
+  assert.match(host.textContent,/业务说明未收录/);
+  assert.deepEqual(host.all(el=>el.className==='industry-product-group').map(el=>el.children[0].children[0].textContent),['开发者工具','开发者工具 / AI编程']);
+  host.all(el=>el.tagName==='button'&&el.textContent==='下一页')[0].onclick();await flush();
+  assert.deepEqual(calls,['records/company-aa.json','records/answer-briefs.json','records/company-bb.json']);
+  assert.equal(host.all(el=>el.dataset.companyId).length,1);
+  assert.match(host.textContent,/读取失败/);
+  fail=false;host.all(el=>el.tagName==='button'&&el.textContent==='重试')[0].onclick();await flush();
+  assert.equal(calls.filter(url=>url==='records/company-bb.json').length,2);
+  assert.doesNotMatch(host.textContent,/读取失败/);
+  assert.match(host.textContent,/未收录/);
+  host.all(el=>el.tagName==='button'&&el.textContent==='上一页')[0].onclick();await flush();
+  assert.equal(calls.filter(url=>url==='records/company-aa.json').length,1);
+});
+
+test('旧挂载的延迟请求不会覆盖切换后的产品视图',async t=>{
+  let finish;
+  const delayed=new Promise(resolve=>{finish=resolve;});
+  const api=environment(t,async url=>url==='records/company-dd.json'?delayed:{ok:true,json:async()=>({})});
+  const host=new Element('div'),first=api.renderProducts(host,{rows:[{id:'dd'+'1'.repeat(22),name:'旧公司',raw:'旧标签'}]});
+  await api.renderProducts(host,{rows:[{id:'ee'+'2'.repeat(22),name:'新公司',raw:'新标签'}]}).ready;
+  finish({ok:false});await first.ready;
+  assert.match(host.textContent,/新公司/);
+  assert.doesNotMatch(host.textContent,/旧公司|读取失败/);
+});
