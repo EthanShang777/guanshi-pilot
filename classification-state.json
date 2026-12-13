@@ -2016,7 +2016,7 @@
     },
     "008ac7db507567a241630331": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "008ac7db507567a241630331",
@@ -2031,16 +2031,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "3b06da0ac3bbe3b069910e3c9db59a4fbad1aab5d6effa4f99810a270ac4b171",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:30Z",
+      "nextCheckAt": "2026-12-14T02:14:30Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:30Z",
         "companyId": "008ac7db507567a241630331",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.szse.cn/market/product/stock/list/index.html"
+          }
+        ],
+        "inputFingerprint": "b3a87d657820f9448148fd0d6d802c941ec44ce70063e9781fee867bacc16a57",
         "name": "创益通",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-14T02:14:30Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "fetch_error"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "fetch_error"
     },
     "008c437c11d026e910b77e30": {
       "active": true,
@@ -658523,7 +658552,7 @@
     },
     "e57574ab5170a9866e8718f3": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "e57574ab5170a9866e8718f3",
@@ -658541,16 +658570,39 @@
         ]
       },
       "inputHash": "97a6c629fc9c2446ad3103ce4cde038da4ad30ba9bb63c8c743e748789b385d9",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:24Z",
+      "nextCheckAt": "2026-12-20T14:14:24Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:24Z",
         "companyId": "e57574ab5170a9866e8718f3",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "9c1244a8fec1f4548c60f0812d46c3c771af34cfe3d082ce6ecba7ca0f0319a7",
         "name": "擎天智连",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:24Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "e57db5806d436585d1c2be6c": {
       "active": true,
@@ -675326,7 +675378,7 @@
     },
     "ebd0bf1f2ab9182d9059a169": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "ebd0bf1f2ab9182d9059a169",
@@ -675344,16 +675396,45 @@
         ]
       },
       "inputHash": "d7ce39769cfbc59ebf701d1b8eb39d2a79eaed4c904b85ff1f0a1bb493ab1d36",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:26Z",
+      "nextCheckAt": "2026-12-20T14:14:26Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:26Z",
         "companyId": "ebd0bf1f2ab9182d9059a169",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://pdf.dfcfw.com/pdf/H2_AN202610121830371875_1.pdf"
+          }
+        ],
+        "inputFingerprint": "5d6cea2c1f94dd40c34b8a98eaa1cd6117dd6a4e571278a7f4b7097df02d8211",
         "name": "维他动力",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:26Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "ebd191371a0c3d3a5ff63421": {
       "active": true,
@@ -689133,7 +689214,7 @@
     },
     "f0c14f88d954fb99909988f8": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "f0c14f88d954fb99909988f8",
@@ -689151,16 +689232,49 @@
         ]
       },
       "inputHash": "60549a9b43c35027449f35268191bc72784367b8c85eca903a8cc49e854166ef",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:34Z",
+      "nextCheckAt": "2026-12-20T14:14:34Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:34Z",
         "companyId": "f0c14f88d954fb99909988f8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.noetixrobotics.com/en/news/media"
+          },
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.noetixrobotics.com/about/"
+          }
+        ],
+        "inputFingerprint": "21ca10fa96a7e6fa952baaedbbc138a4ab26d01bf10bd6acdd633df9ac0ffa2a",
         "name": "松延动力",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:34Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "f0c2063da5d7ed2fe5f5d45c": {
       "active": true,
@@ -695660,7 +695774,7 @@
     },
     "f2e3bdf88d35c2b986f98a50": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "f2e3bdf88d35c2b986f98a50",
@@ -695685,16 +695799,39 @@
         ]
       },
       "inputHash": "3a093465c88d321cb73c6cd7a7a4e14e3284d1c6e71bcd58f83acfcde5e287ea",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:37Z",
+      "nextCheckAt": "2026-12-20T14:14:37Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:37Z",
         "companyId": "f2e3bdf88d35c2b986f98a50",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 6,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "624949c819cd1bcf0589e41b715f4a86d1a4ff5e1c4d1b9e17a2f3b970a4cf2e",
         "name": "优理奇",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:37Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "f2e571a6b242d6ab633fa9ad": {
       "active": true,
@@ -706618,7 +706755,7 @@
     },
     "f65d6d1b78cc925861e50132": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "f65d6d1b78cc925861e50132",
@@ -706635,16 +706772,39 @@
         ]
       },
       "inputHash": "24bb170ce5d1f3732f2ff73f6c09fae1495ce8aa3a920ac42fcf320ed9557493",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:39Z",
+      "nextCheckAt": "2026-12-20T14:14:39Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:39Z",
         "companyId": "f65d6d1b78cc925861e50132",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "7ccdc2ac2f2558a85a43aefe7a931a3e6600392a65a7e0080d5d53d5e2c52874",
         "name": "海猛机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:39Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "f65ebfd7030b94aa519e860a": {
       "active": true,
@@ -712360,7 +712520,7 @@
     },
     "f839a2d1ed972ecbfb761b84": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "f839a2d1ed972ecbfb761b84",
@@ -712377,16 +712537,49 @@
         ]
       },
       "inputHash": "4b707780443795892bfb54dffbbee4d090f37892bc42c4ec15a4f4482c18b030",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:43Z",
+      "nextCheckAt": "2026-12-20T14:14:43Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:43Z",
         "companyId": "f839a2d1ed972ecbfb761b84",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1029/2026102901812_c.pdf"
+          },
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.dexmal.com/"
+          }
+        ],
+        "inputFingerprint": "fe33a613c7be5346eda57f31456e527e3bf1a3ff52d3344d1dd7cf40a909e3d0",
         "name": "原力灵机",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:43Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "f83cc857648e01448938dd64": {
       "active": true,
@@ -714518,7 +714711,7 @@
     },
     "f90fcf4d286d2832166feb43": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "f90fcf4d286d2832166feb43",
@@ -714536,16 +714729,39 @@
         ]
       },
       "inputHash": "5b9a6a336d345c9fb3476782eb57d97713cf9a7a5a86457a90cc0e9db75185f9",
-      "nextCheckAt": "2026-12-13T14:05:43Z",
+      "lastAttemptAt": "2026-12-13T14:14:45Z",
+      "nextCheckAt": "2026-12-20T14:14:45Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-13T14:14:45Z",
         "companyId": "f90fcf4d286d2832166feb43",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "49d192b4ab3f76f09012fd4e49ffa57daf89de7f50bd82c5b8af096703502e73",
         "name": "诺因智能",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-20T14:14:45Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceCount": 0,
+        "status": "identity_conflict"
       },
       "ruleVersion": "f8995885caf825de93410399",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "f913c043afdf62568a8110ac": {
       "active": true,
@@ -734321,7 +734537,7 @@
       "status": "queued"
     }
   },
-  "cursor": "e553580c68bb20559d596e19",
+  "cursor": "f90fcf4d286d2832166feb43",
   "inventoryHash": "8f1a4dcbb67a60b13ff8093f386579947a76c9d1acc013e1e349d0f3be5c506c",
   "ruleVersion": "f8995885caf825de93410399",
   "schemaVersion": 1
