@@ -44,16 +44,28 @@ def api(path, payload=None):
 
 def snapshot_run(repository, get=api):
     runs = get(f'repos/{repository}/actions/workflows/daily.yml/runs?branch=main&status=success&per_page=30')
-    for run in runs.get('workflow_runs', []):
+    latest_run, latest_deploy = '', ''
+    candidates = sorted(runs.get('workflow_runs', []), key=lambda run: run.get('updated_at', ''), reverse=True)
+    for run in candidates:
         if run.get('head_branch') != 'main' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
             continue
+        if run.get('updated_at') and run['updated_at'] < latest_deploy:
+            break
         run_id = str(run.get('id', ''))
         if not run_id.isdigit():
             continue
+        jobs = get(f'repos/{repository}/actions/runs/{run_id}/jobs?filter=latest&per_page=100')
+        deployed = max((step['completed_at'] for job in jobs.get('jobs', []) for step in job.get('steps', [])
+                        if step.get('name') in {'Deploy published pages', 'Retry Pages deployment'}
+                        and step.get('conclusion') == 'success' and step.get('completed_at')), default='')
+        if deployed <= latest_deploy:
+            continue
         artifacts = get(f'repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100')
         if any(a.get('name') == 'github-pages' and not a.get('expired') for a in artifacts.get('artifacts', [])):
-            return run_id
-    raise RuntimeError('No successful Pages artifact is available; classification results remain saved')
+            latest_run, latest_deploy = run_id, deployed
+    if not latest_run:
+        raise RuntimeError('No successfully deployed Pages artifact is available; classification results remain saved')
+    return latest_run
 
 
 def dispatch_payload(run_id):

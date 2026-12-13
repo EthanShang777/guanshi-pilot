@@ -18,10 +18,31 @@ class ClassificationPublication(unittest.TestCase):
                     {'id': 4, 'head_branch': 'main', 'status': 'completed', 'conclusion': 'success'},
                     {'id': 3, 'head_branch': 'main', 'status': 'completed', 'conclusion': 'success'},
                     {'id': 2, 'head_branch': 'main', 'status': 'completed', 'conclusion': 'success'}]}
+            if '/jobs?' in path:
+                return {'jobs': [{'steps': [{'name': 'Deploy published pages', 'conclusion': 'success',
+                                              'completed_at': '2026-12-13T13:00:0' + path.split('/runs/')[1][0] + 'Z'}]}]}
             if '/4/' in path:
                 return {'artifacts': [{'name': 'preflight-proof', 'expired': False}]}
             return {'artifacts': [{'name': 'github-pages', 'expired': '/3/' in path}]}
         self.assertEqual(snapshot_run('owner/repo', get), '2')
+
+    def test_deploy_completion_order_wins_over_run_id_and_run_finish_order(self):
+        def get(path):
+            if '/workflows/' in path:
+                return {'workflow_runs': [
+                    {'id': 8, 'head_branch': 'main', 'status': 'completed', 'conclusion': 'success',
+                     'updated_at': '2026-12-13T13:09:00Z'},
+                    {'id': 7, 'head_branch': 'main', 'status': 'completed', 'conclusion': 'success',
+                     'updated_at': '2026-12-13T13:07:00Z'}]}
+            if '/jobs?' in path:
+                minute = '04' if '/8/' in path else '06'
+                return {'jobs': [{'steps': [
+                    {'name': 'Deploy published pages', 'conclusion': 'success',
+                     'completed_at': f'2026-12-13T13:{minute}:00Z'},
+                    {'name': 'Retry Pages deployment', 'conclusion': 'skipped',
+                     'completed_at': '2026-12-13T13:09:00Z'}]}]}
+            return {'artifacts': [{'name': 'github-pages', 'expired': False}]}
+        self.assertEqual(snapshot_run('owner/repo', get), '7')
 
     def test_no_artifact_never_falls_back_to_financing_update(self):
         with self.assertRaises(RuntimeError):
