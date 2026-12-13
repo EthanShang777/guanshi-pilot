@@ -2662,7 +2662,7 @@
     },
     "0083bb564143dd2b4d962c4c": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "0083bb564143dd2b4d962c4c",
@@ -2677,8 +2677,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "f193cb8b2f8df45de6ab85510f31910f0458a740dbb5aa10029b7d8ccc34f9cc",
-      "lastAttemptAt": "2026-12-13T14:52:07Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:41:39Z",
+      "nextCheckAt": "2026-12-20T15:41:39Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "0cc67e02cb1dd76fabf8e730489537fe7873bf406b3b7627bfc1d7a2e3d41a0d",
@@ -2733,15 +2733,38 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-13T15:41:39Z",
         "companyId": "0083bb564143dd2b4d962c4c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "50c9046c28ae140f30a8f831fa473f6167377b096ebf1982d428b3c56fd0cf28",
         "name": "仕上电子",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:41:39Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "energy-environment",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "evidence_gap"
     },
     "0085443536ab1589bd4f2b40": {
       "active": true,
@@ -404790,7 +404813,7 @@
     },
     "883b621e7c90c61582978a51": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "883b621e7c90c61582978a51",
@@ -404810,8 +404833,8 @@
         ]
       },
       "inputHash": "b9129e6ec9300ee264bd7eb039d778585cda576a8c9eedf74de04158fe5a5b0f",
-      "lastAttemptAt": "2026-12-13T15:15:08Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:41:31Z",
+      "nextCheckAt": "2026-12-16T15:41:31Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "d6d5cbd391098124829693abcf077b4524ac2f74ae0dab6cddf0fe8bc2c09ecd",
@@ -404885,15 +404908,124 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:41:31Z",
         "companyId": "883b621e7c90c61582978a51",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 0,
+            "productStatements": 12,
+            "readablePages": 8,
+            "unmatchedStatements": 12
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://yunqi.vc/invest"
+          },
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2057084"
+          }
+        ],
+        "inputFingerprint": "1e69174d2cd52d2f4ce0b776c50dbb42f2d7d3cde09e513cac3f29e425d5bb79",
         "name": "星尘智能",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-16T15:41:31Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © Astribot. All Rights Reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.astribot.com/about/",
+            "url": "https://www.astribot.com/about/"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/stock/relnews/cn/2026-06-03/doc-iniaavwv1048510.shtml",
+            "url": "https://finance.sina.com.cn/stock/relnews/cn/2026-06-03/doc-iniaavwv1048510.shtml"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202511183567642447.html",
+            "url": "https://finance.eastmoney.com/a/202511183567642447.html"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.yicai.com/news/102212959.html",
+            "url": "https://www.yicai.com/news/102212959.html"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © Astribot. All Rights Reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.astribot.com/product/",
+            "url": "https://www.astribot.com/product"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © Astribot. All Rights Reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.astribot.com/AI/CoMind/",
+            "url": "https://www.astribot.com/AI/CoMind"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © Astribot. All Rights Reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.astribot.com/news/",
+            "url": "https://www.astribot.com/news"
+          },
+          {
+            "companyId": "883b621e7c90c61582978a51",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © Astribot. All Rights Reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.astribot.com/",
+            "url": "https://www.astribot.com/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "rule_unmatched"
     },
     "883c780e5b7689e7cd0cac60": {
       "active": true,
@@ -413997,7 +414129,7 @@
     },
     "8b8b57d7e87997934f2440f6": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "8b8b57d7e87997934f2440f6",
@@ -414015,8 +414147,178 @@
         ]
       },
       "inputHash": "6102db9910d3aea7528afcf0fbb012ac8e7a2e1b44d6e2cf98614700d9e0ae32",
-      "lastAttemptAt": "2026-12-13T15:18:58Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:41:39Z",
+      "lastVerified": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:41:39Z",
+        "companyId": "8b8b57d7e87997934f2440f6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 2,
+            "productStatements": 46,
+            "readablePages": 9,
+            "unmatchedStatements": 44
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "5ef9f573e702d2dc047f9fbd74fb5c2e9ebc4cc3249fc7e50a7a9b9f081a3824",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "发布全球首个具身交互世界模型ω-EVA",
+            "retrievedAt": "2026-12-13T15:41:31Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "北京星源智机器人科技有限公司成立于2025年8月1日,系北京智源人工智能研究院孵化的具身智能公司。",
+            "title": "xyz-eai.com",
+            "url": "https://xyz-eai.com/about.html"
+          },
+          {
+            "contentHash": "dbf44c99ce00e478ec2f142c8ff62d76b93bbd1958d0f0494a42286d9a724a96",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "发布全球首个具身交互世界模型ω-EVA",
+            "retrievedAt": "2026-12-13T15:41:31Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "北京星源智机器人科技有限公司",
+            "title": "xyz-eai.com",
+            "url": "https://xyz-eai.com/aboutus.html"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://static.cninfo.com.cn/finalpage/2026-05-22/1225323353.PDF"
+          }
+        ],
+        "inputFingerprint": "9afa83c6b5048e7f91ba0b0e39815660ab45e176b6962fe97402371c769821fa",
+        "name": "星源智机器人",
+        "nextCheckAt": "2027-01-12T15:41:39Z",
+        "products": [
+          {
+            "description": "发布全球首个具身交互世界模型ω-EVA",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "发布全球首个具身交互世界模型ω-EVA"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "a645c9d7e8ace3de",
+            "models": [],
+            "pathVerified": true,
+            "productName": "ω-EVA",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/about.html",
+            "url": "https://xyz-eai.com/about.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/aboutus.html",
+            "url": "https://xyz-eai.com/aboutus.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/5a10a25d41cf2e34f85f57a820cd4c9b.html",
+            "url": "https://www.qcc.com/product/5a10a25d41cf2e34f85f57a820cd4c9b.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copy Right © 2004-2020 www.bjnews.com.cn All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.bjnews.com.cn/detail/1780455817129694.html",
+            "url": "https://www.bjnews.com.cn/detail/1780455817129694.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202512/t20251212_4337432.html",
+            "url": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202512/t20251212_4337432.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/product.html",
+            "url": "https://xyz-eai.com/product.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 Beijing XYZ embodied Al Co.,Ltd.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://xyz-eai.com/en/index.html",
+            "url": "https://xyz-eai.com/en/index.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/product-platform.html",
+            "url": "https://xyz-eai.com/product-platform.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/product-robobrain-pro.html",
+            "url": "https://xyz-eai.com/product-robobrain-pro.html"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
+      },
+      "nextCheckAt": "2027-01-12T15:41:39Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "6811fd35f9a515eb778bc7787e77c76df5c2fc921c6d2daa6f8b4c976750d004",
@@ -414490,17 +414792,179 @@
           "validatedRuleVersion": "dedab7d5a437f86c27510439"
         }
       ],
-      "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:41:39Z",
         "companyId": "8b8b57d7e87997934f2440f6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 2,
+            "productStatements": 46,
+            "readablePages": 9,
+            "unmatchedStatements": 44
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "5ef9f573e702d2dc047f9fbd74fb5c2e9ebc4cc3249fc7e50a7a9b9f081a3824",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "发布全球首个具身交互世界模型ω-EVA",
+            "retrievedAt": "2026-12-13T15:41:31Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "北京星源智机器人科技有限公司成立于2025年8月1日,系北京智源人工智能研究院孵化的具身智能公司。",
+            "title": "xyz-eai.com",
+            "url": "https://xyz-eai.com/about.html"
+          },
+          {
+            "contentHash": "dbf44c99ce00e478ec2f142c8ff62d76b93bbd1958d0f0494a42286d9a724a96",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "发布全球首个具身交互世界模型ω-EVA",
+            "retrievedAt": "2026-12-13T15:41:31Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "北京星源智机器人科技有限公司",
+            "title": "xyz-eai.com",
+            "url": "https://xyz-eai.com/aboutus.html"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://static.cninfo.com.cn/finalpage/2026-05-22/1225323353.PDF"
+          }
+        ],
+        "inputFingerprint": "9afa83c6b5048e7f91ba0b0e39815660ab45e176b6962fe97402371c769821fa",
         "name": "星源智机器人",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:41:39Z",
+        "products": [
+          {
+            "description": "发布全球首个具身交互世界模型ω-EVA",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "发布全球首个具身交互世界模型ω-EVA"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "a645c9d7e8ace3de",
+            "models": [],
+            "pathVerified": true,
+            "productName": "ω-EVA",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/about.html",
+            "url": "https://xyz-eai.com/about.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/aboutus.html",
+            "url": "https://xyz-eai.com/aboutus.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/5a10a25d41cf2e34f85f57a820cd4c9b.html",
+            "url": "https://www.qcc.com/product/5a10a25d41cf2e34f85f57a820cd4c9b.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copy Right © 2004-2020 www.bjnews.com.cn All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.bjnews.com.cn/detail/1780455817129694.html",
+            "url": "https://www.bjnews.com.cn/detail/1780455817129694.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202512/t20251212_4337432.html",
+            "url": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202512/t20251212_4337432.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/product.html",
+            "url": "https://xyz-eai.com/product.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 Beijing XYZ embodied Al Co.,Ltd.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://xyz-eai.com/en/index.html",
+            "url": "https://xyz-eai.com/en/index.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/product-platform.html",
+            "url": "https://xyz-eai.com/product-platform.html"
+          },
+          {
+            "companyId": "8b8b57d7e87997934f2440f6",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©2025 北京星源智机器人科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://xyz-eai.com/product-robobrain-pro.html",
+            "url": "https://xyz-eai.com/product-robobrain-pro.html"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "verified",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "verified"
     },
     "8b8d945fae5c525c353d63e8": {
       "active": true,
@@ -415708,7 +416172,7 @@
     },
     "8beb391cdbeb638b3b458ddd": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "8beb391cdbeb638b3b458ddd",
@@ -415725,8 +416189,8 @@
         ]
       },
       "inputHash": "66ea93ea48dbecd8f4b6359538f57196bc6e918d6e64a5911122b3d578149cb3",
-      "lastAttemptAt": "2026-12-13T15:19:00Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:41:40Z",
+      "nextCheckAt": "2026-12-20T15:41:40Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "2ed6e50c27b2839ad9a74e06049030912d81a0a4c8e6d2b1b5f1540c46d0bb2a",
@@ -415864,15 +416328,66 @@
       ],
       "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:41:40Z",
         "companyId": "8beb391cdbeb638b3b458ddd",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "5496aa5b93f2caa934b5a290a7b68d014b92bf2f65d6d97d8df81440992057bb",
         "name": "深穹星核",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:41:40Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "8beb391cdbeb638b3b458ddd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/news/565565",
+            "url": "https://m.pedaily.cn/news/565565"
+          },
+          {
+            "companyId": "8beb391cdbeb638b3b458ddd",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "腾讯新闻",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://news.qq.com/rain/a/20260320A04JYO00",
+            "url": "https://news.qq.com/rain/a/20260320A04JYO00"
+          },
+          {
+            "companyId": "8beb391cdbeb638b3b458ddd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://api3.cls.cn/share/article/2268200",
+            "url": "https://api3.cls.cn/share/article/2268200"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "8bf1901995d1ef2b063ef242": {
       "active": true,
@@ -421672,7 +422187,7 @@
     },
     "8e1f77e563072f0e26b07230": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "8e1f77e563072f0e26b07230",
@@ -421690,8 +422205,212 @@
         ]
       },
       "inputHash": "38c5cf76c2b1fb4bfef8234400966c19fe92eaef2f91a4de7a1bb29a7c9fc3bd",
-      "lastAttemptAt": "2026-12-13T15:19:15Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:42:00Z",
+      "lastVerified": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:42:00Z",
+        "companyId": "8e1f77e563072f0e26b07230",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 7,
+            "matchedProducts": 3,
+            "productStatements": 64,
+            "readablePages": 10,
+            "unmatchedStatements": 62
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 7,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "82d52f4f2bba4e45955705676acc05e3a27f2c4e7473a13b6855846e0cf62f0b",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2025 年 6 月,千寻智能正式发布搭载自研 VLA 模型的全力控人形机器人 Moz1。",
+            "retrievedAt": "2026-12-13T15:41:40Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "千寻智能|10年让全球10%的人拥有自己的机器人",
+            "title": "www.spirit-ai.com",
+            "url": "https://www.spirit-ai.com/news/11"
+          },
+          {
+            "contentHash": "8dc8de462335bab6b5b51fcfaa13d09a4d7d8ee180ceb21e0ad9f9249e1f8a5f",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "In June 2025, Spirit AI officially launched Moz1, a full-body force-controlled humanoid robot equipped with its self-developed VLA model.",
+            "retrievedAt": "2026-12-13T15:41:40Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Spirit AI |Empowering 10% Of The World To Own Their Robot Within 10 Years.",
+            "title": "www.spirit-ai.com",
+            "url": "https://www.spirit-ai.com/en/news/11"
+          }
+        ],
+        "inputFingerprint": "bd763d3d816f746132c9ae8ff42c4d0a00d59e79a74d5dd59e9a79f3fff8c2f0",
+        "name": "千寻智能",
+        "nextCheckAt": "2027-01-12T15:42:00Z",
+        "products": [
+          {
+            "description": "2025 年 6 月,千寻智能正式发布搭载自研 VLA 模型的全力控人形机器人 Moz1。",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "2025 年 6 月,千寻智能正式发布搭载自研 VLA 模型的全力控人形机器人 Moz1。",
+              "In June 2025, Spirit AI officially launched Moz1, a full-body force-controlled humanoid robot equipped with its self-developed"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "86ef5534f6f4a604",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Moz1",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "视觉语言动作模型"
+            ],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "VLA model.",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "VLA model."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "5b892d6261e8fe5e",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "视觉语言动作模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/news/11",
+            "url": "https://www.spirit-ai.com/news/11"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/en/news/11",
+            "url": "https://www.spirit-ai.com/en/news/11"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/about",
+            "url": "https://www.spirit-ai.com/about"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 《中国基金报》社有限公司版权所有，未经许可不得转载使用，违者必究。",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chnfund.com/article/AR0ab851f9-7f8c-386e-c6c5-3a219ef0e2c5",
+            "url": "https://www.chnfund.com/article/AR0ab851f9-7f8c-386e-c6c5-3a219ef0e2c5"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://open.beijing.gov.cn/html/haidian/gzdt/2026/6/1781487251662.html",
+            "url": "https://open.beijing.gov.cn/html/haidian/gzdt/2026/6/1781487251662.html"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202602/561112.shtml",
+            "url": "https://news.pedaily.cn/202602/561112.shtml"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/developer/guide/moz1-get-started",
+            "url": "https://www.spirit-ai.com/developer/guide/moz1-get-started"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/en/developer/guide/moz1-get-started",
+            "url": "https://www.spirit-ai.com/en/developer/guide/moz1-get-started"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/en/news",
+            "url": "https://www.spirit-ai.com/en/news"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/news",
+            "url": "https://www.spirit-ai.com/news"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
+      },
+      "nextCheckAt": "2027-01-12T15:42:00Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "e29e397722da27c47fa7166e4f82d9d14cad12d557105dfbba94f637cd84e979",
@@ -422157,17 +422876,213 @@
           "validatedRuleVersion": "dedab7d5a437f86c27510439"
         }
       ],
-      "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:42:00Z",
         "companyId": "8e1f77e563072f0e26b07230",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 7,
+            "matchedProducts": 3,
+            "productStatements": 64,
+            "readablePages": 10,
+            "unmatchedStatements": 62
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 7,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "82d52f4f2bba4e45955705676acc05e3a27f2c4e7473a13b6855846e0cf62f0b",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2025 年 6 月,千寻智能正式发布搭载自研 VLA 模型的全力控人形机器人 Moz1。",
+            "retrievedAt": "2026-12-13T15:41:40Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "千寻智能|10年让全球10%的人拥有自己的机器人",
+            "title": "www.spirit-ai.com",
+            "url": "https://www.spirit-ai.com/news/11"
+          },
+          {
+            "contentHash": "8dc8de462335bab6b5b51fcfaa13d09a4d7d8ee180ceb21e0ad9f9249e1f8a5f",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "In June 2025, Spirit AI officially launched Moz1, a full-body force-controlled humanoid robot equipped with its self-developed VLA model.",
+            "retrievedAt": "2026-12-13T15:41:40Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Spirit AI |Empowering 10% Of The World To Own Their Robot Within 10 Years.",
+            "title": "www.spirit-ai.com",
+            "url": "https://www.spirit-ai.com/en/news/11"
+          }
+        ],
+        "inputFingerprint": "bd763d3d816f746132c9ae8ff42c4d0a00d59e79a74d5dd59e9a79f3fff8c2f0",
         "name": "千寻智能",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-12T15:42:00Z",
+        "products": [
+          {
+            "description": "2025 年 6 月,千寻智能正式发布搭载自研 VLA 模型的全力控人形机器人 Moz1。",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "2025 年 6 月,千寻智能正式发布搭载自研 VLA 模型的全力控人形机器人 Moz1。",
+              "In June 2025, Spirit AI officially launched Moz1, a full-body force-controlled humanoid robot equipped with its self-developed"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形"
+            ],
+            "group": "机器人整机",
+            "id": "86ef5534f6f4a604",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Moz1",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "视觉语言动作模型"
+            ],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          },
+          {
+            "description": "VLA model.",
+            "direction": "具身基础模型",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "VLA model."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "5b892d6261e8fe5e",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "视觉语言动作模型"
+            ],
+            "topicDirection": "具身基础模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/news/11",
+            "url": "https://www.spirit-ai.com/news/11"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/en/news/11",
+            "url": "https://www.spirit-ai.com/en/news/11"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/about",
+            "url": "https://www.spirit-ai.com/about"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 《中国基金报》社有限公司版权所有，未经许可不得转载使用，违者必究。",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chnfund.com/article/AR0ab851f9-7f8c-386e-c6c5-3a219ef0e2c5",
+            "url": "https://www.chnfund.com/article/AR0ab851f9-7f8c-386e-c6c5-3a219ef0e2c5"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://open.beijing.gov.cn/html/haidian/gzdt/2026/6/1781487251662.html",
+            "url": "https://open.beijing.gov.cn/html/haidian/gzdt/2026/6/1781487251662.html"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202602/561112.shtml",
+            "url": "https://news.pedaily.cn/202602/561112.shtml"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/developer/guide/moz1-get-started",
+            "url": "https://www.spirit-ai.com/developer/guide/moz1-get-started"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/en/developer/guide/moz1-get-started",
+            "url": "https://www.spirit-ai.com/en/developer/guide/moz1-get-started"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/en/news",
+            "url": "https://www.spirit-ai.com/en/news"
+          },
+          {
+            "companyId": "8e1f77e563072f0e26b07230",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 SPIRIT AI 京ICP备2025103204号 中文 / EN",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.spirit-ai.com/news",
+            "url": "https://www.spirit-ai.com/news"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "multi_business"
     },
     "8e206a5243be96ce1fae4773": {
       "active": true,
@@ -433763,7 +434678,7 @@
     },
     "921b60542455229497e549fc": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "921b60542455229497e549fc",
@@ -433783,8 +434698,8 @@
         ]
       },
       "inputHash": "204f3fe503319c41f149ceb228efa805edaf83910edf3798ea3dff373b101d1d",
-      "lastAttemptAt": "2026-12-13T15:19:21Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:42:24Z",
+      "nextCheckAt": "2026-12-20T15:42:24Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "b177e25168f8eb33f8cab0e06f1c956a0c4659789dc7c70a0c27a65b34d8817e",
@@ -433957,15 +434872,80 @@
       ],
       "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:42:24Z",
         "companyId": "921b60542455229497e549fc",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.qcc.com/product/2cd22113d2949631a6bcc9542f547b12.html"
+          },
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.qcc.com/investor/2144b5afd66b94a84fc636fdeca3f0f4.html"
+          },
+          {
+            "reason": "source time limit reached",
+            "url": "https://www.qcc.com/firm/e8a112de238ee74d291288b8a15b50d2.html"
+          }
+        ],
+        "inputFingerprint": "7a8963676a5998f3f41e40291db969e686d35e5d81f6fbd298de94cc3a504e88",
         "name": "成都人形机器人创新中心",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:42:24Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "921b60542455229497e549fc",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.cs.com.cn/ssgs/01/2026/05/16/detail_2026051610012154.html",
+            "url": "https://www.cs.com.cn/ssgs/01/2026/05/16/detail_2026051610012154.html"
+          },
+          {
+            "companyId": "921b60542455229497e549fc",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.sohu.com/a/976597248_120952561",
+            "url": "https://m.sohu.com/a/976597248_120952561"
+          },
+          {
+            "companyId": "921b60542455229497e549fc",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "产学研创新服务平台(四川省)",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://m.sme-gov.cn/sichuan/news/79687.html",
+            "url": "https://m.sme-gov.cn/sichuan/news/79687.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "9223add499e2658b441d7760": {
       "active": true,
@@ -434109,7 +435089,7 @@
     },
     "922c69bf49bd7438f1a579f8": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "922c69bf49bd7438f1a579f8",
@@ -434126,8 +435106,8 @@
         ]
       },
       "inputHash": "7f8ba32deb5e2d3bf98d6b16f43b768455f179980fadcbb6624ef9a243f98ebf",
-      "lastAttemptAt": "2026-12-13T15:19:23Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:42:27Z",
+      "nextCheckAt": "2026-12-20T15:42:27Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "4f56e3a54ab7fa28b8b81d49878af6debb7f5af17ed7377e998e9e55df6f6dfe",
@@ -434250,15 +435230,51 @@
       ],
       "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:42:27Z",
         "companyId": "922c69bf49bd7438f1a579f8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "fc4c71c7e9daa166afd5d5147d6247c2067f47466d557c71c50206375c389f6e",
         "name": "息形科技",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:42:27Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "922c69bf49bd7438f1a579f8",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "水滴点评网 许可证号： 沪ICP备12039960号-29 | ©2014 - 2024 版权所有 上海凭安网络科技有限公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.shuididp.cn/yp-6155f07f3a7d5ddb648ffdfeffd04b01.html",
+            "url": "https://www.shuididp.cn/yp-6155f07f3a7d5ddb648ffdfeffd04b01.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "92319e1742bc951348f50cc3": {
       "active": true,
@@ -436390,7 +437406,7 @@
     },
     "9306b03405807c89034a4560": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "9306b03405807c89034a4560",
@@ -436409,8 +437425,8 @@
         ]
       },
       "inputHash": "d59b23ff520524f0beabeed75499a016af829d6797aac24555acf3b9dfc1130a",
-      "lastAttemptAt": "2026-12-13T15:19:27Z",
-      "nextCheckAt": "2026-12-13T15:32:59Z",
+      "lastAttemptAt": "2026-12-13T15:42:28Z",
+      "nextCheckAt": "2026-12-20T15:42:28Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "cd73fcddc42cec13241d8bcab3b0dd42a71d640587d9a8336f18e11cb8932ab4",
@@ -436554,15 +437570,68 @@
       ],
       "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-13T15:42:28Z",
         "companyId": "9306b03405807c89034a4560",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "cb648f7c7f8a55824d269b38a8996e50e290e7b6f1961db36b198a1b6afc643f",
         "name": "Destro AI",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-20T15:42:28Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "9306b03405807c89034a4560",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 CoFound Partners. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://cofoundpartners.com/blog/destro-8m-seed",
+            "url": "https://cofoundpartners.com/blog/destro-8m-seed"
+          },
+          {
+            "companyId": "9306b03405807c89034a4560",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© Copyright 2008 StreetInsider.com",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://markets.financialcontent.com/streetinsider/article/bizwire-2026-9-29-destro-ai-raises-8m-to-give-warehouse-robots-a-shared-mind",
+            "url": "https://markets.financialcontent.com/streetinsider/article/bizwire-2026-9-29-destro-ai-raises-8m-to-give-warehouse-robots-a-shared-mind"
+          },
+          {
+            "companyId": "9306b03405807c89034a4560",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.destroai.com/newsroom/destro-raises-8m",
+            "url": "https://www.destroai.com/newsroom/destro-raises-8m"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "8c254ab58e357a53e450001d"
       },
       "ruleVersion": "8c254ab58e357a53e450001d",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "identity_conflict"
     },
     "930998e89a26ef57140d5a00": {
       "active": true,
@@ -753883,7 +754952,7 @@
       "status": "queued"
     }
   },
-  "cursor": "8592a8065d24510140c459ef",
+  "cursor": "9306b03405807c89034a4560",
   "inventoryHash": "c9cb64caa3c99a6726042934c22c8f0acebef8d4277489ccd796de357723764f",
   "ruleCalibration": {
     "attempted": 27,
