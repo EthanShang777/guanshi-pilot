@@ -47,7 +47,7 @@
 ## 验证
 
 ```bash
-python3 -m unittest test_company_classification test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow
+python3 -m unittest test_company_classification test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
 node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
 ```
 

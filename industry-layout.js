@@ -352,7 +352,7 @@ const industryLayout = (() => {
     const technology=claim(first(fields.technology),'技术资料',archive?.research?.asOf)||facets('technology','技术标签')||missing('archive');
     const commercial=claim(first(fields.commercial),'商业化资料',archive?.research?.asOf)||missing('archive');
     return {direction:productDirection(row,archive),business,customers,technology,commercial,
-      classification:automatic?{text:automatic.reason||'',status:classificationLabel(automatic),sources:productSources(automatic.evidence),
+      classification:automatic?{text:automatic.status==='service_blocked'?'自动核查服务暂不可用，已保存的资料继续显示。':automatic.reason||'',status:classificationLabel(automatic),sources:productSources(automatic.evidence),
         date:automatic.verifiedAt?.slice(0,10)||'',reviewedOn:automatic.checkedAt?.slice(0,10)||''}:classification?{text:classification.basis||'',status:classification.status||'归类待核',
         sources:productSources(classification.sources),date:classification.asOf||'',reviewedOn:classification.reviewedOn||''}:null};
   }
