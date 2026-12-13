@@ -367,7 +367,11 @@ def main(queue,limit):
         finally:
             db_local.close()
         print('QCC candidates',len(incoming),'selected',len(extra),flush=True)
-    if not incoming or not extra:chosen=choose(items,rows+prior,slots)
+    if not incoming or not extra:
+        chosen=choose(items,rows+prior,slots)
+    elif items and len(chosen)<slots:
+        # Rebuild the deduplication index including every selected QCC row.
+        chosen.extend(choose(items,rows+prior+chosen,slots-len(chosen)))
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1
