@@ -1,0 +1,58 @@
+name: Read-only historical verification
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: daily-financing
+  cancel-in-progress: false
+  queue: max
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOURCE_RUN: ${{ inputs.source_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require original main deployment and successful history preparation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          base="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
+          gh api "$base" > source.json
+          jq -e '.path==".github/workflows/daily.yml" and .head_branch=="main" and .status=="completed" and .run_attempt==1' source.json
+          gh api "$base/jobs" | jq -e '[.jobs[]|select(.name=="update")|.steps[]|select(.conclusion=="success")|.name] | (index("Deploy published pages") or index("Retry Pages deployment")) and index("Precheck frozen history and stage reviewed data")'
+          gh run download "$SOURCE_RUN" -n history-daily-receipt-1 -D receipt
+          gh run download "$SOURCE_RUN" -n github-pages -D pages
+          mkdir public
+          tar xf pages/artifact.tar -C public ./records
+          git fetch --depth=1 origin "$(jq -r .head_sha source.json)"
+          git restore --source=FETCH_HEAD -- company-classifications.json
+          rm -f receipt/{verification,browser,acknowledgment,projection-deltas}.json
+          python history_recheck.py
+      - name: Check D1 with fixed SELECT queries and read live Pages
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: python history_queue.py verify queue receipt
+      - name: Check original Chrome scope
+        run: |
+          npm install --prefix "$RUNNER_TEMP/history-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs"
+          node history_queue_browser.mjs receipt/browser-scope.json receipt/browser.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readonly-history-${{ github.run_attempt }}
+          path: receipt/

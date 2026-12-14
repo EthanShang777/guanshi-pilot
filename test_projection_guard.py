@@ -16,3 +16,17 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(registry_fields(r,'deal','中国'),dict(country='',location='',amount='3亿'))
         self.assertFalse(registry_fields(r|dict(location='苏州'),'deal','中国'))
         self.assertFalse(registry_fields(r|dict(country='美国'),'deal','中国'))
+
+    def test_classification_requires_exact_source_and_unchanged_base(self):
+        from history_projection_guard import classification_delta, digest
+        base = dict(name='甲', events=[['deal', 'A轮']], portfolioDisclosures=[])
+        status = dict(companyId='a', name='甲', status='identity_conflict', products=[], evidence=[])
+        row = dict(base, classification=status)
+        check = lambda item, source: classification_delta(item,'a',digest(base),{'a':source})
+        self.assertTrue(check(row,status))
+        self.assertFalse(check(row,dict(status,attempts=2)))
+        for fields in [dict(events=[]), dict(portfolioDisclosures=['new']),dict(name='乙'),dict(redirect='b')]:
+            self.assertFalse(check(row|fields,status))
+        for fields in [dict(companyId='b'),dict(verifiedAt='today'),dict(products=['x']),
+                       dict(evidence=['x']),dict(status='verified'),dict(usingLastVerified=True)]:
+            self.assertFalse(check(dict(row,classification=status|fields),status|fields))
