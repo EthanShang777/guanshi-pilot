@@ -3021,7 +3021,7 @@
     },
     "00879c52df5ab47766015297": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "00879c52df5ab47766015297",
@@ -3036,8 +3036,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "d9c07f2a6d764dcb12ce9edfa53c20d2381752ef3805a6e8cf40ccc70af1d986",
-      "lastAttemptAt": "2026-12-13T15:44:46Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:24Z",
+      "nextCheckAt": "2026-12-21T07:18:24Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "02005e43e569744758ba2eaf5235880326c6bcd137e663d93f8507627481b2a3",
@@ -3092,15 +3092,38 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-14T07:18:24Z",
         "companyId": "00879c52df5ab47766015297",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "17d8e84e98e8659f0dffc09ba23849d4d20f3f7357c7a83ef81e5aba34cee94b",
         "name": "拓瑞检测",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:24Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "consumer-retail",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "evidence_gap"
     },
     "008a50155329a271a85f381c": {
       "active": true,
@@ -253834,7 +253857,7 @@
     },
     "538132db4078b0f48b217f5b": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "538132db4078b0f48b217f5b",
@@ -253852,8 +253875,8 @@
         ]
       },
       "inputHash": "9a7b93f34ebe2769cb33199089d779ff0bf2390e6f0cfe8134315827343a505b",
-      "lastAttemptAt": "2026-12-13T15:38:52Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:23Z",
+      "nextCheckAt": "2026-12-21T07:18:23Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "623d7b8f08468bf12f36c87160b8b729fcd069c670f54f84fa5501b1bbd0cecc",
@@ -253987,15 +254010,60 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:23Z",
         "companyId": "538132db4078b0f48b217f5b",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6354ba6888c01582d29a5640ea482c5046e61d518ace699fb46d86a39c194633",
         "name": "RoboParty 萝博派对",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:23Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "538132db4078b0f48b217f5b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/news/108-20251112-388837.html",
+            "url": "https://www.chinaventure.com.cn/news/108-20251112-388837.html"
+          },
+          {
+            "companyId": "538132db4078b0f48b217f5b",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/flash/20260715-89880.html",
+            "url": "https://www.chinaventure.com.cn/flash/20260715-89880.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "538240f8d0f94096177c9204": {
       "active": true,
@@ -272239,7 +272307,7 @@
     },
     "59fe4fb18bc4eef740a7ab7f": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "59fe4fb18bc4eef740a7ab7f",
@@ -272258,8 +272326,8 @@
         ]
       },
       "inputHash": "3fd1419cf86f40a4bf87623b60f1f5c9c1781457bcf3f97d2e842b906c294be3",
-      "lastAttemptAt": "2026-12-13T15:38:54Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:24Z",
+      "nextCheckAt": "2026-12-21T07:18:24Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "69fcc035e58be92143854f89c0746d09c3f1dc150bde184a289093e3e4f26eae",
@@ -272318,15 +272386,68 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:24Z",
         "companyId": "59fe4fb18bc4eef740a7ab7f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "a5f20cc28625a6303d385479b2fc995fcc02864546780ee072101bd0b74ffc41",
         "name": "潜界科技",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:24Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "59fe4fb18bc4eef740a7ab7f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202608113838196636.html",
+            "url": "https://finance.eastmoney.com/a/202608113838196636.html"
+          },
+          {
+            "companyId": "59fe4fb18bc4eef740a7ab7f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202608113837884398.html",
+            "url": "https://finance.eastmoney.com/a/202608113837884398.html"
+          },
+          {
+            "companyId": "59fe4fb18bc4eef740a7ab7f",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/386a0e78286c3109c3c24932990984eb.html",
+            "url": "https://www.qcc.com/firm/386a0e78286c3109c3c24932990984eb.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "59ff797e4ff1b327e3a9d348": {
       "active": true,
@@ -281621,7 +281742,7 @@
     },
     "5d0f0c12ceec1d0c92a1d9e1": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "5d0f0c12ceec1d0c92a1d9e1",
@@ -281639,8 +281760,8 @@
         ]
       },
       "inputHash": "3580541433c85e565dfdf19f27a44e2bc2c60d40c0f3970e7a358c7fa5761e4f",
-      "lastAttemptAt": "2026-12-13T15:38:59Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:27Z",
+      "nextCheckAt": "2026-12-21T07:18:27Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "7177576445b54f19aac16625771c9408ba162b51712ca5aee9a79c5f45939d46",
@@ -281708,15 +281829,76 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:27Z",
         "companyId": "5d0f0c12ceec1d0c92a1d9e1",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/12da23feb64fafb9eb47a769e077ed38.html"
+          },
+          {
+            "reason": "source HTTP 403",
+            "url": "https://vc.pedaily.cn/invest/f2747-b2844-r3133-c315-p16"
+          }
+        ],
+        "inputFingerprint": "1f85c0c58548f41bdf3fde203fdf156574036b9a00df4f1db3d7474f30b09825",
         "name": "云拓万物",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:27Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "5d0f0c12ceec1d0c92a1d9e1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "#MWC27 ©版权所有 2027 GSM 协会。",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.mwcshanghai.cn/exhibitors/37276-uk-extendrobotics-ltd-co",
+            "url": "https://www.mwcshanghai.cn/exhibitors/37276-uk-extendrobotics-ltd-co"
+          },
+          {
+            "companyId": "5d0f0c12ceec1d0c92a1d9e1",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/5e2312056872be1c05689d8864795cf9.html",
+            "url": "https://www.qcc.com/firm/5e2312056872be1c05689d8864795cf9.html"
+          },
+          {
+            "companyId": "5d0f0c12ceec1d0c92a1d9e1",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://extend-robotics.gitbook.io/user-guide",
+            "url": "https://extend-robotics.gitbook.io/user-guide"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "5d110b41ba6d5ab2590745a9": {
       "active": true,
@@ -284502,7 +284684,7 @@
     },
     "5e54636ebe238b311cdf316e": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "5e54636ebe238b311cdf316e",
@@ -284520,8 +284702,8 @@
         ]
       },
       "inputHash": "c325ca6d2200569dd5516eb5bbc6a70947c2465fa414555d30c0f9a83bde0d30",
-      "lastAttemptAt": "2026-12-13T15:38:59Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:27Z",
+      "nextCheckAt": "2026-12-21T07:18:27Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "e6088812ee84f202a20b5912234fb9c504d5dac8e90674c3b6ad74067cb81bb8",
@@ -284579,15 +284761,60 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:27Z",
         "companyId": "5e54636ebe238b311cdf316e",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "a8f0a162a75fff05343d0f17f5a04eeec1c41bd42692ce3c724c4eaf6330ae51",
         "name": "Aleph Surgical",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:27Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "5e54636ebe238b311cdf316e",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Aleph Nought. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://alephsurgical.com/blogs/pre-seed-funding",
+            "url": "https://alephsurgical.com/blogs/pre-seed-funding"
+          },
+          {
+            "companyId": "5e54636ebe238b311cdf316e",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Aleph Nought. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://alephsurgical.com/jobs",
+            "url": "https://alephsurgical.com/jobs"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "5e57547726fd26091f47c4d8": {
       "active": true,
@@ -299701,7 +299928,7 @@
     },
     "63a9047349bcd2d1dc7c6eee": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "63a9047349bcd2d1dc7c6eee",
@@ -299720,8 +299947,8 @@
         ]
       },
       "inputHash": "1619c42a29cadc3fec05f11b3c240dbcd0199b0a0a547c48973732bc993675fa",
-      "lastAttemptAt": "2026-12-13T15:39:12Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:32Z",
+      "nextCheckAt": "2026-12-21T07:18:32Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "154aca71a6729daa7c75a431ede901e7c47d03980e44ee139dc96c68e6c7a2ce",
@@ -299790,15 +300017,82 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:32Z",
         "companyId": "63a9047349bcd2d1dc7c6eee",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2300238"
+          },
+          {
+            "reason": "source format is not supported: ",
+            "url": "https://www.cls.cn/detail/2065299"
+          },
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.cninfo.com.cn/finalpage/2026-05-26/1225328661.PDF"
+          }
+        ],
+        "inputFingerprint": "4f9357989d37218dca733b1691c3e045faf7db63c9aa40befdfa304290beb97b",
         "name": "银河通用",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:32Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2008-2026 Shenzhen Securities Times Co., Ltd. All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://stcn.com/article/detail/2216529.html",
+            "url": "https://stcn.com/article/detail/2216529.html"
+          },
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "版权所有：首钢基金 京ICP备17028931号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.shougangfund.cn/jj_xwdt/jj_xwdt1/479cf8b2bade426fabb28ba39652a9e4.html",
+            "url": "https://www.shougangfund.cn/jj_xwdt/jj_xwdt1/479cf8b2bade426fabb28ba39652a9e4.html"
+          },
+          {
+            "companyId": "63a9047349bcd2d1dc7c6eee",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.ncsti.gov.cn/kjdt/scyq/zgckxc/zgcdt/202506/t20250624_208522.html",
+            "url": "https://www.ncsti.gov.cn/kjdt/scyq/zgckxc/zgcdt/202506/t20250624_208522.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "63ae33fdf1ecba5997de29b5": {
       "active": true,
@@ -311940,7 +312234,7 @@
     },
     "68089daa4f923a031735946f": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "68089daa4f923a031735946f",
@@ -311960,8 +312254,8 @@
         ]
       },
       "inputHash": "6710850342e1fa8d3aaa17ed682298c7d0544a1712e0883286b16a77bb1a5ca0",
-      "lastAttemptAt": "2026-12-13T15:39:16Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:36Z",
+      "nextCheckAt": "2026-12-21T07:18:36Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "c66907fc0aa8b8e5fe710b2a426816d4caa3409e7346d86e3162da90f04107a7",
@@ -312035,15 +312329,87 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:36Z",
         "companyId": "68089daa4f923a031735946f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://static.cninfo.com.cn/finalpage/2025-05-23/1223648082.PDF"
+          },
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://www.einpresswire.com/article_pdf/544446719/prosperity7-ventures-backs-fourier-s-smart-rehabilitation-robotics-and-supports-bringing-them-to-saudi-arabia"
+          }
+        ],
+        "inputFingerprint": "dfd098022855c75f84dacf83a4332bd87d57b02f12a28f375731ccd2a4b462c0",
         "name": "傅利叶",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:36Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "68089daa4f923a031735946f",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/ddf24c7d-f0af-48f0-8c14-997313d4c004.html",
+            "url": "https://www.qcc.com/product/ddf24c7d-f0af-48f0-8c14-997313d4c004.html"
+          },
+          {
+            "companyId": "68089daa4f923a031735946f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2026 Prosperity7 Ventures. All Rights Reserved. • Privacy Policy • Terms of Use",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.prosperity7vc.com/fourier-intelligence-completes-rmb-400-million-series-d-financing%EF%BF%BC/",
+            "url": "https://www.prosperity7vc.com/fourier-intelligence-completes-rmb-400-million-series-d-financing%EF%BF%BC/"
+          },
+          {
+            "companyId": "68089daa4f923a031735946f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2025 VCBeat. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.vcbeathealth.com/article/40442",
+            "url": "https://www.vcbeathealth.com/article/40442"
+          },
+          {
+            "companyId": "68089daa4f923a031735946f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2025 VCBeat. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.vcbeathealth.com/article/42118",
+            "url": "https://www.vcbeathealth.com/article/42118"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "6808cd09fd22a53f02c3ee32": {
       "active": true,
@@ -327860,7 +328226,7 @@
     },
     "6d9fe3b72541541ebb08639f": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "6d9fe3b72541541ebb08639f",
@@ -327877,8 +328243,8 @@
         ]
       },
       "inputHash": "cf74a7fb766831e2040c4dbf4a3b9e3e56551784739fe0dce0ea2e75530ce6a5",
-      "lastAttemptAt": "2026-12-13T15:39:17Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:18:40Z",
+      "nextCheckAt": "2026-12-21T07:18:40Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "d765d739aa9f39a1717232c1a690c157af50dd437f8bddbb29df0369824d711b",
@@ -327935,15 +328301,51 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T07:18:40Z",
         "companyId": "6d9fe3b72541541ebb08639f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "cf8e7eefa6c031f529d79b340e2cabb0f09b30ab69fbcf5d8040563835bb9850",
         "name": "费莫一科技",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:18:40Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "6d9fe3b72541541ebb08639f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "智东西 版权所有 京公网安备 11010802034975号 京ICP备16059766-1号 Copyright ©2014-2026 zhidx.com. All Rights Reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://zhidx.com/p/592128.html",
+            "url": "https://zhidx.com/p/592128.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "identity_conflict"
     },
     "6da599572a1db1eab376b6eb": {
       "active": true,
@@ -762519,7 +762921,7 @@
       "status": "queued"
     }
   },
-  "cursor": "52b7832012b2738bb9250f17",
+  "cursor": "6d9fe3b72541541ebb08639f",
   "inventoryHash": "36d6930beb0e32632eb8512840c5b177fd07c24d746af8889819fabfc76f5b5d",
   "ruleCalibration": {
     "attempted": 25,
