@@ -20,17 +20,22 @@
   };
   function parse(question) {
     const q = question.trim();
-    const portfolio=q.match(/^(?:近|过去|最近)(一年|半年|三个月|六个月|十二个月|\d{1,3}天)(?:内)?(?:有过投资|投资过|投过|投资了|投资|投了)(.+?)的?(?:投资)?机构[？?]?$/u);
-    if(portfolio){
-      const days=({'一年':365,'半年':183,'三个月':90,'六个月':183,'十二个月':365})[portfolio[1]]||parseInt(portfolio[1],10);
-      return {question:q,mode:'portfolio',conditions:{kind:'institution',sector:portfolio[2],days},timeRange:'近 '+days+' 天'};
+    const query=normalize(q).replace(/[\s，,？?。！!、：:]+/gu,'');
+    const spanText=query.match(/(?:近|过去|最近)(一年|半年|三个月|六个月|十二个月|[0-9]{1,3}天)/u)?.[0];
+    const intent=/投资机构|投资方|投资人|创投机构|风投|机构|基金|谁.*投|投.*谁|谁.*布局|哪些.*投|投过|投了|在投|有哪些资本|谁在看|vc|\bpe\b/u;
+    if((intent.test(query)||query==='商业航天')&&!/募集|新募|投资记录|人民币基金|旗下基金|对外出资|投资主线|近期投资|投了哪些公司|投过哪些公司/u.test(query)){
+      // Strip one complete intent phrase at a time, preserving the inner industry name.
+      const prefix=/^(?:请问|请|帮我|我想|想|查一下|看看|查查|查找|搜索|找一下|找|了解一下|列出|一下|有哪些|哪些|什么|有什么|都有|有谁|谁|有过投资|在|有|都|内|最近|目前|参与过|参与|投资机构|创投机构|投资方|投资人|机构|基金|风投|vc|pe|投资过|投过|投资了|投了|投资|布局了|布局|出手|关注|投|做|看)/u;
+      const suffix=/(?:这个|相关|的|方向|领域|赛道|行业|项目|公司有哪些投资机构|投资机构|创投机构|投资方|投资人|机构|基金|风投|vc|pe|有哪些资本|都有哪些|有哪些|都有谁|哪些|有谁|是谁|谁|在投|投过|投了|投资过|布局|出手|在看|名单|列表|呢|吗|啊)$/u;
+      let sector=query.replace(spanText||'','');
+      while(prefix.test(sector))sector=sector.replace(prefix,'');
+      while(suffix.test(sector))sector=sector.replace(suffix,'');
+      if((sector.length>=2&&sector!==query)||query==='商业航天'){
+        const span=spanText?.replace(/^(?:最近|过去|近)/u,'');
+        const days=({'一年':365,'半年':183,'三个月':90,'六个月':183,'十二个月':365})[span]||parseInt(span,10)||0;
+        return {question:q,mode:'portfolio',conditions:{kind:'institution',sector,days}};
+      }
     }
-    const query=normalize(q).replace(/\s+/gu,'').replace(/[？?。]+$/u,'');
-    const bySector=query.match(/^(?:投过|投资过|投资了|布局了)?(.+?)(?:方向|领域|赛道|行业)?的?(?:投资机构|投资方|机构)(?:都有谁|都有哪些|有哪些|有谁|名单)?$/u);
-    const byInvestor=query.match(/^(?:有哪些|哪些|有什么)(?:投资)?机构(?:投资过|投过|投资了|布局了|投资|布局)(.+?)(?:方向|领域|赛道)?$/u);
-    const sector=byInvestor?.[1]||bySector?.[1]||(query==='商业航天'?query:'');
-    if(sector&&sector.length>=2&&!/募集|新募|投资记录|人民币基金/u.test(sector))
-      return {question:q,mode:'portfolio',conditions:{kind:'institution',sector,days:0}};
     const seekingCapital = /(?:机构|基金|资金)/u.test(q) && /(?:投资记录|新募|募集|人民币基金)/u.test(q) && q.length>8;
     if (seekingCapital) {
       const conditions = {kind:'capital',sector:/机器人/u.test(q)?'机器人':'',currency:/人民币/u.test(q)?'CNY':'',
@@ -191,7 +196,7 @@
       await source('布局与融资',async()=>{const data=await industryScope(c);return industryWatchRows(data.rows,data.events);});return result;
     }
     if(mode==='portfolio'){
-      const term=normalize(c.sector);
+      const term=normalize(tax.aliases?.[c.sector]||c.sector);
       const same=v=>normalize(v)===term;
       const space=term==='商业航天';
       const scopes=new Map();
@@ -211,7 +216,7 @@
           if(inWindow(e[2],c.days)&&(!latest.has(e[0])||latest.get(e[0])[2]<e[2]))latest.set(e[0],e);
         }
         return [...latest.values()].sort((a,b)=>b[2].localeCompare(a[2])).map(e=>({...row('institution',e[0],e[1],'institution.html?id='+e[0],
-          [e[6],e[3],e[2]].filter(Boolean).join(' · '),{最近已披露投资:e[6],披露日期:e[2]},e[2]),evidenceHref:e[5]}));
+          [e[6],e[3],e[2]].filter(Boolean).join(' · '),{最近已披露投资:e[6],披露日期:e[2]},e[2]),evidenceHref:e[5],direction:e[3]}));
       });
       return result;
     }
@@ -372,6 +377,10 @@
   async function resolve(question){
     const spec=parse(question),q=normalize(question);
     if(!q)return {mode:'unknown',options:[]};
+    if(spec.mode==='portfolio'&&/(基金|风投|vc|pe)$/u.test(q)){
+      const named=exactIntent(question,await record('answer-suggest-'+(q.codePointAt(0)%128)));
+      if(named.mode!=='unknown')return named;
+    }
     if(['capital','portfolio','evidence'].includes(spec.mode))return {mode:'collection',spec};
     const entries=await record('answer-suggest-'+(q.codePointAt(0)%128));
     const intent=exactIntent(question,entries);
@@ -383,6 +392,11 @@
       if(!root&&!branch&&domain.length!==1){return {mode:'unknown',options:[v],unsupported:v.scope};}
       const sector=root?.[1]||tax.roots[branch?.[1][0]||domain[0]?.[0]];
       v.href='institution.html?'+new URLSearchParams({id:v.id,sector,...(!root?{sub:v.scope}:{})})+'#layout';
+    }
+    if(intent.mode==='unknown'&&spec.mode==='search'&&q.length>=2&&q.length<=24){
+      const tax=await record('answer-taxonomy');
+      if(Object.values(tax.facets||{}).some(labels=>Object.keys(labels).some(v=>normalize(v).includes(q))))
+        return {mode:'collection',spec:{question,mode:'portfolio',conditions:{kind:'institution',sector:q,days:0}}};
     }
     if(intent.mode==='unknown'&&spec.mode==='research')return {mode:'topic',spec};
     return intent;
@@ -451,6 +465,9 @@
           if(current!==generation||document.activeElement!==input)return;
           const matches=items.filter(([name,aliases])=>[name,...aliases].some(v=>normalize(v).startsWith(q))).sort((a,b)=>Number(normalize(b[0])===q)-Number(normalize(a[0])===q));
           const options=uniqueOptions(matches.map(option)).sort((a,b)=>Number(b.id.startsWith('topic-')&&normalize(b.name)===q)-Number(a.id.startsWith('topic-')&&normalize(a.name)===q));
+          if(q.length>=2&&parse(q).mode==='search'&&options.some(o=>o.kind==='sector')){
+            options.unshift({name:'查投过「'+input.value.trim()+'」的机构',kind:'institution',href:url({q:input.value.trim()+'方向的投资机构'})});
+          }
           show(options);
         }catch{/* Full search retains explicit error/retry feedback. */}
       },160);
@@ -922,7 +939,11 @@
     }
     if(['portfolio','evidence','capital'].includes(spec.mode))spec.timeRange=spec.conditions.days?'滚动 '+spec.conditions.days+' 个上海自然日':'当前已收录证据';
     const input=document.getElementById('site-query');if(input)input.value=q;
-    heading(['evidence','research'].includes(spec.mode)?'研究问题':'条件检索',q);
+    if(spec.mode==='portfolio'){
+      host.classList.add('portfolio-view');
+      host.replaceChildren(make('h1',spec.conditions.sector+' · 投资机构'));
+      document.title=spec.conditions.sector+'投资机构 · 观势';
+    }else heading(['evidence','research'].includes(spec.mode)?'研究问题':'条件检索',q);
     criteria(spec);
     const result=await evaluate(spec);
     if(result.unrecognized)paragraph(host,'尚未识别投资方向「'+result.unrecognized+'」。');
@@ -931,16 +952,46 @@
     spec.targets??=[];spec.verificationPoints??=spec.mode==='research'?[q]:[];
     const bar=make('div',null,'aw-actions');host.append(bar);
     if(window.watchWork&&result.complete&&!result.unrecognized)bar.append(watchWork.queryButton(spec,result));
+    if(spec.mode==='portfolio')host.querySelector('.aw-filters').append(bar);
     if(spec.mode==='capital')paragraph(host,'按具体基金及对应管理人的历史案例交叉筛选。关键条件缺失 '+result.unknown+' 只；当前投资策略、可投余额与接洽意愿需另行核实。');
     if(spec.mode==='evidence')paragraph(host,'仅核对已关注公司的商业化资料和具名研究证据。已关注公司 '+spec.targets.length+' 家；具体方向 '+(spec.conditions.focus||'不限')+'。时间范围：'+spec.timeRange+'。首次检索列出现有证据，保存后区分新增、修订与历史补录。');
     if(spec.mode==='research')paragraph(host,'已有研究按主题「'+tokens(q).join('、')+'」检索；公司研究按问题选取商业、竞争或技术依据。周报保留原期判断和证据。');
     const rows=result.rows;
     if(!rows.length){const s=section('暂无可核实结果');paragraph(s,'可以修改名称或可见条件重新检索。');return;}
     if(spec.mode==='portfolio'){
-      const s=section('投资机构 · '+rows.length+' 家');s.className='research-card';
-      paragraph(s,'按融资披露时的业务标签匹配，每家展示最近一笔相关投资。');
-      const draw=(r)=>{const item=make('div',null,'rank-row');item.append(rowLabel(anchor(r.label,r.href),r.details),anchor('投资披露',r.evidenceHref));return item;};
-      paged(s,rows,draw,'portfolio',12);return;
+      const cases=new Map();
+      for(const r of rows){
+        if(!cases.has(r.evidenceHref))cases.set(r.evidenceHref,[]);
+        cases.get(r.evidenceHref).push(r);
+      }
+      const events=[...cases.values()];
+      const caption=make('p',rows.length.toLocaleString('en-US')+' 家机构 · 每家取最近一笔，同轮合并展示','portfolio-count');
+      const table=make('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+      for(const title of ['披露日期','投资机构','被投公司','细分方向'])head.append(make('th',title));
+      const more=make('button','查看更多'),tools=make('div',null,'portfolio-tools');
+      const filter=make('input');filter.type='search';filter.placeholder='筛选机构、公司或细分方向';filter.setAttribute('aria-label',filter.placeholder);
+      tools.append(caption,filter);host.append(tools,table,more);
+      let offset=0,shown=events;
+      function next(){
+        for(const group of shown.slice(offset,offset+25)){
+          const first=group[0],tr=body.insertRow();
+          tr.insertCell().append(anchor(first.date,first.evidenceHref));
+          const firms=tr.insertCell();
+          group.forEach((r,i)=>{if(i)firms.append('、');firms.append(anchor(r.label,r.href));});
+          const company=anchor(first.facts.最近已披露投资,first.evidenceHref);
+          company.title='查看融资披露';const cell=tr.insertCell();cell.append(company);cell.dataset.sector=first.direction||'';
+          tr.insertCell().textContent=first.direction||'—';
+        }
+        offset+=25;more.hidden=offset>=shown.length;
+        if(!more.hidden)more.textContent='查看更多（剩余 '+(shown.length-offset)+' 组）';
+      }
+      filter.oninput=()=>{
+        const term=normalize(filter.value);
+        shown=events.filter(group=>group.some(r=>match(term,r.label,r.facts.最近已披露投资,r.direction)));
+        caption.textContent=term?'匹配 '+shown.length+' 组披露':rows.length.toLocaleString('en-US')+' 家机构 · 每家取最近一笔，同轮合并展示';
+        offset=0;body.replaceChildren();next();
+      };
+      more.onclick=next;next();return;
     }
     for(const [type,title] of Object.entries(types)){
       const matches=rows.filter(r=>r.type===type);if(!matches.length)continue;

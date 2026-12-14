@@ -80,3 +80,35 @@
 #aw-result .industry-scope>label{display:flex;align-items:center;gap:6px;white-space:nowrap}
 #aw-result .industry-scope select{font-size:14px;min-height:36px;max-width:240px}
 @media(max-width:760px){#aw-result .industry-scope{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;align-items:start;gap:12px}#aw-result .industry-scope>label{display:grid;gap:4px;white-space:normal}#aw-result .industry-scope select{margin:0;width:100%;min-width:0;max-width:100%}#aw-result .industry-scope .industry-advanced{grid-column:1/-1}.industry-view-switch{gap:24px}}
+
+#aw-result.portfolio-view h1{font:650 clamp(22px,2.2vw,32px)/1.35 system-ui;margin:24px 0 16px}
+.portfolio-view .aw-actions{margin:0 0 0 auto}
+.portfolio-view :is(input,button,select){font:inherit;color:inherit;border:1px solid #ccd5df;background:white;border-radius:6px;min-height:36px;padding:5px 10px;box-sizing:border-box}
+.portfolio-view button{cursor:pointer}
+.portfolio-view .aw-filters>button{background:#243eff;color:#fff;border-color:#243eff}
+.portfolio-view .aw-filters label{display:flex;align-items:center}
+.portfolio-view .aw-filters input{width:14em}
+.portfolio-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:2px solid #172434;padding:14px 0 8px;margin-top:18px}
+.portfolio-count{color:#536573;margin:0;font-size:14px}
+.portfolio-tools input{width:18em;max-width:100%}
+.portfolio-view table{border-collapse:collapse;width:100%;table-layout:fixed;line-height:1.6}
+.portfolio-view :is(th,td){text-align:left;padding:11px 12px;border-bottom:1px solid #dbe2e9;vertical-align:top;overflow-wrap:anywhere}
+.portfolio-view th{font-size:14px;color:#526175;background:#edf1f6}
+.portfolio-view th:first-child{width:8em}
+.portfolio-view th:nth-child(2){width:39%}
+.portfolio-view th:last-child{width:20%}
+.portfolio-view td:first-child a{font-variant-numeric:tabular-nums;color:#283847}
+.portfolio-view td:last-child{color:#536573}
+.portfolio-view tbody tr:hover{background:#fff}
+.portfolio-view>button{margin:14px 0}
+@media(max-width:720px){
+.portfolio-view .aw-filters{gap:8px}
+.portfolio-view .aw-filters label{width:100%;justify-content:space-between}
+.portfolio-view .aw-filters :is(input,select){width:65%}
+.portfolio-tools input{width:100%}
+.portfolio-view :is(th,td){padding:9px 4px;font-size:13px}
+.portfolio-view th:first-child{width:6em}
+.portfolio-view th:nth-child(2){width:36%}
+.portfolio-view tr>:last-child{display:none}
+.portfolio-view td:nth-child(3)::after{content:attr(data-sector);display:block;color:#516371;font-size:12px}
+}
