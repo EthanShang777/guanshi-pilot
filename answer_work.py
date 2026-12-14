@@ -41,6 +41,19 @@ def company_suggestions(companies, latest, registered):
         yield name, aliases, 'company', key, ' · '.join(filter(None, fields)), ''
 
 
+def classification_input_fingerprint(row):
+    """Detect new evidence without feeding generated classifications into themselves."""
+    research = dict(row.get('research') or {})
+    research['fields'] = {key: [fact for fact in values if not (
+        isinstance(fact, dict) and fact.get('classificationProductId'))]
+        for key, values in (research.get('fields') or {}).items() if isinstance(values, list)}
+    research['fields'] = {key: values for key, values in research['fields'].items() if values}
+    payload = {key: row.get(key) for key in ('name', 'registeredName', 'aliases', 'formerNames',
+        'nameSources', 'namesakes', 'primaryId', 'sub', 'officialWebsite', 'website', 'websiteUrl')}
+    payload.update(research=research, eventSources=[event[5] for event in row.get('events', []) if len(event)>5])
+    return sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
 def recent_examples(records, directory_rows):
     # Only enrich names at risk of being confused. No per-keystroke requests.
     names = defaultdict(set)
@@ -96,11 +109,12 @@ def publish(out):
             label = name
             aliases = sorted(set([name, *lookup_row[1]]) - {label})
             companies.append([key, label, aliases, location, direction])
-    registered = {}
+    registered, classification_inputs = {}, {}
     for path in sorted(records.glob('company-??.json')):
         for key, row in json.loads(path.read_bytes()).items():
             if row.get('redirect'):
                 continue
+            classification_inputs[key] = classification_input_fingerprint(row)
             if research := row.get('research'):
                 for document in research.get('documents', []):
                     profiles.append({'companyId':key, 'company':row['name'], 'domain':row.get('sub') or row.get('primary',''),
@@ -115,6 +129,7 @@ def publish(out):
             if direction:
                 facet = FACET_EQUIVALENTS.get(root, {}).get(direction, direction)
                 facets[root][facet] = facets[root].get(facet, 0) + 1
+    save('classification-inputs', classification_inputs)
     counts = Counter(unicodedata.normalize('NFKC', p[1]).strip().lower() for group in players.values() for p in group)
     for group in players.values():
         for p in group:
@@ -187,10 +202,16 @@ def publish(out):
     for key, name in ROOTS.items():
         suggest(name, [key], 'sector',key,'主赛道','')
     from urllib.parse import urlencode
+    from company_classification import load_public_index
+    verified_paths = defaultdict(set)
+    for classification in load_public_index(records).values():
+        for product in classification.get('products', []):
+            if product.get('pathVerified'):
+                verified_paths[product['rootId']].add((product['group'], product['direction']))
     for key,(parent,label) in CHILDREN.items():
         suggest(label, [key], 'sector',parent,ROOTS[parent], 'answer-work.html?' + urlencode({'type':'sector','id':parent,'sub':key,'scope':'branch'}))
     for root, raw_paths in industry.items():
-        choices = {}
+        choices = {path:set() for path in verified_paths[root]}
         for raw, path in raw_paths.items():
             sector, group, leaf = path[:3]
             if group == '待细分':

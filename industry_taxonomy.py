@@ -9,7 +9,7 @@ import sys
 
 from sector_taxonomy import ROOTS
 
-VERSION = 'business-paths-1'
+VERSION = 'business-paths-3-2026-12-13'
 ROOT_DISPLAY = {**ROOTS, 'consumer':'消费与零售', 'consumer-lifestyle':'消费与零售',
                 'consumer-services':'消费与零售', 'transport':'汽车与出行'}
 # These are product families, not inclusion quotas. Terms on the right are source vocabulary.
@@ -41,6 +41,135 @@ FAMILIES = {
  'communications-electronics':{'通信设备与网络':'通信制造|通信设备|射频测试设备|物联网模组','消费与智能终端':'3C电子|联网家用监控摄像机|智能手机研发与销售|AR/VR|智能穿戴设备','电子器件':'光学传感器|柔性压力传感器|射频器件'},
  'internet-it':{'网络与系统基础设施':'卫星宽带网络|网络虚拟化与软件定义网络|网络用户身份管理','开发与应用服务':'开发者社区与技术内容平台|日历与个人效率应用|移动端应用开发|移动社交应用'},
 }
+# Retain the old AI membership separately so saved filters keep their original
+# set of source labels even when the displayed product families become clearer.
+LEGACY_GROUPS = {'ai': {term:group for group, terms in FAMILIES['ai'].items()
+                       for term in terms.split('|')}}
+
+AI_MODEL = '基础与专用模型'
+AI_ENGINEERING = '模型工程与运行'
+AI_DATA = '数据与评测'
+AI_APPLICATION = '应用软件与智能体'
+AI_DEVICE = '智能终端'
+AI_SERVICE = '技术与开发服务'
+AI_ASSET = '研发资产'
+AI_DELIVERY_PENDING = '方向已知 · 交付待核'
+
+# Exact, reviewed source vocabulary only. A known task such as video generation
+# does not establish whether the company supplies a model, software or a service.
+# Generic technology names and mixed product roles stay unassigned. No rule uses
+# a company name, extracts a primary role from a compound label or implies sales.
+AI_PRODUCTS = (
+ (AI_MODEL, '基础模型', '基础大模型|自主进化基础模型'),
+ (AI_MODEL, '通用基础模型', '通用基础模型|通用大模型|通用基础大模型'),
+ (AI_MODEL, '语言模型', '大语言模型|扩散语言模型|扩散语言基础模型'),
+ (AI_MODEL, '多模态基础模型', '多模态大模型|多模态基础模型'),
+ (AI_MODEL, '多模态生成模型', '多模态生成模型|实时多模态生成模型'),
+ (AI_MODEL, '实时交互模型', '全模态实时交互模型|实时交互多模态模型|实时交互生成模型'),
+ (AI_MODEL, '视频生成模型', '视频生成模型'),
+ (AI_MODEL, '语音生成模型', '语音生成模型'),
+ (AI_MODEL, '世界模型', '世界模型|物理世界模型|物理交互世界模型'),
+ (AI_MODEL, '具身智能模型', '具身智能模型'),
+ (AI_MODEL, '具身基础模型', '具身智能基础模型|具身智能基座模型'),
+ (AI_MODEL, '具身世界与动作模型', '具身世界模型|具身世界动作模型|具身智能世界模型'),
+ (AI_MODEL, '生命科学基础模型', '生命科学基础模型'),
+ (AI_MODEL, '科研基础模型', '科研基础模型'),
+ (AI_MODEL, '工业模型', '工业大模型|工业智能模型'),
+ (AI_MODEL, '端侧模型', '端侧大模型'),
+ (AI_MODEL, '类脑基础模型', '类脑基础模型'),
+ (AI_MODEL, '决策模型', '决策模型'),
+ (AI_MODEL, '结构化数据模型', '结构化数据模型'),
+ (AI_ENGINEERING, 'AI开发与编排', 'AI开发平台|AI 系统开发平台|AI应用开发平台|AI软件开发平台|大模型开发平台|AI开发与工作流编排|视觉AI开发工具'),
+ (AI_ENGINEERING, '智能体开发工具', '智能体开发平台|智能体开发框架'),
+ (AI_ENGINEERING, '推理优化与调度', '推理平台|生成式 AI 推理平台|大模型推理优化|AI推理与计算效率|多模型调度|端侧AI推理'),
+ (AI_ENGINEERING, '模型部署', 'AI 模型部署|端侧模型部署平台|边缘AI部署|特种行业大模型私有化部署'),
+ (AI_ENGINEERING, '模型训练与适配', '大模型后训练|大模型持续学习|联邦 AI 训练'),
+ (AI_ENGINEERING, '模型训练与推理', 'AI 模型推理与训练'),
+ (AI_ENGINEERING, '模型算力与运行', '大模型算力基础设施|生成式AI算力平台'),
+ (AI_ENGINEERING, '智能体运行基础设施', '智能体基础设施|智能体长时记忆'),
+ (AI_ENGINEERING, '搜索与检索API', '搜索与检索API|搜索API|检索API'),
+ (AI_DATA, '训练数据', 'AI训练数据服务|大模型训练数据|机器人训练数据|物理 AI 训练数据|训练数据/环境'),
+ (AI_DATA, '数据采集与标注', 'AI 数据采集网络|训练数据标注|训练数据采集标注与内容审核|训练数据标注与内容审核|AI训练数据与内容审核'),
+ (AI_DATA, '合成与仿真数据', 'AI合成数据与标注平台|具身仿真训练数据'),
+ (AI_DATA, '具身训练数据', '具身智能数据|具身智能数据采集与训练'),
+ (AI_DATA, '数据管理与特征平台', 'AI数据基础设施与多模态数据湖|机器学习数据基础设施|机器学习特征平台|计算机视觉训练数据管理'),
+ (AI_DATA, '模型与智能体评测', 'AI 测试评估|AI 评估与可观测性|大模型评测|智能体训练数据与评测|语音AI质量评估与监测'),
+ (AI_DATA, '训练与评测', '大模型训练与评测|大模型训练数据与评测'),
+ (AI_DATA, '仿真训练平台', '机器人仿真训练平台'),
+ (AI_DATA, '训练数据处理平台', '训练数据处理平台|训练数据策展平台'),
+ (AI_APPLICATION, '编程工具', 'AI 编程工具|AI编程工具|AI编码工具|自然语言软件需求分析工具'),
+ (AI_APPLICATION, '软件开发智能体', '编程智能体|软件开发智能体|软件研发智能体'),
+ (AI_APPLICATION, '内容创作工具', '生成式内容工具|AI社交媒体内容创作工具|三维视觉与内容生产工具'),
+ (AI_APPLICATION, '视频创作智能体', '视频创作智能体'),
+ (AI_APPLICATION, '设计软件与工具', '生成式设计软件|建筑与室内AI设计工具'),
+ (AI_APPLICATION, '学习与写作软件', 'AI学习与写作工具|儿童AI教评与学习软件|教育语音识别软件'),
+ (AI_APPLICATION, '个人助手与智能体', '个人 AI 助手|个人AI助手|个人AI代理|个人AI助手与智能体|个人智能体|个性化智能体|多模态个人记忆助手|个性化新闻助手'),
+ (AI_APPLICATION, '智能体（任务待核）', 'AI智能体|AI智能体应用'),
+ (AI_APPLICATION, '通用智能体', '通用AI智能体'),
+ (AI_APPLICATION, '计算机使用智能体', '计算机使用智能体'),
+ (AI_APPLICATION, '企业流程软件与智能体', '企业工作流软件|企业数字员工软件|企业智能体|企业智能体工具|企业流程智能体|运营决策软件'),
+ (AI_APPLICATION, '客服智能体', '客服智能体|语音客服智能体'),
+ (AI_APPLICATION, '销售与营销智能体', 'AI增长智能体|销售智能体|AI销售助手与质检|销售与售前AI助手|跨境销售与智能报价工具'),
+ (AI_APPLICATION, '运维智能体', 'IT 运维智能体'),
+ (AI_APPLICATION, '供应链与物流智能体', '供应链智能体|物流流程智能体'),
+ (AI_APPLICATION, '工业研发智能体', '工程研发智能体|硬件研发智能体|芯片设计智能体'),
+ (AI_APPLICATION, '生产运营与调度智能体', '离散制造生产调度智能体'),
+ (AI_APPLICATION, '科研工具与智能体', 'AI科研工具|生命科学智能体'),
+ (AI_APPLICATION, '金融智能体', '金融智能体'),
+ (AI_APPLICATION, '政务与情报智能体', '政务行业智能体|情报分析智能体'),
+ (AI_APPLICATION, '药物研发软件', 'AI药物研发软件'),
+ (AI_APPLICATION, '工程与行业软件', '制造工程软件|空间认知调度软件|矿产勘探与交易AI软件|防务信息智能化软件|量子计算软件'),
+ (AI_APPLICATION, '语音工具', '语音工具'),
+ (AI_APPLICATION, '陪伴应用', 'AI陪伴应用'),
+ (AI_APPLICATION, '生成式AI应用软件', 'AIGC应用软件'),
+ (AI_DEVICE, '个人内容硬件', '个人内容智能硬件|智能记忆硬件|可穿戴录音硬件'),
+ (AI_DEVICE, '陪伴硬件', '情感交互智能硬件|情绪陪伴智能玩具'),
+ (AI_DEVICE, '智能眼镜', '智能眼镜'),
+ (AI_DEVICE, '视觉感知硬件', '安防视觉识别与边缘AI一体机|机器人视觉感知模块'),
+ (AI_DEVICE, '机器人与无人系统', '具身智能机器人|末端物流无人车|电力巡检无人机'),
+ (AI_SERVICE, '企业AI应用服务', '企业AI应用服务'),
+ (AI_SERVICE, '识别与验证服务', '图像识别与验证服务'),
+ (AI_SERVICE, '知识检索服务', '半导体产业AI搜索与知识服务'),
+ (AI_SERVICE, '系统集成', '具身智能系统集成'),
+ (AI_ASSET, '自研药物资产', '自研药物资产|自有药物管线'),
+ (AI_DELIVERY_PENDING, '企业智能体平台', '企业智能体平台'),
+ (AI_DELIVERY_PENDING, '通用智能体平台', '通用智能体平台'),
+ (AI_DELIVERY_PENDING, '企业AI平台', '企业AI应用平台|企业级AI应用平台|企业人工智能平台|企业级生成式AI平台|企业机器学习平台'),
+ (AI_DELIVERY_PENDING, 'AI应用开发', 'AI 应用开发|AI应用软件开发|AI软件开发|人工智能软件与系统开发'),
+ (AI_DELIVERY_PENDING, 'AI编程', 'AI编程|代码生成与辅助编程'),
+ (AI_DELIVERY_PENDING, '视频生成', 'AI视频生成|实时视频生成|生成式视频|交互视频生成平台'),
+ (AI_DELIVERY_PENDING, '视频生成与编辑', 'AI视频生成与编辑'),
+ (AI_DELIVERY_PENDING, '视频与内容创作', 'AI视频与内容创作'),
+ (AI_DELIVERY_PENDING, '图像生成', 'AI图像生成'),
+ (AI_DELIVERY_PENDING, '图像编辑与增强', 'AI图像编辑|AI图像增强|视觉创作与图像编辑AI'),
+ (AI_DELIVERY_PENDING, '多模态视觉生成', '多模态视觉生成|多模态图像与配音生成'),
+ (AI_DELIVERY_PENDING, '三维内容生成', '3D生成式AI|三维内容多模态AI|空间生成式AI'),
+ (AI_DELIVERY_PENDING, '语音与音频生成', '生成式语音|生成式音频 AI|语音与音频生成'),
+ (AI_DELIVERY_PENDING, '营销与广告', 'AI营销|AI营销内容生成|AI营销设计|AI搜索营销|品牌智能与数字营销|外贸营销人工智能|营销智能与广告分析|广告创意生成 AI|广告投放与分析 AI'),
+ (AI_DELIVERY_PENDING, '客户服务', 'AI客服|智能客服|AI语音客服|客服自动化 AI|对话式智能客服与意图识别|智能客服与自然语言处理|语音识别与智能客服|AI客服与知识管理'),
+ (AI_DELIVERY_PENDING, '材料研发', 'AI材料研发|AI材料发现|AI电池材料研发|AI驱动材料研发|无机晶体材料发现'),
+ (AI_DELIVERY_PENDING, '药物与制药研发', 'AI制药|AI药物发现|人工智能辅助药物研发|制药工艺AI'),
+ (AI_DELIVERY_PENDING, '法律与合规', 'AI法律|法律 AI|法律AI与尽调自动化|法律文档与检索AI|企业用工合规与法律AI|合同 AI'),
+ (AI_DELIVERY_PENDING, '教育与学习', 'AI教育|阅读分级与教育文本理解'),
+ (AI_DELIVERY_PENDING, '气象与气候分析', '气候风险 AI|天气预测 AI|气象人工智能'),
+ (AI_DELIVERY_PENDING, '科研与实验', 'AI科研|AI科研实验自动化|实验室自动化AI|自主实验室系统|AI 科学计算|AI 科研工作流|AI化学研发平台'),
+ (AI_DELIVERY_PENDING, '医学影像分析', '医学影像AI|医学影像识别AI|医疗影像人工智能|医疗超声分析 AI'),
+ (AI_DELIVERY_PENDING, '工业视觉检测', '工业机器视觉检测|工业视觉质检|工业质量检测 AI'),
+ (AI_DELIVERY_PENDING, '金融分析与投研', '金融事件分析 AI|金融分析 AI|金融投研 AI'),
+ (AI_DELIVERY_PENDING, '工业设计', '工业设计AI|工程设计人工智能|硬件设计人工智能'),
+ (AI_DELIVERY_PENDING, '设备故障预测', '工业设备故障预测|车辆故障预测 AI'),
+ (AI_DELIVERY_PENDING, '内容真实性检测', 'AI内容真实性检测'),
+ (AI_DELIVERY_PENDING, '情感陪伴', 'AI伴侣|AI陪伴|适老陪伴人工智能|情感交互人工智能'),
+)
+AI_INDEX = {}
+for _group, _direction, _terms in AI_PRODUCTS:
+    for _term in _terms.split('|'):
+        if _term in AI_INDEX:
+            raise ValueError('AI display vocabulary must have one mapping per source label: '+_term)
+        AI_INDEX[_term] = (_group, _direction)
+FAMILIES['ai'] = {group:'|'.join(term for term, path in AI_INDEX.items() if path[0] == group)
+                  for group in dict.fromkeys(path[0] for path in AI_INDEX.values())}
+
 # Product-specific suffixes allow named variants to stop at the family. Mixed descriptions stay in review.
 PRODUCT_PATTERNS = {
  'robotics-automation': [('机器人整机',r'(?:机器人|无人叉车|无人搬运车|外骨骼)$'),('核心零部件',r'(?:关节模组|减速器|伺服电机|触觉传感器|末端执行器|滚柱丝杠|灵巧手)$'),('模型与数据系统',r'(?:机器人基础模型|具身.{0,4}模型|机器人仿真平台|具身数据采集平台)$'),('感知与控制系统',r'(?:机器人控制系统|机器人操作系统|运动控制器|机器视觉系统)$'),('自动化设备与集成',r'(?:自动化产线|自动化设备|产线集成)$')],
@@ -61,6 +190,12 @@ LEAVES={'灵巧手','人形机器人','四足机器人','协作机器人','工�
         '机器人触觉传感器','末端执行器','具身智能模型','机器人控制基础模型','具身世界模型','量子计算','晶圆代工','先进封装','固态电池',
         '功率半导体','模拟芯片','存储芯片','抗体药物','疫苗','体外诊断','脑机接口','基因检测','跨境支付','供应链金融','电动垂直起降飞行器',
         '商业运载火箭','卫星遥感','航空发动机','自动驾驶','网络安全','工业软件','数据库','云计算','光伏','核聚变','氢能','3D打印'}
+LEAVES.update({'水下作业机器人','仓储机器人','仓储搬运机器人','无人叉车','配送机器人','物流分拣机器人',
+               '工业移动机器人','自主移动机器人','移动操作机器人','工业巡检机器人','工业焊接机器人',
+               '工业喷涂机器人','工业作业机器人','外骨骼机器人','家用清洁机器人','商用清洁机器人',
+               '泳池清洁机器人','智能割草机器人','家庭陪伴机器人','牙科手术机器人','神经外科手术机器人',
+               '机器人控制系统','具身智能控制系统','机器人仿真平台','机器人减速器','机器人伺服电机',
+               '机器人丝杠','六维力传感器','力矩传感器','精密减速器','关节模组'})
 TECH=('具身智能','人工智能','机器视觉','世界模型','多模态','深度学习','量子','区块链','触觉','5G','云计算')
 SCENES=('工业','农业','医疗','仓储','商用','家用','水下','航天','车载','临床','园区')
 INDEX={root:{term:group for group,terms in groups.items() for term in terms.split('|')} for root,groups in FAMILIES.items()}
@@ -78,13 +213,19 @@ def classify(root,raw):
         if len(matched)==1:
             group=matched.pop();basis='原标签含明确产品类型'
 
+    direction=label if group and label in LEAVES else ''
+    if lookup=='ai' and label in AI_INDEX:
+        group,direction=AI_INDEX[label]
+        if group==AI_DELIVERY_PENDING:
+            basis='原标签明确业务方向，交付形态待核'
     tags=[v for v in TECH if v in raw]+[v for v in SCENES if v in raw]
-    return {'root':ROOT_DISPLAY[root_id],'group':group or '待细分','direction':label if group and label in LEAVES else '',
+    return {'root':ROOT_DISPLAY[root_id],'group':group or '待细分','direction':direction,
             'tags':list(dict.fromkeys(tags)),'technology':[v for v in TECH if v in raw], 'scenarios':[v for v in SCENES if v in raw],'basis':basis}
 def pack(path):
     return [path[k] for k in ('root','group','direction','tags','technology','scenarios')]
 def publish(records,players,events):
     from industry_disclosures import EVENT_DIRECTIONS
+    from company_classification import load_public_index
     seen=defaultdict(set)
     shards=defaultdict(dict)
     for root,rows in players.items():
@@ -107,7 +248,9 @@ def publish(records,players,events):
     conflicts = conflicting_disclosures(records)
     latest = {key: derive_stage(events.values(), conflicts) for key, events in history.items()}
     mapped={root:{raw:pack(classify(root,raw)) for raw in sorted(seen[root]|{''})} for root in ROOTS}
-    data={'version':VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,'rows':mapped}
+    data={'version':VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,
+          'legacyGroups':LEGACY_GROUPS,'rows':mapped,
+          'companyClassifications':load_public_index(records)}
     def save(name,value):
         (records/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')))
     save('industry-taxonomy',data)

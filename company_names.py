@@ -13,6 +13,24 @@ def reviewed_names():
     return labels
 
 
+def name_strings(*groups):
+    """Project names into string-only indexes, retaining source records elsewhere."""
+    result = []
+    seen = set()
+    for group in groups:
+        values = group if isinstance(group, (list, tuple)) else [group]
+        for value in values:
+            if isinstance(value, dict):
+                value = value.get('name')
+            if not isinstance(value, str):
+                continue
+            value = value.strip()
+            if value and value not in seen:
+                result.append(value)
+                seen.add(value)
+    return result
+
+
 def refresh_snapshot(records):
     labels = reviewed_names()
     load = lambda path: json.loads(path.read_bytes())
@@ -33,7 +51,7 @@ def refresh_snapshot(records):
             fields = {
                 'name': label['name'],
                 'registeredName': label['registeredName'],
-                'aliases': list(dict.fromkeys([*row.get('aliases', []), *label['aliases']])),
+                'aliases': name_strings(row.get('aliases', []), label['aliases']),
                 'formerNames': label.get('formerNames', []),
                 'nameSources': label['sources'],
             }
@@ -57,7 +75,7 @@ def refresh_snapshot(records):
                     key = row.get('companyHref', '').partition('?id=')[2]
                     if key in changed:
                         label = changed[key]
-                        row['aliases'] = list(dict.fromkeys([row['company'], *label['aliases'], *row.get('aliases', [])]))
+                        row['aliases'] = name_strings(row['company'], label['aliases'], row.get('aliases', []))
                         row['company'] = label['name']
                         dirty = True
             else:
@@ -66,9 +84,9 @@ def refresh_snapshot(records):
                     key = e[11 if isinstance(rows,list) else 7].partition('?id=')[2]
                     if key in labels and isinstance(rows, list):
                         label = labels[key]
-                        aliases = list(dict.fromkeys(alias for alias in
-                            [*e[2], e[1], label['registeredName'], *label['aliases'], *label.get('formerNames', [])]
-                            if alias and alias != label['name']))
+                        aliases = [alias for alias in name_strings(
+                            e[2], e[1], label['registeredName'], label['aliases'], label.get('formerNames', []))
+                            if alias != label['name']]
                         if aliases != e[2] or e[1] != label['name']:
                             e[1], e[2] = label['name'], aliases
                             dirty = True
@@ -86,7 +104,7 @@ def refresh_snapshot(records):
             if row[0] in changed:
                 label = changed[row[0]]
                 summary = lookup[offset+i]
-                summary[1] = list(dict.fromkeys([summary[0], *filter(None,[label['registeredName']]), *label['aliases'], *summary[1]]))
+                summary[1] = name_strings(summary[0], label['registeredName'], label['aliases'], summary[1])
                 row[1] = summary[0] = label['name']
                 dirty = True
         if dirty:

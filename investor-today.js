@@ -3,6 +3,8 @@
   if (!host) return;
   const element = (tag, text) => Object.assign(document.createElement(tag), {textContent:text || ''});
   const link = (text, href) => Object.assign(element('a',text), {href});
+  const editionGroups = [['融资','融资事件','deals'],['研究','研究与产品进展','research']];
+  const editionKinds = new Set(editionGroups.map(([kind])=>kind));
   const format = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'});
   const today = format.format(new Date());
   const title=document.querySelector('main>.hero');
@@ -147,7 +149,8 @@
       const ids=new Set(watches.map(w=>w.target?.id).filter(Boolean));
       const conceptEvents=new Set(concepts.flatMap(c=>c?.events?.map(row=>row[0])||[]));
       const conceptReports=new Set(concepts.flatMap(c=>c?.reports||[]));
-      const rows=daily.flatMap((items,i)=>items.map(item=>({...item,day:days[i],related:item.targets.some(id=>ids.has(id)) || (item.kind==='融资' && conceptEvents.has(item.id)) || (item.kind==='研究' && conceptReports.has(item.id))})));
+      // Filter before computing counts and watch relevance, including older cached snapshots.
+      const rows=daily.flatMap((items,i)=>items.filter(item=>editionKinds.has(item.kind)).map(item=>({...item,day:days[i],related:item.targets.some(id=>ids.has(id)) || (item.kind==='融资' && conceptEvents.has(item.id)) || (item.kind==='研究' && conceptReports.has(item.id))})));
       rows.sort((a,b)=>Number(b.related)-Number(a.related)||b.day.localeCompare(a.day)||String(a.section).localeCompare(String(b.section),'zh'));
       const expanded=new Set([...host.querySelectorAll('tr[data-event] details[open]')].map(d=>d.closest('tr').dataset.event));
       host.replaceChildren();
@@ -169,12 +172,12 @@
       for(const r of visible)if(r.kind==='融资'&&r.section&&!/待归类|未知|其他/.test(r.section))sectors.set(r.section,(sectors.get(r.section)||0)+1);
       const top=[...sectors].sort((a,b)=>b[1]-a[1])[0];
       if(top?.[1]>=2)summary.append(element('span',top[0]+' · '+top[1]+' 笔融资'));
-      for(const [kind,title] of [['融资','融资事件'],['研究','研究与产品进展'],['资金','基金与 LP 披露']]){
+      for(const [kind,title,sectionId] of editionGroups){
         const selected=visible.filter(row=>row.kind===kind);
         if(!selected.length)continue;
         if(kind==='融资')selected.sort((a,b)=>b.day.localeCompare(a.day)||a.title.localeCompare(b.title,'zh'));
         const col=element('section'),list=element('div');
-        col.id='edition-'+({'融资':'deals','研究':'research','资金':'funds'}[kind]);
+        col.id='edition-'+sectionId;
         summary.append(link(title+' '+selected.length,'#'+col.id));
         if(kind==='融资'){
           const active=new Set(selected.flatMap(row=>(row.parties||[]).map(p=>p[1])));
@@ -186,7 +189,7 @@
         renderGroup(list,selected,kind,document.getElementById('edition-read').checked);
       }
       for(const tr of host.querySelectorAll('tr[data-event]'))if(expanded.has(tr.dataset.event))tr.querySelector('details').open=true;
-      if(!visible.length)host.append(element('p','所选期间暂无披露。'));
+      if(!visible.length)host.append(element('p','所选期间暂无已收录的融资与研究更新。'));
       if(restore){const y=restore;restore=0;requestAnimationFrame(()=>scrollTo(0,y));}
       document.getElementById('edition-through').textContent='公开快照截至 '+(manifest.at ? new Date(manifest.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : manifest.through)+'（北京时间）';
   }
@@ -197,7 +200,7 @@
   function startTracking(){
     if(!window.watchWork)return;
     const tracking=document.getElementById('today-tracking');
-    const update=()=>watchWork.panel(tracking).catch(()=>{
+    const update=()=>watchWork.panel(tracking,{excludeCapitalUpdates:true}).catch(()=>{
       const retry=element('button','重新读取');retry.onclick=update;
       tracking.replaceChildren(element('p','关注记录暂时无法读取。'),retry);
     });

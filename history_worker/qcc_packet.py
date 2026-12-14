@@ -8,6 +8,7 @@ from reuse import fingerprint
 from institution_identity import participant
 from onboarding import stem
 import sync_financing as sync
+from verified_financing import blocked
 
 LEGAL=re.compile(r'(?:[A-Za-z].{2,}(?:\bInc\.?|\bAG|\bGmbH|\bLtd\.?|\bLimited|\bLLC)|.{3,}(?:香港|[體藥聯無康數術際滬麥]).*有限公司|.{3,}股份有限公司)$',re.I)
 ROUND=re.compile(r'(?:Pre-)?[A-H][0-9+]*轮|天使[+]?轮|种子轮|战略融资|股权融资|Pre-IPO|定向增发')
@@ -44,11 +45,17 @@ def record(x):
         investors_json=sync.packed([dict(name=n,source=x['source']) for n in x['actors']]))
 
 def inbox(queue):
+    from itertools import zip_longest
+    groups=[]
     for path in sorted((queue/'preparation/qcc-candidates').glob('*.json')):
         if not re.fullmatch('[a-f0-9]{32}',path.stem):raise ValueError('Invalid investor ID')
-        for x in json.loads(path.read_bytes()):
+        items=json.loads(path.read_bytes())
+        for x in items:
             if not valid(x) or not x['source'].endswith('/'+path.stem+'.html'):raise ValueError('Invalid QCC candidate')
-            yield x
+        groups.append([x for x in items if not blocked(x)])
+    # Interleave institutions while preserving order and conflict checks within each table.
+    for tranche in zip_longest(*groups):
+        yield from (x for x in tranche if x is not None)
 
 def choose(items,rows,limit,db):
     if limit<=0:return []
@@ -72,15 +79,29 @@ def choose(items,rows,limit,db):
         by_name[short(x['company'])].add((x['cid'],x['firm']))
         if x['firm']:by_link[x['firm']].add(x['cid'])
         events[x['eid']].add((x['amount'],tuple(sorted(x['actors']))))
+    evidence=defaultdict(dict)
+    for x in items:
+        identity_key=(x['company'],x['brand'],x['firm'],x['cid'],x['day'],x['stage'])
+        if not blocked(x):
+            evidence[x['eid']].setdefault(identity_key,{}).setdefault(x['source'],x)
     chosen=[]
     for x in items:
         cid=x['cid'];n=short(x['company']);u=x['firm'];d=date.fromisoformat(x['day'])
+        if blocked(x):continue
+        if len(evidence[x['eid']])!=1:continue
         if x['eid'] in existing or len(events[x['eid']])!=1 or len(by_name[n])!=1 or len(by_link[u])>1:continue
         if not n or (names[n]|names[short(x['brand'])]|links[u])-{cid}:continue
         if cid not in names[n] and cid!=identity(x['company'],x['day'],x['stage'])[0]:continue
         if any(k in partial[cid] for day in (d-timedelta(days=14),d+timedelta(days=14)) for k in (day.isoformat()[:4],day.isoformat()[:7])):continue
         if any(abs((d-day).days)<=14 or (stage==x['stage'] and abs((d-day).days)<=730) for day,stage in timeline[cid]):continue
         r=record(x)
+        corroboration=next(iter(evidence[x['eid']].values()))
+        if len(corroboration)>1:
+            urls=[x['source'],*sorted(set(corroboration)-{x['source']})]
+            r['sources_json']=sync.packed(urls+([u] if u else []))
+            r['date_kind']='企查查投资事件披露日期 '+ '；'.join(
+                f"来源{i}第{corroboration[url]['page']}页第{corroboration[url]['row']}行"
+                for i,url in enumerate(urls,1))
         db.execute('SAVEPOINT qcc')
         if sync.sync_rows(db,[r])!=(1,0,0):
             db.execute('ROLLBACK TO qcc')

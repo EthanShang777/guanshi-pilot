@@ -296,6 +296,8 @@ def replace_derived(db, query, built, current):
         ids = obsolete[start:start+80]
         query(db, "DELETE FROM fund_master_facts WHERE kind IN ('coverage','deal_link') AND record_id IN ("
               + ','.join('?' for _ in ids) + ')', ids)
-    saved = {r[0]: r for r in read_facts(db, query) if r[1] in ('coverage','deal_link')}
+    # The serial publisher already read this snapshot. Re-read after any mutation.
+    verified = read_facts(db, query) if changed or obsolete else current
+    saved = {r[0]: r for r in verified if r[1] in ('coverage','deal_link')}
     assert saved == {r[0]: r for r in built}
     return changed, len(obsolete)

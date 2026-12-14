@@ -223,12 +223,22 @@ def packet(queue,rows,funds,chosen,entries,n,project):
         facts=ie.compile_evidence(q.load(seed))
         public=project(rows+chosen,funds,facts)
         web,browser=web_scope(chosen,public)
+        from history_projection_guard import backlinks
+        links={'deal.html?id='+stable_id('event',r['event_id']) for r in chosen}
+        pins={}
+        for filename in sorted({ref.split(':')[0] for ref in web if ref.startswith('records/institution-')}):
+            records=q.public_rows((public/filename).read_bytes())
+            for ref in web:
+                if ref.startswith(filename+':'):
+                    signature=backlinks(records[ref.split(':')[1]],links)
+                    if not signature:raise ValueError('Missing or duplicate company backlink')
+                    pins[ref]=signature
         head=os.environ['GITHUB_SHA']
         stamp=datetime.now(timezone.utc).isoformat()
         stats=dict(eventInserts=len(chosen),eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=0,sameInputWrites=0)
         scope=dict(eventKeys=checks[0]['newEventIds'],journalDigests=[h],fundKeys=[],institutionKeys=[],records=sorted(web))
         proof=dict(candidate=head,readyAt=stamp,replay=stats)
-        entry=dict(schema=1,batches=[n],files={str(ROOT/path.name):[None,h]},checks=checks,web=web,
+        entry=dict(schema=1,pinnedBacklinks=pins,batches=[n],files={str(ROOT/path.name):[None,h]},checks=checks,web=web,
                    browser=browser,perBatch={str(n):scope},perBatchProof={str(n):proof},**proof)
         q.verify_batch_scope(entry|dict(entry=str(n)))
         return entry,payload
@@ -367,7 +377,11 @@ def main(queue,limit):
         finally:
             db_local.close()
         print('QCC candidates',len(incoming),'selected',len(extra),flush=True)
-    if not incoming or not extra:chosen=choose(items,rows+prior,slots)
+    if not incoming or not extra:
+        chosen=choose(items,rows+prior,slots)
+    elif items and len(chosen)<slots:
+        # Rebuild the deduplication index including every selected QCC row.
+        chosen.extend(choose(items,rows+prior+chosen,slots-len(chosen)))
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1

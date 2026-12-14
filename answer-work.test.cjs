@@ -3,7 +3,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const {test} = require('node:test');
 
-function browser(records, watches = []) {
+function browser(records, watches = [], industryLayout) {
   const window = {};
   const scope = {
     window, location: {search:''}, URLSearchParams, Intl, Date, document:{getElementById:()=>null},
@@ -11,12 +11,26 @@ function browser(records, watches = []) {
       const key=path.replace(/^records\//,'').replace(/\.json$/,'');
       return {ok:key in records,json:async()=>records[key]};
     },
-    faStore:{listResearch:async()=>watches}
+    faStore:{listResearch:async()=>watches},industryLayout:industryLayout?{...require('./industry-layout'),...industryLayout}:industryLayout
   };
   runInNewContext(readFileSync(__dirname+'/answer-work.js','utf8'),scope);
   return Object.assign(window.answerWorkEvaluate,{parse:window.answerWorkParse,intent:window.answerWorkIntent,resolve:window.answerWorkResolve});
 }
 const common = {'answer-taxonomy':{roots:{robot:'机器人与自动化'},branches:{robotics:['robot','机器人']},facets:{}},'answer-version':{version:'isolated-test'}};
+test('旧产业分组链接继续命中迁移后的公司，新产品分组保持独立',async()=>{
+  const map={roots:{ai:'人工智能'},sourceRoots:{ai:'人工智能'},rows:{ai:{
+    '基础大模型':['人工智能','基础与专用模型','基础大模型',[],[],[]],
+    '端侧模型部署平台':['人工智能','模型工程与运行','模型部署',[],[],[]],
+    'AI编程工具':['人工智能','应用软件与智能体','编程工具',[],[],[]]
+  }},legacyGroups:{ai:{'基础大模型':'模型与计算平台','端侧模型部署平台':'模型与计算平台'}}};
+  const evaluate=browser({...common,'answer-players-ai':[
+    ['a','模型公司','基础大模型','',[]],['b','工程公司','端侧模型部署平台','',[]],['c','工具公司','AI编程工具','',[]]
+  ],'industry-current-events-ai':[]},[],{mapping:async()=>map,classify:require('./industry-layout').classify});
+  const old=await evaluate({mode:'industry',conditions:{id:'ai',group:'模型与计算平台'}});
+  assert.equal(old.complete,true);assert.deepEqual(Array.from(old.rows,r=>r.entityId),['a','b']);
+  const current=await evaluate({mode:'industry',conditions:{id:'ai',group:'模型工程与运行'}});
+  assert.deepEqual(Array.from(current.rows,r=>r.entityId),['b']);
+});
 test('资金交集同时要求管理人历史案例、已披露募集和原币，未知与相反披露独立', async()=>{
   const f={kind:'fund',currency:'CNY',name:'隔离基金',managerId:'m',managerName:'隔离管理人',raisingDate:'2020-01-01',href:'capital.html?id=f'};
   const evaluate=browser({...common,'institution-directory':{rows:[['隔离管理人','m',0,'',[],1,'',[0]]],scopePaths:[['机器人与自动化','',['robotics']]]},

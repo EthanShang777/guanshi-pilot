@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+    inputs:
+      recompute:
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -30,6 +34,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       resume: ${{ steps.drain.outputs.resume }}
+      recompute: ${{ steps.drain.outputs.recompute }}
       preflight: ${{ steps.drain.outputs.preflight }}
     permissions:
       contents: write
@@ -55,14 +60,13 @@ jobs:
       - name: Check replay and identity guards
         env:
           PYTHONPATH: .:history_worker
-        run: ACCOUNT=offline python3 -m unittest test_continuous_history test_capital_scan test_source_automation
+        run: ACCOUNT=offline python3 -m unittest test_continuous_history test_capital_scan test_source_automation test_queue_concurrency test_verified_financing
       - name: Prepare and checkpoint successive groups
         id: drain
         env:
           PYTHONPATH: .
         run: |
           set -euo pipefail
-          queue_ref=refs/heads/codex/history-daily-queue
           git -C queue config user.name github-actions
           git -C queue config user.email github-actions@users.noreply.github.com
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then exit 0; fi
@@ -78,7 +82,7 @@ jobs:
             git -C queue add -- preparation
             if ! git -C queue diff --cached --quiet; then
               git -C queue commit -q -m "Checkpoint fund, LP and supplemental daily source leads"
-              git -C queue push origin "HEAD:$queue_ref"
+              python3 history_worker/push_checkpoint.py queue
             fi
           else
             echo "::warning::Supplemental scan interrupted. Keep last checkpoint and continue historical discovery."
@@ -88,13 +92,13 @@ jobs:
           git -C queue add -- preparation
           if ! git -C queue diff --cached --quiet; then
             git -C queue commit -q -m "Checkpoint ranked profiles, review inbox and pending fixed IDs"
-            git -C queue push origin "HEAD:$queue_ref"
+            python3 history_worker/push_checkpoint.py queue
           fi
           if grep -qx 'preflight=yes' "$GITHUB_OUTPUT" && [[ ! -f queue/preparation/preflight-proof.json && ! -f queue/preparation/initial-preflight-requested ]]; then
             echo "$GITHUB_RUN_ID" > queue/preparation/initial-preflight-requested
             git -C queue add -- preparation/initial-preflight-requested
             git -C queue commit -q -m "Request initial combined preflight before the next collection slice"
-            git -C queue push origin "HEAD:$queue_ref"
+            python3 history_worker/push_checkpoint.py queue
             echo "resume=yes" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -110,10 +114,21 @@ jobs:
             done
             if git -C queue diff --cached --quiet; then exit 0; fi
             git -C queue commit -q -m "Checkpoint reviewed history and source cursor"
-            git -C queue push origin "HEAD:$queue_ref"
+            python3 history_worker/push_checkpoint.py queue
             if [[ "$(cat "$RUNNER_TEMP/continue-history")" != yes ]]; then exit 0; fi
           done
           echo "resume=yes" >> "$GITHUB_OUTPUT"
+  recompute:
+    needs: prepare
+    if: failure() && needs.prepare.outputs.recompute == 'yes' && !inputs.recompute && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY" -f recompute=true
   continue:
     needs: prepare
     if: (needs.prepare.outputs.resume == 'yes' || needs.prepare.outputs.preflight == 'yes') && github.ref == 'refs/heads/main'

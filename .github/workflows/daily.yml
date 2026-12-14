@@ -22,6 +22,8 @@ on:
       - 'company-research.js'
       - 'company-research.css'
       - 'company_research.py'
+      - 'company_classification.py'
+      - 'company-classifications.json'
       - 'research-api-sample.json'
       - 'research-library.json'
       - 'research-index.json'
@@ -292,6 +294,7 @@ jobs:
           fi
           fi
       - name: Publish full D1 financing snapshot
+        id: full_snapshot
         if: (steps.mode.outputs.dots != 'true' && inputs.published_run == '') || steps.dots.outputs.has_records == 'true' || steps.restored.outputs.rebuild == 'true'
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -305,7 +308,14 @@ jobs:
               "https://ethanshang777.github.io/guanshi-pilot/records/$asset?v=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
               -o "$RUNNER_TEMP/$asset.part" && mv "$RUNNER_TEMP/$asset.part" "$RUNNER_TEMP/$asset" || true
           done
-          python publish_master.py
+          DISCLOSURE_REVIEW_PATH="$RUNNER_TEMP/disclosure-review.json" python publish_master.py
+      - name: Preserve disputed disclosure IDs for review
+        if: always() && hashFiles('company-archive-groups.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: disclosure-review-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/disclosure-review.json
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
         with:
@@ -322,19 +332,37 @@ jobs:
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Read back frozen history from D1 and Pages
-        if: steps.history_prepare.outputs.ready == 'true'
+        id: history_readback
+        if: always() && !cancelled() && steps.history_prepare.outputs.ready == 'true' && steps.full_snapshot.outcome == 'success'
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: python history_queue.py verify "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
+        run: |
+          verify_history() {
+            python history_queue.py verify "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
+          }
+          if ! verify_history; then
+            echo "::warning::Retrying exact D1 and Pages checks without replaying writes"
+            sleep 45
+            verify_history
+          fi
       - name: Read back frozen history in Chrome
-        if: steps.history_prepare.outputs.ready == 'true'
+        id: history_chrome
+        if: always() && !cancelled() && steps.history_prepare.outputs.ready == 'true' && steps.history_readback.outcome == 'success'
         run: |
           npm install --prefix "$RUNNER_TEMP/history-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs" \
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs"
+          verify_browser() {
             node history_queue_browser.mjs "$RUNNER_TEMP/history-receipt/browser-scope.json" "$RUNNER_TEMP/history-receipt/browser.json"
+          }
+          if ! verify_browser; then
+            echo "::warning::Retrying the full browser scope without replaying writes"
+            sleep 20
+            verify_browser
+          fi
       - name: Acknowledge verified history versions
-        if: steps.history_prepare.outputs.ready == 'true'
+        id: history_ack
+        if: always() && !cancelled() && steps.history_prepare.outputs.ready == 'true' && steps.history_chrome.outcome == 'success'
         run: python history_queue.py ack "$RUNNER_TEMP/history-queue" "$RUNNER_TEMP/history-receipt"
       - name: Save historical queue verification and recovery evidence
         if: always() && steps.history_snapshot.outcome == 'success'

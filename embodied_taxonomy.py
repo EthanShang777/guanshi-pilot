@@ -1,7 +1,7 @@
 """Product-based classification for the embodied intelligence topic only."""
 import json
 
-VERSION = 'embodied-products-2026-12-02'
+VERSION = 'embodied-products-2-2026-12-13'
 REVIEWED = '2026-12-02'
 MODEL, DATA, ROBOT, HARDWARE, DELIVERY = GROUPS = (
     '具身模型与控制软件', '数据与开发工具', '机器人整机', '核心硬件与部件', '应用方案与系统交付')
@@ -54,6 +54,8 @@ BRIEF_PRODUCTS = {
  '19693746bea26e640c90e05c':(DATA,'数据采集与管理',{'technology':['训练数据','基础模型']}),
 }
 def build(records, players, briefs):
+    from company_classification import load_public_index
+    company_classifications = load_public_index(records)
     prefixes = {p[0][:2] for p in players}
     profiles = {key:row for prefix in prefixes for key,row in json.loads((records/f'company-{prefix}.json').read_bytes()).items()}
     identities=json.loads((records/'identity.json').read_bytes()).get('company',{}) if (records/'identity.json').exists() else {}
@@ -89,8 +91,31 @@ def build(records, players, briefs):
             if raw=='自动驾驶和具身数据服务':tags['models']=['数据服务']
             for term in ('家庭','物流','工业','室外'):
                 if term in raw:tags['scenarios'].append(term)
+        original_sources=list(sources)
+        automatic=company_classifications.get(key,{})
+        products=[product for product in automatic.get('products',[]) if isinstance(product,dict)
+                  and product.get('topicGroup') and product.get('topicDirection')
+                  and (product.get('topicVerified') or automatic.get('status') in ('verified','multi_business')
+                       or automatic.get('usingLastVerified'))]
+        if products:
+            group=products[0]['topicGroup'] if len(products)==1 else '多项业务'
+            direction=products[0]['topicDirection'] if len(products)==1 else ''
+            tags={facet:list(dict.fromkeys(value for product in products for value in product.get(facet,[])))
+                  for facet in ('technology','scenarios','forms','models')}
+            basis='；'.join(dict.fromkeys(p['description'] for p in products if p.get('description')))
+            refs={ref for product in products for ref in product.get('evidenceRefs',[])}
+            sources=list(dict.fromkeys(e['url'] for e in automatic.get('evidence',[]) if e.get('id') in refs))
+            asof=automatic.get('verifiedAt','')[:10]
+            status='多项产品资料已核' if len(products)>1 else '产品资料已核'
+            if automatic.get('usingLastVerified'):
+                status+=' · 最近复核未完成'
         result[key]=dict(group=group,direction=direction,tags=tags,basis=basis,sources=sources,asOf=asof or None,
-                         version=VERSION,reviewedOn=REVIEWED,status=status,originalRoot=root,originalDirection=raw)
+                         version=VERSION,reviewedOn=automatic.get('verifiedAt','')[:10] if products else REVIEWED,
+                         status=status,originalRoot=root,originalDirection=raw,products=products,
+                         originalSources=original_sources,
+                         classificationStatus=automatic.get('status',''),classificationReason=automatic.get('reason',''),
+                         checkedAt=automatic.get('checkedAt',''),nextCheckAt=automatic.get('nextCheckAt',''),
+                         usingLastVerified=automatic.get('usingLastVerified',False))
     return result
 
 

@@ -231,9 +231,14 @@ const watchWork = (() => {
     return {failed,watches:await faStore.listResearch('watch')};
   }
   function anchor(text,href) {const link=node('a',text);const safe=localLink(href);if(safe)link.href=safe;return link;}
-  function groupChanges(watches) {
+  function groupChanges(watches,{excludeCapitalUpdates=false}={}) {
     const groups=new Map();
     for (const w of watches) for(const change of w.tracking?.changes||[]){
+      if (excludeCapitalUpdates && (
+        ['fund','lp'].includes(w.target?.type) || w.spec?.mode==='capital' ||
+        [change.entityId,change.eventKey].some(id=>/^(fund|lp):/.test(id||'')) ||
+        /(?:^|\/)capital\.html(?:[?#]|$)/.test(change.href||'')
+      )) continue;
       const signal=/^changes\.html\?signal=([a-f0-9]{24})$/.exec(change.href||'');
       const key=change.eventKey || (signal ? 'signal:'+signal[1]+':'+change.date : w.id+':'+change.key);
       const group=groups.get(key)||{members:[],change:{...change}};
@@ -244,18 +249,18 @@ const watchWork = (() => {
     }
     return [...groups.values()].sort((a,b)=>b.change.at.localeCompare(a.change.at)||Number(a.change.kind==='source')-Number(b.change.kind==='source'));
   }
-  async function panel(host) {
+  async function panel(host,options={}) {
     const token=Symbol();host.watchToken=token;
     let failed,watches,judgments;
     try {
       [{failed,watches},judgments]=await Promise.all([refresh(),faStore.listResearch('judgment')]);
     } catch {
-      if (host.watchToken===token) host.replaceChildren(node('p','本机关注记录暂时无法读取。'),control('重新读取',()=>panel(host)));
+      if (host.watchToken===token) host.replaceChildren(node('p','本机关注记录暂时无法读取。'),control('重新读取',()=>panel(host,options)));
       return;
     }
     if(host.watchToken!==token)return;
     const displayName = w => w.target.name;
-    const updates=groupChanges(watches);
+    const updates=groupChanges(watches,options);
     const list=node('ul'),details=node('details'),status=node('p');
     details.open=host.querySelector(':scope > details')?.open??true;
     details.append(node('summary','关注对象 · '+watches.length));
@@ -282,7 +287,7 @@ const watchWork = (() => {
         }
         if(!change.read)li.append(control('标为已读',async()=>{
           await faStore.markWatchChangesRead(members.map(m=>({id:m.w.id,key:m.change.key})));
-          await panel(host);
+          await panel(host,options);
         }));
         list.append(li);
       }
@@ -290,7 +295,7 @@ const watchWork = (() => {
       else host.append(node('p',watches.length?'暂无新的关注变化。':'关注公司、方向或保存查询后，相关变化会出现在这里。'));
       if(visible.length>limit)host.append(control('查看其余 '+(visible.length-limit)+' 条',()=>render(includeRead,limit+25)));
       if(updates.some(row=>row.change.read))host.append(control(includeRead?'收起已读':'查看已读',()=>render(!includeRead)));
-      if(failed.length){status.textContent=failed.length+' 项暂未获得完整结果，保留上次成功基准。';host.append(status,control('重新检查',()=>panel(host)));}
+      if(failed.length){status.textContent=failed.length+' 项暂未获得完整结果，保留上次成功基准。';host.append(status,control('重新检查',()=>panel(host,options)));}
       if(watches.length)host.prepend(details);
     }
     const ul=node('ul');details.append(ul);
@@ -305,9 +310,9 @@ const watchWork = (() => {
         const current=await faStore.getResearch('watch',w.id);
         if(!current)throw Error('此关注已取消');
         if((current.focus||'')!==(w.focus||''))throw Error('其他标签已修改重点，请刷新核对');
-        await faStore.saveResearch('watch',{...current,focus:input.value.trim()},current.revision);await panel(host);
+        await faStore.saveResearch('watch',{...current,focus:input.value.trim()},current.revision);await panel(host,options);
       }));li.append(prefs);
-      li.append(control('取消关注',async()=>{await faStore.removeResearch('watch',w.id,w.revision);await panel(host);}));ul.append(li);
+      li.append(control('取消关注',async()=>{await faStore.removeResearch('watch',w.id,w.revision);await panel(host,options);}));ul.append(li);
     }
     render();
   }

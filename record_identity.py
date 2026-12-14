@@ -201,7 +201,7 @@ def reconcile_archives(active, groups, labels=None):
     return resolved, redirects
 
 
-def reconcile_disclosures(active, groups):
+def reconcile_disclosures(active, groups, *, review=None):
     """Combine pinned pairs after rechecking the owner and disclosure or archive fields."""
     pairs = [(g['canonical'], g['sameDisclosure']) for g in groups if g.get('sameDisclosure')]
     pairs.extend((g['canonical'], pair) for g in groups for pair in g.get('matchingRecords', []))
@@ -233,6 +233,10 @@ def reconcile_disclosures(active, groups):
                     and correction['value'].strip()):
                 raise ValueError('Unverified amount correction')
         def supported(row, index):
+            if index == 1 and 'otherSource' in pair:
+                url = pair['otherSource']
+                if not url or url not in evidence.get(owner, ()) or url not in source_urls(row):
+                    return False
             if pair.get('source'):
                 return pair['source'] in source_urls(row)
             signature = pair.get('signature')
@@ -245,6 +249,8 @@ def reconcile_disclosures(active, groups):
                         and (expected[1] or (expected[0] and expected[2]))
                         and [row[field] or '' for field in ('date', 'round', 'amount')] == expected)
 
+        start = len(conflicts)
+        signature_only = True
         for index, (key, row) in enumerate(zip(ids, rows)):
             issues = []
             if first == other:
@@ -256,7 +262,12 @@ def reconcile_disclosures(active, groups):
             if stable_id('company', row['company_id'] or row['event_id']) != owner:
                 issues.append('owner')
             if issues:
+                signature_only &= issues == ['source or signature']
                 conflicts.append(f'{key} ({", ".join(issues)})')
+        if review is not None and signature_only and len(conflicts) > start:
+            review.append(dict(owner=owner, events=ids, issues=conflicts[start:]))
+            del conflicts[start:]
+            continue
         checked.append((first, ids[1:], pair, rows))
     if conflicts:
         raise ValueError('Recheck disclosure pairs: ' + '; '.join(conflicts))

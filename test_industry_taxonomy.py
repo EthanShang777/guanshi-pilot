@@ -1,6 +1,9 @@
 import unittest
 
-from industry_taxonomy import classify
+from industry_taxonomy import (
+    AI_APPLICATION, AI_DATA, AI_DELIVERY_PENDING, AI_ENGINEERING,
+    AI_MODEL, LEGACY_GROUPS, classify,
+)
 
 
 class IndustryTaxonomyTests(unittest.TestCase):
@@ -26,3 +29,75 @@ class IndustryTaxonomyTests(unittest.TestCase):
 
     def test_legacy_root_still_resolves(self):
         self.assertEqual(classify('consumer-services','生活服务')['root'],classify('consumer-retail','生活服务')['root'])
+
+    def test_video_task_model_and_agent_are_different_roles(self):
+        examples = {
+            'AI视频生成': (AI_DELIVERY_PENDING, '视频生成'),
+            '视频生成模型': (AI_MODEL, '视频生成模型'),
+            '视频创作智能体': (AI_APPLICATION, '视频创作智能体'),
+        }
+        for raw, expected in examples.items():
+            with self.subTest(raw=raw):
+                path = classify('ai', raw)
+                self.assertEqual((path['group'], path['direction']), expected)
+
+    def test_a_platform_is_not_automatically_a_developer_product(self):
+        self.assertEqual(classify('ai', '企业智能体平台')['group'], AI_DELIVERY_PENDING)
+        self.assertEqual(classify('ai', '通用智能体平台')['direction'], '通用智能体平台')
+        self.assertEqual(classify('ai', '智能体开发平台')['group'], AI_ENGINEERING)
+        self.assertEqual(classify('ai', '端侧模型部署平台')['group'], AI_ENGINEERING)
+        self.assertEqual(classify('ai', '自主实验室系统')['group'], AI_DELIVERY_PENDING)
+
+    def test_clear_tools_data_and_workflows_get_separate_directions(self):
+        for raw in ['AI 编程工具', 'AI编程工具', 'AI编码工具']:
+            with self.subTest(raw=raw):
+                path = classify('ai', raw)
+                self.assertEqual((path['group'], path['direction']), (AI_APPLICATION, '编程工具'))
+        self.assertEqual(classify('ai', 'AI训练数据服务')['group'], AI_DATA)
+        self.assertEqual(classify('ai', '多模态基础模型')['group'], AI_MODEL)
+        self.assertEqual(classify('ai', '通用基础模型')['direction'], '通用基础模型')
+        self.assertEqual(classify('ai', '大模型推理优化')['group'], AI_ENGINEERING)
+        self.assertEqual(classify('ai', '离散制造生产调度智能体')['direction'], '生产运营与调度智能体')
+        self.assertEqual(classify('ai', 'AI编程')['group'], AI_DELIVERY_PENDING)
+        self.assertEqual(classify('ai', 'AI材料研发')['group'], AI_DELIVERY_PENDING)
+        self.assertEqual(classify('ai', 'AI药物研发软件')['group'], AI_APPLICATION)
+        self.assertEqual(classify('ai', 'AI智能体')['direction'], '智能体（任务待核）')
+        self.assertEqual(classify('ai', 'AI智能体应用')['direction'], '智能体（任务待核）')
+        self.assertEqual(classify('ai', '通用AI智能体')['direction'], '通用智能体')
+        self.assertEqual(classify('ai', '计算机使用智能体')['direction'], '计算机使用智能体')
+
+    def test_generic_and_mixed_roles_do_not_acquire_a_primary_product(self):
+        for raw in ['', '人工智能', '计算机视觉', '自然语言处理', 'AI应用',
+                    '具身智能', '基础模型与 AI 科研工具', '视频基础模型与视频创作应用',
+                    '端侧模型与企业智能体软件', '某公司模型平台']:
+            with self.subTest(raw=raw):
+                path = classify('ai', raw)
+                self.assertEqual((path['group'], path['direction']), ('待细分', ''))
+
+    def test_product_classification_does_not_invent_technical_or_customer_facts(self):
+        path = classify('ai', 'AI药物研发软件')
+        self.assertEqual(path['technology'], [])
+        self.assertEqual(path['scenarios'], [])
+        pending = classify('ai', 'AI视频生成')
+        self.assertIn('交付形态待核', pending['basis'])
+        self.assertEqual(pending['technology'], [])
+        self.assertEqual(pending['scenarios'], [])
+
+    def test_old_ai_filters_keep_every_original_source_label(self):
+        frozen = {
+            '模型与计算平台': '基础大模型|具身智能模型|世界模型|多模态大模型|大语言模型|通用大模型|推理平台|企业智能体平台|AI开发平台|端侧模型部署平台',
+            '视觉与内容工具': '计算机视觉|工业机器视觉|AI视频生成|多模态视觉生成|AI图像生成|智能语音|自然语言处理',
+            '行业应用软件': '自主实验室系统|AI营销|AI编程|AI材料研发|气候风险 AI|AI客服|智能客服|AI制药|AI教育|AI法律',
+        }
+        expected = {raw: group for group, raw_labels in frozen.items() for raw in raw_labels.split('|')}
+        self.assertEqual(LEGACY_GROUPS, {'ai': expected})
+        # These memberships remain available even when the new classification is pending.
+        self.assertEqual(LEGACY_GROUPS['ai']['计算机视觉'], '视觉与内容工具')
+        self.assertEqual(classify('ai', '计算机视觉')['group'], '待细分')
+
+    def test_existing_specific_robot_products_gain_leaves_without_new_roles(self):
+        for raw in ['水下作业机器人', '仓储搬运机器人', '无人叉车', '家用清洁机器人']:
+            with self.subTest(raw=raw):
+                path = classify('robotics-automation', raw)
+                self.assertEqual((path['group'], path['direction']), ('机器人整机', raw))
+        self.assertEqual(classify('robotics-automation', '具身智能')['group'], '待细分')

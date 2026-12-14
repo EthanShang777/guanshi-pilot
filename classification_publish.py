@@ -1,0 +1,154 @@
+"""Publish classification results through an existing, verified Pages snapshot."""
+import json
+from hashlib import sha256
+from pathlib import Path
+import os
+import subprocess
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+DATA = 'company-classifications.json'
+CODE = ('classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+
+
+def source_hash(value):
+    return sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def already_published(value, fetch=urlopen):
+    expected = source_hash(value)
+    request = Request('https://ethanshang777.github.io/guanshi-pilot/records/company-classifications.json?v=' + expected,
+                      headers={'Cache-Control': 'no-cache', 'User-Agent': 'Guanshi-Classification-Publication/1'})
+    try:
+        with fetch(request, timeout=25) as response:
+            data = json.loads(response.read(20000000))
+    except HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+    return isinstance(data, dict) and data.get('sourceHash') == expected
+
+
+def wait_for_publication(value, timeout=420, interval=12, check=already_published,
+                         monotonic=time.monotonic, pause=time.sleep):
+    """A dispatched workflow is complete only when its exact data is live."""
+    deadline = monotonic() + timeout
+    last_error = ''
+    while True:
+        try:
+            if check(value):
+                return source_hash(value)
+        except (OSError, URLError, ValueError) as error:
+            last_error = type(error).__name__
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            detail = ('; last read failed: ' + last_error) if last_error else ''
+            raise RuntimeError('Classification results are saved, but matching live publication '
+                               'was not confirmed before the time limit' + detail)
+        pause(min(interval, remaining))
+
+
+def publication_report(output, value, status, **details):
+    report = {'status': status, 'expectedSourceHash': source_hash(value), **details}
+    Path(output).resolve().with_name('publication-report.json').write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    print(json.dumps(report, ensure_ascii=False))
+    return report
+
+
+def command(*args, input=None, check=True):
+    return subprocess.run(args, input=input, check=check, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def api(path, payload=None):
+    args = ['gh', 'api', path]
+    if payload is not None:
+        args += ['--method', 'POST', '--input', '-']
+    result = command(*args, input=json.dumps(payload) if payload is not None else None)
+    return json.loads(result.stdout) if result.stdout.strip() else {}
+
+
+def snapshot_run(repository, get=api):
+    runs = get(f'repos/{repository}/actions/workflows/daily.yml/runs?branch=main&status=success&per_page=30')
+    latest_run, latest_deploy = '', ''
+    candidates = sorted(runs.get('workflow_runs', []), key=lambda run: run.get('updated_at', ''), reverse=True)
+    for run in candidates:
+        if run.get('head_branch') != 'main' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
+            continue
+        if run.get('updated_at') and run['updated_at'] < latest_deploy:
+            break
+        run_id = str(run.get('id', ''))
+        if not run_id.isdigit():
+            continue
+        jobs = get(f'repos/{repository}/actions/runs/{run_id}/jobs?filter=latest&per_page=100')
+        deployed = max((step['completed_at'] for job in jobs.get('jobs', []) for step in job.get('steps', [])
+                        if step.get('name') in {'Deploy published pages', 'Retry Pages deployment'}
+                        and step.get('conclusion') == 'success' and step.get('completed_at')), default='')
+        if deployed <= latest_deploy:
+            continue
+        artifacts = get(f'repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100')
+        if any(a.get('name') == 'github-pages' and not a.get('expired') for a in artifacts.get('artifacts', [])):
+            latest_run, latest_deploy = run_id, deployed
+    if not latest_run:
+        raise RuntimeError('No successfully deployed Pages artifact is available; classification results remain saved')
+    return latest_run
+
+
+def dispatch_payload(run_id):
+    if not str(run_id).isdigit() or int(run_id) <= 0:
+        raise ValueError('A nonempty, existing Pages run is required')
+    # No Dots, automatic-day, history-queue or reconciliation inputs are allowed.
+    # daily.yml compares this artifact with the live manifest before rebuilding.
+    return {'ref': 'main', 'inputs': {'published_run': str(run_id)}}
+
+
+def publish(output, repository):
+    if repository != 'EthanShang777/guanshi-pilot':
+        raise ValueError('Unexpected classification publication repository')
+    path = Path(output).resolve()
+    if not path.is_file():
+        print('No classification output; publication skipped')
+        return
+    value = json.loads(path.read_text())
+    if value.get('schemaVersion') != 1 or not isinstance(value.get('companies'), dict):
+        raise ValueError('Invalid classification publication schema')
+    code = {name: Path(name).read_bytes() for name in CODE}
+    command('git', 'fetch', '--no-tags', 'origin', 'main')
+    command('git', 'checkout', '-B', 'classification-publish', 'origin/main')
+    if any(Path(name).read_bytes() != before for name, before in code.items()):
+        publication_report(output, value, 'checkpointed',
+                           reason='Classification code changed during the batch; next run will revalidate')
+        return
+    old = json.loads(Path(DATA).read_text()) if Path(DATA).is_file() else None
+    if old == value and already_published(value):
+        publication_report(output, value, 'published', alreadyPublished=True)
+        return
+    run_id = snapshot_run(repository)
+    if old != value:
+        Path(DATA).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n')
+        command('git', 'add', '--', DATA)
+        if command('git', 'diff', '--cached', '--name-only').stdout.splitlines() != [DATA]:
+            raise ValueError('Classification publication may only change its result file')
+        command('git', 'commit', '-m', 'Update source-checked company classifications')
+        # Fast-forward only. A concurrent data refresh cannot be overwritten.
+        pushed = command('git', 'push', 'origin', 'HEAD:main', check=False)
+        if pushed.returncode:
+            head = command('git', 'rev-parse', 'HEAD').stdout.strip()
+            remote = command('git', 'ls-remote', 'origin', 'refs/heads/main').stdout.split()
+            if not remote or remote[0] != head:
+                raise RuntimeError('Main changed during classification publication; saved state will retry next run')
+    api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id))
+    publication_report(output, value, 'publication_requested', snapshotRun=run_id)
+    try:
+        confirmed = wait_for_publication(value)
+    except RuntimeError as error:
+        publication_report(output, value, 'saved_not_confirmed', snapshotRun=run_id, reason=str(error))
+        raise
+    publication_report(output, value, 'published', snapshotRun=run_id, confirmedSourceHash=confirmed)
+
+
+if __name__ == '__main__':
+    publish(sys.argv[1], os.environ['GITHUB_REPOSITORY'])

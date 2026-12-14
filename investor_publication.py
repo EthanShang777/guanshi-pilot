@@ -88,9 +88,11 @@ def restore_timeline(out):
 
 
 def publish_workspace(out, page):
+    from company_classification import apply_to_records
     from capital_work import publish as publish_capital
     from answer_work import publish as publish_answers
     from investor_today import publish as publish_today
+    apply_to_records(out / 'records')
     publish_capital(out)
     publish_answers(out)
     publish_today(out)

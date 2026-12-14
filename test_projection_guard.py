@@ -1,0 +1,18 @@
+import unittest
+from history_projection_guard import backlinks,registry_fields
+class ProjectionTests(unittest.TestCase):
+    def test_backlinks(self):
+        links={'deal.html?id=one','deal.html?id=two'}
+        a=['deal.html?id=one','公司','2024-01-01','B轮','2亿']
+        b=['deal.html?id=other','公司','2019-01-01','A轮','1亿']
+        base=dict(name='某资本',events=[a,b])
+        pin=backlinks(base,links)
+        self.assertTrue(pin)
+        self.assertEqual(pin,backlinks(dict(base,events=[a]),links))
+        for changes in [dict(name='另一家'),dict(redirect=True),dict(events=[b]),dict(events=[a,a]),dict(events=[a[:-1]+['3亿']])]:
+            self.assertNotEqual(pin,backlinks(base|changes,links))
+    def test_registry(self):
+        r=dict(country='中国',location='中国',amount='3亿')
+        self.assertEqual(registry_fields(r,'deal','中国'),dict(country='',location='',amount='3亿'))
+        self.assertFalse(registry_fields(r|dict(location='苏州'),'deal','中国'))
+        self.assertFalse(registry_fields(r|dict(country='美国'),'deal','中国'))

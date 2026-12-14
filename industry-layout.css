@@ -149,3 +149,67 @@ body #inst-app.iw-shell{--iw-ink:#121922;--iw-accent:#233bff;--iw-border:#d9dfe7
   #inst-app #capital .cap-evidence .cap-row>span:first-child{color:var(--muted);font-size:13px}
   #inst-app #capital .cap-evidence .cap-row>span:nth-child(2){font-variant-numeric:tabular-nums;font-weight:600}
 }
+
+/* Product comparison is the sector view; the shared financing matrix stays independent. */
+.industry-products{margin-top:12px}
+.industry-product-scroll{min-width:0;scroll-margin-top:24px}
+.industry-product-table{width:100%;table-layout:fixed;border-collapse:collapse;color:#182330;font:15px/1.65 var(--desk-font,sans-serif)}
+.industry-product-col-company{width:15%}.industry-product-col-business{width:28%}
+.industry-product-col-customers{width:20%}.industry-product-col-technology{width:18%}.industry-product-col-commercial{width:19%}
+.industry-product-table th,.industry-product-table td{box-sizing:border-box;text-align:left;vertical-align:top;padding:18px 14px;border:0;border-bottom:1px solid #dde2e9;overflow-wrap:anywhere}
+.industry-product-table thead th{background:#f7f8fa;border-block:1px solid #cad2dc;color:#465264;font-size:14px;font-weight:600;padding-block:12px}
+.industry-product-table .industry-product-group th{background:#eff3f7;padding:10px 14px;border-bottom:1px solid #d7dfe8;font-weight:500}
+.industry-product-group strong{font-size:16px;font-weight:600;color:#203147}
+.industry-product-group span{margin-left:14px;font-size:13px;color:#607083;white-space:nowrap}
+#aw-result .industry-product-company>a:first-child{display:block;color:#142239;font-size:17px;font-weight:650;line-height:1.5;text-decoration:none}
+#aw-result .industry-product-company>a:first-child:hover{text-decoration:underline}
+.industry-product-company .industry-identity{display:block;margin-top:6px;font-size:12px;line-height:1.6}
+#aw-result .industry-product-company .industry-product-view{display:inline-block;margin-top:10px;color:#465c86;font-size:13px;font-weight:400}
+.industry-product-table p{margin:0}
+.industry-product-direction{display:flex;flex-direction:column;gap:2px;margin-bottom:9px}
+.industry-product-direction small{font-size:12px;color:#657284}
+.industry-product-direction strong{font-weight:600;font-size:15px;line-height:1.6;color:#243a54}
+.industry-product-raw{font-size:13px;color:#53667c;margin:0 0 9px!important;line-height:1.6}
+.industry-product-text{font-size:14px;line-height:1.75}
+.industry-product-business-line+.industry-product-business-line{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#e5e7eb)}
+.industry-product-business-line>strong{display:block;font-size:13px;line-height:1.5}
+.industry-product-empty{font-size:13px;color:#75808c}
+.industry-product-empty.is-error{color:#865a32}
+.industry-product-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 9px;margin-top:7px;color:#647181;font-size:12px;line-height:1.7}
+.industry-product-meta>span{max-width:100%}
+.industry-product-sources summary,.industry-product-classification summary{cursor:pointer;font-size:12px;line-height:1.7;color:#526986}
+.industry-product-sources>div{display:flex;flex-direction:column;gap:4px;padding-top:5px}
+.industry-product-sources a{font-size:12px;word-break:break-word}
+.industry-product-limits{margin-top:7px!important;color:#6a5845;font-size:12px;line-height:1.7}
+.industry-product-facets{margin-top:10px;padding-top:8px;border-top:1px solid #e6ebf0;font-size:13px}
+.industry-product-classification{margin-top:10px;font-size:13px;line-height:1.7}
+.industry-product-classification>p{margin-top:7px}.industry-product-classification>small{display:block;color:#647181;font-size:12px;margin-top:5px}
+.industry-product-notice{display:flex;align-items:center;gap:10px;color:#657284;font-size:13px;line-height:1.6;margin:4px 0 10px}
+.industry-product-notice:empty{display:none}
+.industry-product-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 20px;padding:24px 0;font-size:14px;color:#475569}
+.industry-product-pagination small{font-size:12px;color:#687688}
+#aw-result .industry-products .industry-product-pagination button,#aw-result .industry-products .industry-product-notice button{font:500 14px/1.5 var(--desk-font,sans-serif)!important;padding:6px 12px!important;min-height:36px;border:1px solid #cbd5e1!important;border-radius:5px!important;color:#334b70!important}
+#aw-result .industry-products .industry-product-pagination button:disabled{opacity:.42;cursor:default}
+#aw-result .industry-products .industry-product-pagination button:not(:disabled):hover,#aw-result .industry-products .industry-product-notice button:hover{background:#f1f5fa!important;border-color:#8b9cb4!important}
+@media(min-width:1400px){.industry-product-table th,.industry-product-table td{padding-inline:20px}.industry-product-text{font-size:15px}}
+@media(max-width:960px){
+  .industry-product-table,.industry-product-table tbody,.industry-product-table tr{display:block}
+  .industry-product-table thead,.industry-product-table colgroup{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+  .industry-product-table th,.industry-product-table td{display:block;width:auto;padding:12px 16px;border-bottom:0}
+  .industry-product-table .industry-product-group th{padding:12px 0;border-block:1px solid #cbd5e1;background:transparent}
+  .industry-product-group strong{font-size:17px}.industry-product-group span{margin-left:10px}
+  .industry-product-table tr[data-company-id]{padding:10px 0 16px;border-bottom:1px solid #cbd5e1}
+  .industry-product-table td{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 12px;padding:10px 0}
+  .industry-product-table td:before{content:attr(data-label);grid-column:1;grid-row:1/20;font-size:13px;font-weight:500;color:#58677a}
+  .industry-product-table td>*{grid-column:2;min-width:0}
+  .industry-product-table .industry-product-company{padding:8px 0 12px}
+  #aw-result .industry-product-company>a:first-child{font-size:19px}
+  #aw-result .industry-product-company .industry-product-view{margin-top:4px}
+  .industry-product-direction{margin-bottom:6px}
+  .industry-product-table .industry-product-text{font-size:15px}
+  .industry-product-notice{margin-block:8px}
+}
+@media(max-width:480px){
+  .industry-product-table td{grid-template-columns:78px minmax(0,1fr);gap:0 10px}
+  .industry-product-group strong{font-size:16px}.industry-product-pagination{gap:10px 14px}
+}
