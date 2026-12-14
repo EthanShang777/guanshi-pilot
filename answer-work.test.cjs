@@ -106,3 +106,15 @@ test('机构简称和带角色的疑似同名记录可并列选择，不合并ID
   assert.equal(intent('石药国方',rows).options.length,2);
   assert.equal(intent('石药国方医药基金',rows).mode,'direct');
 });
+test('按方向反查机构，跨行业去重并保留最近披露，排除相邻行业',async()=>{
+  const evaluate=browser({...common,'answer-taxonomy':{roots:{air:'航空航天',other:'工业'},branches:{},
+    facets:{air:{商业运载火箭:1,无人机:1,卫星测运控:1},other:{商业航天:1}}},
+    'answer-activity-air':[['a','甲','2020-01-01','商业运载火箭',[],'old','火箭公司'],['b','乙','2022-01-02','无人机',[],'other','飞行公司'],['c','丙','2021-01-01','卫星测运控',[],'sat','测控公司']],
+    'answer-activity-other':[['a','甲','2023-01-01','商业航天',[],'new','航天公司']]});
+  for(const q of ['商业航天方向的投资机构有哪些？','哪些机构投过商业航天','商业航天','商业航天投资机构']){
+    const {spec}=await evaluate.resolve(q);
+    assert.equal(spec.conditions.sector,'商业航天');
+    assert.deepEqual(Array.from((await evaluate(spec)).rows,r=>r.evidenceHref),['new','sat']);
+  }
+  assert.deepEqual(Array.from((await evaluate(evaluate.parse('测运控领域的机构'))).rows,r=>r.evidenceHref),['sat']);
+});
