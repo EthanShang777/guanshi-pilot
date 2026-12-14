@@ -549,9 +549,13 @@ class WorkerRecoveryTests(unittest.TestCase):
         pending = w.public_output(state)['companies'][A]
         self.assertFalse(pending['usingLastVerified'])
         self.assertFalse(pending['products'])
-        w.restore_verified(state, {})
+        # Recovery and the replay need to share the same test clock.
+        with patch.object(w, 'datetime', wraps=datetime) as wall_clock:
+            wall_clock.now.return_value = NOW
+            w.restore_verified(state, {})
         self.assertNotIn('lastVerified', task)
         self.assertEqual(task['status'], 'queued')
+        self.assertEqual(task['nextCheckAt'], w.iso(NOW))
         archived = task['quarantinedClassifications'][0]
         self.assertEqual(archived['validatedRuleVersion'], 'v1')
         self.assertEqual(archived['result']['validatedRuleVersion'], 'v1')
