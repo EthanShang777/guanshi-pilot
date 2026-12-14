@@ -76,6 +76,7 @@ DIRECTION_CUES = {
     '语音工具': ['voice tool', 'speech tool'], '陪伴应用': ['companion app'],
     '个人内容硬件': ['wearable recorder'], '智能眼镜': ['smart glasses'],
     '系统集成': ['system integration'], '人形机器人': ['humanoid robot'],
+    '协作机器人': ['collaborative robot', 'cobot'],
     '四足机器人': ['quadruped robot'], '机器人本体': ['robot hardware', 'robot platform', '机器人整机'],
     '关节与执行器': ['robot actuator', 'joint module', '机器人关节', '机器人执行器'],
     '末端执行器': ['end effector', 'robot gripper', 'dexterous hand', '灵巧手'],

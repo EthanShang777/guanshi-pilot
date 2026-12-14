@@ -11,9 +11,9 @@ from urllib.parse import urljoin
 
 from classification_worker import (
     DEFAULT_BASE, GOOD, UTC, FetchError, PublicFetcher, atomic_json, company_context, iso,
-    public_output, published_verified, source_ownership,
+    public_output, published_verified, rule_version, source_ownership,
 )
-from company_classification import _excerpt, validate_proposal
+from company_classification import _excerpt, classification_catalog, validate_proposal
 
 
 def evaluate(case, task, profile, fetcher, checked_at):
@@ -29,8 +29,10 @@ def evaluate(case, task, profile, fetcher, checked_at):
         if page['sourceOwnership']['kind'] not in {'official', 'regulatory'}:
             raise ValueError('Publisher identity is unproven')
         ref = 'e' + str(len(evidence) + 1)
-        evidence.append({'id': ref, 'url': url, 'quote': row['quote'],
-                         'subjectQuote': page['sourceOwnership'].get('ownerQuote') or row['quote'],
+        quote = next((text for text in [row['quote'], *row.get('alternateQuotes', [])]
+                      if _excerpt(text, page['text'])), row['quote'])
+        evidence.append({'id': ref, 'url': url, 'quote': quote,
+                         'subjectQuote': page['sourceOwnership'].get('ownerQuote') or quote,
                          'publishedOn': row.get('publishedOn', '')})
         products.append({key: row[key] for key in ('rootId', 'group', 'direction', 'productName')}
                         | {'evidenceRefs': [ref]})
@@ -57,6 +59,7 @@ def prepare(plan, state, prior, fetcher, checked_at):
     if not cases or len(cases) != len({row['id'] for row in cases}) or any(row['id'] not in cohort for row in cases):
         raise ValueError('Approved IDs must be unique members of the original batch')
     receipts, updates, profiles = {}, {}, {}
+    validator_version = rule_version(classification_catalog())
     for case in cases:
         key = case['id']
         task = state['companies'].get(key)
@@ -84,7 +87,7 @@ def prepare(plan, state, prior, fetcher, checked_at):
         if expected_dates != actual_dates:
             receipts[key] = {'status': 'verification_failed', 'reason': 'Unconfirmed disclosure date'}
             continue
-        result.update(validatedRuleVersion=state['ruleVersion'], attempts=task.get('attempts', 0) + 1)
+        result.update(validatedRuleVersion=validator_version, attempts=task.get('attempts', 0) + 1)
         updates[key] = result
         receipts[key] = 'verified'
     return updates, receipts
