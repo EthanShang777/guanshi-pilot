@@ -1,0 +1,96 @@
+"""Daily reconciliation. Keep supplemental report dates separate from the CV cursor."""
+from collections import defaultdict
+from datetime import date,datetime,timedelta
+from pathlib import Path
+import hashlib,json,os,re
+from disclosure_feeds import LINK,ZONE,MULTI,scan,get
+
+# Source-by-source review. Do not infer a sum or assign pooled investors to separate rounds.
+REVIEWED={
+ '90355':('亘芯悦','战略轮','超5亿元','芯片与算力',['孚腾资本','无锡高新创投','启高资本','交大菡源']),
+ '90357':('子午线','种子轮','亿元级','人工智能',['高瓴创投','红杉中国','L2F光源创业者基金']),
+ '90359':('戴盟机器人','战略轮','数亿元','机器人与自动化',['鲲鹏资本','湖南能源集团','国信资本','天启资本','国中资本']),
+}
+
+def split(rows):
+    single,held=[],[]
+    for row in rows:
+        (held if MULTI.search(row[2]) else single).append(row)
+    return single,held
+
+def index_names(today):
+    result=set()
+    for year in range(today.year-2,today.year+1):
+        items=json.loads(get(f'https://ethanshang777.github.io/guanshi-pilot/records/search-{year}.json'))
+        if not items:raise ValueError('empty public index')
+        for item in items:
+            result.update([item[1],*item[2]])
+    return result
+
+def reports():
+    root=Path(os.getenv('RUNNER_TEMP','.'))
+    for path in sorted(root.glob('feed-*.json')):
+        try:yield json.loads(path.read_bytes())
+        except ValueError:print('::warning::Bad supplemental receipt')
+    yield scan()
+
+def merge(state,held,feeds,today,lookup=index_names):
+    events=state['events']
+    for e in events:
+        if e['id'] in REVIEWED and e['day']=='2026-12-14' and e['company']==REVIEWED[e['id']][0]:
+            _,stage,amount,sector,actors=REVIEWED[e['id']]
+            e.update(round=stage,amount_display=amount,sector=sector,investors=actors)
+            links={'90355':['https://m.pedaily.cn/first/200339.shtml'],
+                   '90357':['https://m.pedaily.cn/first/200334.shtml'],
+                   '90359':['https://m.pedaily.cn/first/200310.shtml','https://www.jiemian.com/article/15442832.html']}
+            e['sources']=list(dict.fromkeys(e['sources']+links[e['id']]))
+    cutoff=(today-timedelta(days=7)).isoformat()
+    pending={r['url']:r for r in state.get('pendingReports',[])}
+    for path,day,title,_ in held:
+        url='https://www.chinaventure.com.cn'+path
+        pending[url]=dict(day=day,url=url,source='cv',review=True,title=title)
+    for report in feeds:
+        for key in LINK:
+            for r in report.get(key,{}).get('rows',[]):
+                if (r.get('source')==key and re.fullmatch(LINK[key],r['url'])
+                        and cutoff<=r['day']<=today.isoformat()):
+                    pending[r['url']]=r
+    grouped=defaultdict(list)
+    known={u for e in events for u in e['sources']}
+    for url,r in pending.items():
+        if r['day']<cutoff or url in known or r['review'] or not r['stage']:continue
+        grouped[r['company'],r['stage'],r['day']].append(r)
+    names=None
+    for (name,stage,day),rows in sorted(grouped.items()):
+        prior=[e for e in events if e['company']==name]
+        amounts={r['amount'] for r in rows if r['amount']}
+        if len(amounts)>1:continue
+        matches=[e for e in prior if e['round']==stage and e['day']==day]
+        if len(matches)==1:
+            e=matches[0]
+            for r in rows:
+                amount=e.get('amount_display','')
+                if amount and r['amount'] and r['amount']!=amount:continue
+                if (set(e['investors'])&set(r['investors']) or
+                    (amount and amount==r['amount'] and e['id'] in REVIEWED)):
+                    e['sources'].append(r['url'])
+            continue
+        if prior or len({r['source'] for r in rows})<2 or len(amounts)!=1:continue
+        amount=next(iter(amounts))
+        priced=[r for r in rows if r['amount']==amount]
+        if len({r['source'] for r in priced})<2:continue
+        common=set.intersection(*(set(r['investors']) for r in priced))
+        if not common or not re.fullmatch(r'[\w·]{3,30}',name) or not re.fullmatch(r'(?:PRE-?)?[A-H][0-9+]*轮|(?:天使|种子)[+]*轮',stage):continue
+        if names is None:
+            try:names=lookup(today)
+            except Exception:
+                print('::warning::Missing company history, retaining candidates')
+                names=False
+        if names is False or any(name in old or (len(old)>=3 and old in name) for old in names):continue
+        key=hashlib.sha256((name+'|'+stage+'|'+day).encode()).hexdigest()[:24]
+        events.append(dict(id='multi-'+key,day=day,company=name,round=stage,sector='待归类',
+            title=name+'完成'+stage+'融资',amount_display=amount,first_close=False,
+            investors=sorted(common),sources=sorted(r['url'] for r in priced)))
+    known={u for e in events for u in e['sources']}
+    state['pendingReports']=[pending[u] for u in sorted(pending) if u not in known]
+    print('Pending disclosures',len(state['pendingReports']))

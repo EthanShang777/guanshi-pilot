@@ -1,0 +1,23 @@
+name: Collect financing disclosures
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 1,4,7,10,13,23 * * *'
+permissions:
+  contents: read
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 disclosure_feeds.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-feeds
+          path: feed.json
+          retention-days: 7
