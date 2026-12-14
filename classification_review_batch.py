@@ -115,7 +115,7 @@ def main():
     plan = json.loads(args.plan.read_text())
     prior = json.loads(Path('company-classifications.json').read_text())
     state = json.loads(args.state.read_text())
-    updates, receipts = prepare(plan, state, prior, PublicFetcher(), datetime.now(UTC))
+    updates, receipts = prepare(plan, state, prior, PublicFetcher(timeout=24), datetime.now(UTC))
     report = {'sourceRun': plan['sourceRun'], 'frozenIds': plan['targetCount'],
               'ruleVersion': plan['ruleVersion'], 'reviewed': receipts, 'newlyVerified': len(updates)}
     atomic_json(args.report, report)
