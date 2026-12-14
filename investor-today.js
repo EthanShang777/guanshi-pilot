@@ -12,7 +12,9 @@
   if(title?.lastElementChild)title.lastElementChild.className='desk-day';
   const midnight = new Date(today+'T00:00:00Z');
   const range = document.getElementById('today-range');
-  range.value = new URLSearchParams(location.search).get('range') === '30' ? '30' : 'week';
+  range.prepend(new Option('近 7 天','7'));
+  const requested=new URLSearchParams(location.search).get('range');
+  range.value=['week','30'].includes(requested)?requested:'7';
   const readBox=document.getElementById('edition-read');
   const prior=history.state?.edition||{};
   let version=0,onlyRelated=!!prior.onlyRelated,limits=prior.limits||{};
@@ -119,7 +121,7 @@
   }
   async function render() {
     const token=++version;
-    const back = range.value==='30'?29:(midnight.getUTCDay()+6)%7;
+    const back = range.value==='30'?29:range.value==='7'?6:(midnight.getUTCDay()+6)%7;
     const first=new Date(midnight.getTime()-back*86400000).toISOString().slice(0,10);
     document.getElementById('edition-date').textContent=first.slice(5)+' 至 '+today.slice(5);
     try {
@@ -157,7 +159,7 @@
       const counts=document.getElementById('desk-counts');
       counts.replaceChildren();
       counts.closest('section').hidden=true;
-      document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':'本周速览';
+      document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':range.value==='7'?'近 7 天速览':'本周速览';
       const related=rows.filter(r=>r.related);
       const summary=element('nav');summary.className='edition-summary';summary.setAttribute('aria-label','本期速览');
       host.append(summary);
@@ -168,6 +170,8 @@
         summary.append(toggle);
       }else onlyRelated=false;
       const visible=onlyRelated?related:rows;
+      const latest=visible.reduce((day,r)=>r.kind==='融资'&&r.day>day?r.day:day,'');
+      if(latest && latest<today)summary.append(element('span','最近融资披露 · '+latest.slice(5)));
       const sectors=new Map();
       for(const r of visible)if(r.kind==='融资'&&r.section&&!/待归类|未知|其他/.test(r.section))sectors.set(r.section,(sectors.get(r.section)||0)+1);
       const top=[...sectors].sort((a,b)=>b[1]-a[1])[0];
@@ -200,7 +204,7 @@
   function startTracking(){
     if(!window.watchWork)return;
     const tracking=document.getElementById('today-tracking');
-    const update=()=>watchWork.panel(tracking,{excludeCapitalUpdates:true}).catch(()=>{
+    const update=()=>watchWork.panel(tracking,{excludeCapitalUpdates:true,groupEdits:true}).catch(()=>{
       const retry=element('button','重新读取');retry.onclick=update;
       tracking.replaceChildren(element('p','关注记录暂时无法读取。'),retry);
     });
