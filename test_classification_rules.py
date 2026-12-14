@@ -24,7 +24,7 @@ class DeterministicRules(unittest.TestCase):
     def test_named_product_title_and_hosted_models_stay_separate(self):
         headline = "ThirdCo Agent Builder’s MCP Problem"
         page = {'text': "\n".join([
-            "Nova: a realistic text-to-speech model",
+            "Nova: the fastest, most realistic text-to-speech model",
             "We created Nova Serverless to run our own inference workloads.",
             "Explore video models ThirdCo V6",
             headline,

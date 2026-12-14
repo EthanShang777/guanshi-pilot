@@ -670,7 +670,9 @@ def _supports(direction, aliases, text, company):
                 owned = True
             if re.search(r'支持.{0,30}(?:推出|发布|研发)|\bsupport\w* .{0,30}(?:launch|release|develop)', before):
                 owned = False
-            heading = len(clause.strip()) <= max(45, len(term)+20) and not re.search(
+            named_title = (len(clause) <= 90 and not after.strip(' .。') and re.fullmatch(
+                r'[a-z][\w.-]*(?: [a-z0-9][\w.-]*){0,3}: (?:[a-z-]+,? ){0,5}', before))
+            heading = (len(clause.strip()) <= max(45, len(term)+20) or named_title) and not re.search(
                 r'客户|合作伙伴|竞品|竞争对手|愿景|战略|发布|推出|提供|销售|研发|负责|采用|来自|第三方|'
                 r'产业链|生态|布局|探索|覆盖|资金用于|从.{0,50}到|'
                 r'customer|partner|competitor|strategy|vision|\b(?:releas\w*|launch\w*|offer\w*|provid\w*|develop\w*|from|is|are)\b', clause)
