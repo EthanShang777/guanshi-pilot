@@ -41,7 +41,8 @@ DIRECTION_CUES = {
     '基础模型': ['foundation model'], '通用基础模型': ['general-purpose foundation model', 'general purpose foundation model'],
     '语言模型': ['language model'], '多模态基础模型': ['multimodal foundation model'],
     '多模态生成模型': ['multimodal generative model'], '实时交互模型': ['real-time interactive model'],
-    '视频生成模型': ['video generation model', 'video model'], '语音生成模型': ['speech generation model', 'speech model'],
+    '视频生成模型': ['video generation model', 'video model'],
+    '语音生成模型': ['speech generation model', 'speech model', 'text to speech model', 'text-to-speech model'],
     '世界模型': ['world model'], '具身智能模型': ['embodied model', 'robotics foundation model'],
     '具身基础模型': ['embodied foundation model', 'robot foundation model', 'robotics foundation model',
                      'robotic foundation model', 'vision-language-action model', 'VLA model', '视觉语言动作模型', '视觉-语言-动作模型'],
@@ -51,17 +52,21 @@ DIRECTION_CUES = {
     '端侧模型': ['on-device model'], '决策模型': ['decision model'], '结构化数据模型': ['tabular model'],
     'AI开发与编排': ['workflow orchestration', 'ai development platform'],
     '智能体开发工具': ['agent framework', 'agent development platform', 'agent builder',
-                     'platform where you can build AI agents', 'platform for building AI agents'],
-    '推理优化与调度': ['inference platform', 'inference optimization', 'inference engine'],
+                     'platform where you can build AI agents', 'platform for building AI agents',
+                     'no-code builder for dialog agents', 'build adaptive agents in', 'agent workforce platform'],
+    '推理优化与调度': ['inference platform', 'inference optimization', 'inference engine',
+                     'serverless gpu inference', 'run our own inference workloads'],
     '模型部署': ['model deployment', 'deploy models'], '模型训练与适配': ['fine-tuning platform', 'post-training platform'],
     '模型训练与推理': ['training and inference'], '模型算力与运行': ['ai compute platform'],
-    '智能体运行基础设施': ['agent infrastructure', 'agent memory'],
+    '智能体运行基础设施': ['agent infrastructure', 'agent memory', 'mcp gateway'],
     '搜索与检索API': ['search api', 'retrieval api'], '训练数据处理平台': ['data curation', 'training data platform'],
     '训练数据': ['training data'], '数据采集与标注': ['data annotation', 'data labeling', 'data collection', '数据采集', '数据标注'],
     '合成与仿真数据': ['synthetic data'], '具身训练数据': ['robot training data', 'robotics training data'],
     '数据管理与特征平台': ['feature store', 'training data management'],
-    '模型与智能体评测': ['model evaluation', 'agent evaluation'], '训练与评测': ['training and evaluation'],
-    '仿真训练平台': ['robot simulation platform'], '编程工具': ['coding tool', 'code editor', 'coding assistant'],
+    '模型与智能体评测': ['model evaluation', 'agent evaluation', 'platform for ai evaluation'],
+    '训练与评测': ['training and evaluation'],
+    '仿真训练平台': ['robot simulation platform'], '编程工具': ['coding tool', 'code editor', 'coding assistant',
+                                                 'ai-powered legacy discovery & migration platform'],
     '软件开发智能体': ['coding agent', 'software engineering agent'],
     '内容创作工具': ['content creation tool', 'video creation tool'], '视频创作智能体': ['video creation agent'],
     '设计软件与工具': ['design software', 'design tool'], '学习与写作软件': ['writing assistant', 'learning software'],
@@ -77,7 +82,8 @@ DIRECTION_CUES = {
     '个人内容硬件': ['wearable recorder'], '智能眼镜': ['smart glasses'],
     '系统集成': ['system integration'], '人形机器人': ['humanoid robot'],
     '协作机器人': ['collaborative robot', 'cobot'],
-    '四足机器人': ['quadruped robot'], '机器人本体': ['robot hardware', 'robot platform', '机器人整机'],
+    '四足机器人': ['quadruped robot'], '机器人本体': ['robot hardware', 'robot platform', '机器人整机', '轮足机器人'],
+    '水下作业机器人': ['工作级ROV', 'work-class rov'],
     '关节与执行器': ['robot actuator', 'joint module', '机器人关节', '机器人执行器'],
     '末端执行器': ['end effector', 'robot gripper', 'dexterous hand', '灵巧手'],
     '灵巧手': ['dexterous hand'], '机器人关节模组': ['robot joint module'],
@@ -439,6 +445,28 @@ def _internal_model_component(direction, text):
     return not any(positive(match) for match in re.finditer(independent, text))
 
 
+MODEL_DIRECTORY = re.compile(
+    r'\b(?:explore|browse|compare) (?:all |other |more )?(?:[\w-]+ )?models\b', re.I)
+
+
+def _linked_article_titles(page, url):
+    """A linked headline belongs to the article, not the surrounding index."""
+    current_path = urlsplit(page.get('finalUrl') or url).path.rstrip('/')
+    return {
+        _normalized(link.get('text'))
+        for link in page.get('links', [])
+        if isinstance(link, dict) and link.get('text')
+        for path in [urlsplit(_url(link.get('url'))).path]
+        if re.match(r'^/(?:[^/]+/)?(?:blog|news|articles)/[^/]+', path)
+        and path.rstrip('/') != current_path
+    }
+
+
+def _is_catalog_or_index_quote(quote, linked_titles):
+    quote = _normalized(quote)
+    return quote in linked_titles or bool(MODEL_DIRECTORY.search(quote))
+
+
 def _quote_attributable(quote, full_text, company):
     """Do not turn an interviewee's prior-employer work into site-owner products.
 
@@ -567,7 +595,7 @@ def _supports(direction, aliases, text, company):
             own = list(re.finditer(r'自研|自有|自主(?:研发|开发)|旗下|我们的?|本公司|推出|发布|提供|开发|研发|销售|打造|'
                                   r'产品(?:是|为|包括|[:：])|平台(?:是|为)|'
                                   r'\bour\b|\b(?:introduc\w*|launch\w*|releas\w*|offer\w*|provid\w*|develop\w*|'
-                                  r'build|built|designed|proprietary|in-house|present\w*)\b|\bis an?\b', before))
+                                  r'build(?:s|ing)?|built|creat(?:e|es|ed|ing)|designed|proprietary|in-house|present\w*)\b|\bis an?\b', before))
             action_own = [item for item in own if item.group() not in {
                 '我们', '我们的', '本公司', 'our', '自有', '旗下', 'proprietary', 'in-house'}
                 and not (item.start() and before[item.start() - 1] in '-‐‑–—')]
@@ -760,7 +788,7 @@ def validate_proposal(company, proposal, pages, checked_at):
     errors, accepted, official = [], {}, set()
     identity_failed = False
     source_failed = False
-    seen_evidence = {}
+    seen_evidence, linked_titles = {}, {}
     if not company_id or not _names(company):
         entry.update(status='identity_conflict', reason='公司 ID 或已知主体名称缺失，无法绑定原文。')
         return entry
@@ -783,6 +811,11 @@ def validate_proposal(company, proposal, pages, checked_at):
             continue
         if not _excerpt(quote, text) or not _excerpt(subject, text, 2):
             errors.append('引句未逐字匹配实际来源：' + evidence_id)
+            continue
+        if url not in linked_titles:
+            linked_titles[url] = _linked_article_titles(page, url)
+        if _is_catalog_or_index_quote(quote, linked_titles[url]):
+            errors.append('导航清单或转链文章标题不能证明产品归属：' + evidence_id)
             continue
         if not _quote_attributable(quote, text, company):
             errors.append('引句处于访谈或履历的前雇主语境，不能归为当前公司的产品：' + evidence_id)

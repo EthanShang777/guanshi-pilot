@@ -21,6 +21,24 @@ def extract(text, company=None):
 
 
 class DeterministicRules(unittest.TestCase):
+    def test_named_product_title_and_hosted_models_stay_separate(self):
+        headline = "ThirdCo Agent Builder’s MCP Problem"
+        page = {'text': "\n".join([
+            "Nova: a realistic text-to-speech model",
+            "We created Nova Serverless to run our own inference workloads.",
+            "Explore video models ThirdCo V6",
+            headline,
+        ]), 'finalUrl': SOURCE, 'links': [
+            {'text': headline, 'url': 'https://acme.example/blog/third-party-agent'}
+        ]}
+        pages = {SOURCE: page}
+        proposal = rules.propose(COMPANY, pages)
+        result = validate_proposal(COMPANY, proposal, pages, NOW)
+        self.assertEqual({p['direction'] for p in result['products']},
+                         {'语音生成模型', '推理优化与调度'})
+        self.assertIn('Nova', {p['productName'] for p in result['products']})
+        self.assertTrue(all('ThirdCo' not in e['quote'] for e in result['evidence']))
+
     def test_regular_plurals_preserve_category_and_optional_fields(self):
         for quote in ('We develop a humanoid robot for industrial applications.',
                       'We develop humanoid robots for industrial applications.'):

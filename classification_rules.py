@@ -14,7 +14,7 @@ RULESET_REVISION = '2026-12-13-speaker-attribution'
 
 from company_classification import (
     DIRECTION_CUES, FACET_CUES, LEGAL_SUFFIX, SOURCE_INSTRUCTIONS,
-    _affirmed, _catalog_rows, _has_name, _has_term, _internal_model_component, _key, _names, _normalized,
+    _affirmed, _catalog_rows, _has_name, _has_term, _internal_model_component, _is_catalog_or_index_quote, _key, _linked_article_titles, _names, _normalized,
     _official_kind, _quote_attributable, _stage, _supports_at, _term_pattern,
 )
 
@@ -40,7 +40,7 @@ FACET_GROUPS = {
 PREDICATE = re.compile(
     r'推出|发布|提供|开发|研发|销售|自研|自主生产|打造|产品(?:是|为|包括)|'
     r'\b(?:launch\w*|releas\w*|offer\w*|provid\w*|develop\w*|introduc\w*|build|built|'
-    r'design\w*|manufactur\w*|train\w*|is an?)\b', re.I)
+    r'design\w*|manufactur\w*|train\w*|creat\w*|is an?)\b', re.I)
 TECH_RELATION = re.compile(
     r'采用|基于|使用|搭载|运用|融合|通过|\b(?:using|uses?|based on|powered by|incorporat\w*|'
     r'combines?|with|via|built on|empowered by)\b', re.I)
@@ -49,7 +49,7 @@ EXTERNAL_CLAUSE = re.compile(
     r'[,，;；]\s*(?:(?:我们的?)?(?:合作伙伴|客户|用户|竞争对手|第三方)|'
     r'(?:our\s+)?(?:partners?|customers?|competitors?|third.part(?:y|ies))\b)', re.I)
 EN_NAME = r'[A-ZΑ-Ωα-ω][A-Za-zΑ-Ωα-ω0-9]*(?:[._+\-][A-Za-z0-9]+)*(?:\s+[A-Z0-9][A-Za-z0-9._+\-]*){0,3}'
-NAME_END = (r'(?=$|\s*[,，。;；:：（(）)」”’"—–]|\s*\.(?![0-9])|'
+NAME_END = (r'(?=$|\s*[,，。;；:：（(）)」”’"—–|]|\s*\.(?![0-9])|'
             r'\s+(?i:as|our|a|an|the|for|is|are|was|were|with|that|which|has|to)\b|'
             r'是|用于|面向|采用|搭载|具备|开源|已|正式)')
 NOUN_MODIFIER = (r'(?:(?:第[一二三四五六七八九十0-9]+代|全新|新一代|通用|专用|高精度|高性能|'
@@ -246,6 +246,11 @@ def _product_name(quote, row, left=0, right=None):
     match = re.search(r'([A-Za-z][A-Za-z0-9_\-]*型)\s*$', before)
     if match:
         return match[1]
+    # A product-page title can separate the name from its type with a colon or
+    # pipe. The body still has to pass the independent source and path checks.
+    title = re.fullmatch(r'\s*(' + EN_NAME + r')\s*[:：|]\s*[^|]{0,60}', before)
+    if title:
+        return _clean_name(title[1])
     # Named release prefixes and suffixes, including Figure 03 / DexHand021 Pro.
     match = re.match(r'\s*(?:[-—–:]\s*)?(?:[（(「“‘\"])?(' + EN_NAME + r')' + NAME_END, after)
     if match:
@@ -270,7 +275,7 @@ def _product_name(quote, row, left=0, right=None):
                 return name
     announcement = re.search(
         r'(?i:(?:introduc\w*|launch\w*|releas\w*|develop\w*|design\w*|built|build|'
-        r'train\w*|推出|发布|研发|构建|训练|名为|命名为))\s*'
+        r'train\w*|creat\w*|推出|发布|研发|构建|训练|名为|命名为))\s*'
         r'(?i:(?:our|the|a|an|its|first|new|prototype(?:\s+of)?)\s+)*(' + EN_NAME + r')' + NAME_END, before)
     if announcement:
         return _clean_name(announcement[1])
@@ -306,7 +311,10 @@ def _product_declaration(quote, row):
     if re.match(r'[^,，。.!?;；\n]{0,45}(?:自主研发|自主开发|自研|自主生产|研发[、和及与]生产)',
                 quote[row['end']:]):
         return True
-    return _strong_heading_name(_product_name(quote, row), quote)
+    name = _product_name(quote, row)
+    return _strong_heading_name(name, quote) or bool(
+        name and re.match(re.escape(name) + r'\s*[:：]', quote)
+        and not quote[row['end']:].strip(' .。') and len(quote) <= 100)
 
 
 def _scopes(quote, rows):
@@ -424,8 +432,10 @@ def propose(company, pages):
         if not _official_kind(company, page, url, pages, subject):
             continue
         counts['boundPages'] += 1
+        linked_titles = _linked_article_titles(page, url)
         for quote in lines:
-            if (not _quote_attributable(quote, page['text'], company)
+            if (_is_catalog_or_index_quote(quote, linked_titles)
+                    or not _quote_attributable(quote, page['text'], company)
                     or SOURCE_INSTRUCTIONS.search(quote) or FUNDING_PURPOSE.search(quote)
                     or (ASPIRATION.search(quote) and not PRESENT_PRODUCT.search(quote))):
                 continue
