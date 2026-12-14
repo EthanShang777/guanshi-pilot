@@ -217,6 +217,7 @@ body .site-lookup .aw-suggestions li+li{border-top:1px solid var(--line)}
 body .aw-suggestions li>button{display:block;width:100%;padding:9px 10px;background:white;color:var(--accent);border:0;text-align:left;font:500 14px/22px var(--desk-font);cursor:pointer}
 body .aw-suggestions li>button:is(:hover,:focus-visible){background:var(--soft)}
 
-/* Keep the following panels below the fold until the first edition or retry UI arrives. */
+/* Avoid moving secondary panels on both empty and populated weeks. Reveal them after 3s even if the feed stalls. */
 #edition-date:empty::before { content: "00-00 至 00-00"; visibility: hidden }
-#today-edition:not(:has(> *)) { min-height: 100svh }
+#investor-workbench > .edition-section:first-child:not(:has(#today-edition > *)) ~ * { visibility:hidden; animation: edition-fallback 0s 3s forwards }
+@keyframes edition-fallback { to { visibility:visible } }
