@@ -77,9 +77,10 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
                 if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', e[2]) or e[3] in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价'}:
                     continue
                 root = root_ids.get(e[5], 'unknown')
-                identity = (inst,e[6],tuple(e[8]))
+                # Preserve earlier rounds for stage-specific investor searches.
+                identity = (inst,e[6],tuple(e[8]),e[3])
                 prev = latest[root].get(identity)
                 if prev is None or (e[2],e[0]) > (prev[2],prev[5]):
-                    latest[root][identity] = [inst,row['name'],e[2],e[6],e[8],e[0],e[1]]
+                    latest[root][identity] = [inst,row['name'],e[2],e[6],e[8],e[0],e[1],e[3]]
     for root in ROOTS:
         save('activity-'+root, list(latest[root].values()))
