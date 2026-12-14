@@ -62,4 +62,31 @@ def reviewable(web,entries,root=Path('public')):
                 original=registry_fields(item,kind,'中国')
                 if not original or digest(original)!=old:continue
             result[ref]=digest(item)
+    source = None
+    for ref, old in web.items():
+        if not old or not ref.startswith('records/company-') or result[ref] != old:
+            continue
+        name, ident = ref.split(':')
+        item = records(name).get(ident)
+        if not item or digest(item) == old or 'classification' not in item:
+            continue
+        if source is None:
+            source = json.loads(Path('company-classifications.json').read_bytes())['companies']
+        if classification_delta(item, ident, old, source):
+            result[ref] = digest(item)
     return result
+
+
+def classification_delta(item, ident, frozen, source):
+    """Accept a new non-product status only, with two independent exact fingerprints."""
+    if not isinstance(item, dict) or item.get('redirect') or not item.get('name'):
+        return False
+    status = item.get('classification')
+    if not isinstance(status, dict) or status.get('status') not in {'queued', 'identity_conflict'}:
+        return False
+    if (status.get('companyId') != ident or status.get('name') != item['name']
+            or status.get('products') != [] or status.get('evidence') != []
+            or status.get('usingLastVerified') or status.get('verifiedAt')
+            or digest(source.get(ident)) != digest(status)):
+        return False
+    return digest({k:v for k,v in item.items() if k != 'classification'}) == frozen
