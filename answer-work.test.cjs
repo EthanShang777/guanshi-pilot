@@ -138,3 +138,15 @@ test('先按参投轮次筛选，再取机构最近案例，债务和战略融�
     assert.equal(result.rows.length,1);
   }
 });
+test('轮次多选取并集，同一机构只取最新匹配案例，清空恢复不限',async()=>{
+  const evaluate=browser({...common,'answer-activity-robot':[
+    ['x','甲','2025-01-01','',['robotics'],'early','公司甲','天使轮'],
+    ['x','甲','2025-02-01','',['robotics'],'a','公司乙','A轮'],
+    ['x','甲','2025-03-01','',['robotics'],'late','公司丙','D轮'],
+    ['y','乙','2025-01-01','',['robotics'],'seed','公司丁','种子轮']]});
+  const spec=evaluate.parse('哪些机构投过机器人');
+  for(const [key,expected] of [['early,a',['a','seed']],['a,early,a',['a','seed']],['a',['a']],['',['late','seed']]]){
+    spec.conditions.roundGroup=key;
+    assert.deepEqual(Array.from((await evaluate(spec)).rows,r=>r.evidenceHref),expected);
+  }
+});
