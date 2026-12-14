@@ -613366,7 +613366,7 @@
     },
     "c9689474c80a9931f799e144": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c9689474c80a9931f799e144",
@@ -613381,16 +613381,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "116ee8a45f934ea07c0ac6ecfd2c2fd3f8a538a7fb48a54542d575b26450a57f",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:22Z",
+      "nextCheckAt": "2026-12-21T17:16:22Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:22Z",
         "companyId": "c9689474c80a9931f799e144",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "b3c4076a3e75f7964bb7d1c5bc144011e4d6d6eaa3948f6b2fa7c99fb30cdcdc",
         "name": "食为天",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T17:16:22Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "consumer-retail",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c969376ee965765d72ec3b78": {
       "active": true,
@@ -639674,7 +639699,7 @@
     },
     "d127acc7846bb1a64b98f65d": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d127acc7846bb1a64b98f65d",
@@ -639689,16 +639714,95 @@
         "seedSourceUrls": []
       },
       "inputHash": "354cd05f7678a7556e5b79d614e8581d6954c143f9ef16e1551dc5e0f9e5c9c6",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:07Z",
+      "nextCheckAt": "2026-12-21T17:16:07Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:07Z",
         "companyId": "d127acc7846bb1a64b98f65d",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/912628722a9280c04ebc292de8110727.html"
+          }
+        ],
+        "inputFingerprint": "c31b503c1e4c011cd0379f8916eed54b01a60d9849f35643a315a398a6fdace6",
         "name": "零差云控",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T17:16:07Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "d127acc7846bb1a64b98f65d",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/2537af96-7c54-4f28-b4d5-c58a10535b5a.html",
+            "url": "https://www.qcc.com/product/2537af96-7c54-4f28-b4d5-c58a10535b5a.html"
+          },
+          {
+            "companyId": "d127acc7846bb1a64b98f65d",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "青岛软媒网络科技有限公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.ithome.com/0/975/925.htm",
+            "url": "https://www.ithome.com/0/975/925.htm"
+          },
+          {
+            "companyId": "d127acc7846bb1a64b98f65d",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "腾讯新闻",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://news.qq.com/rain/a/20260713A03Y6I00",
+            "url": "https://news.qq.com/rain/a/20260713A03Y6I00"
+          },
+          {
+            "companyId": "d127acc7846bb1a64b98f65d",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "@2025-2026 www.jushenhome.com All Rights Reserved 具身之家 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.jushenhome.com/news/1735",
+            "url": "https://www.jushenhome.com/news_d.php"
+          },
+          {
+            "companyId": "d127acc7846bb1a64b98f65d",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2024 36kr.com. All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://eu.36kr.com/zh/p/3885232033378308",
+            "url": "https://eu.36kr.com/zh/p/3885232033378308"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "d130d578123348b0329e32e8": {
       "active": true,
@@ -640094,7 +640198,7 @@
     },
     "d1483a4e8b690498707637ef": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d1483a4e8b690498707637ef",
@@ -640109,16 +640213,54 @@
         "seedSourceUrls": []
       },
       "inputHash": "b72747ed1291a42636508a9e0fd9985e22c41843a0ed059cd77fa20eafd2323c",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:09Z",
+      "nextCheckAt": "2026-12-21T17:16:09Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:09Z",
         "companyId": "d1483a4e8b690498707637ef",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "526f2f226aeb44d8099698bf569b891ccd89f5d267f8f1c071b261e202a3d5e3",
         "name": "线控机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T17:16:09Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "d1483a4e8b690498707637ef",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202412/544868.shtml",
+            "url": "https://news.pedaily.cn/202412/544868.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "d14ab2123e39ce0c7f6344b4": {
       "active": true,
@@ -641326,7 +641468,7 @@
     },
     "d1aa00e65db4508628b206c2": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d1aa00e65db4508628b206c2",
@@ -641341,16 +641483,95 @@
         "seedSourceUrls": []
       },
       "inputHash": "9b2e0e074426ddb45a9b648f462defacf1b23124435c40874aac9f702cdd84bc",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:13Z",
+      "nextCheckAt": "2026-12-21T17:16:13Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:13Z",
         "companyId": "d1aa00e65db4508628b206c2",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://www.nfnews.com/content/Wyjqeg4jo0.html"
+          }
+        ],
+        "inputFingerprint": "d77432b1c4d2c370203800779fbe5f2273bc15257e9a4246e167affdf2797449",
         "name": "爱诗科技",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T17:16:13Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "d1aa00e65db4508628b206c2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 《中国基金报》社有限公司版权所有，未经许可不得转载使用，违者必究。",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chnfund.com/article/AR51395e01-f7ab-67ad-7302-3a1ff40a14e7",
+            "url": "https://www.chnfund.com/article/AR51395e01-f7ab-67ad-7302-3a1ff40a14e7"
+          },
+          {
+            "companyId": "d1aa00e65db4508628b206c2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 1998-2026 by www.cet.com.cn all rights reserved",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.cet.com.cn/wzsy/cyzx/10323518.shtml",
+            "url": "https://www.cet.com.cn/wzsy/cyzx/10323518.shtml"
+          },
+          {
+            "companyId": "d1aa00e65db4508628b206c2",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://xinwen.bjd.com.cn/content/s68f2fadce4b02424b0c1b77f.html",
+            "url": "https://xinwen.bjd.com.cn/content/s68f2fadce4b02424b0c1b77f.html"
+          },
+          {
+            "companyId": "d1aa00e65db4508628b206c2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/jjxw/2025-10-17/doc-infufcyi6086961.shtml",
+            "url": "https://finance.sina.com.cn/jjxw/2025-10-17/doc-infufcyi6086961.shtml"
+          },
+          {
+            "companyId": "d1aa00e65db4508628b206c2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/roll/2025-09-10/doc-infpyyfi2651012.shtml",
+            "url": "https://finance.sina.com.cn/roll/2025-09-10/doc-infpyyfi2651012.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "d1ad317637af598977a68811": {
       "active": true,
@@ -641494,7 +641715,7 @@
     },
     "d1b698bdd86a72a77a2fe66d": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d1b698bdd86a72a77a2fe66d",
@@ -641509,16 +641730,132 @@
         "seedSourceUrls": []
       },
       "inputHash": "f69539b72d05dce98023552f3b85900ea907ffc388c69d1fe524e64908482822",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:21Z",
+      "nextCheckAt": "2026-12-17T17:16:21Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:21Z",
         "companyId": "d1b698bdd86a72a77a2fe66d",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 0,
+            "productStatements": 63,
+            "readablePages": 9,
+            "unmatchedStatements": 63
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.finsmes.com/2022/02/righthand-robotics-raises-66m-in-series-c-funding.html"
+          }
+        ],
+        "inputFingerprint": "ed0c795151706f43e62d2d9cc5443219e8a967c1a0e5330cca2ec77aa7051f41",
         "name": "RightHand Robotics",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-17T17:16:21Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 RightHand Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://righthandrobotics.com/the-latest/righthand-robotics-announces-strategic-investment-from-rockwell-automation-2",
+            "url": "https://righthandrobotics.com/the-latest/righthand-robotics-announces-strategic-investment-from-rockwell-automation-2"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "ⓒ Thomas H. Lee Partners, L.P. Copyright 2026",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://thl.com/articles/righthand-robotics-secures-66-million-in-series-c-funding/",
+            "url": "https://thl.com/articles/righthand-robotics-secures-66-million-in-series-c-funding/"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Privacy notice Cookie notice DORA statement Terms and conditions © PEI Group",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.privateequityinternational.com/righthand-robotics-gathers-8-mln/",
+            "url": "https://www.privateequityinternational.com/righthand-robotics-gathers-8-mln/"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.dcvelocity.com/articles/28719-righthand-robotics-launches-piece-picking-robot-hand",
+            "url": "https://www.dcvelocity.com/articles/28719-righthand-robotics-launches-piece-picking-robot-hand"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 RightHand Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://righthandrobotics.com/the-latest/righthand-robotics-secures-66-million-in-series-c-funding",
+            "url": "https://righthandrobotics.com/the-latest/righthand-robotics-secures-66-million-in-series-c-funding"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 RightHand Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://righthandrobotics.com/products",
+            "url": "https://righthandrobotics.com/products"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 RightHand Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://righthandrobotics.com/products/fleet-management",
+            "url": "https://righthandrobotics.com/products/fleet-management"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 RightHand Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://righthandrobotics.com/products/rightcare",
+            "url": "https://righthandrobotics.com/products/rightcare"
+          },
+          {
+            "companyId": "d1b698bdd86a72a77a2fe66d",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 RightHand Robotics, Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://righthandrobotics.com/",
+            "url": "https://righthandrobotics.com/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "rule_unmatched"
     },
     "d1bd68ff66691a0e4d77fc21": {
       "active": true,
@@ -641634,7 +641971,7 @@
     },
     "d1cf1d276b99f4a819762d1a": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d1cf1d276b99f4a819762d1a",
@@ -641649,16 +641986,47 @@
         "seedSourceUrls": []
       },
       "inputHash": "ef66600396968814ae054393fd6bb50466bbb5e4eae1d1a2c414071ecaaeb36f",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:22Z",
+      "nextCheckAt": "2026-12-15T05:16:22Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:22Z",
         "companyId": "d1cf1d276b99f4a819762d1a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 405",
+            "url": "https://editor-api.cls.cn/api/audit/article"
+          }
+        ],
+        "inputFingerprint": "6a164667b79c8ae56fa9936066632705e32a49ff7af371e21369dbda18e67b22",
         "name": "立昂机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-15T05:16:22Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "fetch_error"
     },
     "d1d0b86c9955a1af8f0f5510": {
       "active": true,
@@ -643547,7 +643915,7 @@
     },
     "d283bc370d898b7ef4df490a": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d283bc370d898b7ef4df490a",
@@ -643562,16 +643930,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "6513a2bee7d77a4884f5585b26c04ea55330ae89a5b30cf50475436f991306e0",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:23Z",
+      "nextCheckAt": "2026-12-21T17:16:23Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:23Z",
         "companyId": "d283bc370d898b7ef4df490a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "5b569481f2e506081d2d0dbd101df9cfef4ee2c3dbd8c03da1606f71850e50bd",
         "name": "娲灵AI",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T17:16:23Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "d28629c24b5407d954043ed2": {
       "active": true,
@@ -643603,7 +643996,7 @@
     },
     "d287d88561ee909e4733701f": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "d287d88561ee909e4733701f",
@@ -643618,16 +644011,63 @@
         "seedSourceUrls": []
       },
       "inputHash": "2a60e4590007d0c29dbe9daf38cfd3516dc6729a6c47508998ef3c5dfeb185ea",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T17:16:24Z",
+      "nextCheckAt": "2026-12-21T17:16:24Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T17:16:24Z",
         "companyId": "d287d88561ee909e4733701f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "fca3ada336085674c6c0f5de41a07affc93e9b3969251408e441fd62e28c1ca9",
         "name": "盘古机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T17:16:24Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "d287d88561ee909e4733701f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Reserved. 英诺嘿呀 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.innohere.com/ir/103075/finance.html",
+            "url": "https://www.innohere.com/ir/103075/finance.html"
+          },
+          {
+            "companyId": "d287d88561ee909e4733701f",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202612/573074.shtml",
+            "url": "https://news.pedaily.cn/202612/573074.shtml"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "d28aa2b8b090d5de13d20c5c": {
       "active": true,
@@ -777742,7 +778182,7 @@
       "status": "queued"
     }
   },
-  "cursor": "d0f0d68a6db697844da2f696",
+  "cursor": "d287d88561ee909e4733701f",
   "inventoryHash": "391d8ce4eb43d6570bfd3c1eb909563f8bd11b6a0f2964babd91e324f175790e",
   "ruleCalibration": {
     "attempted": 25,
