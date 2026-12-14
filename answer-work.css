@@ -114,14 +114,22 @@
 }
 .portfolio-view th:nth-child(4){width:10%}
 .portfolio-view td:nth-child(4){font-weight:550}
-.portfolio-view .aw-filters select[name=roundGroup]{max-width:14em}
 @media(min-width:721px){
 .portfolio-view th:nth-child(2){width:33%}
 .portfolio-view th:last-child{width:17%}
 }
 @media(max-width:720px){
-.portfolio-view .aw-filters select[name=roundGroup]{max-width:none}
 .portfolio-view th:nth-child(2){width:30%}
 .portfolio-view th:nth-child(4){width:18%}
 .portfolio-view td:nth-child(4){font-size:12px}
+}
+.portfolio-view .round-picker{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1 0 100%;order:1;margin-top:4px}
+.round-picker>span{margin-right:10px}
+.portfolio-view .round-picker button{font-size:14px;min-height:34px;padding:5px 10px;border-radius:7px;cursor:pointer}
+.portfolio-view .round-picker button[aria-pressed=true]{color:#1834d4;background:#e9edff;border-color:#8495ff;font-weight:600}
+.round-picker button[aria-pressed=true]::before{content:'✓ ';font-weight:700}
+@media(max-width:720px){
+.portfolio-view .round-picker{order:0;margin:3px 0}
+.round-picker>span{width:100%}
+.portfolio-view .round-picker button{min-height:38px}
 }

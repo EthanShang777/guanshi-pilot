@@ -82,6 +82,10 @@
     return null;
   }
   const roundChoices=[['','全部轮次'],['early','种子 / 天使 / Pre-A'],['a','A 轮系列'],['b','B 轮系列'],['late','C 轮及以后 / Pre-IPO'],['strategic','战略投资'],['debt','债务融资'],['other','其他 / 未披露']];
+  function selectedRounds(value){
+    const keys=new Set(String(value||'').split(','));
+    return roundChoices.map(([key])=>key).filter(key=>key&&keys.has(key));
+  }
   function roundGroup(raw){
     const value=normalize(raw).replace(/\s+/gu,'').replace(/首次交割$/u,'');
     if(/债|贷款|借款|debt|loan/u.test(value))return 'debt';
@@ -220,10 +224,10 @@
       }
       if(!scopes.size||!term){result.unrecognized=c.sector;return result;}
       await source('历史投资案例',async()=>{
-        const latest=new Map();
+        const latest=new Map(),rounds=new Set(selectedRounds(c.roundGroup));
         const groups=await Promise.all([...scopes].map(async([id,accept])=>(await record('answer-activity-'+id)).filter(accept)));
         for(const group of groups)for(const e of group){
-          if(c.roundGroup&&roundGroup(e[7])!==c.roundGroup)continue;
+          if(rounds.size&&!rounds.has(roundGroup(e[7])))continue;
           if(inWindow(e[2],c.days)&&(!latest.has(e[0])||latest.get(e[0])[2]<e[2]))latest.set(e[0],e);
         }
         return [...latest.values()].sort((a,b)=>b[2].localeCompare(a[2])).map(e=>({...row('institution',e[0],e[1],'institution.html?id='+e[0],
@@ -925,7 +929,28 @@
     }
     if(spec.mode==='portfolio'){
       const area=make('label','投资方向　'),v=make('input');v.name='sector';v.value=spec.conditions.sector;area.append(v);form.append(area);
-      selector('参投轮次','roundGroup',roundChoices,spec.conditions.roundGroup||'');
+      const picker=make('div',null,'round-picker'),field=make('input');
+      picker.setAttribute('role','group');picker.setAttribute('aria-label','参投轮次，可多选');
+      picker.append(make('span','参投轮次'));
+      field.type='hidden';field.name='roundGroup';form.append(field,picker);
+      const selected=new Set(selectedRounds(spec.conditions.roundGroup));
+      function refreshRounds(){
+        field.value=selectedRounds([...selected].join(',')).join(',');
+        for(const button of picker.querySelectorAll('button')){
+          button.setAttribute('aria-pressed',String(button.value?selected.has(button.value):!selected.size));
+        }
+      }
+      for(const [key,label] of roundChoices){
+        const button=make('button',label);button.type='button';button.value=key;
+        button.onclick=()=>{
+          if(!key)selected.clear();
+          else if(selected.has(key))selected.delete(key);
+          else selected.add(key);
+          refreshRounds();
+        };
+        picker.append(button);
+      }
+      refreshRounds();
       selector('披露时间','days',[['0','不限时间'],['90','近 90 天'],['183','近半年'],['365','近一年']],spec.conditions.days);
     }else if(spec.mode==='capital'){
       selector('投资记录','sector',[['机器人','机器人'],['','全部']],spec.conditions.sector);
@@ -949,7 +974,7 @@
       const value=params.get(k);if(k==='days'&&!/^\d{1,3}$/.test(value))continue;
       spec.conditions[k]=k==='days'?Number(value):value;
     }
-    if(spec.mode==='portfolio'&&roundChoices.some(([key])=>key===params.get('roundGroup')))spec.conditions.roundGroup=params.get('roundGroup');
+    if(spec.mode==='portfolio'&&params.has('roundGroup'))spec.conditions.roundGroup=selectedRounds(params.getAll('roundGroup').join(',')).join(',');
     if(['portfolio','evidence','capital'].includes(spec.mode))spec.timeRange=spec.conditions.days?'滚动 '+spec.conditions.days+' 个上海自然日':'当前已收录证据';
     const input=document.getElementById('site-query');if(input)input.value=q;
     if(spec.mode==='portfolio'){
