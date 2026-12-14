@@ -216,3 +216,8 @@ body .site-lookup .aw-suggestions a small{margin:2px 0 0;font-size:13px;line-hei
 body .site-lookup .aw-suggestions li+li{border-top:1px solid var(--line)}
 body .aw-suggestions li>button{display:block;width:100%;padding:9px 10px;background:white;color:var(--accent);border:0;text-align:left;font:500 14px/22px var(--desk-font);cursor:pointer}
 body .aw-suggestions li>button:is(:hover,:focus-visible){background:var(--soft)}
+
+/* Avoid moving secondary panels on both empty and populated weeks. Reveal them after 3s even if the feed stalls. */
+#edition-date:empty::before { content: "00-00 至 00-00"; visibility: hidden }
+#investor-workbench > .edition-section:first-child:not(:has(#today-edition > *)) ~ * { visibility:hidden; animation: edition-fallback 0s 3s forwards }
+@keyframes edition-fallback { to { visibility:visible } }
