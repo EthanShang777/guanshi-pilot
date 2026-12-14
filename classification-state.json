@@ -3818,7 +3818,7 @@
     },
     "0096aa695542e74f9feea8df": {
       "active": true,
-      "attempts": 3,
+      "attempts": 4,
       "company": {
         "aliases": [],
         "companyId": "0096aa695542e74f9feea8df",
@@ -3833,8 +3833,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "6266004de008920570e94b0789165f263d36407d0eca30bc83fe105c6571eea4",
-      "lastAttemptAt": "2026-12-13T15:48:13Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:08Z",
+      "nextCheckAt": "2026-12-21T07:21:08Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "6889443b28ef236dad9a032e708d78a729c5dd91201380e6ba9a386eb99b7c8b",
@@ -3889,15 +3889,38 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 4,
+        "checkedAt": "2026-12-14T07:21:08Z",
         "companyId": "0096aa695542e74f9feea8df",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "861d46dc2f5a130e887c32eecc76b5ae70de9c1211cce38522aab569a88cec98",
         "name": "百星微电子",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-21T07:21:08Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "communications-electronics",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 12,
-      "status": "queued"
+      "sourceCursor": 16,
+      "status": "evidence_gap"
     },
     "00994cb1b22762f03ef4087e": {
       "active": true,
@@ -485471,7 +485494,7 @@
     },
     "a1ca10cbe90ea103401d3c83": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a1ca10cbe90ea103401d3c83",
@@ -485486,16 +485509,86 @@
         "seedSourceUrls": []
       },
       "inputHash": "2bafa608882db3da4c7885b348105ff721cf9c0ff6b9bb615a9f469adbaa3176",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:04Z",
+      "nextCheckAt": "2026-12-21T07:21:04Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:04Z",
         "companyId": "a1ca10cbe90ea103401d3c83",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 3
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-10-19/a2baa593-b66e-4bd9-b92b-fd9c6ef7729a.PDF"
+          },
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-09-29/204775f1-c0e2-4978-90f4-d8952bf390f9.PDF"
+          },
+          {
+            "reason": "source connection failed: TimeoutError",
+            "url": "https://www.cnstock.com/commonDetail/824410"
+          }
+        ],
+        "inputFingerprint": "2bbf4816432c566c9865c0a8a75779828fe2f690faaa70fdd2878a3a757e97a2",
         "name": "Sand.ai",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T07:21:04Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a1ca10cbe90ea103401d3c83",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Just Raised",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://justraised.io/rounds/2098",
+            "url": "https://www.justraised.io/rounds/2098"
+          },
+          {
+            "companyId": "a1ca10cbe90ea103401d3c83",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php",
+            "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php"
+          },
+          {
+            "companyId": "a1ca10cbe90ea103401d3c83",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Just Raised",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://justraised.io/all-rounds/week/2026-11-02",
+            "url": "https://justraised.io/all-rounds/week/2026-11-02"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "a1ca30303e4717c4e22a6ab7": {
       "active": true,
@@ -485611,7 +485704,7 @@
     },
     "a1ddaf8b0dd63e67e5a2544a": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a1ddaf8b0dd63e67e5a2544a",
@@ -485626,16 +485719,109 @@
         "seedSourceUrls": []
       },
       "inputHash": "50441190e45507af924cb89d0f321c8a53f88511d637428fe16b23acee89dc60",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:07Z",
+      "nextCheckAt": "2026-12-17T07:21:07Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:07Z",
         "companyId": "a1ddaf8b0dd63e67e5a2544a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 4,
+            "matchedProducts": 0,
+            "productStatements": 44,
+            "readablePages": 7,
+            "unmatchedStatements": 44
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 4,
+            "third_party": 3
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "b53629cd661e1522c07d69cce4c712833df77151c03a93124304edd59d414651",
         "name": "Nidus Technologies",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-17T07:21:07Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Just Raised",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://justraised.io/rounds/2252",
+            "url": "https://www.justraised.io/rounds/2252"
+          },
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright Nidus Technologies 2026",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://nidus.tech/news/seed-round",
+            "url": "https://nidus.tech/news/seed-round"
+          },
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2026 Costanoa Ventures",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.costanoa.vc/portfolio/nidus",
+            "url": "https://www.costanoa.vc/portfolio/nidus"
+          },
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Upstarts Media LLC · Privacy ∙ Terms ∙ Collection notice",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.upstartsmedia.com/p/nidus-ai-robotics-raises-30m",
+            "url": "https://www.upstartsmedia.com/p/nidus-ai-robotics-raises-30m"
+          },
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright Nidus Technologies 2026",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://nidus.tech/news",
+            "url": "https://nidus.tech/news"
+          },
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright Nidus Technologies 2026",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://nidus.tech/thesis",
+            "url": "https://nidus.tech/thesis"
+          },
+          {
+            "companyId": "a1ddaf8b0dd63e67e5a2544a",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright Nidus Technologies 2026",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://nidus.tech/",
+            "url": "https://nidus.tech/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "rule_unmatched"
     },
     "a1ddd047a051fabfb399e271": {
       "active": true,
@@ -486283,7 +486469,7 @@
     },
     "a2102aea62c175b44ea9277c": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a2102aea62c175b44ea9277c",
@@ -486298,16 +486484,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "a1c713dffc517489be364757e0030c01edc5dac6522957d3d4cceceffd78fdb7",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:07Z",
+      "nextCheckAt": "2026-12-21T07:21:07Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:07Z",
         "companyId": "a2102aea62c175b44ea9277c",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "796e9b72ae158a19886348b65fa70d5a4ad58b9e2f5af313c545e8e4e1a92dc6",
         "name": "文德数慧",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T07:21:07Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "a2114280e0beee427ca4e674": {
       "active": true,
@@ -487543,7 +487754,7 @@
     },
     "a282b2e6f0421de19467a848": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a282b2e6f0421de19467a848",
@@ -487558,16 +487769,54 @@
         "seedSourceUrls": []
       },
       "inputHash": "9d0d78ca05bc76b4eb0edef1c133ec6ffe047fd8a8e5b082a59a3889485d8e1d",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:08Z",
+      "nextCheckAt": "2026-12-21T07:21:08Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:08Z",
         "companyId": "a282b2e6f0421de19467a848",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "95c4e41e0980f8da092e9bf88db716d491fc5aace8fa25528788ef03302ab003",
         "name": "Strive Robotics",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T07:21:08Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a282b2e6f0421de19467a848",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 1995-2026 Newsmatics Inc. dba EIN Presswire.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.einpresswire.com/article/954757806/strive-robotics-raises-3m-to-build-physical-ai-for-manufacturing",
+            "url": "https://www.einpresswire.com/article/954757806/strive-robotics-raises-3m-to-build-physical-ai-for-manufacturing"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "a28371e189bf74e90326b869": {
       "active": true,
@@ -487991,7 +488240,7 @@
     },
     "a29f4b5b72fcc01a6838dfa6": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a29f4b5b72fcc01a6838dfa6",
@@ -488006,16 +488255,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "bb0d8a892dedf21bdb95b0a4809396b66cdfb36e127c37f421570da6ae5bdc8c",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:08Z",
+      "nextCheckAt": "2026-12-21T07:21:08Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:08Z",
         "companyId": "a29f4b5b72fcc01a6838dfa6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "9511be4b89d4661a80ff5a37ad1d5ec8d217e39ae79b535157eecd3e423967ce",
         "name": "熙正科技",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T07:21:08Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "a2a31b7a71916427ff78aa84": {
       "active": true,
@@ -488803,7 +489077,7 @@
     },
     "a2e9bbec491e175001a828bd": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a2e9bbec491e175001a828bd",
@@ -488818,16 +489092,52 @@
         "seedSourceUrls": []
       },
       "inputHash": "12825bc1f6d58b2dd9733994431cf5ed78cc8f16729a85ba0a6bcc6407824604",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:08Z",
+      "nextCheckAt": "2026-12-21T07:21:08Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:08Z",
         "companyId": "a2e9bbec491e175001a828bd",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "8ec9bd3d9dcd79eb6fcc2902440bb6372589edfd822e115f1a51269fb2743999",
         "name": "达显身手",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T07:21:08Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a2e9bbec491e175001a828bd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.sohu.com/a/1073945295_121106842",
+            "url": "https://www.sohu.com/a/1073945295_121106842"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "a2eca9046ca5ba62a8dcec6a": {
       "active": true,
@@ -488887,7 +489197,7 @@
     },
     "a2ef2a252d623276ed1f34b0": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "a2ef2a252d623276ed1f34b0",
@@ -488902,16 +489212,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "1d55aa8bb634a50a543b16120cc32266e84626ff4dfb0b6828f908a72961fdfe",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T07:21:08Z",
+      "nextCheckAt": "2026-12-21T07:21:08Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-14T07:21:08Z",
         "companyId": "a2ef2a252d623276ed1f34b0",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "2b178a2c62a8f490ea2de8659f6f775f7f22508c30b47153a2152bc219bd82a0",
         "name": "优龙机器人",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T07:21:08Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "a2f26eb62fb135076952e908": {
       "active": true,
@@ -764635,7 +764970,7 @@
       "status": "queued"
     }
   },
-  "cursor": "0571ed9f84adbba1663daf0c",
+  "cursor": "a2ef2a252d623276ed1f34b0",
   "inventoryHash": "36d6930beb0e32632eb8512840c5b177fd07c24d746af8889819fabfc76f5b5d",
   "ruleCalibration": {
     "attempted": 25,
