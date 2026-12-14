@@ -329,6 +329,7 @@ jobs:
         if: steps.deploy.outcome == 'failure'
         run: sleep 30
       - name: Retry Pages deployment
+        id: retry_pages
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Read back frozen history from D1 and Pages
@@ -370,6 +371,11 @@ jobs:
         with:
           name: history-daily-receipt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/history-receipt/
+      - name: Surface failed history preparation after preserving the daily publication
+        if: always() && !cancelled() && needs.automatic.outputs.proceed == 'true' && (steps.history_snapshot.outcome != 'success' || steps.history_prepare.outcome != 'success')
+        run: |
+          echo "::error::Historical freeze or preparation did not complete. Keep queued versions and inspect the saved receipt."
+          exit 1
       - name: Read back Dots records from Pages
         if: steps.mode.outputs.dots == 'true'
         run: |
@@ -386,6 +392,14 @@ jobs:
         with:
           name: dots-receipt
           path: ${{ runner.temp }}/dots-receipt.json
+      - name: Verify the deployed website at three widths
+        if: success() && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
+        run: |
+          npm install --prefix "$RUNNER_TEMP/site-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
+          export MANIFEST_SHA="$(sha256sum public/records/manifest.json | cut -d' ' -f1)"
+          test -n "$MANIFEST_SHA"
+          node site_acceptance.cjs
   history-queue-check:
     if: github.event_name == 'workflow_dispatch' && inputs.history_queue_check
     runs-on: ubuntu-latest
