@@ -195,7 +195,14 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python dots_intake.py apply "$RUNNER_TEMP/dots-receipt.json"
-      - name: Fetch ChinaVenture disclosures
+      - name: Restore supplemental disclosures
+        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python feed_history.py
+      - name: Fetch ChinaVenture and supplemental disclosures
         if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
         run: |
           cp ledger.json "$RUNNER_TEMP/previous-ledger.json"

@@ -151,6 +151,12 @@ def apply(state, rows):
                            and abs(date.fromisoformat(e["day"])-date.fromisoformat(day))<=timedelta(days=7))]
             if len(candidates)==1:
                 existing = candidates[0]
+        if not existing and any(e['id'].startswith('multi-') and e['company']==company
+                and abs(date.fromisoformat(e['day'])-date.fromisoformat(day)).days<=14 for e in events):
+            pending=state.setdefault('pendingReports',[])
+            if not any(r['url']==url for r in pending):
+                pending.append(dict(day=day,url=url,source='cv',review=True,title=title))
+            continue
         amount = financing_amount(title, body)
         if existing:
             if amount and not existing.get("amount_display"):
@@ -454,11 +460,18 @@ if __name__=='__main__':
     parser.add_argument('--ingest-only',action='store_true')
     args=parser.parse_args()
     state=json.loads(STATE.read_text())
-    rows=scan(state)
+    from disclosure_merge import split,merge,reports,ZONE,datetime
+    scanned=scan(state)
+    rows,held=split(scanned)
+    today=datetime.now(ZONE).date()
+    feeds=list(reports())
     apply(state,rows)
+    state["through"]=max([state["through"]]+[r[1] for r in scanned])
+    merge(state,held,feeds,today)
     snapshot=json.dumps(state,ensure_ascii=False,indent=2)+'\n'
     if args.replay_check:
         apply(state,rows)
+        merge(state,held,feeds,today)
         assert snapshot==json.dumps(state,ensure_ascii=False,indent=2)+'\n','重复运行改变了总账'
     if not args.ingest_only:render(state['events'])
     STATE.write_text(snapshot)

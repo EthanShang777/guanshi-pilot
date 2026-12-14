@@ -266,6 +266,7 @@ def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
     return additions, linked, held
 
 def daily_row(event):
+    multi=event['id'].startswith('multi-')
     sector = event.get('sector') or '待归类'
     investors = [{'name': n, 'role': None, 'amount': None} for n in event['investors']]
     urls = list(dict.fromkeys(event['sources']))
@@ -273,10 +274,10 @@ def daily_row(event):
         raise ValueError('Missing disclosure URL')
     return dict(date=event['day'], company_name=event['company'], primary_sector=sector,
                 secondary_sector='', round=event['round'], investors_json=packed(investors),
-                amount=event.get('amount_display', ''), valuation='', date_kind='投中网报道日期',
-                sources_json=packed(urls), event_id='cv:flash:'+event['id'], company_id='',
+                amount=event.get('amount_display', ''), valuation='', date_kind='多来源报道日期' if multi else '投中网报道日期',
+                sources_json=packed(urls), event_id=event['id'] if multi else 'cv:flash:'+event['id'], company_id='',
                 raw_company_key=event['company'], date_key=event['day'], sector=sector,
-                sector_source='投中网快讯分类')
+                sector_source='多来源待归类' if multi else '投中网快讯分类')
 
 def read_history(path):
     with path.open(encoding='utf-8-sig', newline='') as file:
