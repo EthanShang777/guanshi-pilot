@@ -127,3 +127,14 @@ test('方向问法支持语序变化、时间、口语与精确基金名称',asy
   assert.equal(evaluate.parse('近半年哪些机构投过卫星通信').conditions.days,183);
   assert.equal((await evaluate.resolve(name)).mode,'direct');
 });
+test('先按参投轮次筛选，再取机构最近案例，债务和战略融资单列',async()=>{
+  const evaluate=browser({...common,'answer-activity-robot':['天使++轮','Pre-A+轮','A3轮','B轮','Series D','债务融资','战略轮',''].map((stage,i)=>
+    ['inst','同一机构','2025-01-0'+(i+1),'',['robotics'],'deal.html?id='+i,'公司',stage])});
+  for(const [roundGroup,stage] of [['early','Pre-A+轮'],['a','A3轮'],['b','B轮'],['late','Series D'],['strategic','战略轮'],['debt','债务融资'],['other','未披露'],['','未披露']]){
+    const spec=evaluate.parse('哪些机构投过机器人');
+    spec.conditions.roundGroup=roundGroup;
+    const result=await evaluate(spec);
+    assert.equal(result.rows[0].stage,stage);
+    assert.equal(result.rows.length,1);
+  }
+});
