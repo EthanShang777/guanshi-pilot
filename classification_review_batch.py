@@ -10,10 +10,10 @@ import subprocess
 from urllib.parse import urljoin
 
 from classification_worker import (
-    DEFAULT_BASE, GOOD, UTC, PublicFetcher, atomic_json, company_context, iso,
+    DEFAULT_BASE, GOOD, UTC, FetchError, PublicFetcher, atomic_json, company_context, iso,
     public_output, published_verified, source_ownership,
 )
-from company_classification import validate_proposal
+from company_classification import _excerpt, validate_proposal
 
 
 def evaluate(case, task, profile, fetcher, checked_at):
@@ -39,7 +39,11 @@ def evaluate(case, task, profile, fetcher, checked_at):
     actual = {(p['rootId'], p['group'], p['direction'], p['productName']) for p in result.get('products', [])
               if p.get('pathVerified')}
     if result['status'] not in GOOD or not expected <= actual:
-        raise ValueError('The live official text did not verify the reviewed product and path')
+        diagnostics = {'status': result['status'], 'notes': result.get('validationNotes', []),
+                       'sourceMatches': {row['url']: _excerpt(row['quote'], pages[row['url']]['text'])
+                                         for row in evidence},
+                       'verifiedProducts': sorted(actual)}
+        raise ValueError(json.dumps(diagnostics, ensure_ascii=False))
     return result
 
 
@@ -70,11 +74,16 @@ def prepare(plan, state, prior, fetcher, checked_at):
         profile = profiles[prefix].get(key)
         if not isinstance(profile, dict) or profile.get('redirect'):
             raise ValueError('Canonical company profile is missing or redirected: ' + key)
-        result = evaluate(case, task, profile, fetcher, checked_at)
+        try:
+            result = evaluate(case, task, profile, fetcher, checked_at)
+        except (FetchError, ValueError) as error:
+            receipts[key] = {'status': 'verification_failed', 'reason': str(error)}
+            continue
         expected_dates = {row['publishedOn'] for row in case['products'] if row.get('publishedOn')}
         actual_dates = {row['publishedOn'] for row in result['evidence'] if row.get('publishedOn')}
         if expected_dates != actual_dates:
-            raise ValueError('The disclosure date could not be independently confirmed: ' + key)
+            receipts[key] = {'status': 'verification_failed', 'reason': 'Unconfirmed disclosure date'}
+            continue
         result.update(validatedRuleVersion=state['ruleVersion'], attempts=task.get('attempts', 0) + 1)
         updates[key] = result
         receipts[key] = 'verified'
@@ -109,14 +118,16 @@ def main():
     updates, receipts = prepare(plan, state, prior, PublicFetcher(), datetime.now(UTC))
     report = {'sourceRun': plan['sourceRun'], 'frozenIds': plan['targetCount'],
               'ruleVersion': plan['ruleVersion'], 'reviewed': receipts, 'newlyVerified': len(updates)}
+    atomic_json(args.report, report)
+    print(json.dumps(report, ensure_ascii=False))
+    if any(isinstance(result, dict) for result in receipts.values()):
+        raise SystemExit(1)
     if updates:
         output = merge(state, prior, updates)
         atomic_json(args.state, state)
         if os.getenv('CLASSIFICATION_CHECKPOINT_COMMAND'):
             subprocess.run(['python3', 'classification_checkpoint.py'], check=True, timeout=90)
         atomic_json(args.output, output)
-    atomic_json(args.report, report)
-    print(json.dumps(report, ensure_ascii=False))
 
 
 if __name__ == '__main__':
