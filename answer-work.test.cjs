@@ -118,3 +118,12 @@ test('按方向反查机构，跨行业去重并保留最近披露，排除相�
   }
   assert.deepEqual(Array.from((await evaluate(evaluate.parse('测运控领域的机构'))).rows,r=>r.evidenceHref),['sat']);
 });
+test('方向问法支持语序变化、时间、口语与精确基金名称',async()=>{
+  const name='产业发展基金';
+  const evaluate=browser({...common,['answer-suggest-'+(name.codePointAt(0)%128)]:[[name,[],'institution','i','','']]});
+  for(const q of ['谁投过商业航天？','商业航天有哪些机构在投','帮我找一下投过商业航天的基金','商业航天 机构','商业航天谁在看','请问哪些VC布局了商业航天赛道']){
+    assert.equal(evaluate.parse(q).conditions.sector,'商业航天',q);
+  }
+  assert.equal(evaluate.parse('近半年哪些机构投过卫星通信').conditions.days,183);
+  assert.equal((await evaluate.resolve(name)).mode,'direct');
+});
