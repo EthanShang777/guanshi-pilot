@@ -31,12 +31,31 @@ concurrency:
   # scans remain serial; coalesced triggers resume the same durable task queue.
   cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
-  classify:
+  eligibility:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'workflow_dispatch'))
+        github.event.workflow_run.display_title == 'Guanshi automatic daily'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release_order.py automatic
+  classify:
+    needs: eligibility
+    if: needs.eligibility.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -52,7 +71,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:

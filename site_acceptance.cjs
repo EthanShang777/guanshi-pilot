@@ -1,0 +1,79 @@
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE);
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const base = 'https://ethanshang777.github.io/guanshi-pilot/';
+const co = '2a75787510071485a549cd22', deal = '83d2b9d62f2c245603d6a709';
+const fund = '67606dab710f930db2f665e4', brand = 'e65ea8be29f79df5385f2e01';
+
+async function verify(browser, width) {
+  const page = await browser.newPage({viewport:{width,height:844}});
+  page.setDefaultTimeout(30000);
+  const metrics = {width};
+  const errors = [];
+  page.on('pageerror', e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    window.shiftSum = 0;
+    new PerformanceObserver(list=>{
+      for (const entry of list.getEntries()) if(!entry.hadRecentInput) window.shiftSum += entry.value;
+    }).observe({type:'layout-shift', buffered:true});
+  });
+  async function visit(url,selector) {
+    const response = await page.goto(base+url,{waitUntil:'domcontentloaded'});
+    assert(response.ok(),url);
+    await page.locator(selector).first().waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),url);
+  }
+  for(const name of ['cold','warm']){
+    const start=Date.now();
+    await visit('','#today-edition > :is(section,p)');
+    metrics[name+'Ms']=Date.now()-start;
+    await page.waitForTimeout(600);
+    metrics[name+'Shift']=await page.evaluate(()=>window.shiftSum);
+  }
+  await page.locator('#today-range').selectOption('30');
+  await page.locator('.edition-financing tbody tr').first().waitFor();
+  await visit('company.html?id='+co,'#financing tbody tr');
+  const box=page.locator('#financing');
+  assert((await box.innerText()).includes('2026-12-11'));
+  for(const id of [deal,fund]) assert(await box.locator('a[href*="'+id+'"]').count());
+  await visit('deal.html?id='+deal,'.counterparties');
+  assert((await page.locator('body').textContent()).includes('石药国方基金领投'));
+  assert(await page.locator('a[href*="'+co+'"]').count());
+  for(const id of ['c9917b169bf59581e2ca3d6f',fund,brand]){
+    await visit('institution.html?id='+id,'.iw-section-links');
+    assert.equal(new URL(page.url()).searchParams.get('id'),id===brand?brand:fund);
+    if(id===brand)continue;
+    await page.locator('.iw-activity summary').click();
+    await page.getByText('芯能创投',{exact:true}).first().waitFor();
+    for(const ref of [co,deal])assert(await page.locator('a[href*="'+ref+'"]').count());
+  }
+  const search=page.locator('#site-query');
+  await search.fill('石药国方');
+  const start=Date.now();
+  await search.press('Enter');
+  await page.locator('.aw-suggestions a').nth(1).waitFor();
+  metrics.searchMs=Date.now()-start;
+  const links=await page.locator('.aw-suggestions a').evaluateAll(els=>els.map(e=>e.href));
+  for(const id of [fund,brand])assert(links.some(url=>url.includes(id)));
+  console.log(JSON.stringify(metrics));
+  assert.deepEqual(errors,[]);
+  await page.close();
+}
+
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  try {
+    const context=await browser.newContext();
+    async function manifest(){
+      const response=await context.request.get(base+'records/manifest.json?check='+Date.now());
+      assert(response.ok());
+      return crypto.createHash('sha256').update(await response.body()).digest('hex');
+    }
+    const before=await manifest();
+    if(process.env.MANIFEST_SHA)assert.equal(before,process.env.MANIFEST_SHA);
+    const results=await Promise.allSettled([320,390,1280].map(w=>verify(browser,w)));
+    for(const result of results)if(result.status==='rejected')throw result.reason;
+    assert.equal(await manifest(),before);
+    console.log('Verified manifest',before);
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

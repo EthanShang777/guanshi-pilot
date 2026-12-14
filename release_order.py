@@ -1,0 +1,68 @@
+"""Observe real deployment steps. A green guard or a UI refresh is not a daily."""
+import json
+import os
+import subprocess
+import sys
+
+
+def completed(steps, name):
+    return steps.get(name) == 'success'
+
+
+def deployment(jobs, automatic=False):
+    update = next((j for j in jobs if j['name'] == 'update'), None)
+    if not update or update['conclusion'] != 'success':
+        return False
+    steps = {s['name']:s['conclusion'] for s in update['steps']}
+    if not any(completed(steps,n) for n in ('Deploy published pages','Retry Pages deployment')):
+        return False
+    if not automatic:
+        return True
+    if not all(completed(steps,n) for n in ('Fetch ChinaVenture disclosures',
+            'Sync changed disclosures to financing master','Freeze the scheduled history queue',
+            'Precheck frozen history and stage reviewed data','Publish full D1 financing snapshot')):
+        return False
+    readbacks = [steps.get(n) for n in ('Read back frozen history from D1 and Pages',
+                 'Read back frozen history in Chrome','Acknowledge verified history versions')]
+    return readbacks in (['success']*3, ['skipped']*3)
+
+
+def gate(repo, run, automatic, get):
+    if not str(run).isdigit():
+        raise ValueError('Expected run ID')
+    path = f'repos/{repo}/actions/runs/{run}'
+    meta = get(path)
+    if (meta['head_branch'] != 'main' or meta['path'] != '.github/workflows/daily.yml'
+            or meta['conclusion'] != 'success'):
+        return False
+    if automatic and (meta['event'] not in ('workflow_dispatch','schedule')
+                      or meta['display_title'] != 'Guanshi automatic daily'):
+        return False
+    return deployment(get(path+'/jobs?filter=latest&per_page=100')['jobs'], automatic)
+
+
+def blocked(repo, get):
+    base = 'repos/'+repo
+    for name in ('daily.yml','history-recheck.yml','history-finance-preflight.yml'):
+        runs = get(base+'/actions/workflows/'+name+'/runs?branch=main&per_page=30')['workflow_runs']
+        if any(r['status'] != 'completed' for r in runs):
+            return name+' is busy'
+    root = get(base+'/git/trees/codex/history-daily-queue')
+    if root.get('truncated') or not any(r['path']=='receipts' for r in root['tree']):
+        raise ValueError('Cannot verify queue root')
+    if any(r['path']=='ready' for r in root['tree']):
+        return 'Pending history versions require a stable classification snapshot'
+    return ''
+
+
+def get(path):
+    return json.loads(subprocess.check_output(['gh','api',path]))
+
+
+if __name__=='__main__':
+    repo = os.environ['GITHUB_REPOSITORY']
+    run = os.environ.get('SOURCE_RUN','')
+    ok = gate(repo,run,sys.argv[1]=='automatic',get) if run else sys.argv[1]=='automatic'
+    print('Eligible deployment:',ok)
+    with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+        print('eligible='+str(ok).lower(),file=out)

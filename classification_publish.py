@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+CODE = ('release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):
@@ -71,12 +71,12 @@ def api(path, payload=None):
     return json.loads(result.stdout) if result.stdout.strip() else {}
 
 
-def snapshot_run(repository, get=api):
+def snapshot_run(repository, get=api, recovered=None):
     runs = get(f'repos/{repository}/actions/workflows/daily.yml/runs?branch=main&status=success&per_page=30')
     latest_run, latest_deploy = '', ''
-    candidates = sorted(runs.get('workflow_runs', []), key=lambda run: run.get('updated_at', ''), reverse=True)
+    candidates = sorted(runs.get('workflow_runs', []) + ([recovered] if recovered else []), key=lambda run: run.get('updated_at', ''), reverse=True)
     for run in candidates:
-        if run.get('head_branch') != 'main' or run.get('status') != 'completed' or run.get('conclusion') != 'success':
+        if run.get('head_branch') != 'main' or run.get('status') != 'completed' or (run is not recovered and run.get('conclusion') != 'success'):
             continue
         if run.get('updated_at') and run['updated_at'] < latest_deploy:
             break
@@ -95,6 +95,28 @@ def snapshot_run(repository, get=api):
     if not latest_run:
         raise RuntimeError('No successfully deployed Pages artifact is available; classification results remain saved')
     return latest_run
+
+
+def accepted_snapshot(repository, get=api):
+    """Allow an independently accepted deployment while its manifest is still live."""
+    base = 'repos/' + repository
+    proof = Path('history-recovery.json')
+    if not proof.exists():
+        return snapshot_run(repository,get)
+    evidence = json.loads(proof.read_text())
+    live = urlopen(Request('https://ethanshang777.github.io/guanshi-pilot/records/manifest.json',
+                           headers={'Cache-Control':'no-cache'}), timeout=25).read()
+    if sha256(live).hexdigest() != evidence['manifestSha256']:
+        return snapshot_run(repository,get)
+    run = get(base+'/actions/runs/'+str(evidence['recheck']))
+    if (run['path'] != '.github/workflows/history-recheck.yml' or
+            run['head_branch'] != 'main' or run['conclusion'] != 'success'):
+        raise RuntimeError('Recovery receipt unavailable')
+    original = get(base+'/actions/runs/'+str(evidence['source']))
+    if (original['path'] != '.github/workflows/daily.yml' or original['head_branch'] != 'main'
+            or original['run_attempt'] != 1):
+        raise RuntimeError('Unexpected original deployment')
+    return snapshot_run(repository,get,recovered=original)
 
 
 def dispatch_payload(run_id):
@@ -126,7 +148,12 @@ def publish(output, repository):
     if old == value and already_published(value):
         publication_report(output, value, 'published', alreadyPublished=True)
         return
-    run_id = snapshot_run(repository)
+    from release_order import blocked
+    reason = blocked(repository, api)
+    if reason:
+        publication_report(output, value, 'checkpointed', reason=reason)
+        return
+    run_id = accepted_snapshot(repository)
     if old != value:
         Path(DATA).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n')
         command('git', 'add', '--', DATA)
