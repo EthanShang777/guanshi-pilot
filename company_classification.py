@@ -1089,7 +1089,7 @@ def apply_to_records(records, result_path=DEFAULT_RESULT_PATH):
                     continue
                 product_id = product.get('id') or sha256(json.dumps(product, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
                 additions.append({'text': product['description'], 'kind': '官方产品资料',
-                                  'date': max((e.get('publishedOn', '') for e in refs), default='') or entry['verifiedAt'][:10],
+                                  'date': max((e.get('publishedOn', '') for e in refs), default=''),
                                   'sources': list(dict.fromkeys(e['url'] for e in refs)),
                                   'classificationProductId': product_id, 'classificationStatus': entry['status'],
                                   'usingLastVerified': entry['usingLastVerified']})

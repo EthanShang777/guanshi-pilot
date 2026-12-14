@@ -16,6 +16,10 @@ on:
         description: 'Read public sources and validate without saving state or publishing'
         type: boolean
         default: false
+      review_batch:
+        description: 'Original Actions run ID of a checked-in, fixed company review'
+        type: string
+        default: ''
   workflow_run:
     workflows: ['Daily financing update']
     types: [completed]
@@ -75,6 +79,7 @@ jobs:
         env:
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
           VERIFY_ONLY: ${{ inputs.verify_only }}
+          REVIEW_BATCH: ${{ inputs.review_batch }}
         run: |
           if [ "$VERIFY_ONLY" = true ]; then
             state="$RUNNER_TEMP/company-classification/verification-state.json"
@@ -86,6 +91,14 @@ jobs:
             state="$CLASSIFICATION_STATE_DIR/classification-state.json"
             export CLASSIFICATION_CHECKPOINT_COMMAND='["python3","classification_checkpoint.py"]'
             limit=160
+          fi
+          if [ -n "$REVIEW_BATCH" ]; then
+            [[ "$REVIEW_BATCH" =~ ^[0-9]{8,14}$ ]] || exit 1
+            python3 classification_review_batch.py "classification-reviews/$REVIEW_BATCH.json" \
+              --state "$state" \
+              --output "$RUNNER_TEMP/company-classification/company-classifications.json" \
+              --report "$RUNNER_TEMP/company-classification/report.json"
+            exit
           fi
           python3 classification_worker.py \
             --public-base https://ethanshang777.github.io/guanshi-pilot/ \
