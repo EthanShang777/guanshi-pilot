@@ -480684,7 +480684,7 @@
     },
     "a1c6a1546b25ea267891219e": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "a1c6a1546b25ea267891219e",
@@ -480701,8 +480701,8 @@
         ]
       },
       "inputHash": "550bb0fd62a91466cde7a2dd44c738087bd97a5f03e26010d30cda309e51aef1",
-      "lastAttemptAt": "2026-12-13T15:43:10Z",
-      "nextCheckAt": "2026-12-14T05:11:30Z",
+      "lastAttemptAt": "2026-12-14T05:14:03Z",
+      "nextCheckAt": "2026-12-17T05:14:03Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "d76580faf023a579193942d7a209717fff27fcf6611c7e453799bbcfee7d412b",
@@ -480882,15 +480882,102 @@
       ],
       "requeueReason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-14T05:14:03Z",
         "companyId": "a1c6a1546b25ea267891219e",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 3,
+            "matchedProducts": 0,
+            "productStatements": 8,
+            "readablePages": 6,
+            "unmatchedStatements": 8
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 3,
+            "third_party": 2,
+            "unresolved": 1
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://casbot.tech/news"
+          }
+        ],
+        "inputFingerprint": "768b7919a8ef3af91eb2dbaa33f047f480360b44b8a4ef53ae07fa6349dbebfe",
         "name": "中科慧灵",
-        "reason": "该过渡版本仍将访谈中的前雇主经历误归现公司，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-17T05:14:03Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.cs.com.cn/ssgs/01/2026/10/26/detail_2026102610047252.html",
+            "url": "https://www.cs.com.cn/ssgs/01/2026/10/26/detail_2026102610047252.html"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2024 北京中科慧灵机器人技术有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://casbot.tech/about",
+            "url": "https://casbot.tech/about"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/tech/roll/2025-02-18/doc-inekxfhz5666667.shtml",
+            "url": "https://finance.sina.com.cn/tech/roll/2025-02-18/doc-inekxfhz5666667.shtml"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11 沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.eastmoney.com/a/202610263908570452.html",
+            "url": "https://finance.eastmoney.com/a/202610263908570452.html"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2024 北京中科慧灵机器人技术有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://casbot.tech/join",
+            "url": "https://casbot.tech/join"
+          },
+          {
+            "companyId": "a1c6a1546b25ea267891219e",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2024 北京中科慧灵机器人技术有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://casbot.tech/",
+            "url": "https://casbot.tech/"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "938d42aa5e92ed735779ce73"
       },
       "ruleVersion": "938d42aa5e92ed735779ce73",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "rule_unmatched"
     },
     "a1c8097d8e0637f34a03d737": {
       "active": true,
@@ -758271,12 +758358,16 @@
       "status": "queued"
     }
   },
-  "cursor": "98a2708bc7079bc61708a436",
+  "cursor": "a1c6a1546b25ea267891219e",
   "inventoryHash": "3735098c5e1e0627937a99e4a294d465590e0e6e7780f557289702e1d4b7e36b",
   "ruleCalibration": {
+    "attempted": 25,
+    "completedAt": "2026-12-14T05:14:03Z",
     "createdAt": "2026-12-14T05:11:30Z",
     "ruleVersion": "938d42aa5e92ed735779ce73",
-    "status": "pending"
+    "selected": 32,
+    "status": "completed",
+    "timeLimitReached": true
   },
   "ruleVersion": "938d42aa5e92ed735779ce73",
   "schemaVersion": 1
