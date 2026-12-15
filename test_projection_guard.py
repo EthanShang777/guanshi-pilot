@@ -30,3 +30,54 @@ class ProjectionTests(unittest.TestCase):
         for fields in [dict(companyId='b'),dict(verifiedAt='today'),dict(products=['x']),
                        dict(evidence=['x']),dict(status='verified'),dict(usingLastVerified=True)]:
             self.assertFalse(check(dict(row,classification=status|fields),status|fields))
+
+    def test_company_provenance_delta_requires_exact_frozen_record_and_reviewed_source(self):
+        import hashlib
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from history_projection_guard import digest, reviewable
+        from record_identity import stable_id
+
+        company_key = 'co:full_legal_name:' + 'a' * 32
+        ident = stable_id('company', company_key)
+        name = '甲科技有限公司'
+        filed = 'https://example.com/filing.pdf'
+        base_links = ['https://example.com/register']
+        original = dict(name='甲科技', registeredName=name, nameSources=base_links,
+                        events=[['deal', 'A轮']], portfolioDisclosures=[{'name': '甲基金'}])
+        evidence = dict(kind='portfolio', companyId=ident, companyKey=company_key, companyName=name,
+                        institution='甲基金', asOf='2025-03-27', observedOn='2025-03-28', source=filed)
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            shard = f'records/company-{ident[:2]}.json'
+            (root / shard).parent.mkdir()
+            seed = root / 'evidence.json'
+            ref = f'{shard}:{ident}'
+            frozen = {ref: digest(original)}
+            owner = dict(web=frozen, files={}, replay={'institutionEvidenceWrites': 1})
+            sources = {ident: dict(name='甲科技', registeredName=name, sources=base_links)}
+            current = original | {'nameSources': [*base_links, filed]}
+
+            def pin(row):
+                seed.write_text(json.dumps([row]))
+                owner['files'][str(seed)] = [None, hashlib.sha256(seed.read_bytes()).hexdigest()]
+
+            def compare(row):
+                (root / shard).write_text(json.dumps({ident: row}))
+                return reviewable(frozen, [owner], root)
+
+            with patch('institution_evidence.SEED', seed), patch('company_names.reviewed_names', return_value=sources):
+                pin(evidence)
+                self.assertEqual(compare(current), {ref: digest(current)})
+                self.assertEqual(compare(current | {'events': []}), frozen)
+                self.assertEqual(compare(current | {'portfolioDisclosures': []}), frozen)
+                self.assertEqual(compare(current | {'nameSources': [filed]}), frozen)
+                self.assertEqual(compare(current | {'nameSources': [*base_links, filed, 'https://example.com/unreviewed']}), frozen)
+                pin(evidence | {'companyName': '另一家公司'})
+                self.assertEqual(compare(current), frozen)
+                seed.write_text('[]')
+                with self.assertRaisesRegex(ValueError, 'Changed reviewed institution evidence seed'):
+                    compare(current)

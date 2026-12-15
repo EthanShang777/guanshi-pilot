@@ -74,6 +74,54 @@ def reviewable(web,entries,root=Path('public')):
             source = json.loads(Path('company-classifications.json').read_bytes())['companies']
         if classification_delta(item, ident, old, source):
             result[ref] = digest(item)
+    source_targets = {}
+    for ref, old in web.items():
+        owner = owners.get(ref)
+        if not owner or not old or not ref.startswith('records/company-') or result[ref] != old:
+            continue
+        replay = owner['replay']
+        if (replay.get('institutionEvidenceWrites') != 1
+                or any(replay.get(key) for key in ('eventInserts', 'eventCorrections', 'fundEvidenceWrites'))):
+            continue
+        name, ident = ref.split(':')
+        item = records(name).get(ident)
+        if item and digest(item) != old:
+            source_targets[ref] = (ident, item, old)
+    if source_targets:
+        result.update(company_source_deltas(source_targets, entries))
+    return result
+
+
+def company_source_deltas(targets, entries):
+    """Rebuild append-only identity provenance from the exact reviewed evidence seed."""
+    from company_names import reviewed_names
+    from institution_evidence import SEED, compile_evidence
+
+    seed_versions = [entry['files'][str(SEED)][1] for entry in entries if str(SEED) in entry['files']]
+    if not seed_versions:
+        return {}
+    payload = SEED.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != seed_versions[-1]:
+        raise ValueError('Changed reviewed institution evidence seed')
+
+    labels = reviewed_names()
+    sources = defaultdict(list)
+    for _, _, _, company, _, url, raw in compile_evidence(json.loads(payload)):
+        label = labels.get(company)
+        observation = json.loads(raw)
+        if label and observation.get('companyKey') and observation['companyName'] == label['registeredName']:
+            sources[company].append(url)
+
+    result = {}
+    for ref, (ident, item, frozen) in targets.items():
+        label = labels.get(ident)
+        if (not label or not sources[ident] or item.get('redirect')
+                or (item.get('name'), item.get('registeredName')) != (label['name'], label['registeredName'])):
+            continue
+        base = label['sources']
+        if (item.get('nameSources') == list(dict.fromkeys([*base, *sources[ident]]))
+                and digest(item | {'nameSources': base}) == frozen):
+            result[ref] = digest(item)
     return result
 
 
