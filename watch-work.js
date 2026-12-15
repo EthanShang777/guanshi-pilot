@@ -135,7 +135,7 @@ const watchWork = (() => {
       if(!report)return null;
       const rows=(report.events||[]).map(e=>({id:e.id||e.anchor||target.id+'-'+e.title,label:e.title,
         date:e.date||report.published||'',href:target.href,facts:{'证据摘要':e.summary||null,'来源':e.sources||[]}}));
-      rows.push({id:target.id,label:report.title,date:report.published||'',href:target.href,facts:{'研究摘要':report.summary||null}});
+      rows.push({id:target.id,label:report.title,date:report.backfilled?report.week:report.published||'',href:target.href,facts:{'研究摘要':report.summary||null}});
       const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable(rows)));
       return {version:Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join(''),complete:true,rows};
     }
@@ -262,7 +262,7 @@ const watchWork = (() => {
     const displayName = w => w.target.name;
     const updates=groupChanges(watches,options);
     const list=node('ul'),details=node('details'),status=node('p');
-    details.open=host.querySelector(':scope > details')?.open??true;
+    details.open=host.querySelector(':scope > details')?.open??!options.foldObjects;
     details.append(node('summary','关注对象 · '+watches.length));
     function render(includeRead=false,limit=5,maintenance=false){
       host.replaceChildren();list.replaceChildren();
@@ -295,12 +295,13 @@ const watchWork = (() => {
         list.append(li);
       }
       if(visible.length)host.append(list);
-      else if(!edits.length)host.append(node('p',watches.length?'暂无新的关注变化。':'关注公司、方向或保存查询后，相关变化会出现在这里。'));
+      else if(!edits.length&&!options.hideEmpty)host.append(node('p',watches.length?'暂无新的关注变化。':'关注公司、方向或保存查询后，相关变化会出现在这里。'));
       if(visible.length>limit)host.append(control('查看其余 '+(visible.length-limit)+' 条',()=>render(includeRead,limit+25,maintenance)));
       if(edits.length)host.append(control(maintenance?'返回关注动态':'资料更正与补充 · '+edits.length,()=>render(includeRead,5,!maintenance)));
       if(updates.some(row=>row.change.read))host.append(control(includeRead?'收起已读':'查看已读',()=>render(!includeRead,5,maintenance)));
       if(failed.length){status.textContent=failed.length+' 项暂未获得完整结果，保留上次成功基准。';host.append(status,control('重新检查',()=>panel(host,options)));}
       if(watches.length)host.prepend(details);
+      options.onDisplay?.({watches,failed,updates,judgments});
     }
     const ul=node('ul');details.append(ul);
     for(const w of watches){

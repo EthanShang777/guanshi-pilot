@@ -79,6 +79,7 @@
       const candidates=(await Promise.all(projects.map(p=>faStore.listCandidates(p.id)))).flat();
       if(version!==renderVersion)return;
       const hasWork=Boolean(projects.length || comparisons.length || judgments.length || draft?.companies?.length);
+      root.querySelector('.workbench-layout').hidden=!hasWork;
       $('workbench-continue').closest('section').hidden=!hasWork;
       $('workbench-next').closest('section').hidden=!hasWork;
       renderContinue(projects,comparisons,judgments,candidates);
@@ -100,12 +101,29 @@
     if(trigger)$(trigger.dataset.openWorkbench).open=true;
   });
   if(location.hash==='#workbench-watch')$('workbench-watch').open=true;
-  const tracking=$('today-tracking'),watchSettings=$('workbench-watch');
-  tracking.parentElement.querySelector('h2').textContent='我的关注';
-  tracking.after(watchSettings);
-  watchSettings.querySelector('summary').textContent='添加关注';
+  const backup=$('workbench-backup');
+  const backupLink=document.querySelector('a[href="index.html#workbench-backup"]');
+  const menu=backupLink?.closest('details');
+  function showBackup(){
+    if(menu)menu.open=false;
+    if(!backup.open)backup.showModal();
+  }
+  backupLink?.addEventListener('click',event=>{
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();showBackup();
+  });
+  function routeBackup(){
+    if(location.hash==='#workbench-backup')showBackup();
+    else if(backup.open)backup.close();
+  }
+  backup.addEventListener('close',()=>{
+    if(location.hash==='#workbench-backup')history.replaceState(history.state,'',location.pathname+location.search);
+    menu?.querySelector('summary').focus({preventScroll:true});
+  });
+  window.addEventListener('hashchange',routeBackup);
+  routeBackup();
+  $('watch-view').append($('workbench-watch'));
   $('workbench-changes').closest('section').hidden=true;
-  if(location.hash==='#workbench-changes')tracking.scrollIntoView();
   const watchForm=$('workbench-watch-form');
   let sectors=[];
   load('investor-sectors').then(items=>{

@@ -40,14 +40,16 @@ def area_for(path):
 
 
 def header(area):
+    home = ' aria-current="page"' if area == 'home' else ''
     return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
             '<label for="site-query" class="sr-only">搜索对象或问题</label>'
             '<input id="site-query" name="q" type="search" placeholder="搜索公司、资金、方向或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
-            '<nav aria-label="工作导航"><a href="index.html">今日</a><a href="index.html#today-tracking">我的关注</a><details class="work-switch"><summary>我的工作</summary>'
+            f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="reports.html">研究周报</a>'
+            '<a href="index.html#today-tracking">我的关注</a><details class="work-switch"><summary>我的工作</summary>'
             '<div><a href="compare.html">比较清单</a>'
-            '<a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a>'
+            '<a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a><a href="index.html#workbench-backup">数据与备份</a>'
             '<section data-work-recent aria-label="最近工作"></section></div></details></nav></header>')
 
 
@@ -103,7 +105,15 @@ def publish_workspace(out, page):
                  if row.get('name') and not row.get('redirect')}
         (records / profile.name.replace('company-', 'display-names-')).write_text(
             json.dumps(names, ensure_ascii=False, separators=(',', ':')))
-    for asset in (*ASSETS, 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
+    publish_shell(out, page)
+    from ledger_amounts import publish_amounts
+    publish_amounts(out / "records")
+    publish_company_entry(out)
+
+
+def publish_shell(out, page):
+    from investor_brief import home
+    for asset in (*ASSETS, 'investor-brief.js', 'investor-judgments.js', 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
         shutil.copyfile(asset,out / asset)
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
     desk_revision = sha256(Path('investor-desk.css').read_bytes()).hexdigest()[:12]
@@ -111,7 +121,7 @@ def publish_workspace(out, page):
     if WORKBENCH not in timeline:
         (out / 'discover.html').write_text(timeline)
     (out / 'records' / 'investor-sectors.json').write_text(_sector_json())
-    page('index.html','今日','工作台',Path('investor-workbench.html').read_text(),with_find=False)
+    page('index.html','今日研判','工作台',home(out),with_find=False)
     page('lookup.html','查找公司与机构','发现与检索','<section id="investor-lookup" aria-label="搜索结果"></section>',with_find=False)
     page('compare.html','公司比较','研究','<section id="investor-compare" aria-label="公司比较"></section>',with_find=False)
     page('judgments.html','研究判断','研究','<section id="investor-judgments" aria-label="我的研究判断"></section>',with_find=False)
@@ -139,7 +149,7 @@ def publish_workspace(out, page):
         changes.write_text(html)
     # Immutable revisions prevent an old object renderer from running against new markup.
     revisioned = ('fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
-                  'investor-switch.js','watch-work.js','capital-work.js','capital-work.css',
+                  'investor-switch.js','investor-brief.js','investor-judgments.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
                 for asset in revisioned if (out / asset).is_file()}
@@ -173,7 +183,7 @@ def publish_workspace(out, page):
             # Start the public edition after its two dependencies, before secondary research tools.
             evidence = script('investor-evidence.js')
             assert evidence in assets
-            assets = assets.replace(evidence, evidence + script('investor-today.js'), 1)
+            assets = assets.replace(evidence, evidence + script('investor-brief.js') + script('investor-today.js'), 1)
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)
         html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)
@@ -187,9 +197,6 @@ def publish_workspace(out, page):
         html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)
-    from ledger_amounts import publish_amounts
-    publish_amounts(out / "records")
-    publish_company_entry(out)
 
 
 def publish_company_entry(out):

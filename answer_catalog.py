@@ -52,7 +52,7 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
         words = [normalize(word).replace(' ', '') for word in CONCEPT_LABELS[topic]]
         def belongs(direction):
             return any(word in normalize(direction).replace(' ', '') for word in words)
-        report_ids = [rid for rid, r in reports.items() if r['topic'] == topic]
+        report_ids = sorted((rid for rid, r in reports.items() if r['topic'] == topic), reverse=True)
         matched = {key for rid in report_ids for key, _, _ in links[rid]}
         sourced_companies = {key for key, brief in briefs.items() if brief.get('source') and belongs(brief['business'])}
         population = [p for group in players.values() for p in group if belongs(p[2]) or p[0] in matched or p[0] in sourced_companies]

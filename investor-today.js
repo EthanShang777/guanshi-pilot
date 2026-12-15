@@ -8,7 +8,9 @@
   const format = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'});
   const today = format.format(new Date());
   const title=document.querySelector('main>.hero');
-  if(title)title.append(element('time',new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'long'}).format(new Date())));
+  const edition=document.getElementById('brief-leads')?.dataset.edition;
+  const label=edition ? (edition===today?'':'上次更新 ')+edition.slice(5).replace('-',' 月 ')+' 日':'按披露日期整理';
+  if(title)title.append(element('time',label));
   if(title?.lastElementChild)title.lastElementChild.className='desk-day';
   const midnight = new Date(today+'T00:00:00Z');
   const range = document.getElementById('today-range');
@@ -29,6 +31,24 @@
       return r.json();
     }).catch(error=>{cache.delete(path);throw error;}));
     return cache.get(path);
+  }
+  async function rangeRows(days,manifest,token){
+    // Keep the first screen on the bundled response. Bound fan-out for longer intervals.
+    let next=0;
+    const rows=new Array(days.length);
+    async function worker(){
+      while(next<days.length && token===version){
+        const index=next++,day=days[index];
+        if(manifest.week?.[day]){rows[index]=manifest.week[day];continue;}
+        try{rows[index]=await load('today-'+day);}
+        catch(error){
+          if(token!==version || error.message==='404')throw error;
+          rows[index]=await load('today-'+day);
+        }
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(4,days.length)},worker));
+    return rows;
   }
   function financingRows(list, rows, refresh, isRead) {
     const table=element('table');table.className='edition-financing';
@@ -132,7 +152,8 @@
       }).catch(()=>({watches:[],concepts:[]}));
       const manifest=await load('today');
       const days=manifest.days.filter(d=>d>=first && d<=today);
-      const daily=await Promise.all(days.map(d=>manifest.week?.[d]??load('today-'+d)));
+      const daily=await rangeRows(days,manifest,token);
+      if(token!==version)return;
       // A restored watch-only view must never briefly show unrelated records.
       const ready=onlyRelated?await personal:await Promise.race([personal,Promise.resolve(null)]);
       if(token!==version)return;
@@ -144,6 +165,7 @@
     }catch {
       if(token!==version)return;
       const retry=element('button','重试');retry.onclick=render;
+      document.getElementById('edition-through').textContent='';
       host.replaceChildren(element('p','公开索引暂时无法完整读取。'),retry);
     }
   }
@@ -161,6 +183,8 @@
       counts.closest('section').hidden=true;
       document.getElementById('desk-pulse-title').textContent=range.value==='30'?'近 30 天速览':range.value==='7'?'近 7 天速览':'本周速览';
       const related=rows.filter(r=>r.related);
+      window.investorBrief?.edition({related,first:document.getElementById('edition-date').textContent});
+      document.querySelector('#funding-edition h2').textContent=rows.some(row=>row.kind==='研究')?'融资与研究记录':'融资披露';
       const summary=element('nav');summary.className='edition-summary';summary.setAttribute('aria-label','本期速览');
       host.append(summary);
       if(related.length){
@@ -199,12 +223,15 @@
   }
   range.onchange=()=>{limits={};remember();const u=new URL(location.href);u.searchParams.set('range',range.value);history.replaceState(history.state,'',u);render();};
   readBox.onchange=()=>{remember();render();};
-  faStore.subscribe(change=>{if(change?.recordKind==='watch' && !change.trackingOnly)render();});
+  faStore.subscribe(change=>{if((change?.recordKind==='watch' && !change.trackingOnly)||change?.kind==='import')render();});
   render();
   function startTracking(){
     if(!window.watchWork)return;
     const tracking=document.getElementById('today-tracking');
-    const update=()=>watchWork.panel(tracking,{excludeCapitalUpdates:true,groupEdits:true}).catch(()=>{
+    const update=()=>watchWork.panel(tracking,{
+      excludeCapitalUpdates:true,groupEdits:true,foldObjects:true,hideEmpty:true,
+      onDisplay:state=>window.investorBrief?.changes(state),
+    }).catch(()=>{
       const retry=element('button','重新读取');retry.onclick=update;
       tracking.replaceChildren(element('p','关注记录暂时无法读取。'),retry);
     });

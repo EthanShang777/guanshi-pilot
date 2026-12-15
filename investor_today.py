@@ -53,6 +53,8 @@ def publish(out):
                                   targets=[row.get('companyHref','').split('=')[-1], row.get('sectorId'),
                                            *[u.split('=')[-1] for _, u in row.get('parties', [])]]))
     for key, report in load(Path('research-index.json')).items():
+        if report.get('backfilled'):
+            continue
         day = report.get('published') or report.get('week','')
         if first <= day <= last.isoformat():
             material = next(iter(report.get('events',[])),{})

@@ -1,4 +1,706 @@
 {
+ "2026-12-14-embodied-intelligence": {
+  "title": "具身智能｜机器人数据能卖第二次吗？",
+  "question": "机器人数据能卖第二次吗？",
+  "reading_lead": "10 月周报跟过 Mecka 的 6,000 万美元 B 轮。两个月后它又拿到 1.26 亿美元。股东愿意追加投入的证据更强了，客户会为哪一批新增数据续单仍未知。我会优先跟进能把现场失败样本与下一张采购单对上的供应商。",
+  "check": "找同一客户两张订单，核对增购的是新任务、同一任务的失败样本，还是驻场服务。把部署费扣除后再比较数据毛利和复购间隔。",
+  "summary": "10 月周报跟过 Mecka 的 6,000 万美元 B 轮。两个月后它又拿到 1.26 亿美元。股东愿意追加投入的证据更强了，客户会为哪一批新增数据续单仍未知。我会优先跟进能把现场失败样本与下一张采购单对上的供应商。 找同一客户两张订单，核对增购的是新任务、同一任务的失败样本，还是驻场服务。把部署费扣除后再比较数据毛利和复购间隔。",
+  "start": "2026-12-07",
+  "end": "2026-12-13",
+  "topic": "embodied-intelligence",
+  "week": "2026-12-14",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Mecka 新融资的领投方变了",
+    "summary": "公司披露 C 轮由 Lightspeed 领投，CapitalG、红杉等参与，此前 B 轮由红杉领投。两轮融资支持扩大供给能力，但无法据此判断同一位机器人客户是否购买了第二批数据。",
+    "company": "Mecka",
+    "sub": "本周证据",
+    "date": "2026-12-08",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.08 Mecka · B 轮与 C 轮公告",
+      "url": "https://www.mecka.ai/news"
+     }
+    ]
+   },
+   {
+    "title": "LatentWorlds 可能让客户更容易自己积累数据",
+    "summary": "Northzone 领投 3,100 万美元种子轮，介绍多路视频和传感器数据的采集与管理痛点。当机器人厂商更容易检索自己的失败片段，外部供给商必须证明其独有场景能补上什么缺口。",
+    "company": "LatentWorlds AI B.V.",
+    "sub": "本周证据",
+    "date": "2026-12-09",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.09 Northzone · 投资 LatentWorlds",
+      "url": "https://northzone.com/insights/partnering-with-latentworlds-to-build-the-data-infrastructure-for-physical-ai"
+     }
+    ]
+   },
+   {
+    "title": "盘古机器人给出按重复训练计量的另一种场景",
+    "summary": "数千万元 A 轮对应的是医学模拟机器人和实训服务。这里可以追踪设备被多少批学员复用、培训服务是否续费。与机器人训练数据采购属于不同市场，只借用对重复使用的计量方式。",
+    "company": "盘古机器人",
+    "sub": "本周证据",
+    "date": "2026-12-10",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "12.10 投资界 · 盘古机器人",
+      "url": "https://news.pedaily.cn/202612/573074.shtml"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.08 Mecka · B 轮与 C 轮公告",
+    "url": "https://www.mecka.ai/news"
+   },
+   {
+    "title": "12.09 Northzone · 投资 LatentWorlds",
+    "url": "https://northzone.com/insights/partnering-with-latentworlds-to-build-the-data-infrastructure-for-physical-ai"
+   },
+   {
+    "title": "12.10 投资界 · 盘古机器人",
+    "url": "https://news.pedaily.cn/202612/573074.shtml"
+   }
+  ],
+  "lead_evidence": "Mecka 新融资的领投方变了"
+ },
+ "2026-12-14-world-model": {
+  "title": "世界模型｜机器人遇到意外，世界模型知道何时求助吗？",
+  "question": "机器人遇到意外，世界模型知道何时求助吗？",
+  "reading_lead": "上周小米证明编辑训练数据可以改善部分未见场景。本周开悟 3.2 把另一个问题带到端侧，机器何时能自己处理，何时要调用更慢的推理。判断部署价值，要看每百次任务减少多少次无效等待，又漏掉多少次必要求助。",
+  "check": "把同一批异常录像和传感器记录重放给固定频率调用与按需调用两组。若节省的推理费被更多误操作和人工复位吃掉，就维持原来的部署判断。",
+  "summary": "上周小米证明编辑训练数据可以改善部分未见场景。本周开悟 3.2 把另一个问题带到端侧，机器何时能自己处理，何时要调用更慢的推理。判断部署价值，要看每百次任务减少多少次无效等待，又漏掉多少次必要求助。 把同一批异常录像和传感器记录重放给固定频率调用与按需调用两组。若节省的推理费被更多误操作和人工复位吃掉，就维持原来的部署判断。",
+  "start": "2026-12-07",
+  "end": "2026-12-13",
+  "topic": "world-model",
+  "week": "2026-12-14",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "开悟 3.2 把请求上层推理的时机交给端侧模型",
+    "summary": "公开材料介绍大晓机器人的模型接受不同粒度的指令，并判断何时请求上层介入。这使调用次数、决策延迟与漏判成为可观察的量。还需同一硬件上的长时间对照，才能估算成本。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-10",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "12.10 北京科技创新中心 · 开悟 3.2",
+      "url": "https://www.ncsti.gov.cn/kjdt/kjrd/rgzn_kjrd/202612/t20261210_268582.html"
+     }
+    ]
+   },
+   {
+    "title": "LatentWorlds 的价值可能出现在失败回放时",
+    "summary": "投资方指出移动设备在带宽有限时很难保存多路同步数据。若只能看到视频结尾，就难以追溯模型何时该求助。平台能否还原异常前后的传感器和动作序列，会影响模型评测的可信度。",
+    "company": "LatentWorlds AI B.V.",
+    "sub": "本周证据",
+    "date": "2026-12-09",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.09 Northzone · 多传感器数据平台",
+      "url": "https://northzone.com/insights/partnering-with-latentworlds-to-build-the-data-infrastructure-for-physical-ai"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.10 北京科技创新中心 · 开悟 3.2",
+    "url": "https://www.ncsti.gov.cn/kjdt/kjrd/rgzn_kjrd/202612/t20261210_268582.html"
+   },
+   {
+    "title": "12.09 Northzone · 多传感器数据平台",
+    "url": "https://northzone.com/insights/partnering-with-latentworlds-to-build-the-data-infrastructure-for-physical-ai"
+   }
+  ],
+  "lead_evidence": "开悟 3.2 把请求上层推理的时机交给端侧模型"
+ },
+ "2026-12-14-ai-applications": {
+  "title": "AI 应用｜员工搭出 750 个智能体，多少个能长期上线？",
+  "question": "员工搭出 750 个智能体，多少个能长期上线？",
+  "reading_lead": "Runlayer 展示出企业内部创建智能体的速度，Conduct 则把预算放在复杂系统变更。上周看工作台能否替换旧软件，本周我会先问上线后谁负责权限、异常和返工。能把试用变成稳定生产任务的产品更值得跟进。",
+  "check": "拿一个部门当月新建的智能体为分母，数四周后仍处理真实订单且通过复核的个数。再扣除合规审核和人工重做工时，看节约是否仍成立。",
+  "summary": "Runlayer 展示出企业内部创建智能体的速度，Conduct 则把预算放在复杂系统变更。上周看工作台能否替换旧软件，本周我会先问上线后谁负责权限、异常和返工。能把试用变成稳定生产任务的产品更值得跟进。 拿一个部门当月新建的智能体为分母，数四周后仍处理真实订单且通过复核的个数。再扣除合规审核和人工重做工时，看节约是否仍成立。",
+  "start": "2026-12-07",
+  "end": "2026-12-13",
+  "topic": "ai-applications",
+  "week": "2026-12-14",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Klaviyo 员工两个月搭建 750 个智能体",
+    "summary": "Runlayer 公布由 ICONIQ 领投的 9,000 万美元 B 轮，并给出 Klaviyo 的内部采用案例。创建量能说明入口容易使用。还缺持续运行、完成多少业务单据和谁有权放行等数字。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-10",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.10 Runlayer · B 轮公告",
+      "url": "https://www.runlayer.com/blog/series-b"
+     }
+    ]
+   },
+   {
+    "title": "Conduct 盯上企业系统从改代码到正式上线的间隔",
+    "summary": "公司宣布 1 亿美元 B 轮，描述复杂系统变更中的影响分析、设计和测试。对这类服务，客户要的是受影响流程更少、交付周期更短。应看同类变更从申请到上线的时长及回滚率。",
+    "company": "CONDUCT AI LTD",
+    "sub": "本周证据",
+    "date": "2026-12-10",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.10 Conduct · B 轮说明",
+      "url": "https://conduct.ai/blog/conduct-raises-100-million"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.10 Runlayer · B 轮公告",
+    "url": "https://www.runlayer.com/blog/series-b"
+   },
+   {
+    "title": "12.10 Conduct · B 轮说明",
+    "url": "https://conduct.ai/blog/conduct-raises-100-million"
+   }
+  ],
+  "lead_evidence": "Klaviyo 员工两个月搭建 750 个智能体"
+ },
+ "2026-12-14-ai-infra": {
+  "title": "AI 基础设施｜数据中心说有 3 GW 需求，离收钱还有几步？",
+  "question": "数据中心说有 3 GW 需求，离收钱还有几步？",
+  "reading_lead": "Karman 让我们看到电力与散热设备的潜在需求，Exa 展示了上层检索服务的采用范围。两者都在扩张，只有走到客户签收或实际计费，规模才能进入收入估算。先核对交付，再预测利用率。",
+  "check": "对设备商逐项查意向、订单、交付、验收和回款。对检索平台核对付费调用、折扣与续约。首个能从需求走到计费的样本比扩张目标更有用。",
+  "summary": "Karman 让我们看到电力与散热设备的潜在需求，Exa 展示了上层检索服务的采用范围。两者都在扩张，只有走到客户签收或实际计费，规模才能进入收入估算。先核对交付，再预测利用率。 对设备商逐项查意向、订单、交付、验收和回款。对检索平台核对付费调用、折扣与续约。首个能从需求走到计费的样本比扩张目标更有用。",
+  "start": "2026-12-07",
+  "end": "2026-12-13",
+  "topic": "ai-infra",
+  "week": "2026-12-14",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Karman 披露超过 3 GW 的数据中心需求",
+    "summary": "公司宣布 3.2 亿美元 B 轮，业务覆盖热管理和电力基础设施。公告所称需求不能直接折成已投运容量。客户是否锁定开工时间、取消时谁承担备货成本，决定订单质量。",
+    "company": "Karman Industries Inc.",
+    "sub": "本周证据",
+    "date": "2026-12-11",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.11 Karman Industries · 融资公告",
+      "url": "https://www.globenewswire.com/news-release/2026/12/11/3419919/0/en/karman-industries-raises-320-million-to-build-modern-thermal-and-power-infrastructure-with-over-3gw-of-data-center-orders.html"
+     }
+    ]
+   },
+   {
+    "title": "Exa 的八千家企业与计费调用量要分开看",
+    "summary": "Exa 宣布 5 亿美元 D 轮、估值 70 亿美元，并披露企业和开发者使用规模。检索服务面对高频智能体调用，活跃企业数只能说明覆盖面。还要看每次有效检索收入能否覆盖索引更新和服务成本。",
+    "company": "Exa Labs, Inc.",
+    "sub": "本周证据",
+    "date": "2026-12-09",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.09 Exa · D 轮公告",
+      "url": "https://exa.ai/blog/announcing-series-d"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.11 Karman Industries · 融资公告",
+    "url": "https://www.globenewswire.com/news-release/2026/12/11/3419919/0/en/karman-industries-raises-320-million-to-build-modern-thermal-and-power-infrastructure-with-over-3gw-of-data-center-orders.html"
+   },
+   {
+    "title": "12.09 Exa · D 轮公告",
+    "url": "https://exa.ai/blog/announcing-series-d"
+   }
+  ],
+  "lead_evidence": "Karman 披露超过 3 GW 的数据中心需求"
+ },
+ "2026-12-14-ai4s": {
+  "title": "科学智能｜华源智因新增产业股东，药企验收有进展吗？",
+  "question": "华源智因新增产业股东，药企验收有进展吗？",
+  "reading_lead": "11 月底周报留下的问题是，药效预测有没有触发里程碑付款。中珠医疗披露投资和联合实验室，增加的是产业合作线索。与上周吉利德扩项对照，仍不能确认此前那家药企已验收，也不能把同轮新披露再算成一轮融资。",
+  "check": "请公司说明联合实验室、原药企试点、付费合同三者的主体关系。只有看到既有项目的验收结果、付款或独立扩项，才提高商业验证判断。",
+  "summary": "11 月底周报留下的问题是，药效预测有没有触发里程碑付款。中珠医疗披露投资和联合实验室，增加的是产业合作线索。与上周吉利德扩项对照，仍不能确认此前那家药企已验收，也不能把同轮新披露再算成一轮融资。 请公司说明联合实验室、原药企试点、付费合同三者的主体关系。只有看到既有项目的验收结果、付款或独立扩项，才提高商业验证判断。",
+  "start": "2026-12-07",
+  "end": "2026-12-13",
+  "topic": "ai4s",
+  "week": "2026-12-14",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "中珠医疗参与华源智因天使轮并共建实验室",
+    "summary": "报道指向已披露口径的超亿元天使轮，并提到双方签署战略合作协议。产业方愿意投入资源有助于接近应用现场，但没有材料表明它就是此前未具名的管线合作方。",
+    "company": "华源智因",
+    "sub": "本周证据",
+    "date": "2026-12-11",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "12.11 新浪财经 · 中珠医疗与华源智因",
+      "url": "https://finance.sina.com.cn/tech/roll/2026-12-11/doc-inkcufxh5956527.shtml"
+     }
+    ]
+   },
+   {
+    "title": "AbbVie 研究人员将获得模型使用机会",
+    "summary": "双方宣布合作覆盖免疫、神经科学和肿瘤等方向。研究人员可以使用模型，与药企依据模型结果追加一个项目，是两类证据。下一步查哪些研究环节由合作方接手。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-10",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.10 Latent Labs · 与 AbbVie 合作",
+      "url": "https://www.latentlabs.com/press-release/abbvie-and-latent-labs-announce-ai-partnership-to-advance-design-of-novel-therapeutics/"
+     }
+    ]
+   },
+   {
+    "title": "Bonito 与 DaltonTx 宣布扩大早期发现合作",
+    "summary": "在已有合作上扩大范围，比一次试用更能说明继续投入的意愿。公告本身不足以推导新增收入。跟进时先问增量任务、采购主体及新增付款义务。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-09",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.09 DaltonTx · 与 Bonito 扩展合作",
+      "url": "https://rss.globenewswire.com/news-release/2026/12/09/3418001/0/en/bonito-biosciences-and-daltontx-expand-collaboration-to-advance-ai-driven-small-molecule-delivery-ligand-discovery.html"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.11 新浪财经 · 中珠医疗与华源智因",
+    "url": "https://finance.sina.com.cn/tech/roll/2026-12-11/doc-inkcufxh5956527.shtml"
+   },
+   {
+    "title": "12.10 Latent Labs · 与 AbbVie 合作",
+    "url": "https://www.latentlabs.com/press-release/abbvie-and-latent-labs-announce-ai-partnership-to-advance-design-of-novel-therapeutics/"
+   },
+   {
+    "title": "12.09 DaltonTx · 与 Bonito 扩展合作",
+    "url": "https://rss.globenewswire.com/news-release/2026/12/09/3418001/0/en/bonito-biosciences-and-daltontx-expand-collaboration-to-advance-ai-driven-small-molecule-delivery-ligand-discovery.html"
+   }
+  ],
+  "lead_evidence": "中珠医疗参与华源智因天使轮并共建实验室"
+ },
+ "2026-12-14-rsi": {
+  "title": "递归自我改进｜重试得分更高，改进能力也在积累吗？",
+  "question": "重试得分更高，改进能力也在积累吗？",
+  "reading_lead": "上周区分了修好一次和学会改进。本周 VEL 给出重试收益，搜索智能体研究则发现负责改进的程序会反复波动。短期可以承认经验复用能节省返工，对跨代积累仍应保留判断。",
+  "check": "把同一题第三次尝试、相似新题首次尝试和更换模型后的首次尝试分列。若后两组失去优势，就只给重试节省的成本计价。",
+  "summary": "上周区分了修好一次和学会改进。本周 VEL 给出重试收益，搜索智能体研究则发现负责改进的程序会反复波动。短期可以承认经验复用能节省返工，对跨代积累仍应保留判断。 把同一题第三次尝试、相似新题首次尝试和更换模型后的首次尝试分列。若后两组失去优势，就只给重试节省的成本计价。",
+  "start": "2026-12-07",
+  "end": "2026-12-13",
+  "topic": "rsi",
+  "week": "2026-12-14",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "搜索智能体的改进程序出现代际波动",
+    "summary": "研究把生成修改方案的角色和执行搜索的角色分开。新一代修改者有时优于初始版本，但提升没有逐代累积。只比较首尾两代会漏掉中途反复退步的成本。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-08",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "12.08 Improving the Improver · 初版",
+      "url": "https://arxiv.org/abs/2612.14010v1"
+     }
+    ]
+   },
+   {
+    "title": "VEL 在前几次尝试之间得到显著收益",
+    "summary": "论文在四个基准上报告，从首次到第三次尝试平均相对提升 49.3%。这是相对变化，不能直接加到成功率上。作者也报告迁移结果，重试数字本身仍不代表新任务首答能力。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-11",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "12.11 VEL · arXiv 初版",
+      "url": "https://arxiv.org/abs/2612.18128v1"
+     }
+    ]
+   },
+   {
+    "title": "换模型和环境之后，改进可能反向拖累",
+    "summary": "作者比较六个研究系统和三类演化方案，发现激进调整在目标模型放大后可能出现负迁移，外部程序的优势也会随环境变化而衰减。选择基础模型升级时，应把旧策略重新跑一次。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-11",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "12.11 RSI-Compass · arXiv 初版",
+      "url": "https://arxiv.org/abs/2612.18769v1"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.08 Improving the Improver · 初版",
+    "url": "https://arxiv.org/abs/2612.14010v1"
+   },
+   {
+    "title": "12.11 VEL · arXiv 初版",
+    "url": "https://arxiv.org/abs/2612.18128v1"
+   },
+   {
+    "title": "12.11 RSI-Compass · arXiv 初版",
+    "url": "https://arxiv.org/abs/2612.18769v1"
+   }
+  ],
+  "lead_evidence": "搜索智能体的改进程序出现代际波动"
+ },
+ "2026-12-07-embodied-intelligence": {
+  "title": "具身智能｜机器人完成一次任务，要占用多少产线时间？",
+  "question": "机器人完成一次任务，要占用多少产线时间？",
+  "reading_lead": "上期追踪智元的工位试运行和生产协议。本周 ETA0 给出一段可以拆开计时的完整操作，西湖机器人则把融资投往全身控制和工程化。对交付判断，值得提前索要的数字是包含失败与恢复的每小时合格件数。",
+  "check": "在同一批物料上连续跑一个班次，计入复位、等待、人工介入和损耗。只要慢速失败样本显著拖低产出，就先缩短恢复时间，再谈增加新技能。",
+  "summary": "上期追踪智元的工位试运行和生产协议。本周 ETA0 给出一段可以拆开计时的完整操作，西湖机器人则把融资投往全身控制和工程化。对交付判断，值得提前索要的数字是包含失败与恢复的每小时合格件数。 在同一批物料上连续跑一个班次，计入复位、等待、人工介入和损耗。只要慢速失败样本显著拖低产出，就先缩短恢复时间，再谈增加新技能。",
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "topic": "embodied-intelligence",
+  "week": "2026-12-07",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "一段插花演示包含 16 次模型调用",
+    "summary": "团队披露 ETA0-preview-27B 在一条真机示范下完成抓取、翻转、对准和插入，实拍一轮历时 181 秒，含 16 次调用和 10 个动作。公开视频经过加速，原始时长更有参考意义。单轮成功无法推算整班产量。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-02",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.02 上海创智学院 · ETA0 实验",
+      "url": "https://www.sii.edu.cn/2026/1202/c27a1399/page.htm"
+     }
+    ]
+   },
+   {
+    "title": "西湖机器人 A2 轮之后，钱要花到哪里？",
+    "summary": "公司披露资金将用于迭代人形全身通用大脑、真实场景和产品工程化。报道列出的投资方覆盖 A 轮系列，不能全部归给本次 A2。判断工程投入效果，要看同一动作连续运行后的稳定性和维护间隔。",
+    "company": "西湖机器人",
+    "sub": "本周证据",
+    "date": "2026-12-01",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "12.01 投中网 · 西湖机器人",
+      "url": "https://www.chinaventure.com.cn/news/114-20261201-394269.html"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.02 上海创智学院 · ETA0 实验",
+    "url": "https://www.sii.edu.cn/2026/1202/c27a1399/page.htm"
+   },
+   {
+    "title": "12.01 投中网 · 西湖机器人",
+    "url": "https://www.chinaventure.com.cn/news/114-20261201-394269.html"
+   }
+  ],
+  "lead_evidence": "一段插花演示包含 16 次模型调用"
+ },
+ "2026-12-07-world-model": {
+  "title": "世界模型｜换了桌布还能抓稳，模型学到的是哪种泛化？",
+  "question": "换了桌布还能抓稳，模型学到的是哪种泛化？",
+  "reading_lead": "小米在五项真机任务上报告了显著增益，支持把多视角编辑用于低成本扩充训练数据。上期问世界模型能独立贡献多少，这里已有一项更窄的答案。换外观有数据，换机器人和接触条件还得另测。",
+  "check": "保持真实示范时数不变，分别换外观、几何尺寸与物体重量。若只有外观组改善，就把价值计在减少重新布景采集的成本上。",
+  "summary": "小米在五项真机任务上报告了显著增益，支持把多视角编辑用于低成本扩充训练数据。上期问世界模型能独立贡献多少，这里已有一项更窄的答案。换外观有数据，换机器人和接触条件还得另测。 保持真实示范时数不变，分别换外观、几何尺寸与物体重量。若只有外观组改善，就把价值计在减少重新布景采集的成本上。",
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "topic": "world-model",
+  "week": "2026-12-07",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "小米多视角编辑让未见组合的成功率提高",
+    "summary": "报道转述小米实验，五项任务在未见桌布、干扰物和光照组合下的平均成功率由 11.1% 升到 82.2%。每个任务、每种策略在未见组合下合计仅 9 次试验。效果值得复测，样本还不足以给出跨工厂的成功率承诺。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-02",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "12.02 IT之家 · 小米测试数据",
+      "url": "https://www.ithome.com/1/035/837.htm"
+     }
+    ]
+   },
+   {
+    "title": "GR00T 2 提出了更难的跨本体问题",
+    "summary": "英伟达介绍建立在 Cosmos 上的世界动作模型 GR00T 2，目标包括从人类示范学习并把技能迁移到不同机器人。与小米实验相比，变化从环境扩大到执行机构。两组任务和测量口径不同，不做分数排名。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-01",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.01 NVIDIA · 开放模型公告",
+      "url": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Open-Models-Advance-Frontier-for-Enterprises-and-Industries/"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.02 IT之家 · 小米测试数据",
+    "url": "https://www.ithome.com/1/035/837.htm"
+   },
+   {
+    "title": "12.01 NVIDIA · 开放模型公告",
+    "url": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Open-Models-Advance-Frontier-for-Enterprises-and-Industries/"
+   }
+  ],
+  "lead_evidence": "小米多视角编辑让未见组合的成功率提高"
+ },
+ "2026-12-07-ai-applications": {
+  "title": "AI 应用｜AI 应用该接管整张工作台，还是只做一道检查？",
+  "question": "AI 应用该接管整张工作台，还是只做一道检查？",
+  "reading_lead": "上期问谁愿意持续付费。New Lantern 试图缩短从接单到签发的全程，Pangram 只要在内容进入正式流程前提供可信判断，就可能获得独立预算。两条路都能成立，关键在于谁为误判承担返工。",
+  "check": "看同一批客户上线前后的每单总工时，纳入误报复查、申诉与系统切换。若单点工具已能让整条流程变快，就没有必要先替换客户的主系统。",
+  "summary": "上期问谁愿意持续付费。New Lantern 试图缩短从接单到签发的全程，Pangram 只要在内容进入正式流程前提供可信判断，就可能获得独立预算。两条路都能成立，关键在于谁为误判承担返工。 看同一批客户上线前后的每单总工时，纳入误报复查、申诉与系统切换。若单点工具已能让整条流程变快，就没有必要先替换客户的主系统。",
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "topic": "ai-applications",
+  "week": "2026-12-07",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "New Lantern 把影像工作分配与报告签发连在一起",
+    "summary": "Bessemer 领投 5,500 万美元 B 轮，投资说明把阅片、工作列表、语音和报告放进同一工作环境。能覆盖更多步骤意味着有机会消除切换成本，也会增加替换旧系统的实施周期。",
+    "company": "New Lantern, Inc.",
+    "sub": "本周证据",
+    "date": "2026-11-30",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.30 Bessemer · 投资 New Lantern",
+      "url": "https://www.bvp.com/news/partnering-with-new-lantern-to-solve-radiology-s-capacity-problem"
+     }
+    ]
+   },
+   {
+    "title": "Pangram 为内容核验争取单独预算",
+    "summary": "公司宣布由 a16z 领投的 5,000 万美元 A 轮。内容来源判断只占流程的一步，却可能决定是否需要人工复核。对采购方，最有说服力的是相同漏检约束下少复核了多少件，以及误判如何纠正。",
+    "company": "Pangram Labs, Inc.",
+    "sub": "本周证据",
+    "date": "2026-12-03",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.03 Pangram · A 轮公告",
+      "url": "https://www.pangram.com/blog/series-a"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.30 Bessemer · 投资 New Lantern",
+    "url": "https://www.bvp.com/news/partnering-with-new-lantern-to-solve-radiology-s-capacity-problem"
+   },
+   {
+    "title": "12.03 Pangram · A 轮公告",
+    "url": "https://www.pangram.com/blog/series-a"
+   }
+  ],
+  "lead_evidence": "New Lantern 把影像工作分配与报告签发连在一起"
+ },
+ "2026-12-07-ai-infra": {
+  "title": "AI 基础设施｜模型需求增长，推理平台能留下多少毛利？",
+  "question": "模型需求增长，推理平台能留下多少毛利？",
+  "reading_lead": "上期把签约和回款分开。本周 Baseten 的大额融资给了它扩大供给的能力，Discovery Loop 的种子轮说明研究机构有能力采购算力。两笔钱处在供需两端，只有看到持续占用和续约价格，才能推断平台利润。",
+  "check": "把同一模型按峰时、闲时和保底合同分别算每百万次有效请求的收入与变动成本。若降价后利用率上升但贡献毛利下降，就下调扩容回报。",
+  "summary": "上期把签约和回款分开。本周 Baseten 的大额融资给了它扩大供给的能力，Discovery Loop 的种子轮说明研究机构有能力采购算力。两笔钱处在供需两端，只有看到持续占用和续约价格，才能推断平台利润。 把同一模型按峰时、闲时和保底合同分别算每百万次有效请求的收入与变动成本。若降价后利用率上升但贡献毛利下降，就下调扩容回报。",
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "topic": "ai-infra",
+  "week": "2026-12-07",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Baseten 获得扩容和服务企业客户的资金",
+    "summary": "公司宣布 30 亿美元 G 轮，估值 300 亿美元。托管推理的优势可以来自部署、调度和服务保障。需要剥离算力转售金额，再看客户愿意为这些服务支付多少溢价。",
+    "company": "Baseten Labs, Inc.",
+    "sub": "本周证据",
+    "date": "2026-12-03",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.03 Baseten · G 轮公告",
+      "url": "https://www.baseten.co/blog/announcing-our-series-g/"
+     }
+    ]
+   },
+   {
+    "title": "Discovery Loop 的 12 亿美元是研发预算的来源",
+    "summary": "团队宣布种子轮由 Radical Ventures 和 Khosla Ventures 领投，目标涵盖机器学习、科学和工程。研究负载可能集中在短期大实验。公告没有确认采购 Baseten 服务，也不能把整轮融资当作算力开支。",
+    "company": "Discovery Loop, Inc.",
+    "sub": "本周证据",
+    "date": "2026-12-02",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.02 Discovery Loop · 种子轮公告",
+      "url": "https://www.discoveryloop.com/blog/our-seed-round/"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.03 Baseten · G 轮公告",
+    "url": "https://www.baseten.co/blog/announcing-our-series-g/"
+   },
+   {
+    "title": "12.02 Discovery Loop · 种子轮公告",
+    "url": "https://www.discoveryloop.com/blog/our-seed-round/"
+   }
+  ],
+  "lead_evidence": "Baseten 获得扩容和服务企业客户的资金"
+ },
+ "2026-12-07-ai4s": {
+  "title": "科学智能｜药企再追加两个靶点，比合作总额多说明了什么？",
+  "question": "药企再追加两个靶点，比合作总额多说明了什么？",
+  "reading_lead": "上期追问华源智因的预测能否触发付款。海外出现一组更容易核对的合同信号。吉利德与 Genesis Molecular AI 在原有合作上扩项并写明首付款，说明同一买方愿意再次承诺资源。它提高了平台复购的可信度，尚不能说明药物成功率。",
+  "check": "对国内项目也要一张按日期排列的表，列首个项目交付、验收、第二个项目签约和付款。若扩项只是原合同可选额度，不能当作新增采购。",
+  "summary": "上期追问华源智因的预测能否触发付款。海外出现一组更容易核对的合同信号。吉利德与 Genesis Molecular AI 在原有合作上扩项并写明首付款，说明同一买方愿意再次承诺资源。它提高了平台复购的可信度，尚不能说明药物成功率。 对国内项目也要一张按日期排列的表，列首个项目交付、验收、第二个项目签约和付款。若扩项只是原合同可选额度，不能当作新增采购。",
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "topic": "ai4s",
+  "week": "2026-12-07",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "吉利德拟再提名两个靶点，合计五个",
+    "summary": "双方披露在约两年合作基础上扩展范围，Genesis 将获 2,500 万美元首付款。新增靶点与明确首款是两项可核对的承诺。后续里程碑有达成条件，首款到账也需另查。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-02",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.02 Genesis Molecular AI · 合作扩展公告",
+      "url": "https://www.globenewswire.com/news-release/2026/12/02/3413837/0/en/genesis-molecular-ai-expands-strategic-collaboration-with-gilead-sciences-to-advance-ai-driven-drug-discovery.html"
+     }
+    ]
+   },
+   {
+    "title": "礼来合作把首付款、股权和里程碑分开",
+    "summary": "Biolojic Design 披露多靶点合作，列出首付款、股权投资及后续可能取得的里程碑。股权投资让药企分享平台长期价值，不能和研发服务费合并计算本期销售额。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-01",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "12.01 Biolojic Design · 与礼来合作公告",
+      "url": "https://www.globenewswire.com/en/news-release/2026/12/01/3412738/0/en/biolojic-design-announces-multi-target-collaboration-with-lilly-to-discover-and-develop-multibody-therapeutics-using-biolojic-s-ai-driven-design-platform.html"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.02 Genesis Molecular AI · 合作扩展公告",
+    "url": "https://www.globenewswire.com/news-release/2026/12/02/3413837/0/en/genesis-molecular-ai-expands-strategic-collaboration-with-gilead-sciences-to-advance-ai-driven-drug-discovery.html"
+   },
+   {
+    "title": "12.01 Biolojic Design · 与礼来合作公告",
+    "url": "https://www.globenewswire.com/en/news-release/2026/12/01/3412738/0/en/biolojic-design-announces-multi-target-collaboration-with-lilly-to-discover-and-develop-multibody-therapeutics-using-biolojic-s-ai-driven-design-platform.html"
+   }
+  ],
+  "lead_evidence": "吉利德拟再提名两个靶点，合计五个"
+ },
+ "2026-12-07-rsi": {
+  "title": "递归自我改进｜智能体改对了一次，下次会更会改吗？",
+  "question": "智能体改对了一次，下次会更会改吗？",
+  "reading_lead": "上期把工具修改和权重训练分开。新结果进一步收紧了判断标准。系统能在失败后修复计划，和负责修改方案的程序本身越来越好，是两层收益。近期更容易兑现的是用固定预算修复具体失败。",
+  "check": "保存每代修改程序，在同一批全新失败样本上从头运行。若相同调用次数下新版只会修复旧题，就把收益归到经验复用，暂缓上调通用改进能力。",
+  "summary": "上期把工具修改和权重训练分开。新结果进一步收紧了判断标准。系统能在失败后修复计划，和负责修改方案的程序本身越来越好，是两层收益。近期更容易兑现的是用固定预算修复具体失败。 保存每代修改程序，在同一批全新失败样本上从头运行。若相同调用次数下新版只会修复旧题，就把收益归到经验复用，暂缓上调通用改进能力。",
+  "start": "2026-11-30",
+  "end": "2026-12-06",
+  "topic": "rsi",
+  "week": "2026-12-07",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "五个模型能改善验证表现，修改程序却未稳定变强",
+    "summary": "论文在三套基准上区分被修改的系统和负责修改的程序。五个模型的验证表现都有改善，但后代修改程序没有持续做出更好的修改。这给只展示起点和终点的团队增加了举证要求。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-03",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "12.03 Waiting for Gödel · 初版",
+      "url": "https://arxiv.org/abs/2612.06167v1"
+     }
+    ]
+   },
+   {
+    "title": "PGR 在不追加调用的条件下改善计划",
+    "summary": "作者在 15 个检查点、5,400 份配对留出计划上报告，严格成功率提高 15.02 个百分点，未增加模型调用。结果支持重用失败信息。仍需单独核算外围计算与工程代价，并验证能否迁移到实际机器人。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-12-04",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "12.04 What Carries Forward After Failure · 初版",
+      "url": "https://arxiv.org/abs/2612.08379v1"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "12.03 Waiting for Gödel · 初版",
+    "url": "https://arxiv.org/abs/2612.06167v1"
+   },
+   {
+    "title": "12.04 What Carries Forward After Failure · 初版",
+    "url": "https://arxiv.org/abs/2612.08379v1"
+   }
+  ],
+  "lead_evidence": "五个模型能改善验证表现，修改程序却未稳定变强"
+ },
  "2026-11-30-ai4s": {
   "title": "AI4S 与虚拟细胞投资周报｜11 月 23–29 日",
   "summary": "我的判断：优先跟进华源智因，其次粒影生物。 华源最有价值的新证据不是“超亿元”，而是有药企愿意把二期管线的药效预测写入里程碑付款协议；粒影和 Leash 则在押注同一个难题：模型缺的不是更多公开论文，而是能按客户问题反复产出、并经得起验证的实验数据。两条路线分别要证明结果被药企采用和数据订单能复购。",
@@ -1195,6 +1897,672 @@
   ],
   "reading_lead": "这周值得重估的，是世界模型在机器人系统里到底贡献了什么。 生数给出了可以拆分模型和执行编排的真机对照；Embo 的大额种子轮则表明资本愿为通用迁移路线下注，但还没有交付证据。我会先看陌生工位的增量，而不是模型榜单或参数量。",
   "lead_evidence": "生数科技 Motubrain 2.0（11/24）：编排扛起了相当一部分表现。"
+ },
+ "2026-11-23-embodied-intelligence": {
+  "title": "具身智能｜机器人能做精细动作，工厂愿意接手维护吗？",
+  "question": "机器人能做精细动作，工厂愿意接手维护吗？",
+  "reading_lead": "上期关注每新增一个现场的交付成本。Genesis AI 和原力无限的融资让两种支出浮现出来，一边要把灵巧操作练出来，一边要把通用控制系统带进现场。这里最可能低估的成本，是例外情况仍需原厂工程师到场。",
+  "check": "找三次停线记录，区分客户自行恢复、远程指导和工程师到场。若现场人员能在节拍内恢复，才上调同类工位的扩张预期。",
+  "summary": "上期关注每新增一个现场的交付成本。Genesis AI 和原力无限的融资让两种支出浮现出来，一边要把灵巧操作练出来，一边要把通用控制系统带进现场。这里最可能低估的成本，是例外情况仍需原厂工程师到场。 找三次停线记录，区分客户自行恢复、远程指导和工程师到场。若现场人员能在节拍内恢复，才上调同类工位的扩张预期。",
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "topic": "embodied-intelligence",
+  "week": "2026-11-23",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Genesis AI 获得扩大灵巧操作和部署投入的资金",
+    "summary": "公司宣布 5 亿美元 A 轮，投后估值 35 亿美元，目标包括提升通用机器人的灵巧性和规模部署。对精细操作，要问失败的零件能否再用、一次失手会占用多少工时。估值没有回答这些问题。",
+    "company": "Genesis AI",
+    "sub": "本周证据",
+    "date": "2026-11-17",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.17 Genesis AI · A 轮公告",
+      "url": "https://www.prnewswire.com/news-releases/genesis-ai-raises-500m-series-a-at-3-5b-valuation-to-master-human-level-dexterity-in-general-purpose-robots-and-deploy-at-scale-302941249.html"
+     }
+    ]
+   },
+   {
+    "title": "原力无限把新资金投向 AtomBrain 和真实场景",
+    "summary": "数千万元 Pre-B 轮由杭州资本独家投资。地方资本可能帮助接触现场，但接触现场和客户签收是两个阶段。先问同一套控制软件能沿用多少，哪些异常仍由原厂处理。",
+    "company": "原力无限",
+    "sub": "本周证据",
+    "date": "2026-11-19",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.19 自动化网 · 原力无限融资",
+      "url": "https://www.zidonghua.com.cn/news/Finance/409336.html"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.17 Genesis AI · A 轮公告",
+    "url": "https://www.prnewswire.com/news-releases/genesis-ai-raises-500m-series-a-at-3-5b-valuation-to-master-human-level-dexterity-in-general-purpose-robots-and-deploy-at-scale-302941249.html"
+   },
+   {
+    "title": "11.19 自动化网 · 原力无限融资",
+    "url": "https://www.zidonghua.com.cn/news/Finance/409336.html"
+   }
+  ],
+  "lead_evidence": "Genesis AI 获得扩大灵巧操作和部署投入的资金"
+ },
+ "2026-11-23-world-model": {
+  "title": "世界模型｜世界模型直接出动作，优势来自预测还是控制？",
+  "question": "世界模型直接出动作，优势来自预测还是控制？",
+  "reading_lead": "原方提出的家庭泛化问题，本周有了更具体的验证路线。华为云把预测和动作放进同一架构，ESI 等方案则提示接口本身也影响结果。优先验证去掉预测之后，同一策略在看不清或被干扰时会损失多少。",
+  "check": "在同一机器、相同推理时限下，对照完整系统与去掉预测的版本。单列物体被移动后的恢复率，避免正常抓取成功率掩盖差异。",
+  "summary": "原方提出的家庭泛化问题，本周有了更具体的验证路线。华为云把预测和动作放进同一架构，ESI 等方案则提示接口本身也影响结果。优先验证去掉预测之后，同一策略在看不清或被干扰时会损失多少。 在同一机器、相同推理时限下，对照完整系统与去掉预测的版本。单列物体被移动后的恢复率，避免正常抓取成功率掩盖差异。",
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "topic": "world-model",
+  "week": "2026-11-23",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "CloudRobo-WM1.2 让动作生成共享世界模型表征",
+    "summary": "华为云介绍 DualAct 架构及在 RoboTwin 2.0、LIBERO 上的结果。公开基准便于比较，当前依据来自发布方。是否能降低家庭真机上的接管次数，仍需独立测试。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-11-16",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.16 华为云 · CloudRobo-WM1.2 公告",
+      "url": "https://www.huaweicloud.com/news/2026/20261116171910882.html"
+     }
+    ]
+   },
+   {
+    "title": "原力无限提供了另一个整机验证场景",
+    "summary": "公司披露把新资金投入具身大脑及真实场景。对投资人，这是可以追问控制延迟和动作失败的对象。公告没有表明采用华为方案，不能把两个团队的证据合成一条部署案例。",
+    "company": "原力无限",
+    "sub": "本周证据",
+    "date": "2026-11-19",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.19 自动化网 · AtomBrain 的投入方向",
+      "url": "https://www.zidonghua.com.cn/news/Finance/409336.html"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.16 华为云 · CloudRobo-WM1.2 公告",
+    "url": "https://www.huaweicloud.com/news/2026/20261116171910882.html"
+   },
+   {
+    "title": "11.19 自动化网 · AtomBrain 的投入方向",
+    "url": "https://www.zidonghua.com.cn/news/Finance/409336.html"
+   }
+  ],
+  "lead_evidence": "CloudRobo-WM1.2 让动作生成共享世界模型表征"
+ },
+ "2026-11-23-ai-applications": {
+  "title": "AI 应用｜企业留住执行记录，能否降低下一次交付成本？",
+  "question": "企业留住执行记录，能否降低下一次交付成本？",
+  "reading_lead": "上期看专家改错能否摊薄。Remanence 试图把客户自己的执行过程转成模型能力，本周的记忆研究却提示，给模型更多经验也可能把旧错误带回来。我会先买能筛选和作废规则的产品，再考虑整套定制训练。",
+  "check": "以一次客户政策变更为界，比较使用全部旧记录、只留有效规则和完全不使用历史三组的首次完成率。把人工删改规则的工时也算入服务成本。",
+  "summary": "上期看专家改错能否摊薄。Remanence 试图把客户自己的执行过程转成模型能力，本周的记忆研究却提示，给模型更多经验也可能把旧错误带回来。我会先买能筛选和作废规则的产品，再考虑整套定制训练。 以一次客户政策变更为界，比较使用全部旧记录、只留有效规则和完全不使用历史三组的首次完成率。把人工删改规则的工时也算入服务成本。",
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "topic": "ai-applications",
+  "week": "2026-11-23",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Remanence 要把执行记录留给客户使用",
+    "summary": "EQT Ventures 和 FirstMark 共同领投 3,000 万美元种子轮。投资方介绍了从调用、失败和人工纠正中提取企业专属训练信息的逻辑。第一道门槛是客户能否授权使用这些记录，第二道才是训练效果。",
+    "company": "Remanence",
+    "sub": "本周证据",
+    "date": "2026-11-17",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.17 EQT Ventures · 投资说明",
+      "url": "https://stories.eqtventures.com/articles/own-don%E2%80%99t-rent-ai-why-we-co-led-remanence%E2%80%99s-30m-seed-round"
+     }
+    ]
+   },
+   {
+    "title": "一个反例说明企业还得给规则定有效期",
+    "summary": "在论文报告的一组模型实验里，精选约 29 条指南好于全部 199 条。这个实验与 Remanence 无业务关系。它提示采购方追问老政策失效后谁负责清理、多久能看见修正。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-11-19",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "11.19 How Much Should an Agent Remember · 初版",
+      "url": "https://arxiv.org/abs/2611.26361v1"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.17 EQT Ventures · 投资说明",
+    "url": "https://stories.eqtventures.com/articles/own-don%E2%80%99t-rent-ai-why-we-co-led-remanence%E2%80%99s-30m-seed-round"
+   },
+   {
+    "title": "11.19 How Much Should an Agent Remember · 初版",
+    "url": "https://arxiv.org/abs/2611.26361v1"
+   }
+  ],
+  "lead_evidence": "Remanence 要把执行记录留给客户使用"
+ },
+ "2026-11-23-ai-infra": {
+  "title": "AI 基础设施｜算力闲置时，先买网卡还是先改数据组织？",
+  "question": "算力闲置时，先买网卡还是先改数据组织？",
+  "reading_lead": "上周拆到单次任务的等待，本周把同一个问题放大到集群。云脉芯联解决机器间传输，LanceDB 减少数据在不同存储之间反复复制。两笔预算都想让计算更有效，选择顺序要看等待发生在哪一步。",
+  "check": "拿一条训练流水线，固定模型和机器，分别记录数据准备时间、网络等待、GPU 忙时和每次完整训练的成本。只优化占比最大的等待项再复测。",
+  "summary": "上周拆到单次任务的等待，本周把同一个问题放大到集群。云脉芯联解决机器间传输，LanceDB 减少数据在不同存储之间反复复制。两笔预算都想让计算更有效，选择顺序要看等待发生在哪一步。 拿一条训练流水线，固定模型和机器，分别记录数据准备时间、网络等待、GPU 忙时和每次完整训练的成本。只优化占比最大的等待项再复测。",
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "topic": "ai-infra",
+  "week": "2026-11-23",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "云脉芯联获字节旗下主体再次领投",
+    "summary": "报道据工商变更披露北京量子跃动再次领投，并提到 400G 系列产品已商用。对网卡厂商，最关键的是同一云客户扩大部署后能否维持吞吐和稳定性。股权变动不能替代采购份额。",
+    "company": "云脉芯联",
+    "sub": "本周证据",
+    "date": "2026-11-16",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.16 东方财富 · 云脉芯联股权变更",
+      "url": "https://finance.eastmoney.com/a/202611163931830681.html"
+     }
+    ]
+   },
+   {
+    "title": "LanceDB 争取多模态数据的存储和读取预算",
+    "summary": "公司公布 5,750 万美元 B 轮。图片、视频、向量和元数据分散存储时，新建数据集要多次搬运。可核对的价值是同一批样本从进入存储到供训练读取，减少了几份副本和多少准备时间。",
+    "company": "LanceDB",
+    "sub": "本周证据",
+    "date": "2026-11-17",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.17 LanceDB · B 轮公告",
+      "url": "https://www.lancedb.com/blog/lancedb-series-b-funding"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.16 东方财富 · 云脉芯联股权变更",
+    "url": "https://finance.eastmoney.com/a/202611163931830681.html"
+   },
+   {
+    "title": "11.17 LanceDB · B 轮公告",
+    "url": "https://www.lancedb.com/blog/lancedb-series-b-funding"
+   }
+  ],
+  "lead_evidence": "云脉芯联获字节旗下主体再次领投"
+ },
+ "2026-11-23-ai4s": {
+  "title": "科学智能｜虚拟细胞融资升温，谁给预测结果定价？",
+  "question": "虚拟细胞融资升温，谁给预测结果定价？",
+  "reading_lead": "国内两笔 Pre-A 轮说明资金愿意支持虚拟细胞平台。海外 Isomorphic Labs 的融资也有了公司确认。三笔都增强了研发资源，证据却主要来自股东。跟进顺序应由哪家药企愿意预先约定预测验收规则来决定。",
+  "check": "把投资合同、科研合作和付费研发合同拆成三列。先找客户写下的决策门槛与交付日期，再看结果是否改变项目预算。",
+  "summary": "国内两笔 Pre-A 轮说明资金愿意支持虚拟细胞平台。海外 Isomorphic Labs 的融资也有了公司确认。三笔都增强了研发资源，证据却主要来自股东。跟进顺序应由哪家药企愿意预先约定预测验收规则来决定。 把投资合同、科研合作和付费研发合同拆成三列。先找客户写下的决策门槛与交付日期，再看结果是否改变项目预算。",
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "topic": "ai4s",
+  "week": "2026-11-23",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "无界进化披露超亿元 Pre-A 轮",
+    "summary": "公司将虚拟细胞与递归科学发现作为主攻方向，老股东继续投入。对外部客户，值得看的是在事先未提供结果的问题上，平台能否给出可核对的优先级，以及客户是否据此分配资源。",
+    "company": "无界进化",
+    "sub": "本周证据",
+    "date": "2026-11-16",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.16 IT之家 · 无界进化",
+      "url": "https://www.ithome.com/1/027/609.htm"
+     }
+    ]
+   },
+   {
+    "title": "元示科技公布近 3 亿元 Pre-A 轮",
+    "summary": "同一周出现第二笔大额虚拟细胞融资。两家披露使用不同的金额范围，所谓纪录难以统一比较。更有区分度的是交付给同一类药企的周期、收费方式和后续项目数。",
+    "company": "元示科技",
+    "sub": "本周证据",
+    "date": "2026-11-19",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.19 融中财经 · 元示科技",
+      "url": "https://www.thecapital.com.cn/news/detail/125769"
+     }
+    ]
+   },
+   {
+    "title": "Isomorphic Labs 的资金状态可以更新了",
+    "summary": "公司宣布完成 50 亿美元 C 轮融资，由 Greenoaks 和红杉资本共同领投。可以把此前的融资洽谈更新为正式披露。新药项目能否推进、客户是否按约付款，仍应由各自证据确认。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-11-17",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.17 Isomorphic Labs · C 轮公告",
+      "url": "https://www.isomorphiclabs.com/articles/isomorphic-labs-announces-series-c-investment-round"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.16 IT之家 · 无界进化",
+    "url": "https://www.ithome.com/1/027/609.htm"
+   },
+   {
+    "title": "11.19 融中财经 · 元示科技",
+    "url": "https://www.thecapital.com.cn/news/detail/125769"
+   },
+   {
+    "title": "11.17 Isomorphic Labs · C 轮公告",
+    "url": "https://www.isomorphiclabs.com/articles/isomorphic-labs-announces-series-c-investment-round"
+   }
+  ],
+  "lead_evidence": "无界进化披露超亿元 Pre-A 轮"
+ },
+ "2026-11-23-rsi": {
+  "title": "递归自我改进｜记住 199 条经验，为什么可能输给 29 条？",
+  "question": "记住 199 条经验，为什么可能输给 29 条？",
+  "reading_lead": "上期要求把改进拆到具体部件。本周两篇论文把焦点放到记忆筛选。失败经验可以改善表现，收益却依赖模型、规则选择和写入成本。最有价值的能力可能是判断什么时候不该用旧经验。",
+  "check": "让同一批任务经历一次规则变化，分别测完整记忆、精选记忆和清空记忆。把教师模型费用与人工复核成本加回来，再比较每个成功任务的成本。",
+  "summary": "上期要求把改进拆到具体部件。本周两篇论文把焦点放到记忆筛选。失败经验可以改善表现，收益却依赖模型、规则选择和写入成本。最有价值的能力可能是判断什么时候不该用旧经验。 让同一批任务经历一次规则变化，分别测完整记忆、精选记忆和清空记忆。把教师模型费用与人工复核成本加回来，再比较每个成功任务的成本。",
+  "start": "2026-11-16",
+  "end": "2026-11-22",
+  "topic": "rsi",
+  "week": "2026-11-23",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "小模型可能被过多指南拖累",
+    "summary": "论文中 gpt-oss-120b 的任务完成率从 39.9% 升到使用全部 199 条指南时的 51.2%，精选约 29 条则达到 55.4%，后者是两次实验均值。另一模型能从更多规则中受益，不能把 29 当成通用上限。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-11-19",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "11.19 How Much Should an Agent Remember · 初版",
+      "url": "https://arxiv.org/abs/2611.26361v1"
+     }
+    ]
+   },
+   {
+    "title": "ARISE 用教师模型提炼失败原因",
+    "summary": "作者报告教师版本相对基线在 SOP-Bench 和 τ²-bench 分别提高 10.9 和 5.8 个百分点。解释错误、整理记忆都用了额外能力。部署时要确认拿掉强教师之后，增益和单位任务成本能否同时保住。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-11-17",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "11.17 ARISE · arXiv 初版",
+      "url": "https://arxiv.org/abs/2611.23588v1"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.19 How Much Should an Agent Remember · 初版",
+    "url": "https://arxiv.org/abs/2611.26361v1"
+   },
+   {
+    "title": "11.17 ARISE · arXiv 初版",
+    "url": "https://arxiv.org/abs/2611.23588v1"
+   }
+  ],
+  "lead_evidence": "小模型可能被过多指南拖累"
+ },
+ "2026-11-16-embodied-intelligence": {
+  "title": "具身智能｜机器人铺开之后，每多一个现场要加几个人？",
+  "question": "机器人铺开之后，每多一个现场要加几个人？",
+  "reading_lead": "上期把试运行和批量下线拆开了。这周还要把装机和复制成本拆开。优理奇要在酒店、零售等场景扩张，思灵已经有大规模装机基础。我会先看同一任务在第二家客户的上线成本，累计装机量只用来判断交付经验。",
+  "check": "问交付负责人要两家酒店同一任务的工时单，分列调试、远程接管和返修。如果接管随站点同步增加，就按服务项目核算毛利。",
+  "summary": "上期把试运行和批量下线拆开了。这周还要把装机和复制成本拆开。优理奇要在酒店、零售等场景扩张，思灵已经有大规模装机基础。我会先看同一任务在第二家客户的上线成本，累计装机量只用来判断交付经验。 问交付负责人要两家酒店同一任务的工时单，分列调试、远程接管和返修。如果接管随站点同步增加，就按服务项目核算毛利。",
+  "start": "2026-11-09",
+  "end": "2026-11-15",
+  "topic": "embodied-intelligence",
+  "week": "2026-11-16",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "优理奇把新资金投向交付体系",
+    "summary": "优理奇公布 5 亿元 Pre-A 轮融资，列出物业、酒店和零售等既有场景。多场景提供试错机会，也会让工装、流程和验收标准变多。先选一家酒店已跑通的任务，看换场地后能否沿用。",
+    "company": "优理奇",
+    "sub": "本周证据",
+    "date": "2026-11-09",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.09 投资界 · 优理奇融资",
+      "url": "https://news.pedaily.cn/202611/571541.shtml"
+     }
+    ]
+   },
+   {
+    "title": "思灵的两万套装机里有多少重复任务？",
+    "summary": "公司公布 5 亿美元 F 轮，称全球已安装超过两万套机器人解决方案。累计口径没有区分机型和任务。成熟工业项目可以贡献渠道和工程队，仍需单列新一代产品的付费复购。",
+    "company": "思灵机器人 Agile Robots",
+    "sub": "本周证据",
+    "date": "2026-11-12",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.12 Agile Robots · F 轮公告",
+      "url": "https://www.agile-robots.com/en/news/detail/physical-ai-leader-agile-robots-raises-500-million-series-f-funding/"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.09 投资界 · 优理奇融资",
+    "url": "https://news.pedaily.cn/202611/571541.shtml"
+   },
+   {
+    "title": "11.12 Agile Robots · F 轮公告",
+    "url": "https://www.agile-robots.com/en/news/detail/physical-ai-leader-agile-robots-raises-500-million-series-f-funding/"
+   }
+  ],
+  "lead_evidence": "优理奇把新资金投向交付体系"
+ },
+ "2026-11-16-world-model": {
+  "title": "世界模型｜家庭机器人换一间屋，哪些能力要重学？",
+  "question": "家庭机器人换一间屋，哪些能力要重学？",
+  "reading_lead": "原方把家庭当作检验泛化的地方，物原把问题追到模型能否理解物理过程。上期已记录物原的融资，这次报道补充的是研究思路。对投资判断更有用的增量，是能否把换环境后的失败拆成看错、推演错和执行错。",
+  "check": "让同一台机器先换桌布，再换容器重量，最后换房间布局。若只在换外观时有优势，就先把收益归于视觉适应。",
+  "summary": "原方把家庭当作检验泛化的地方，物原把问题追到模型能否理解物理过程。上期已记录物原的融资，这次报道补充的是研究思路。对投资判断更有用的增量，是能否把换环境后的失败拆成看错、推演错和执行错。 让同一台机器先换桌布，再换容器重量，最后换房间布局。若只在换外观时有优势，就先把收益归于视觉适应。",
+  "start": "2026-11-09",
+  "end": "2026-11-15",
+  "topic": "world-model",
+  "week": "2026-11-16",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "原方智能从家庭长程任务入手",
+    "summary": "数千万元天使轮将用于世界模型、家庭机器人和团队建设。家庭里物体位置和遮挡经常变，演示一次整理成功容易掩盖失败后需要人工复位的频率。优先记录无需复位的完整任务占比。",
+    "company": "原方智能",
+    "sub": "本周证据",
+    "date": "2026-11-09",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.09 投资界 · 原方智能",
+      "url": "https://news.pedaily.cn/202611/571518.shtml"
+     }
+    ]
+   },
+   {
+    "title": "物原科技的物理建模路线有了更具体的提问方式",
+    "summary": "报道回顾天使及天使加轮累计过亿美元。两轮口径与此前主题重叠，不再记一笔。判断这条路线要让模型提前预测接触后物体会怎样变化，再把预测和真实轨迹对齐。",
+    "company": "物原科技",
+    "sub": "本周证据",
+    "date": "2026-11-10",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.10 投中网 · TensorWorld 访谈",
+      "url": "https://www.chinaventure.com.cn/news/114-20261110-393983.html"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.09 投资界 · 原方智能",
+    "url": "https://news.pedaily.cn/202611/571518.shtml"
+   },
+   {
+    "title": "11.10 投中网 · TensorWorld 访谈",
+    "url": "https://www.chinaventure.com.cn/news/114-20261110-393983.html"
+   }
+  ],
+  "lead_evidence": "原方智能从家庭长程任务入手"
+ },
+ "2026-11-16-ai-applications": {
+  "title": "AI 应用｜AI 服务的毛利，藏在谁替模型改错",
+  "question": "AI 服务的毛利，藏在谁替模型改错",
+  "reading_lead": "上期追问分发能否带来留存。这周两种收费对象更清楚了。Mercor 组织专家定义好答案，LangChain 帮团队从线上执行记录找出坏答案。我更看重能把一次专家纠错转成以后自动验收的团队，因为这直接改变下一单的成本。",
+  "check": "抽一类有返工的订单，跟四周的专家复核分钟数、客户一次通过率和每件收入。缩短时间却提高客诉率，也要扣回成本。",
+  "summary": "上期追问分发能否带来留存。这周两种收费对象更清楚了。Mercor 组织专家定义好答案，LangChain 帮团队从线上执行记录找出坏答案。我更看重能把一次专家纠错转成以后自动验收的团队，因为这直接改变下一单的成本。 抽一类有返工的订单，跟四周的专家复核分钟数、客户一次通过率和每件收入。缩短时间却提高客诉率，也要扣回成本。",
+  "start": "2026-11-09",
+  "end": "2026-11-15",
+  "topic": "ai-applications",
+  "week": "2026-11-16",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "Mercor 出售的是可用来训练和评估的专业知识",
+    "summary": "公司宣布 7.5 亿美元 D 轮，介绍由专家参与模型训练与企业定制的业务。在专业场景里，能否把客户的隐性标准写成可复用的评分规则，决定每次换模型要重做多少工作。",
+    "company": "Mercor.io Corp",
+    "sub": "本周证据",
+    "date": "2026-11-10",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.10 Mercor · D 轮说明",
+      "url": "https://www.mercor.com/blog/series-d/"
+     }
+    ]
+   },
+   {
+    "title": "LangSmith 把执行过程留给企业检查",
+    "summary": "LangChain 公布 3 亿美元 C 轮，称已有超过七千家机构使用 LangSmith。覆盖规模说明企业愿意记录运行过程，仍需看付费团队中有多少把这些记录持续用在发布前的回归测试上。",
+    "company": "LangChain",
+    "sub": "本周证据",
+    "date": "2026-11-13",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.13 LangChain · C 轮说明",
+      "url": "https://www.langchain.com/blog/series-c"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.10 Mercor · D 轮说明",
+    "url": "https://www.mercor.com/blog/series-d/"
+   },
+   {
+    "title": "11.13 LangChain · C 轮说明",
+    "url": "https://www.langchain.com/blog/series-c"
+   }
+  ],
+  "lead_evidence": "Mercor 出售的是可用来训练和评估的专业知识"
+ },
+ "2026-11-16-ai-infra": {
+  "title": "AI 基础设施｜智能体要等工具返回，专用 CPU 能省多少钱？",
+  "question": "智能体要等工具返回，专用 CPU 能省多少钱？",
+  "reading_lead": "上期关注有效推理产出。灵睿智芯拿到新一轮资金，LangSmith 则提供观察整条任务耗时的入口。两者放在一起看，采购前最值得问的是一单里到底有多少时间和成本可被这颗芯片改变。",
+  "check": "把同一批任务的模型推理、工具等待、CPU 执行和重试逐段记账。CPU 环节若只占总时长一成，即使加速一倍，串行任务也只省约 5%。",
+  "summary": "上期关注有效推理产出。灵睿智芯拿到新一轮资金，LangSmith 则提供观察整条任务耗时的入口。两者放在一起看，采购前最值得问的是一单里到底有多少时间和成本可被这颗芯片改变。 把同一批任务的模型推理、工具等待、CPU 执行和重试逐段记账。CPU 环节若只占总时长一成，即使加速一倍，串行任务也只省约 5%。",
+  "start": "2026-11-09",
+  "end": "2026-11-15",
+  "topic": "ai-infra",
+  "week": "2026-11-16",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "灵睿智芯押注 RISC-V 智能体处理器",
+    "summary": "报道披露美团战投领投数亿元 Pre-A+ 轮，方向包括自研处理器内核与智能体 CPU。产业投资方可以提供负载样本，但采购量和软件迁移成本仍应分别核对。",
+    "company": "灵睿智芯",
+    "sub": "本周证据",
+    "date": "2026-11-13",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.13 投资界 · 灵睿智芯",
+      "url": "https://news.pedaily.cn/202611/571794.shtml"
+     }
+    ]
+   },
+   {
+    "title": "从软件侧找到硬件测试用的真实负载",
+    "summary": "LangChain 介绍企业如何通过运行轨迹观察智能体。对芯片团队，最有用的是按任务拆开的并发、等待和重试分布。这里是评测方法的参照，两家公司没有据此建立业务关联。",
+    "company": "LangChain",
+    "sub": "本周证据",
+    "date": "2026-11-13",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.13 LangChain · LangSmith 使用案例",
+      "url": "https://www.langchain.com/blog/series-c"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.13 投资界 · 灵睿智芯",
+    "url": "https://news.pedaily.cn/202611/571794.shtml"
+   },
+   {
+    "title": "11.13 LangChain · LangSmith 使用案例",
+    "url": "https://www.langchain.com/blog/series-c"
+   }
+  ],
+  "lead_evidence": "灵睿智芯押注 RISC-V 智能体处理器"
+ },
+ "2026-11-16-ai4s": {
+  "title": "科学智能｜药物设计提速之后，哪一步仍要等实验结果？",
+  "question": "药物设计提速之后，哪一步仍要等实验结果？",
+  "reading_lead": "上周看数据和仪器能否接进研发流程。途深智合扩建一体化平台，Orakl 把患者来源的材料和药物反应数据放在一起。前者可能缩短设计队列，后者更接近药企决定淘汰哪个项目的环节。我会优先核查客户实际改过的决策。",
+  "check": "从药企端倒查一次项目取舍，记录结果提交日期、原有方案、收到结果后的变化和后续订单。只有演示没有决策记录时，暂不计入验证收入。",
+  "summary": "上周看数据和仪器能否接进研发流程。途深智合扩建一体化平台，Orakl 把患者来源的材料和药物反应数据放在一起。前者可能缩短设计队列，后者更接近药企决定淘汰哪个项目的环节。我会优先核查客户实际改过的决策。 从药企端倒查一次项目取舍，记录结果提交日期、原有方案、收到结果后的变化和后续订单。只有演示没有决策记录时，暂不计入验证收入。",
+  "start": "2026-11-09",
+  "end": "2026-11-15",
+  "topic": "ai4s",
+  "week": "2026-11-16",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "途深智合同时投入平台和自有管线",
+    "summary": "公司公布 Pre-A 与 Pre-A+ 两轮合计数亿元，计划升级 ToursynClaw、推进管线并扩充团队。平台服务费与自有项目的远期回报期限不同，必须拆开看现金消耗。",
+    "company": "无锡途深智合人工智能科技有限公司",
+    "sub": "本周证据",
+    "date": "2026-11-09",
+    "attribute": "媒体报道",
+    "sources": [
+     {
+      "title": "11.09 投资界 · 途深智合",
+      "url": "https://news.pedaily.cn/202611/571494.shtml"
+     }
+    ]
+   },
+   {
+    "title": "Orakl 用患者相关数据连接模型与药企问题",
+    "summary": "公司披露融资 3,400 万美元，结合真实患者材料和 AI 做肿瘤研究。样本积累可以形成进入门槛，价值还取决于样本覆盖的人群和客户待判断的问题是否一致。融资规模无法说明临床有效性。",
+    "company": "Orakl Oncology",
+    "sub": "本周证据",
+    "date": "2026-11-12",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.12 Orakl Oncology · 融资公告",
+      "url": "https://infraviacapital.com/wp-content/uploads/2026/11/PR-Orakl-Nov-2026.docx.pdf#page=1"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.09 投资界 · 途深智合",
+    "url": "https://news.pedaily.cn/202611/571494.shtml"
+   },
+   {
+    "title": "11.12 Orakl Oncology · 融资公告",
+    "url": "https://infraviacapital.com/wp-content/uploads/2026/11/PR-Orakl-Nov-2026.docx.pdf#page=1"
+   }
+  ],
+  "lead_evidence": "途深智合同时投入平台和自有管线"
+ },
+ "2026-11-16-rsi": {
+  "title": "递归自我改进｜智能体进步了，该把功劳记在哪一层？",
+  "question": "智能体进步了，该把功劳记在哪一层？",
+  "reading_lead": "上期要求区分知识、训练策略和工具的改进。ESI 把语言模型、技能接口和动作策略放进同一系统，LangSmith 则让团队看得见失败过程。真正值得跟踪的是换一批任务后，哪一种修改仍能单独带来收益。",
+  "check": "在同一批未见任务上分别冻结提示、接口和动作策略，比较通过率与人工改动次数。若每轮都靠工程师重写规则，就按工具开发效率估值。",
+  "summary": "上期要求区分知识、训练策略和工具的改进。ESI 把语言模型、技能接口和动作策略放进同一系统，LangSmith 则让团队看得见失败过程。真正值得跟踪的是换一批任务后，哪一种修改仍能单独带来收益。 在同一批未见任务上分别冻结提示、接口和动作策略，比较通过率与人工改动次数。若每轮都靠工程师重写规则，就按工具开发效率估值。",
+  "start": "2026-11-09",
+  "end": "2026-11-15",
+  "topic": "rsi",
+  "week": "2026-11-16",
+  "published": "2026-12-15",
+  "backfilled": "2026-12-15",
+  "events": [
+   {
+    "title": "ESI 让规划和动作之间的接口也可以调整",
+    "summary": "论文讨论预训练语言模型与视觉语言动作策略的衔接。接口一旦改变，旧策略能接到更合适的输入。整机得分上升时，仍需区分改善来自接口还是底层策略本身。",
+    "company": "",
+    "sub": "本周证据",
+    "date": "2026-11-13",
+    "attribute": "研究预印本",
+    "sources": [
+     {
+      "title": "11.13 ESI · arXiv 初版",
+      "url": "https://arxiv.org/abs/2611.18176v1"
+     }
+    ]
+   },
+   {
+    "title": "运行轨迹能定位错误，也能暴露人工干预",
+    "summary": "LangSmith 所记录的执行轨迹让人能回看哪一步偏离目标。它给自我改进系统提供审计材料。要支持自动改进的主张，还要看到由谁发起修改、根据什么接受修改，以及失败时怎样撤回。",
+    "company": "LangChain",
+    "sub": "本周证据",
+    "date": "2026-11-13",
+    "attribute": "机构或企业披露",
+    "sources": [
+     {
+      "title": "11.13 LangChain · 产品与融资公告",
+      "url": "https://www.langchain.com/blog/series-c"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "title": "11.13 ESI · arXiv 初版",
+    "url": "https://arxiv.org/abs/2611.18176v1"
+   },
+   {
+    "title": "11.13 LangChain · 产品与融资公告",
+    "url": "https://www.langchain.com/blog/series-c"
+   }
+  ],
+  "lead_evidence": "ESI 让规划和动作之间的接口也可以调整"
  },
  "2026-11-09-ai-applications": {
   "title": "AI应用投资周报：分发进入付费漏斗，留存与工作流收入待验证",

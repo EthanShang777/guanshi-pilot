@@ -46,6 +46,7 @@
 
   function targetHref(type, id) {
     if (['company', 'institution'].includes(type) && id24.test(id)) return type+'.html?id='+id;
+    if (type === 'sector' && sectorId.test(id) && id.startsWith('topic-')) return 'answer-work.html?type=sector&id='+id;
     if (type === 'sector' && sectorId.test(id)) return 'search.html?sector='+id;
     if (type === 'comparison' && localId.test(id)) return 'compare.html?id='+id;
     if (type === 'project' && localId.test(id)) return 'projects.html?project='+id;
@@ -249,7 +250,7 @@
       });
   }
 
-  function show(note, {force = false, focus = false} = {}) {
+  function show(note, {force = false, focus = false, fromWatch = null} = {}) {
     if (busy) return;
     if (dirty && !force && !window.confirm('当前还有未保存输入，放弃后打开其他判断？')) return;
     active = note;
@@ -262,10 +263,11 @@
     } else if (!note && reportAnchor.test(params.get('source') || '')) {
       citations.push({href:params.get('source'),title:'周报证据 · 当前无法读取摘录'});
     }
+    if (!note && fromWatch?.brief) citations = cleanEvidence(fromWatch.brief.evidence);
     const heading = el('h2', note ? '编辑研究判断' : '新建研究判断');
     const form = el('form', '', 'investor-judgment-form');
     const inputs = {};
-    if (!note && citations.length) {
+    if (!note && !fromWatch && citations.length) {
       const initial=el('section');
       initial.append(el('h3','当前引用'),...citations.map(citationBlock));
       const existing=notes.filter(row=>row.evidence?.some(entry=>entry.evidenceId===sourceContext?.id));
@@ -283,6 +285,10 @@
       input.required = key === 'title';
       input.name=key;
       input.value = safeText(note?.[key]) || (!note && key==='title' && sourceContext?('如何核实'+sourceContext.title+'？').slice(0,180):'');
+      if (!note && fromWatch && (key==='title' || key==='nextAction')) {
+        const text=key==='title' ? fromWatch.brief?.question || fromWatch.focus : fromWatch.brief?.check;
+        input.value=safeText(text).slice(0,limit);
+      }
       input.maxLength = limit;
       if (key !== 'title') input.rows = 2;
       inputs[key] = input;
@@ -480,7 +486,7 @@
       root.append(button('重试', () => { root.replaceChildren(notice, layout); start(); }));
       return;
     }
-    notice.textContent = '判断和备注保存在此设备的当前浏览器，可通过我的项目备份。';
+    notice.textContent = '判断和备注保存在此设备的当前浏览器，可在「我的工作」中备份。';
     try {
       context = await resolveContext();
       sourceContext = await incomingEvidence();
@@ -503,7 +509,10 @@
     const requested = params.get('judgment');
     const current = requested ? notes.find(note => note.id === requested) : null;
     if (requested && !current) notice.textContent = '此浏览器上找不到该判断。';
-    show(current);
+    // Only the public object ID crosses the URL. Never supply an opinion on the user's behalf.
+    const fromWatch=!requested && !sourceContext && params.get('from')==='watch' && context
+      ? watches.find(w=>w.target?.id===context.id && w.target.type===context.type) : null;
+    show(current,{fromWatch});
   }
 
   const layout = el('div', '', 'investor-judgment-layout');

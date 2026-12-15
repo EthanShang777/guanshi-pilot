@@ -196,7 +196,7 @@
           const mentions=[company.name,...(company.aliases||[])].filter(n=>n.length>=2);
           for(const [key,r] of Object.entries(reports)){
             const events=r.events.filter(e=>mentions.some(n=>[e.company,e.title,e.summary].some(v=>v?.includes(n)))&&/客户|采购|验收|签约|交付|订单/u.test(e.title+' '+e.summary));
-            if(events.length&&(!c.days||r.published&&inWindow(r.published,c.days)))out.push({...row('research',key+':'+t.id,r.title,route('research',key),company.name+' · '+events[0].summary,{关联公司:t.id,证据:events.map(e=>[e.title,e.summary,e.sources])},r.published),sourceList:events[0].sources});
+            if(events.length&&(!c.days||r.published&&inWindow(r.backfilled?r.week:r.published,c.days)))out.push({...row('research',key+':'+t.id,r.title,route('research',key),company.name+' · '+events[0].summary,{关联公司:t.id,证据:events.map(e=>[e.title,e.summary,e.sources])},r.backfilled?r.week:r.published),sourceList:events[0].sources});
           }
           for(const [i,claim] of (company.research?.fields?.commercial||[]).entries()){
             if(/待验证|未披露|待核实/u.test([claim.kind,claim.status].join(' ')) || !claim.sources?.length || (c.days&&(!claim.date||!inWindow(claim.date,c.days))))continue;
@@ -244,12 +244,12 @@
         const sub=c.sub||'';
         return [...data.players.filter(p=>!sub||p[2]===sub).map(p=>row('company',p[0],p[1],route('company',p[0]),p[2],{业务方向:p[2]||null})),
           ...data.events.filter(e=>!sub||e[5]===sub).map(e=>row('deal',e[0],e[1],'deal.html?id='+e[0],e[3],{轮次:e[3],金额:e[4]||null},e[2])),
-          ...data.reports.filter(key=>!sub||reportMatches(reports[key],[sub])).map(key=>row('research',key,reports[key].title,route('research',key),'',{结论:reports[key].summary},reports[key].published||reports[key].week))];
+          ...data.reports.filter(key=>!sub||reportMatches(reports[key],[sub])).map(key=>row('research',key,reports[key].title,route('research',key),'',{结论:reports[key].summary},reports[key].backfilled?reports[key].week:reports[key].published||reports[key].week))];
       });return result;
     }
     if (mode==='report') {
       await source('研究原期',async()=>{
-        const r=(await record('answer-research'))[c.id];return r?[row('research',c.id,r.title,route('research',c.id),'',{结论:r.summary,证据:r.events.map(e=>[e.title,e.summary,e.sources])},r.published)]:[];
+        const r=(await record('answer-research'))[c.id];return r?[row('research',c.id,r.title,route('research',c.id),'',{结论:r.summary,证据:r.events.map(e=>[e.title,e.summary,e.sources])},r.backfilled?r.week:r.published)]:[];
       });return result;
     }
     if (mode==='sector') {
@@ -319,7 +319,7 @@
     if(include('research')||mode==='research') jobs.push(source('研究',async()=>{
       const reports=await record('answer-research'), words=mode==='research'?tokens(q):[q];
       return Object.entries(reports).filter(([,r])=>reportMatches(r,words)).map(([id,r])=>row('research',id,r.title,route('research',id),r.summary,
-        {published:r.published||null,summary:r.summary,events:r.events.map(e=>[e.title,e.summary,e.sources])},r.published));
+        {published:r.published||null,summary:r.summary,events:r.events.map(e=>[e.title,e.summary,e.sources])},r.backfilled?r.week:r.published));
     }));
     if(include('research')||mode==='research') jobs.push(source('公司研究原文',async()=>{
       const docs=await record('answer-profiles'), words=mode==='research'?tokens(q):[q], topic=queryTopic(q);
@@ -906,7 +906,7 @@
   async function research(id){
     const [reports,related]=await Promise.all([record('answer-research'),record('answer-report-objects')]);
     if(!Object.hasOwn(reports,id))throw Error('研究期次未收录。');
-    const r=reports[id],bar=heading('研究专题',r.title,[r.published||r.week,(r.start&&r.end)?r.start+' 至 '+r.end:''].filter(Boolean).join(' · '));
+    const r=reports[id],bar=heading('研究专题',r.title,[r.backfilled?r.week+' 期':r.published||r.week,r.backfilled&&r.backfilled+' 补编',(r.start&&r.end)?r.start+' 至 '+r.end:''].filter(Boolean).join(' · '));
     actions(bar,'research',id,r.title,route('research',id),[anchor('阅读完整原文','report-'+id+'.html')]);
     const g=grid(),insight=card(g,'conclusion','核心结论'),evidence=card(g,'evidence','关键依据',false),linked=card(g,'objects','相关对象'),changes=card(g,'changes','最新变化',false);
     paragraph(insight.body,summaryText(r.reading_lead||r.summary,2));footer(insight.body,'深入阅读','report-'+id+'.html');

@@ -120,7 +120,8 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
         return '<ul class="report-links">'+''.join('<li>'+a+'</li>' for a in entries)+'</ul>' if entries else ''
 
     def reportlink(rid):
-        return link('report-'+rid+'.html',reports[rid]['title'])
+        label = reports[rid]['title']
+        return link('report-'+rid+'.html', label) + ('　<small>补编</small>' if reports[rid].get('backfilled') else '')
 
     def subsection(title, content, style='report-section'):
         return f'<section class="{style}"><h2>{title}</h2>{content}</section>' if content else ''
@@ -160,6 +161,8 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
             'targets': confirmed, 'candidateNames': candidates,
         }
         content = '<p>'+esc(evidence['summary'])+'</p>'
+        if evidence.get('date') and evidence.get('attribute'):
+            content += '<p class="report-objects">'+esc(evidence['date']+'　'+evidence['attribute'])+'</p>'
         if named:
             content += '<p class="report-objects">'+'、'.join(named)+'</p>'
         content += sources(evidence['sources']) + '<div class="report-actions">'+judgment_link(link, route, evidence_id=evidence_id)+'</div>'
@@ -186,7 +189,7 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
                     related.setdefault(filename('research-company',name),name)
         lead = next((e for e in r['events'] if e['title'] == r.get('lead_evidence')),None)
         timing = [('覆盖区间', r['start']+' 至 '+r['end']), ('期次', r['week']),
-                  ('发布时间', r.get('published') or '档案未单列'),
+                  ('补编日期' if r.get('backfilled') else '发布时间', r.get('published') or '档案未单列'),
                   ('后续更新', r.get('updated') or '未登记本期更新')]
         timing = '<dl class="report-timing">'+''.join('<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>' for label,value in timing)+'</dl>'
         topic_path = 'landscape-'+r['topic']+'.html'
@@ -195,6 +198,8 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
         if lead:
             anchor = '#'+event_url(rid, lead).split('#', 1)[1]
             body += '<p class="report-lead-evidence">'+link(anchor,'本期主要证据 · '+lead['title'])+'</p>'
+        if r.get('check'):
+            body += '<p><strong>下一步核验　</strong>'+esc(r['check'])+'</p>'
         body += subsection('关联融资公司', directory([link(url,name) for url,name in related.items()]))
         grouped = defaultdict(list)
         for e in r['events']:
