@@ -39,12 +39,12 @@ def area_for(path):
     return 'discover'
 
 
-def header(area):
+def header(area, search_version=''):
     home = ' aria-current="page"' if area == 'home' else ''
     return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
             '<label for="site-query" class="sr-only">搜索对象或问题</label>'
-            '<input id="site-query" name="q" type="search" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
+            f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
             '<a href="institutions.html">机构</a><a href="reports.html">研究周报</a>'
@@ -159,6 +159,7 @@ def publish_shell(out, page):
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
                 for asset in revisioned if (out / asset).is_file()}
+    search_version = sha256((out / 'records/answer-version.json').read_bytes()).hexdigest()[:12]
     revision_pattern = re.compile(r'(src|href)="('+'|'.join(map(re.escape,versions))+r')(?:\?[^"]*)?"')
     for path in out.glob('*.html'):
         html = path.read_text()
@@ -196,7 +197,7 @@ def publish_shell(out, page):
             evidence = script('investor-evidence.js')
             assert evidence in assets
             assets = assets.replace(evidence, evidence + '<link rel="stylesheet" href="watch-reader.css">' + script('watch-reader.js') + script('investor-brief.js') + script('investor-today.js'), 1)
-        rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
+        rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area, search_version)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)
         html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)
         if 'name="referrer"' not in html:

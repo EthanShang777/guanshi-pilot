@@ -4,9 +4,11 @@
   const params = new URLSearchParams(location.search);
   const cache = new Map();
   const normalize = value => String(value || '').normalize('NFKC').trim().toLowerCase();
+  const searchVersion=document.getElementById('site-query')?.dataset?.index;
   const objectId = /^[a-f0-9]{24}$/;
   const record = key => {
-    if (!cache.has(key)) cache.set(key, fetch('records/'+key+'.json').then(response => {
+    const revision=searchVersion&&/^answer-(?:terms-|suggest-|companies$)/.test(key)?'?v='+searchVersion:'';
+    if (!cache.has(key)) cache.set(key, fetch('records/'+key+'.json'+revision).then(response => {
       if (!response.ok) throw Error('公开数据暂时无法读取：'+key);
       return response.json();
     }).catch(error => {cache.delete(key); throw error;}));
@@ -354,6 +356,41 @@
     }
     return [...distinct.values()];
   }
+  const nameKey=value=>normalize(value).replace(/\s+/gu,'');
+  // A headline can point to a company's disclosures. Never infer a new event from it.
+  function headlineCompany(text){
+    const matches=[...text.matchAll(/[「“《"]([^「」“”《》"]{2,64})[」”》"]\s*(?:宣布|已|近日)?\s*(?:获|完成|拿到|获得)[^，。！？\n]{0,34}(?:融资|投资|注资)/gu)];
+    return matches.length===1?matches[0][1].trim():'';
+  }
+  async function matchingNames(query){
+    const term=nameKey(query),[a,b]=term;
+    if(!b)return null;
+    // Same pair hash as answer_work.company_terms. Always check the complete spelling.
+    const bucket=(a.codePointAt(0)*31+b.codePointAt(0))%256;
+    const rows=await record('answer-terms-'+bucket);
+    return rows.filter(([,name,alias])=>nameKey(alias||name).includes(term));
+  }
+  window.companySearch={matchingNames,headlineCompany,version:searchVersion};
+  async function companyChoices(question,existing){
+    const q=normalize(question), term=q.replace(/(?:的)?(?:历史融资|融资历程|融资情况|融资记录|融资)[?？]?$/u,'').trim();
+    if(term.length<2||term.length>64||fundingQuestion(q)?.days)return existing;
+    const seen=new Set(existing.filter(v=>v.kind==='company').map(v=>v.id)), extra=[];
+    let rows;
+    try{rows=await matchingNames(term);}catch{
+      // Older snapshots have no infix shards. Retain original candidates on errors.
+      if(!searchVersion||existing.length)return existing;
+      const names=await record('answer-companies');
+      rows=names.flatMap(([id,name,aliases])=>[name,...aliases]
+        .filter(v=>nameKey(v).includes(nameKey(term))).map(v=>[id,name,v===name?'':v]));
+    }
+    for(const [id,name,alias] of rows||[]){
+      if(seen.has(id))continue;
+      seen.add(id);
+      extra.push({name,id,kind:'company',context:alias||'',href:route('company',id)+(term!==q?'#financing':'')});
+      if(extra.length>=20)break;
+    }
+    return [...existing,...extra];
+  }
   function exactIntent(question,entries) {
     const q=normalize(question);
     const options=entries.map(option), spelling=v=>[v.name,...v.aliases].map(normalize);
@@ -371,10 +408,10 @@
       if(!['company','institution','sector'].includes(opt.kind))continue;
       const prefix=spelling(opt).filter(n=>n.length>1&&q.startsWith(n)).sort((a,b)=>b.length-a.length)[0];
       if(!prefix)continue;
-      const suffix=q.slice(prefix.length).replace(/^的/u,'').replace(/[？?]$/u,'');
+      const suffix=q.slice(prefix.length).trim().replace(/^的/u,'').replace(/[？?]$/u,'');
       if(opt.kind==='company'){
         const focus=/^(商业模式|主营业务|如何收费|收费方式|收费模式|如何盈利|做什么|业务|目标客户|产品|技术|研究内容|研究)$/.test(suffix)?'business':
-          /^(历史融资|融资历程|融资)$/.test(suffix)?'financing':/^(竞对|直接竞对|竞争格局|竞争位置|核心差异|替代方案)$/.test(suffix)?'competition':
+          /^(历史融资|融资历程|融资|融资记录|融资情况)$/.test(suffix)?'financing':/^(竞对|直接竞对|竞争格局|竞争位置|核心差异|替代方案)$/.test(suffix)?'competition':
           /^(最新变化|关键进展|最近进展|商业化进展|客户验证)$/.test(suffix)?'progress':'';
         if(focus)withIntent.push({...opt,href:route('company',opt.id)+'#'+focus,length:prefix.length});
       }else if(opt.kind==='institution'&&/^(基金与资金|旗下基金|对外出资|近期投资|近期交易|投资主线|研究要点|研究内容)$/.test(suffix)){
@@ -417,6 +454,8 @@
     if(sector)return {mode:'funding',days,sector};
   }
   async function resolve(question){
+    const headline=headlineCompany(question);
+    if(headline)question=headline+'融资';
     const query=compact(question);
     if(['融资检索','融资交叉检索','融资事件','融资披露','融资'].includes(query))return {mode:'direct',options:[{href:'search.html'}]};
     if(['周报','研究周报','全部周报'].includes(query))return {mode:'direct',options:[{href:'reports.html#archive'}]};
@@ -446,6 +485,7 @@
         return {mode:'collection',spec:{question,mode:'portfolio',conditions:{kind:'institution',sector:q,days:0}}};
     }
     if(intent.mode==='unknown'&&spec.mode==='research')return {mode:'topic',spec};
+    if(intent.mode==='unknown')intent.options=await companyChoices(q,intent.options);
     return intent;
   }
   window.answerWorkResolve=resolve;
@@ -504,7 +544,7 @@
     }
     function close(){generation++;list.hidden=true;list.replaceChildren();}
     input.addEventListener('input',()=>{
-      clearTimeout(timer);close();const q=normalize(input.value);if(!q)return;
+      clearTimeout(timer);close();const q=normalize(headlineCompany(input.value)||input.value);if(!q)return;
       const current=generation;
       timer=setTimeout(async()=>{
         try{
@@ -516,6 +556,11 @@
             options.unshift({name:'查投过「'+input.value.trim()+'」的机构',kind:'institution',href:url({q:input.value.trim()+'方向的投资机构'})});
           }
           show(options);
+          if(q.length>=2&&options.length<5&&parse(q).mode==='search'&&
+              !matches.some(([name,aliases])=>[name,...aliases].some(v=>normalize(v)===q))){
+            const more=await companyChoices(q,options);
+            if(current===generation&&document.activeElement===input&&more.length>options.length)show(more);
+          }
         }catch{/* Full search retains explicit error/retry feedback. */}
       },160);
     });

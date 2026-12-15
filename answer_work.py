@@ -42,6 +42,23 @@ def company_suggestions(companies, latest, registered):
         yield name, aliases, 'company', key, ' · '.join(filter(None, fields)), ''
 
 
+def company_terms(companies, archive):
+    """Route any two adjacent characters to a small set of possible companies and years.
+
+    A substring is only a search hint, never a new identity or verified alias.
+    Keep historical spellings tied to the years in which they actually appear.
+    """
+    buckets = [[] for _ in range(256)]
+    for key, name, aliases, *_ in companies:
+        spellings = archive.get(key, {})
+        for value in dict.fromkeys([name, *aliases, *sorted(spellings)]):
+            term = ''.join(unicodedata.normalize('NFKC', value).lower().split())
+            row = [key, name, value if value != name else '', sorted(spellings.get(value, ()))]
+            for bucket in {(ord(a)*31 + ord(b)) % 256 for a, b in zip(term, term[1:])}:
+                buckets[bucket].append(row)
+    return buckets
+
+
 def classification_input_fingerprint(row):
     """Detect new evidence without feeding generated classifications into themselves."""
     research = dict(row.get('research') or {})
@@ -141,15 +158,23 @@ def publish(out):
     names = {r[0]:r[1] for r in companies}
     root_ids = {v:k for k,v in ROOTS.items()}
     years = set(read('manifest')['years'])
+    archive = defaultdict(lambda: defaultdict(set))
     for path in sorted(records.glob('search-*.json')):
         if path.stem[7:] not in years:
             continue
         for item in json.loads(path.read_bytes()):
             key, name, _, day, sector, stage, amount, investors, _, sub = item[:10]
+            company_id = item[11].partition('?id=')[2]
+            for spelling in [name, *item[2]]:
+                archive[company_id][spelling].add(path.stem[7:])
             if stage not in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价'}:
-                company_id = item[11].partition('?id=')[2]
                 sub = event_direction(key,sub)
                 event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])
+    if archive.keys() - names.keys():
+        raise ValueError('Financing archive references companies outside the search directory')
+    for bucket, rows in enumerate(company_terms(companies, archive)):
+        save('terms-'+str(bucket), rows)
+    del archive
     # Only dated operating disclosures explicitly tied to a reviewed company are eligible.
     # Taxonomy migrations, identity corrections and research publication dates are excluded.
     business_changes = json.loads(Path('industry-business-changes.json').read_bytes())

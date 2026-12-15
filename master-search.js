@@ -97,6 +97,8 @@
     async function show(){
       const seq=++version, values=keys.map(k=>form.elements[k].value.trim().toLowerCase());
       const [company,investor,sector,year,stage,sub,mode,view]=values;
+      const directory=window.companySearch;
+      const companyQuery=nameKey(directory?.headlineCompany(company)||company);
       const days=browse?Number(form.elements.days.value):0;
       const filtering=values.some(Boolean), found=[];
       const scope=sectorFilter.resolve(form.elements.sector.value,form.elements.sub.value);
@@ -123,13 +125,23 @@
           try{subset=await cached('archive-'+lookup,slices.versions[lookup]);}catch{}
           if(seq!==version)return;
         }
-        const years=year?[form.elements.year.value]:meta.years;
+        let years=year?[form.elements.year.value]:meta.years;
+        if(!subset&&!year&&companyQuery.length>=2&&directory?.version){
+          try{
+            const matches=await directory.matchingNames(companyQuery);
+            if(matches){
+              const eligible=new Set(matches.flatMap(r=>r[3]));
+              years=years.filter(y=>eligible.has(String(y)));
+            }
+          }catch{/* Fall back to all annual files if the optional company index is unavailable. */}
+          if(seq!==version)return;
+        }
         for(const y of subset?[null]:years){
           if(y!==null&&days&&(y<cutoff.slice(0,4)||y>through.slice(0,4)))continue;
-          const rows=subset||await cached('search-'+y);if(seq!==version)return;
+          const rows=subset||await cached('search-'+y,directory?.version);if(seq!==version)return;
           for(const r of rows){
             if(days&&(!/^\d{4}-\d\d-\d\d$/.test(r[3])||r[3]<cutoff||r[3]>through))continue;
-            if(![r[1],...r[2]].some(n=>n.trim().toLowerCase().includes(company)) ||
+            if(companyQuery && ![r[1],...r[2]].some(n=>nameKey(n).includes(companyQuery)) ||
                investorQuery && !r[7].some(n=>matchesInvestor(n,investorQuery)) ||
                !sectorFilter.matches(scope,r[4],r[9]||'',r[12]) || !matchRound(r[5]||'',stage,mode))continue;
             if(adjacent && (!r[9]||r[9]===adjacent))continue;

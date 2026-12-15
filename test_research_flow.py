@@ -3,11 +3,25 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from answer_work import recent_examples, peer_rows, company_suggestions, classification_input_fingerprint
+from answer_work import recent_examples, peer_rows, company_suggestions, company_terms, classification_input_fingerprint
 from investor_today import publish, roles_for
 
 
 class ResearchFlow(unittest.TestCase):
+    def test_partial_names_keep_separate_years_and_ids(self):
+        rows = [['a','甲科技',['星云科技','Ａ B C'], '', ''], ['b','上海星云科技有限公司',[], '', '']]
+        archive = {'a': {'甲科技': {'2026'}, '旧称星云': {'2021','2020'}},
+                   'b': {'上海星云科技有限公司': {'未列明'}}}
+        shards = company_terms(rows, archive)
+        def matches(pair):
+            return shards[(ord(pair[0])*31+ord(pair[1]))%256]
+        for pair in ['星云','云科','科技']:
+            self.assertIn(['b',rows[1][1],'',['未列明']],matches(pair))
+            self.assertIn(['a','甲科技','星云科技',[]],matches(pair))
+        self.assertIn(['a','甲科技','旧称星云',['2020','2021']],matches('星云'))
+        self.assertIn(['a','甲科技','Ａ B C',[]],matches('bc'))
+        self.assertEqual(shards,company_terms(rows,archive))
+
     def test_new_source_requeues_classification_but_generated_facts_do_not(self):
         row = {'name': 'Example', 'research': {'fields': {'business': [
             {'text': '原产品', 'sources': ['https://example.com/product']}]}}}

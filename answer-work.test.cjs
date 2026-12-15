@@ -93,6 +93,33 @@ test('同一管理与出资机构只返回统一机构页，直接定位出资�
   const same=[['出资方',[],'institution','one','创投机构',''],['出资方',[],'institution','one','基金出资方','institution.html?id=one&view=capital&role=lp']];
   const r=intent('出资方',same);assert.equal(r.mode,'direct');assert.equal(r.options.length,1);assert.match(r.options[0].href,/role=lp/);
 });
+test('中英文名、工商名和带引号的融资标题都指向同一档案，保留同名消歧',async()=>{
+  const row=['极目天舒GEMTRIX',['极目天舒','GEMTRIX','上海极目天舒科技有限公司'],'company','same','机器人',''];
+  const input={...common};
+  for(const k of [1,10,103])input['answer-suggest-'+k]=[row];
+  const app=browser(input);
+  for(const q of ['极目天舒','上海极目天舒科技有限公司','ＧＥＭＴＲＩＸ','gemtrix']){
+    const r=await app.resolve(q);assert.equal(r.mode,'direct');assert.equal(r.options[0].href,'company.html?id=same');
+  }
+  const headline='复旦系物理 AI 公司「极目天舒」获数千万元天使投资，纯视觉端侧大脑开辟规模化落地新路径';
+  for(const q of ['极目天舒融资','GEMTRIX 融资',headline]){
+    assert.equal((await app.resolve(q)).options[0].href,'company.html?id=same#financing');
+  }
+  input['answer-suggest-1']=[row,['极目天舒',[],'company','other','医疗','']];
+  assert.equal((await browser(input).resolve(headline)).mode,'ambiguous');
+});
+test('名称中段只作候选，按公司去重并排除同一分片的无关名称',async()=>{
+  const term='星云科技', bucket=(term.codePointAt(0)*31+term.codePointAt(1))%256;
+  const input={...common,['answer-suggest-'+(term.codePointAt(0)%128)]:[],
+    ['answer-terms-'+bucket]:[['x','上海星云科技有限公司','',['2026']],['x','上海星云科技有限公司','星云科技旧称',[]],
+      ['y','云图','深圳星云科技有限公司',['2024']],['z','无关公司','',['2024']]]};
+  for(const q of [term,term+'融资']){
+    const result=await browser(input).resolve(q);
+    assert.equal(result.mode,'unknown');
+    assert.deepEqual(Array.from(result.options,o=>o.id),['x','y']);
+    assert.equal(result.options[1].href.endsWith('#financing'),q!==term);
+  }
+});
 test('历史投资集合必须有范围内具名案例和对应投资事件，不能按当前基金的募集额推断',async()=>{
   const today=new Date().toISOString().slice(0,10);
   const evaluate=browser({...common,'answer-activity-robot':[['i','投资方',today,'',['robotics'],'deal.html?id=d','公司乙'],['out','旧投资方','2010-01-01','',['robotics'],'deal.html?id=old','公司甲']]});
