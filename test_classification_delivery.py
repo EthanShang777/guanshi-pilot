@@ -407,5 +407,39 @@ class DeliveryRoles(unittest.TestCase):
         self.assertTrue(any(p['direction'] == '机器人关节模组' for p in result['products']), result)
 
 
+class OfficialCaptureTest(unittest.TestCase):
+    def test_only_recent_same_url_capture_is_allowed_after_a_connection_timeout(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from classification_review_batch import read_reviewed_product_page
+        from classification_worker import FetchError
+
+        now = datetime(2026, 12, 15, 3, tzinfo=timezone.utc)
+        company_id = '59e8a21a50369b9ed14f1b61'
+        url = 'https://www.yunzhou-tech.com/info/368.html'
+        quote = 'ME120 测量无人船'
+        capture = {'url': url, 'retrievedAt': '2026-12-15T02:55:37Z',
+                   'text': quote + '\n版权所有：甲科技有限公司', 'htmlSha256': 'a' * 64}
+        row = {'url': url, 'productName': 'ME120', 'quote': quote, 'officialSourceCapture': capture}
+        fetcher = Mock()
+        fresh = {'text': 'The current public response has changed.'}
+        fetcher.page.return_value = fresh
+        self.assertIs(read_reviewed_product_page(company_id, row, fetcher, now), fresh)
+        fetcher.page.side_effect = FetchError('source connection failed: TimeoutError')
+        restored = read_reviewed_product_page(company_id, row, fetcher, now)
+        self.assertEqual(restored['retrievedAt'], capture['retrievedAt'])
+        self.assertEqual(restored['sourceCaptureSha256'], capture['htmlSha256'])
+        for update in [dict(url='https://other.example/product'), dict(text='unrelated'),
+                       dict(retrievedAt='2026-12-13T02:55:37Z')]:
+            with self.subTest(update=update), self.assertRaises(ValueError):
+                read_reviewed_product_page(company_id, row | {'officialSourceCapture': capture | update}, fetcher, now)
+        with self.assertRaisesRegex(FetchError, 'TimeoutError'):
+            read_reviewed_product_page('5920d4e7ebe9209465ebd0e5', row, fetcher, now)
+        for status in (403, 404, 429):
+            fetcher.page.side_effect = FetchError(f'source HTTP {status}')
+            with self.subTest(status=status), self.assertRaises(FetchError):
+                read_reviewed_product_page(company_id, row, fetcher, now)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,7 @@
 """Apply approved, fixed-ID product proofs through the existing classification workflow."""
 import argparse
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 import json
 import os
@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlsplit
 
 from classification_worker import (
     DEFAULT_BASE, GOOD, UTC, FetchError, PublicFetcher, atomic_json, company_context, iso,
-    public_output, published_verified, rule_version, source_ownership,
+    public_output, published_verified, rule_version, source_document, source_ownership,
 )
 from company_classification import (
     _app_store_rights_holder, _declared_product_brand, _excerpt, _has_name, _legal_binding,
@@ -92,6 +92,30 @@ def bind_reviewed_manual(row, page, company, fetcher):
     page['sourceOwnership'] = {'kind': 'official'}
 
 
+def read_reviewed_product_page(company_id, row, fetcher, checked_at):
+    url = row['url']
+    try:
+        return fetcher.page(url, checked_at)
+    except FetchError as error:
+        capture = row.get('officialSourceCapture')
+        if (company_id != '59e8a21a50369b9ed14f1b61' or row.get('productName') != 'ME120'
+                or url != 'https://www.yunzhou-tech.com/info/368.html' or not capture
+                or str(error) not in {'source time limit reached', 'source connection failed: TimeoutError'}):
+            raise
+
+    # An audited, recent excerpt can carry the same public fact when only the
+    # runner's connection times out. Never substitute for an HTTP refusal or changed text.
+    retrieved_at = datetime.fromisoformat(capture['retrievedAt'].replace('Z', '+00:00'))
+    text = capture['text']
+    if (capture['url'] != source_document(url) or not timedelta(0) <= checked_at - retrieved_at <= timedelta(hours=24)
+            or not re.fullmatch('[0-9a-f]{64}', capture['htmlSha256'])
+            or not _excerpt(row['quote'], text)):
+        raise ValueError('Reviewed product capture is no longer applicable')
+    return {'text': text, 'contentHash': sha256(text.encode()).hexdigest(), 'finalUrl': url,
+            'retrievedAt': iso(retrieved_at), 'links': [], 'organizations': [], 'subjectOrganizations': [],
+            'sourceCaptureSha256': capture['htmlSha256']}
+
+
 def evaluate(case, task, profile, fetcher, checked_at):
     company = company_context(task['company'], profile)
     pages, products, evidence = {}, [], []
@@ -99,7 +123,7 @@ def evaluate(case, task, profile, fetcher, checked_at):
     def add_evidence(row):
         url = row['url']
         if url not in pages:
-            page = fetcher.page(url, checked_at)
+            page = read_reviewed_product_page(company.get('companyId'), row, fetcher, checked_at)
             page['sourceOwnership'] = source_ownership(company, page, url)
             pages[url] = page
         page = pages[url]
@@ -152,6 +176,9 @@ def evaluate(case, task, profile, fetcher, checked_at):
                                          for row in evidence},
                        'verifiedProducts': sorted(actual)}
         raise ValueError(json.dumps(diagnostics, ensure_ascii=False))
+    for fact in result['evidence']:
+        if capture_sha := pages.get(fact['url'], {}).get('sourceCaptureSha256'):
+            fact['sourceCaptureSha256'] = capture_sha
     return result
 
 
@@ -227,8 +254,11 @@ def main():
     # Fixed batches read only the specifically reviewed product pages.
     fetcher = PublicFetcher(timeout=24, max_bytes=1_600_000)
     updates, receipts = prepare(plan, state, prior, fetcher, datetime.now(UTC))
+    captured = {key: [fact['url'] for fact in row['evidence'] if fact.get('sourceCaptureSha256')]
+                for key, row in updates.items()}
     report = {'sourceRun': plan['sourceRun'], 'frozenIds': plan['targetCount'],
-              'ruleVersion': plan['ruleVersion'], 'reviewed': receipts, 'newlyVerified': len(updates)}
+              'ruleVersion': plan['ruleVersion'], 'reviewed': receipts, 'newlyVerified': len(updates),
+              'officialSourceCaptures': {key: urls for key, urls in captured.items() if urls}}
     atomic_json(args.report, report)
     print(json.dumps(report, ensure_ascii=False))
     if any(isinstance(result, dict) for result in receipts.values()):
