@@ -310,3 +310,78 @@ class SubsectorTests(unittest.TestCase):
         data={A:dict(headline='靶向抗肿瘤新药研发商',row='a'*64)}
         d,m,_,_=decide(inv,tax,{}, {},{A:(LEGAL,LINK)},data,set(),{})
         self.assertEqual((d,m),({},{A:[3,'familyConflict']}))
+
+
+class BusinessSourceTests(unittest.TestCase):
+    def test_exchange_join_uses_both_code_and_company(self):
+        from profile_sources import listed,issuer,SINA
+        short='星蓝'
+        m={A:dict(name=short,sources=['https://www.szse.cn/market/product/stock/list/index.html'])}
+        row=dict(zwjc=short,code='300001',category='A股')
+        self.assertEqual(listed(m,dict(stockList=[row])),{A:'300001'})
+        self.assertFalse(listed(m,dict(stockList=[row,dict(row,code='300002')])))
+        page=dict(finalUrl=SINA.format('300001'),contentHash='b'*64,
+                  text=f'星蓝(300001)公司资料_新浪财经 公司名称： {LEGAL} 公司英文名称： Star 公司简介：电商 主营业务：主要从事储能电池的研发、生产和销售。 ↑')
+        self.assertEqual(issuer(LEGAL,'300001',page)['terms'],['储能电池'])
+        for broken in (page['text'].replace('300001','300002'),page['text'].replace(LEGAL,'另一家公司'),
+                       page['text']+'主营业务：储能电池'):
+            self.assertIsNone(issuer(LEGAL,'300001',dict(page,text=broken)))
+        self.assertIsNone(issuer(LEGAL,'300001',dict(page,finalUrl='https://example.org')))
+
+    def test_no_cross_sector_or_planned_business_inference(self):
+        from profile_business import product,archive_object,objects
+        self.assertEqual(product('health','基因组编辑技术研发商'),('生物技术','基因编辑'))
+        self.assertEqual(archive_object('software-enterprise','油田设备管理软件'),('管理与行业软件','油田设备管理软件'))
+        self.assertEqual(archive_object('robotics-automation','隧道巡检机器人'),('机器人整机','隧道巡检机器人'))
+        for word in ['医疗器械','通用机器人','软件机器人','巡检机器人解决方案','拟研发巡检机器人','生产和销售机器人']:
+            self.assertIsNone(archive_object('robotics-automation',word))
+        self.assertIsNone(product('energy-environment','储能电池生产设备制造商'))
+        self.assertIsNone(product('health','储能电池'))
+        for t in ('客户主要生产诊断试剂','计划从事细胞治疗','主要产品应用于基因编辑','公司不从事储能电池的生产'):
+            self.assertFalse(objects(t))
+        self.assertEqual(objects('公司专注于手术机器人的研发。客户主要从事基因检测。'),['手术机器人'])
+
+    def test_captured_intro_is_isolated_from_other_projects(self):
+        p=dict(finalUrl=LINK,contentHash='b'*64,text='星蓝_芯片企业|投资界\n星蓝\n芯片企业\n最新轮次 A轮 所属行业 芯片半导体\n星蓝主要从事电源管理芯片的研发。\n工商信息显示， '+LEGAL+' 法定代表人 张某\nAI市场洞察\n公司主要产品为存储芯片')
+        self.assertEqual(direct_page(LEGAL,LINK,p)['objects'],['电源管理芯片'])
+        self.assertFalse(direct_page(LEGAL,LINK,dict(p,text=p['text'].replace('星蓝主要','其他公司主要')))['objects'])
+
+    def test_multi_business_and_replayed_provenance(self):
+        from profile_sources import choose,valid,SINA
+        stocks={A:dict(url=SINA.format('300001'),hash='f'*64,terms=['锂离子电池','储能系统'])}
+        roots={A:'energy-environment'}
+        self.assertEqual(choose(roots,{A:LEGAL},{},stocks),({},{A}))
+        stocks[A]['terms']=['锂离子电池']
+        extra=choose(roots,{A:LEGAL},{},stocks)[0][A]
+        d=dict(extra,root=roots[A],group='储能与电池',direction='锂离子电池')
+        self.assertTrue(valid(d))
+        self.assertFalse(valid(dict(d,url=LINK)))
+        self.assertFalse(valid(dict(d,term='储能系统')))
+
+    def test_portal_links_rebind_and_deduplicate(self):
+        from profile_sources import direct_links,expand
+        links=direct_links(dict(nameSources=['https://vc.pedaily.cn/company/152.html',LINK+'?token=no'],
+                                events=[['','','','','',[LINK]]]))
+        self.assertEqual(links,[LINK])
+        directory=dict(links={A:links})
+        sources={}
+        self.assertFalse(expand(directory,{A:LEGAL},{LINK:{'错误主体'}},{},sources))
+        self.assertEqual(expand(directory,{A:LEGAL},{},{},sources),{A})
+        self.assertFalse(expand(dict(links={A:links,B:links}),{A:LEGAL,B:'第二家公司'},{},{},{}))
+
+    def test_press_statement_requires_about_subject_and_excludes_clients(self):
+        from profile_sources import press_fact
+        url='https://www.prnewswire.com/news-releases/example-123.html'
+        text='Blue Labs raises funding\nAbout Blue Labs\nBlue Labs develops gene therapies for patients.'
+        page=dict(text=text,finalUrl=url,contentHash='c'*64)
+        self.assertEqual(press_fact('Blue Labs','health',url,page)['term'],'基因治疗')
+        self.assertFalse(press_fact('Other','health',url,page))
+        self.assertFalse(press_fact('Blue Labs','health',url,dict(page,text=text.replace('develops','develops software for'))))
+        self.assertFalse(press_fact('Blue Labs','health',url,dict(page,text=text.replace('About Blue Labs','About Other'))))
+
+    def test_exchange_failure_is_rate_limited(self):
+        from profile_sources import stocks
+        with patch.object(w.PublicFetcher,'page',side_effect=w.FetchError('source HTTP 429')) as get:
+            _,attempts,stats=stocks({},{A:'300001',B:'300002'},{A:LEGAL,B:'第二家公司'},
+                                     {A:'health',B:'health'},w.PublicFetcher(),NOW,2)
+            self.assertEqual((get.call_count,len(attempts),stats['rateLimited']),(1,1,1))

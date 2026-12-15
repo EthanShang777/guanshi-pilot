@@ -14,6 +14,7 @@ from urllib.parse import urljoin
 import classification_worker as w
 import profile_quality as quality
 import profile_subsectors as levels
+import profile_sources as evidence
 from classification_checkpoint import checkpoint
 from company_classification import classification_catalog
 from company_names import reviewed_names
@@ -36,7 +37,7 @@ def protected(state):
     return set(read(LOCK)['companies'])
 
 
-def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, limit, level_sources=None):
+def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, limit, level_sources=None, discovery=None):
     aliases = {r[0]:r[2] for r in alias_rows}
     if set(inventory) != set(aliases) or len(aliases)!=len(alias_rows) or any(
             inventory[r[0]]['name'] != r[1] for r in alias_rows):
@@ -58,6 +59,9 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
     archive, owners = read_archive(folder,all_targets,events)
     if level_sources is not None:
         level_sources.update(levels.links_for(names,archive,owners,all_links,manual))
+    if discovery is not None:
+        discovery['legal']=names
+        discovery['added']=evidence.expand(discovery['directory'],names,owners,all_links,level_sources)
     records=defaultdict(list,{k:v for k,v in archive.items() if k in targets})
     links={k:v for k,v in all_links.items() if k in targets}
     initial, _ = resolve(inventory,aliases,manual,frozen,records,owners,links,old)
@@ -254,7 +258,12 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     w.atomic_json(output/'quality-review.json',dict(version=quality.VERSION,held=held))
     sources={}
     live=fetcher.json(urljoin(w.DEFAULT_BASE,'records/industry-taxonomy.json'))
-    decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48,sources)
+    directory,refresh=evidence.collect(state,fetcher,reviewed_names(),verify)
+    discovery={'directory':directory}
+    decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48,sources,discovery)
+    legal=discovery['legal']
+    roots={k:r for k in inventory if k not in frozen and not inventory[k].get('identityCandidates') for r,x in [levels.current(inventory[k],decisions.get(k,{}))]
+           if r!='unknown' and levels.depth(r,*levels.source_path(r,x))<3}
     summary.update(verifyOnly=verify,inventory=len(inventory),run=os.getenv('GITHUB_RUN_ID',''),
                    archiveRevision=os.getenv('PROFILE_SOURCE_REF',''),
                    projectedCompanies=len(decisions),bothApproved=sum(bool(d.get('name') and d.get('root')) for d in decisions.values()))
@@ -270,19 +279,53 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         worker.report['batchMode']='quality_calibration'
     # The issuer queue shares the same clock budget, but never mutates a running checkpoint.
     isolated={'profileChecks':state['profileChecks'],'subsectorChecks':deepcopy(state.get('subsectorChecks',{}))}
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    isolated['issuerChecks']=deepcopy(state.get('issuerChecks',{}))
+    isolated['pressChecks']=deepcopy(state.get('pressChecks',{}))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        releases=pool.submit(evidence.press_batch,isolated,directory,inventory,roots,fetcher,now,2 if verify else 24)
+        issuers=pool.submit(evidence.stocks,isolated,directory['tickers'],legal,roots,fetcher,now,
+                            4 if verify else 96 if gate_changed else 288)
         lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96 if gate_changed else 288)
         worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'])
         facts,checks,attempted_ids=lookup.result()
-    state['subsectorChecks']=isolated['subsectorChecks']
+        stocks,new_stocks,market=issuers.result()
+        press,news,press_ids=releases.result()
+    state['pressChecks']=isolated['pressChecks']
+    state.update(subsectorChecks=isolated['subsectorChecks'],issuerChecks=isolated['issuerChecks'])
+    extra,conflicts=evidence.choose(roots,legal,facts,stocks)
+    for k,d in press.items():
+        if k in extra and extra[k]['term']!=d['term']:
+            conflicts.add(k)
+        elif k not in extra:
+            extra[k]=d
     value=w.public_output(state,prior['companies'])
     if decisions:
         value['profileDecisions']=decisions
     from company_classification import public_index
     details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
-        sources,facts,frozen,state.get('subsectorProgress',{}))
+        sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts)
     applied={k for k,d in details.items() if d.get('url')}
-    checks.update(appliedNew=len(applied & attempted_ids),appliedReused=len(applied-attempted_ids))
+    direct_ids={k for k in applied if details[k].get('method','header') in ('header','intro')}
+    listed_ids={k for k in applied if details[k].get('method')=='listed'}
+    checks.update(appliedNew=len(direct_ids & attempted_ids),appliedReused=len(direct_ids-attempted_ids))
+    market.update(appliedNew=len(listed_ids & new_stocks),appliedReused=len(listed_ids-new_stocks))
+    upstream=set(sources)-discovery['added']
+    eligible_stocks=set(directory['tickers']) & legal.keys()
+    leads_by_id={k:[label for label,ids in (
+        ('existing',upstream),('directory',discovery['added']),('listed',eligible_stocks),('press',press_ids)) if k in ids] for k in roots}
+    news.update(available=len(press_ids),applied=sum(d.get('method')=='press' for d in details.values()))
+    new_leads={k for k,v in leads_by_id.items() if v and k not in upstream}
+    remaining={k:leads_by_id.get(k,[]) for k in missing}
+    for k,tags in remaining.items():
+        if missing[k][1]=='needsEvidence' and tags:
+            missing[k][1]='unresolvedSource' if k in stocks else 'pendingSource'
+    level_report['reasons']=dict(Counter(item[1] for item in missing.values()))
+    level_report['discovery']=dict(refresh=refresh,
+        conflicts=len(conflicts),additionalProjects=len(discovery['added'] & roots.keys()),
+        additionalCompanies=len(new_leads),remainingWithSource=sum(map(bool,remaining.values())),
+        remainingWithoutSource=sum(not v for v in remaining.values()),listed=market,press=news)
+    w.atomic_json(output/'subsector-sources.json',remaining)
+    w.atomic_json(output/'subsector-sample.json',dict(projects=sorted(attempted_ids),listed=sorted(new_stocks)))
     level_report.update(verifyOnly=verify,run=summary['run'],archiveRevision=summary['archiveRevision'],
                         sourceLeads=len(sources),direct=checks)
     if details:

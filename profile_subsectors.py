@@ -11,7 +11,10 @@ from industry_taxonomy import classify, ROOT_DISPLAY, INDEX, ALIASES
 from profile_evidence import LEGAL, PE, KR, direct_page, normalized_name
 from sector_taxonomy import classify_sector
 
-VERSION = '2026-12-15.2'
+from profile_business import product, archive_object
+from profile_sources import valid as valid_proof
+
+VERSION = '2026-12-15.3'
 # Broad source labels can narrow a primary sector, never imply a product.
 GROUPS = {
     'chips-computing': {'半导体':'芯片半导体 半导体 集成电路 第三代半导体', '芯片设计':'芯片设计 集成电路设计',
@@ -206,7 +209,7 @@ def specialty(root, term):
 
 
 @lru_cache(maxsize=20000)
-def source_path(root, raw):
+def source_path(root, raw, allow_typed=True):
     base = classify(root, raw)
     group, direction = base['group'], base['direction']
     label = ALIASES.get(raw,raw)
@@ -217,6 +220,9 @@ def source_path(root, raw):
     path=specialty(root,label)
     if path and (depth(root,group)<2 or path[0]==group):
         return path
+    typed=(product(root,label) or archive_object(root,label)) if allow_typed else None
+    if typed and (depth(root,group)<2 or typed[0]==group):
+        return typed
     if depth(root,group)<2 and (root,label) in FAMILY:
         return FAMILY[root,label],''
     return group,direction
@@ -228,11 +234,12 @@ def headline_path(root, headline):
         return
     term = ROLE.sub('',headline.removeprefix('一家'))
     for word in (headline,term,term.removesuffix('产品'),term.removesuffix('技术')):
-        group,direction = source_path(root,word)
+        group,direction = source_path(root,word,False)
         if depth(root,group,direction)==3:
             if group=='芯片设计' and '制造商' in headline and '研发' not in headline:
                 return '半导体',direction
             return group,direction
+    return product(root,headline)
 
 
 def verified(entry):
@@ -305,7 +312,7 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     stats=Counter(attempted=0,fetchErrors=0,unbound=0,matched=0,rateLimited=0)
     def usable(fact,k,r):
         from profile_evidence import SECTORS
-        if fact and SECTORS.get(fact.get('label'),r)==r and fact.get('headline'):
+        if fact and SECTORS.get(fact.get('label'),r)==r and (fact.get('headline') or fact.get('objects')):
             facts[k]=fact
     for k,(legal,url) in sources.items():
         r,raw=current(inventory[k],profiles.get(k,{}))
@@ -357,7 +364,8 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     return facts,dict(stats),attempted_ids
 
 
-def decide(inventory, live, profiles, entries, sources, facts, frozen, previous):
+def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
+           supplemental=None, conflicts=()):
     live_counts, projected, decisions, missing = {}, {}, {}, {}
     changes = Counter()
     for key,row in inventory.items():
@@ -376,19 +384,30 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous)
             fact=facts.get(key,{})
             detail=headline_path(r,fact.get('headline'))
             proof={}
+            extra=(supplemental or {}).get(key)
+            proposed=product(r,extra['term']) if extra else None
+            equivalent=lambda x: (product(r,x[1]) or x)[1].replace('锂离子电池','锂电池')
+            if key in conflicts or (detail and proposed and equivalent(detail)!=equivalent(proposed)):
+                detail=None
+                reason='sourceConflict'
+            elif proposed and not detail:
+                detail=proposed
             if detail and depth(r,group,direction)<3:
                 if depth(r,base['group'])==2 and detail[0]!=base['group']:
                     reason='familyConflict'
                 else:
                     group,direction=detail
-                    legal,url=sources[key]
-                    proof=dict(legal=legal,url=url,hash=fact['row'],headline=fact['headline'])
-            elif key in sources:
+                    if proposed and proposed==detail:
+                        proof=extra
+                    else:
+                        legal,url=sources[key]
+                        proof=dict(legal=legal,url=url,hash=fact['row'],headline=fact['headline'])
+            elif key in sources and reason!='sourceConflict':
                 reason='unmappedHeader' if fact else 'pendingSource'
             if depth(r,group,direction)>depth(*after):
                 after=(r,group,direction)
                 decisions[key]=dict(root=r,raw=label,group=group,direction=direction,**proof)
-                changes['header' if proof else 'archiveLabel']+=1
+                changes[proof.get('method','header') if proof else 'archiveLabel']+=1
         elif r=='unknown':
             reason='missingPrimary'
         projected[key]=depth(*after)
@@ -412,7 +431,11 @@ def validate(d):
     group,direction=d['group'],d['direction']
     if depth(root,group,direction)<=depth(root,base['group'],base['direction']):
         raise ValueError('No additional company detail')
-    if 'url' in d:
+    if d.get('method'):
+        if not (valid_proof(d) and depth(root,*source_path(root,raw))<3
+                and (depth(root,base['group'])<2 or base['group']==group)):
+            raise ValueError('Invalid supplemental business evidence')
+    elif 'url' in d:
         if not ((PE.fullmatch(d['url']) or KR.fullmatch(d['url'])) and LEGAL.fullmatch(d['legal'])
                 and re.fullmatch('[0-9a-f]{64}',d['hash'])
                 and headline_path(root,d['headline'])==(group,direction)
@@ -436,7 +459,8 @@ def project(records, source=Path('company-classifications.json')):
             if (d and not row.get('redirect') and row.get('primaryId')==d['root']
                     and company_direction(key,row.get('sub') or '')==d['raw']
                     and not verified(row.get('classification',{}))
-                    and ('url' not in d or (row.get('registeredName') or row['name'])==d['legal'])):
+                    and ('url' not in d or (row['name'] if d.get('method')=='press' else
+                            row.get('registeredName') or row['name'])==d['legal'])):
                 validate(d)
                 row['subsector']={f:d[f] for f in ('group','direction','url') if f in d}
             changed |= old!=row.get('subsector')

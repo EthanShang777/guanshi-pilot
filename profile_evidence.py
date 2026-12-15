@@ -170,7 +170,14 @@ def direct_page(legal, url, page):
         return
     if not m or normalized_name(m[1]) != normalized_name(legal):
         return
-    return dict(source=url, url=url, row=page['contentHash'], brand=brand, label=label,
+    from profile_business import objects
+    if PE.fullmatch(url):
+        start=field.end() if field else m.start()
+        intro=head[start:m.start()].strip()
+    else:
+        intro=text[:m.start()].partition('项目简介')[2].split('工商信息')[0].strip()
+    terms=objects(intro) if intro.startswith((brand,normalize('NFKC',legal),'公司','该公司')) else []
+    return dict(source=url, url=url, row=page['contentHash'], brand=brand, label=label, objects=terms,
                 provider='direct', website=site, headline=headline if len(headline)<=48 else '')
 
 
