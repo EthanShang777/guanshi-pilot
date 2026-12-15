@@ -107,6 +107,8 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
         all_routes.extend({'companyHref':'company.html?id='+item['companyId'], 'company':item['name']}
                           for item in research_mapping['items'] if item.get('companyId'))
     archives = archive_lookup(all_routes, live, profiles, filename, fund_ids)
+    from weekly_reader import Journal
+    journal = Journal(reports, TOPICS, atlas_output_directory().parent)
     sheet = '<link rel="stylesheet" href="report-reader.css?v=workbench1">'
 
     def sources(refs):
@@ -160,16 +162,18 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
             'attribute': '企业自述（周报摘录）' if reviewed else evidence.get('attribute','周报摘录 · 证据属性依原件'),
             'targets': confirmed, 'candidateNames': candidates,
         }
-        content = '<p>'+esc(evidence['summary'])+'</p>'
-        if evidence.get('date') and evidence.get('attribute'):
-            content += '<p class="report-objects">'+esc(evidence['date']+'　'+evidence['attribute'])+'</p>'
-        if named:
-            content += '<p class="report-objects">'+'、'.join(named)+'</p>'
-        content += sources(evidence['sources']) + '<div class="report-actions">'+judgment_link(link, route, evidence_id=evidence_id)+'</div>'
-        return card(esc(evidence['title']), content, record.split('#', 1)[1])
+        meta = ' · '.join(filter(None,[evidence.get('date'),evidence.get('attribute')]))
+        objects = '<span class="wr-objects">'+'、'.join(named)+'</span>' if named else ''
+        action = judgment_link(link, route, evidence_id=evidence_id)
+        refs = ''.join(f'<a href="{esc(s["url"])}" title="{esc(meta)}">{esc(s["title"])}{journal.icon("ArrowUpRight")}</a>'
+                       for s in evidence['sources'])
+        return (f'<article id="{record.split("#",1)[1]}" class="report-card wr-entry" tabindex="-1">'
+                f'<h3>{esc(evidence["title"])}</h3><p>{esc(evidence["summary"])}</p>'+
+                '<div class="wr-cite"><div class="wr-sources">'+objects+refs+'</div>'
+                f'<div class="wr-save">{journal.icon("Bookmark")}{action}</div></div>'
+                + ('<small>'+esc(meta)+'</small>' if meta and not refs else '')+'</article>')
 
     by_topic = defaultdict(list)
-    by_week = defaultdict(list)
     linked_deals = defaultdict(dict)
     for row in index_rows:
         for rid in row.get('reports', ()):
@@ -177,7 +181,6 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
                 linked_deals[rid].setdefault(row['companyHref'], row['company'])
     for rid,r in sorted(reports.items(), reverse=True):
         by_topic[r['topic']].append(rid)
-        by_week[r['week']].append(rid)
         related = linked_deals[rid].copy()
         for name, items in companies.items():
             if any(rid in item.get('reports', ()) for item in items):
@@ -187,20 +190,7 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
                         break
                 else:
                     related.setdefault(filename('research-company',name),name)
-        lead = next((e for e in r['events'] if e['title'] == r.get('lead_evidence')),None)
-        timing = [('覆盖区间', r['start']+' 至 '+r['end']), ('期次', r['week']),
-                  ('补编日期' if r.get('backfilled') else '发布时间', r.get('published') or '档案未单列'),
-                  ('后续更新', r.get('updated') or '未登记本期更新')]
-        timing = '<dl class="report-timing">'+''.join('<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>' for label,value in timing)+'</dl>'
-        topic_path = 'landscape-'+r['topic']+'.html'
-        body = timing+'<div class="report-actions">'+link('reports.html','全部周报')+link(topic_path,TOPICS[r['topic']])+'</div>'
-        body += '<p class="reading-lead">'+esc(r.get('reading_lead') or r['summary'])+'</p>'
-        if lead:
-            anchor = '#'+event_url(rid, lead).split('#', 1)[1]
-            body += '<p class="report-lead-evidence">'+link(anchor,'本期主要证据 · '+lead['title'])+'</p>'
-        if r.get('check'):
-            body += '<p><strong>下一步核验　</strong>'+esc(r['check'])+'</p>'
-        body += subsection('关联融资公司', directory([link(url,name) for url,name in related.items()]))
+        linked = subsection('关联融资公司', directory([link(url,name) for url,name in related.items()]))
         grouped = defaultdict(list)
         for e in r['events']:
             grouped[subject(r['topic'],e)].append(e)
@@ -211,21 +201,19 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
             toc.append(link('#'+ident,label))
             grouped_content.append(f'<section class="report-section" id="{ident}"><h2>{esc(label)}</h2>'+
                                    ''.join(evidence_card(rid,e) for e in events)+'</section>')
-        if toc:
-            body += '<div class="report-columns"><details class="report-toc" open><summary>本期目录</summary>'+directory(toc)+                    '</details><div>'+''.join(grouped_content)+'</div></div>'
-        body += '<details class="research-node"><summary>完整摘要与本期来源</summary><p>'+esc(r['summary'])+'</p>'+sources(r['sources'])+'</details>'
-        page('report-'+rid+'.html', r['title'], '研究周报', reading(body))
+        extra = (linked+'<details class="wr-info"><summary>完整摘要与本期来源</summary>'
+                 '<p>'+esc(r['title'])+'</p><p>'+esc(r['summary'])+'</p>'+sources(r['sources'])+'</details>')
+        body = journal.article(rid, ''.join(grouped_content), directory(toc) if len(toc)>1 else '',extra)
+        page('report-'+rid+'.html',r['title'],'研究周报',journal.page(rid,body))
+        if rid==journal.first:
+            page('reports.html','研究周报','研究周报',journal.page(rid,body,directory=True))
 
     records_dir=atlas_output_directory()
     for prefix,items in evidence_index.items():
         (records_dir / f'report-evidence-{prefix}.json').write_text(json.dumps(items,ensure_ascii=False,separators=(',',':')))
 
-    topic_links = '<nav class="report-actions" aria-label="研究路径">'+''.join(
-        [link('compare.html','公司比较'),link('landscape.html','赛道探索'),link('changes.html','历史复核')])+'</nav>'
-    topics = '<nav class="report-actions" aria-label="研究方向">'+''.join(
-        link('landscape-'+k+'.html',v) for k,v in TOPICS.items())+'</nav>'
-    weeks = ''.join(subsection(esc(w), directory([reportlink(rid) for rid in ids]), 'report-week') for w,ids in by_week.items())
-    page('reports.html', '研究周报', '研究周报', reading(topic_links+topics+weeks))
+    if not journal.first:
+        page('reports.html','研究周报','研究周报',reading('<p>暂无已发布的周报。</p>'))
 
     from atlas import build_atlas
     page('landscape.html','赛道画布','赛道画布',build_atlas(index_rows,reports,live,filename,TOPICS,subject,archives,event_url,fund_ids))

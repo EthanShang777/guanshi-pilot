@@ -189,6 +189,8 @@ def publish_shell(out, page):
         html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)
         if 'name="referrer"' not in html:
             html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="referrer" content="no-referrer">', 1)
+        if 'data-weekly-reader' in html:
+            rebuilt = rebuilt.replace('href="reports.html">研究周报','href="reports.html" aria-current="page">研究周报')
         html = HEADER.sub(lambda _: rebuilt,html,count=1)
         if re.fullmatch(r'index-\d+\.html',path.name):
             html = html.replace('href="index.html">上一页','href="discover.html">上一页')

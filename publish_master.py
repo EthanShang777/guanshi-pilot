@@ -54,16 +54,18 @@ def reviewed_company_registrations():
 
 def page(path,title,section,content,*,meta='',cover=False,with_find=True):
     nav=''.join('<a href="'+u+'"'+(' aria-current="location"' if label==section else '')+'>'+label+'</a>' for u,label in NAV)
-    search=BAR if with_find and path not in ('landscape.html','companies.html','projects.html') else ''
-    if path not in ('landscape.html','companies.html','company.html') and 'class="arc-track"' not in content:
+    journal = 'data-weekly-reader' in content
+    search=BAR if not journal and with_find and path not in ('landscape.html','companies.html','projects.html') else ''
+    if not journal and path not in ('landscape.html','companies.html','company.html') and 'class="arc-track"' not in content:
         component=DECKS.get(section,'')
         # A shared fragment for secondary pages keeps the publication compact.
         if component:content+='<div data-shelf="'+component+'"></div>'
 
+    heading = '' if journal else ('<header class="hero"><h1>'+esc(title)+'</h1>'+
+                                  ('<p>'+esc(meta)+'</p>' if meta else '')+'</header>')
     (OUT/path).write_text('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         '<title>'+esc(title)+' · 观势</title><style>'+CSS+'</style><header class="top"><a class="brand" href="index.html">观势</a>'
-        '<nav aria-label="栏目">'+nav+'</nav></header><main><header class="hero"><h1>'+esc(title)+'</h1>'+
-        ('<p>'+esc(meta)+'</p>' if meta else '')+'</header>'+search+('<script src="company-history.js"></script>' if path in ('companies.html','company.html') else '')+content+'</main>'+
+        '<nav aria-label="栏目">'+nav+'</nav></header><main>'+heading+search+('<script src="company-history.js"></script>' if path in ('companies.html','company.html') else '')+content+'</main>'+
         ('<script src="within-page.js"></script>' if search else '')+('<script src="load-shelf.js"></script>' if 'data-shelf=' in content else '<script src="shelf.js"></script>')+'</html>')
 
 def redirect(path,url):
