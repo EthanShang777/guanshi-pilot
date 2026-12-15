@@ -109,12 +109,14 @@ def publish(out):
             label = name
             aliases = sorted(set([name, *lookup_row[1]]) - {label})
             companies.append([key, label, aliases, location, direction])
-    registered, classification_inputs = {}, {}
+    registered, classification_inputs, details = {}, {}, {}
     for path in sorted(records.glob('company-??.json')):
         for key, row in json.loads(path.read_bytes()).items():
             if row.get('redirect'):
                 continue
             classification_inputs[key] = classification_input_fingerprint(row)
+            if row.get('subsector'):
+                details[key]=row['subsector']
             if research := row.get('research'):
                 for document in research.get('documents', []):
                     profiles.append({'companyId':key, 'company':row['name'], 'domain':row.get('sub') or row.get('primary',''),
@@ -166,7 +168,7 @@ def publish(out):
                 raise ValueError('Business update source missing from published research: '+change['href'])
         current_changes[cid].extend(changes)
     (records/'industry-business-changes.json').write_text(json.dumps(current_changes,ensure_ascii=False,separators=(',',':')))
-    industry = publish_industry(records, players, event_groups)
+    industry = publish_industry(records, players, event_groups, details)
     save('companies', companies)
     for root in ROOTS:
         save('events-' + root, sorted(event_groups[root], key=lambda e:(e[2],e[0]), reverse=True))

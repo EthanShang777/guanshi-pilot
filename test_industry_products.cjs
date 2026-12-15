@@ -150,3 +150,18 @@ test('旧挂载的延迟请求不会覆盖切换后的产品视图',async t=>{
   assert.match(host.textContent,/新公司/);
   assert.doesNotMatch(host.textContent,/旧公司|读取失败/);
 });
+
+test('二三级只用于相同公司、主赛道及原标签的现行筛选，保留专题和历史口径',()=>{
+  const map={roots:{health:'医疗健康'},rows:{health:{生物技术:['医疗健康','待细分','',[]]}},
+    companyLevels:{a:0},levelPaths:[['health','生物技术','生物技术','基因编辑平台']]};
+  const base=classify(map,'health','生物技术');
+  const row=companyClassification(map,'a',base);
+  assert.equal(matchingPaths(row,{group:'生物技术',dir:'基因编辑平台'}).length,1);
+  assert.equal(companyClassification(map,'b',base).group,'待细分');
+  assert.equal(companyClassification(map,'a',{...base,raw:'医药'}).direction,'');
+  assert.equal(companyClassification(map,'a',{...base,rootId:'ai'}).direction,'');
+  assert.equal(companyClassification(map,'a',base,true).direction,'');
+  assert.equal(classify(map,'health','生物技术').direction,'');
+  map.companyClassifications={a:{products:[{pathVerified:true,rootId:'health',group:'药品与生物制品',direction:'疫苗'}]}};
+  assert.equal(companyClassification(map,'a',base).direction,'疫苗');
+});

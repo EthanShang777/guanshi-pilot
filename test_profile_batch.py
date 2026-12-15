@@ -193,3 +193,95 @@ class ProductQualityTests(unittest.TestCase):
         state=make_state(A,B)
         state['companies'][A]['quarantinedClassifications']=[{}]
         self.assertEqual(select(state,NOW,1,{B:'https://example.org/'}),[B])
+
+
+class SubsectorTests(unittest.TestCase):
+    def test_parent_required_and_unknown_does_not_count(self):
+        from profile_subsectors import depth, source_path
+        self.assertEqual(depth('unknown','医疗器械与诊断','基因检测'),0)
+        self.assertEqual(depth('ai','方向已知 · 交付待核','AI编程'),1)
+        self.assertEqual(depth('ai','应用软件与智能体','智能体（任务待核）'),2)
+        self.assertEqual(depth('health','医疗健康','医疗器械'),1)
+        self.assertEqual(depth('health','诊断','诊断'),2)
+        self.assertEqual(depth('tourism-hospitality','住宿与接待'),2)
+        self.assertEqual(source_path('chips-computing','芯片半导体'),('半导体',''))
+        self.assertEqual(source_path('health','医疗器械'),('医疗器械与诊断',''))
+        self.assertEqual(source_path('health','射频芯片'),('待细分',''))
+        self.assertEqual(source_path('chips-computing','射频芯片'),('芯片设计','射频芯片'))
+        self.assertEqual(source_path('media','游戏'),('内容制作与发行',''))
+
+    def test_direct_proof_requires_repeated_header_and_same_registration(self):
+        from profile_subsectors import headline_path, validate
+        page=dict(finalUrl=LINK,contentHash='a'*64,
+            text='星蓝芯片_射频芯片研发商|投资界\n星蓝芯片\n射频芯片研发商\n工商信息显示， '+LEGAL+' 法定代表人 张某')
+        fact=direct_page(LEGAL,LINK,page)
+        self.assertEqual(headline_path('chips-computing',fact['headline']),('芯片设计','射频芯片'))
+        self.assertFalse(direct_page(LEGAL,LINK,dict(page,text=page['text'].replace('\n星蓝芯片\n','\n星蓝芯片\n推荐公司\n')))['headline'])
+        for label in ('面向射频芯片研发商','射频芯片与疫苗研发商','射频芯片检测设备商','射频芯片投资机构'):
+            self.assertIsNone(headline_path('chips-computing',label))
+        d=dict(root='chips-computing',raw='芯片半导体',group='芯片设计',direction='射频芯片',
+               headline=fact['headline'],url=LINK,legal=LEGAL,hash=fact['row'])
+        validate(d)
+        for invalid in [dict(d,url=LINK+'?x=1'),dict(d,hash=''),dict(d,raw='光刻胶'),dict(d,headline='工业软件研发商')]:
+            with self.assertRaises(ValueError):
+                validate(invalid)
+
+    def test_only_unique_registered_sources(self):
+        from profile_subsectors import targets, links_for
+        manual={A:dict(name='星蓝芯片',registeredName=LEGAL,sources=[LINK])}
+        inv={A:dict(name='星蓝芯片')}
+        self.assertFalse(targets(inv,manual,{}, {},set()))
+        self.assertFalse(targets(inv,manual,{A:[LEGAL]}, {},{A}))
+        legal=targets(inv,manual,{A:[LEGAL]}, {},set())
+        self.assertEqual(links_for(legal,{},{},{},manual),{A:(LEGAL,LINK)})
+        self.assertFalse(links_for(legal,{}, {LINK:{'冲突'}},{},manual))
+        self.assertFalse(links_for(legal,{}, {},{A:{LINK.replace('152','153')}},manual))
+
+    def test_cached_retries_and_source_pause(self):
+        from profile_subsectors import lookup
+        inv={k:dict(rootId='chips-computing',originalDirection='芯片半导体') for k in (A,B)}
+        sources={A:(LEGAL,LINK),B:(LEGAL,LINK.replace('152','135'))}
+        state={}
+        with patch.object(w.PublicFetcher,'page',side_effect=w.FetchError('source HTTP 429')) as get:
+            result,stats=lookup(inv,{},sources,state,w.PublicFetcher(),NOW,2)
+            self.assertEqual((stats['rateLimited'],get.call_count,stats['dueRemaining']),(1,1,1))
+            lookup(inv,{}, {A:sources[A]},state,w.PublicFetcher(),NOW,2)
+            self.assertEqual(get.call_count,1)
+
+    def test_one_company_one_count_and_same_source_replay(self):
+        from profile_subsectors import decide, verify_index as check, compact
+        inv={k:dict(rootId='consumer-retail',originalDirection='跨境电商') for k in (A,B,C)}
+        tax={'rows':{'consumer-retail':{'跨境电商':['消费与零售','零售与交易平台','']}}}
+        p=dict(rootId='consumer-retail',group='生活商品与服务',direction='护肤',pathVerified=True)
+        products={C:dict(products=[p,p])}
+        d,m,progress,report=decide(inv,tax,{},products,{},{},{B},{})
+        self.assertEqual(set(d),{A})
+        self.assertEqual(m,{B:[3,'reserved']})
+        self.assertEqual(report['L3']['newVsLive'],2)
+        self.assertEqual(decide(inv,tax,{},products,{},{},{B},progress)[3]['L3']['newVsCheckpoint'],0)
+        shard={A:['consumer-retail','跨境电商','甲']}
+        tax.update(compact(shard,d))
+        read=lambda f:tax if f=='industry-taxonomy.json' else shard if f=='industry-company-1.json' else {}
+        self.assertEqual(check(d,read)['confirmed'],1)
+        shard[A][1]='其他电商'
+        tax['rows']['consumer-retail']['其他电商']=['消费与零售','零售与交易平台','']
+        self.assertEqual(check(d,read)['notConfirmed'],[A])
+
+    def test_snapshot_removed_or_wrong_identity_does_not_retain_overlay(self):
+        from profile_subsectors import project
+        with TemporaryDirectory() as folder:
+            records=Path(folder)
+            shard=records/'company-11.json'
+            source=records/'result.json'
+            detail=dict(root='chips-computing',raw='芯片半导体',group='芯片设计',direction='射频芯片',
+                        headline='射频芯片研发商',url=LINK,legal=LEGAL,hash='a'*64)
+            source.write_text(json.dumps({'subsectorDecisions':{A:detail}}))
+            row=dict(primaryId='chips-computing',sub='芯片半导体',name=LEGAL)
+            shard.write_text(json.dumps({A:row}))
+            project(records,source)
+            after=json.loads(shard.read_text())[A]
+            self.assertEqual(after['subsector']['direction'],'射频芯片')
+            self.assertEqual(after['sub'],row['sub'])
+            shard.write_text(json.dumps({A:dict(after,name='其他公司')}))
+            project(records,source)
+            self.assertNotIn('subsector',json.loads(shard.read_text())[A])

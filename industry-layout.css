@@ -213,3 +213,10 @@ body #inst-app.iw-shell{--iw-ink:#121922;--iw-accent:#233bff;--iw-border:#d9dfe7
   .industry-product-table td{grid-template-columns:78px minmax(0,1fr);gap:0 10px}
   .industry-product-group strong{font-size:16px}.industry-product-pagination{gap:10px 14px}
 }
+
+/* Give a complete sector path its own line above the actions on phones. */
+@media(max-width:640px){
+  #aw-result:has(.industry-main)>.object-heading .object-identity{flex:1 0 100%}
+  #aw-result:has(.industry-main)>.object-heading h1{font-size:24px;line-height:1.38;text-wrap:balance}
+  #aw-result:has(.industry-main)>.object-heading .object-actions{margin-left:0;flex-wrap:wrap}
+}

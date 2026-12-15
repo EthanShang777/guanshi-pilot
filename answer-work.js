@@ -743,7 +743,8 @@
     const business=fields.business?.[0]||(brief&&{text:brief.business,sources:[brief.source]});
     const classification=row.classification,productEvidence=new Map((classification?.evidence||[]).map(e=>[e.id,e]));
     const verifiedProducts=(classification?.products||[]).filter(p=>p.factsVerified&&p.description&&p.evidenceRefs?.some(id=>productEvidence.has(id)));
-    const lead=[row.namesakes?.length&&row.registeredName!==display?row.registeredName:null,row.sub||row.primary,row.location].filter(v=>v&&!/^(待归类|待细分|未知|未分类)$/.test(v)).join(' · ');
+    const sectorPath=row.subsector?[row.primary,row.subsector.group,row.subsector.direction].filter(Boolean).join(' › '):row.sub||row.primary;
+    const lead=[row.namesakes?.length&&row.registeredName!==display?row.registeredName:null,sectorPath,row.location].filter(v=>v&&!/^(待归类|待细分|未知|未分类)$/.test(v)).join(' · ');
     const bar=heading('公司',display,lead);
     bar.parentElement.classList.add('company-heading');
     const more=actions(bar,'company',id,display,route('company',id));
@@ -752,7 +753,9 @@
     if(legal.length)paragraph(identity,[...new Set(legal)].join(' · '));
     if(row.registration)identity.append(anchor(row.registration.creditCode,row.registration.source));
     for(const href of row.nameSources||[])identity.append(anchor('名称来源',href));
+    if(row.subsector?.url)identity.append(anchor('细分赛道来源',row.subsector.url));
     if(identity.children.length>1)more.append(identity);
+    if(row.subsector)more.append(anchor('同赛道公司',route('sector',row.primaryId,{group:row.subsector.group,dir:row.subsector.direction||''})+'#players'));
     const g=grid();
     const biz=card(g,'business','业务概览'),fin=card(g,'financing','融资历史'),comp=card(g,'competition','竞争位置'),progress=card(g,'progress','关键进展',false);
     const productPattern=/提供|支持|产品|部署|交付|研发|开发|服务|模型|平台|工具/u;

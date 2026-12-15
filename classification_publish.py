@@ -10,7 +10,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+CODE = ('profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
+        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):
@@ -183,14 +184,24 @@ if __name__ == '__main__':
     if path.exists():
         receipt = path.with_name('publication-report.json')
         delivered = json.loads(receipt.read_bytes())
-        decisions = json.loads(path.read_bytes()).get('profileDecisions', {})
-        if delivered['status'] == 'published' and decisions:
-            from profile_projection import verify_index
+        data = json.loads(path.read_bytes())
+        if delivered['status'] == 'published':
+            from functools import lru_cache
+            import profile_projection, profile_subsectors
             from classification_worker import PublicFetcher, DEFAULT_BASE
             fetcher = PublicFetcher()
-            report = verify_index(decisions, lambda f: fetcher.json(
-                DEFAULT_BASE + 'records/' + f + '?verification=' + delivered['expectedSourceHash']))
-            path.with_name('profile-site.json').write_text(json.dumps(report))
-            print('Profile readback', json.dumps(report)[:400])
-            if report['notConfirmed']:
+            @lru_cache(None)
+            def read(f):
+                return fetcher.json(DEFAULT_BASE + 'records/' + f + '?verification=' + delivered['expectedSourceHash'])
+            failed = False
+            for kind, module in (('profile',profile_projection), ('subsector',profile_subsectors)):
+                decisions = data.get(kind+'Decisions', {})
+                if not decisions:
+                    continue
+                report = module.verify_index(decisions,read)
+                path.with_name(kind+'-site.json').write_text(json.dumps(report))
+                print(kind+' readback', json.dumps(report)[:400])
+                failed |= bool(report['notConfirmed'])
+            if failed:
+                publication_report(path,data,'saved_not_confirmed',reason='Public company indexes did not match')
                 raise RuntimeError('Some company IDs did not match the public indexes')

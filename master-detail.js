@@ -54,7 +54,8 @@
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);
     }
-    const heading=[row.location,row.primaryId==='unknown'?'赛道待归类':row.primary,row.sub].filter(Boolean).join(' · ');
+    const path=row.subsector?[row.subsector.group,row.subsector.direction]:[row.sub];
+    const heading=[row.location,row.primaryId==='unknown'?'赛道待归类':row.primary,...path].filter(Boolean).join(' · ');
     if(heading){const meta=el('p',heading);meta.className='fa-company-meta';identity.append(meta);}
     const summaryLine=business?.text;
     const intro=el('p',summaryLine||(

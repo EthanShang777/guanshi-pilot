@@ -13,6 +13,7 @@ from urllib.parse import urljoin
 
 import classification_worker as w
 import profile_quality as quality
+import profile_subsectors as levels
 from classification_checkpoint import checkpoint
 from company_classification import classification_catalog
 from company_names import reviewed_names
@@ -35,7 +36,7 @@ def protected(state):
     return set(read(LOCK)['companies'])
 
 
-def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, limit):
+def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, limit, level_sources=None):
     aliases = {r[0]:r[2] for r in alias_rows}
     if set(inventory) != set(aliases) or len(aliases)!=len(alias_rows) or any(
             inventory[r[0]]['name'] != r[1] for r in alias_rows):
@@ -51,8 +52,14 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
                if k not in frozen and (k not in manual or v['rootId']=='unknown')}
     targets = {k:v for k,v in targets.items() if LEGAL.fullmatch(v) and
                inventory[k]['name'] in {v,old.get(k,{}).get('name')}}
-    events, links = references(Path('historical-financing'), targets)
-    records, owners = read_archive(folder,targets,events)
+    names=levels.targets(inventory,manual,aliases,old,frozen) if level_sources is not None else {}
+    all_targets={**names,**targets}
+    events, all_links = references(Path('historical-financing'), all_targets)
+    archive, owners = read_archive(folder,all_targets,events)
+    if level_sources is not None:
+        level_sources.update(levels.links_for(names,archive,owners,all_links,manual))
+    records=defaultdict(list,{k:v for k,v in archive.items() if k in targets})
+    links={k:v for k,v in all_links.items() if k in targets}
     initial, _ = resolve(inventory,aliases,manual,frozen,records,owners,links,old)
     saved = state.setdefault('profileChecks',{})
     available = defaultdict(set)
@@ -234,7 +241,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     version=w.rule_version(classification_catalog())
     w.reconcile_inventory(state,inventory,version,now)
     w.restore_verified(state,prior['companies'])
-    gate_changed=state.get('profileQualityVersion')!=quality.VERSION
+    gate_changed=(state.get('profileQualityVersion')!=quality.VERSION or
+                  state.get('subsectorVersion')!=levels.VERSION)
     held={}
     frozen=protected(state)
     for key,task in state['companies'].items():
@@ -244,7 +252,9 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                 held[key]={k:v['reason'] for k,v in reasons.items()}
     state['profileQualityVersion']=quality.VERSION
     w.atomic_json(output/'quality-review.json',dict(version=quality.VERSION,held=held))
-    decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48)
+    sources={}
+    live=fetcher.json(urljoin(w.DEFAULT_BASE,'records/industry-taxonomy.json'))
+    decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48,sources)
     summary.update(verifyOnly=verify,inventory=len(inventory),run=os.getenv('GITHUB_RUN_ID',''),
                    archiveRevision=os.getenv('PROFILE_SOURCE_REF',''),
                    projectedCompanies=len(decisions),bothApproved=sum(bool(d.get('name') and d.get('root')) for d in decisions.values()))
@@ -258,10 +268,29 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
     if gate_changed and not worker.calibrating:
         worker.report['batchMode']='quality_calibration'
-    worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'])
+    # The issuer queue shares the same clock budget, but never mutates a running checkpoint.
+    isolated={'profileChecks':state['profileChecks'],'subsectorChecks':deepcopy(state.get('subsectorChecks',{}))}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96)
+        worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'])
+        facts,checks=lookup.result()
+    state['subsectorChecks']=isolated['subsectorChecks']
     value=w.public_output(state,prior['companies'])
     if decisions:
         value['profileDecisions']=decisions
+    from company_classification import public_index
+    details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
+        sources,facts,frozen,state.get('subsectorProgress',{}))
+    level_report.update(verifyOnly=verify,run=summary['run'],archiveRevision=summary['archiveRevision'],
+                        sourceLeads=len(sources),direct=checks)
+    if details:
+        value['subsectorDecisions']=details
+    w.atomic_json(output/'subsector-report.json',level_report)
+    w.atomic_json(output/'subsector-decisions.json',details)
+    w.atomic_json(output/'subsector-backlog.json',missing)
+    print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)
+    state.update(subsectorProgress=progress,subsectorVersion=levels.VERSION,subsectorReport=level_report)
+    save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}
     report={**worker.report,

@@ -225,7 +225,8 @@ def classify(root,raw):
             'tags':list(dict.fromkeys(tags)),'technology':[v for v in TECH if v in raw], 'scenarios':[v for v in SCENES if v in raw],'basis':basis}
 def pack(path):
     return [path[k] for k in ('root','group','direction','tags','technology','scenarios')]
-def publish(records,players,events):
+def publish(records,players,events,details=None):
+    from profile_subsectors import compact
     from industry_disclosures import EVENT_DIRECTIONS
     from company_classification import load_public_index
     seen=defaultdict(set)
@@ -252,7 +253,7 @@ def publish(records,players,events):
     mapped={root:{raw:pack(classify(root,raw)) for raw in sorted(seen[root]|{''})} for root in ROOTS}
     data={'version':VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,
           'legacyGroups':LEGACY_GROUPS,'rows':mapped,
-          'companyClassifications':load_public_index(records)}
+          'companyClassifications':load_public_index(records),**compact(current,details or {})}
     def save(name,value):
         (records/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')))
     save('industry-taxonomy',data)

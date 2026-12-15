@@ -32,6 +32,11 @@ const industryLayout = (() => {
   }
   function companyClassification(map,id,base,topic=false){
     const entry=map.companyClassifications?.[id];
+    // Current-company evidence must never leak into dated event or topic filters.
+    const detail=!topic && map.levelPaths?.[map.companyLevels?.[id]];
+    if(detail && detail[0]===base.rootId && detail[1]===base.raw){
+      base={...base,group:detail[2],direction:detail[3]};
+    }
     if(!entry)return base;
     const result={...base,automaticClassification:entry};
     const paths=(entry.products||[]).filter(p=>topic?p.topicVerified&&p.topicGroup&&p.topicDirection:

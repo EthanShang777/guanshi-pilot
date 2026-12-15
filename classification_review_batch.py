@@ -237,7 +237,7 @@ def merge(state, prior, updates):
     counts = Counter(row['status'] for row in entries.values())
     verified = sum(counts[status] for status in GOOD)
     inventory = dict(calculated['inventoryCoverage'], publishedEntries=len(entries))
-    return {**({'profileDecisions': prior['profileDecisions']} if 'profileDecisions' in prior else {}),
+    return {**{k:prior[k] for k in ('profileDecisions','subsectorDecisions') if k in prior},
             'schemaVersion': 1, 'companies': entries, 'inventoryCoverage': inventory,
             'coverage': {'total': len(entries), 'verified': verified, 'multiBusiness': counts['multi_business'],
                          'awaitingVerification': len(entries) - verified, 'statusCounts': dict(sorted(counts.items()))}}

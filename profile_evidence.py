@@ -138,7 +138,7 @@ def direct_page(legal, url, page):
     lines = [v.strip() for v in text.splitlines() if v.strip()]
     if not lines:
         return
-    label, site = '', ''
+    label, site, headline = '', '', ''
     if PE.fullmatch(url):
         head = text.split('AI市场洞察')[0][:3500]
         if not lines[0].endswith('|投资界') or '_' not in lines[0]:
@@ -147,6 +147,9 @@ def direct_page(legal, url, page):
         m = re.search(r'工商信息显示,\s*(.+?)\s*法定代表人', head)
         field = re.search(r'最新轮次[^\n]*?所属行业\s+([^\s]+)', head)
         label = field[1] if field else ''
+        description = lines[0].split('_',1)[1].removesuffix('|投资界')
+        if any(lines[i]==brand and lines[i+1]==description for i in range(1,min(30,len(lines)-1))):
+            headline = description
         if brand not in lines[1:30]:
             return
     elif KR.fullmatch(url):
@@ -159,12 +162,16 @@ def direct_page(legal, url, page):
         header = text.split('项目简介')[0][:1500]
         website = re.search(r'官方网址:\s*(https?://[a-zA-Z0-9.-]+/?)\s', header)
         site = website[1] if website else ''
+        for i in range(1,min(35,len(lines)-2)):
+            if lines[i].startswith(brand+' ') and lines[i+2]=='项目推荐':
+                headline = lines[i+1]
+                break
     else:
         return
     if not m or normalized_name(m[1]) != normalized_name(legal):
         return
     return dict(source=url, url=url, row=page['contentHash'], brand=brand, label=label,
-                provider='direct', website=site)
+                provider='direct', website=site, headline=headline if len(headline)<=48 else '')
 
 
 def resolve(inventory, aliases, manual, frozen, records, owners, links, prior):
