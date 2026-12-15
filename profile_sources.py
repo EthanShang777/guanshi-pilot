@@ -9,7 +9,7 @@ from unicodedata import normalize
 from urllib.parse import urljoin
 
 import classification_worker as w
-from profile_business import product, objects
+from profile_business import product, objects, disclosure_product
 from profile_evidence import LEGAL, PE, KR, normalized_name
 
 
@@ -199,13 +199,13 @@ def choose(roots,names,pages,stocks):
         if k in pages:
             fact=pages[k]
             for term in fact.get('objects',[]):
-                path=product(root,term)
+                path=disclosure_product(root,term)
                 if path:
                     candidates[path]=dict(method='intro',url=fact['url'],legal=names[k],term=term,hash=fact['row'])
         if k in stocks:
             fact=stocks[k]
             for term in fact['terms']:
-                path=product(root,term)
+                path=disclosure_product(root,term)
                 if path:
                     candidates[path]=dict(method='listed',url=fact['url'],legal=names[k],term=term,hash=fact['hash'])
         if len(candidates)>1:
@@ -223,7 +223,7 @@ def valid(d):
                     and d['term'] in ENGLISH.get(d['root'],{}).values()
                     and product(d['root'],d['term'])==(d['group'],d['direction']))
     if not (LEGAL.fullmatch(d.get('legal','')) and re.fullmatch('[a-f0-9]{64}',d.get('hash',''))
-            and product(d['root'],d.get('term'))==(d['group'],d['direction'])):
+            and disclosure_product(d['root'],d.get('term'))==(d['group'],d['direction'])):
         return False
     if d.get('method')=='listed':
         return bool(SINA_LINK.fullmatch(url))

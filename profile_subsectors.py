@@ -11,10 +11,10 @@ from industry_taxonomy import classify, ROOT_DISPLAY, INDEX, ALIASES
 from profile_evidence import LEGAL, PE, KR, direct_page, normalized_name
 from sector_taxonomy import classify_sector
 
-from profile_business import product, archive_object
+from profile_business import product, archive_object, concrete, disclosure_product
 from profile_sources import valid as valid_proof
 
-VERSION = '2026-12-15.3'
+VERSION = '2026-12-15.4'
 # Broad source labels can narrow a primary sector, never imply a product.
 GROUPS = {
     'chips-computing': {'半导体':'芯片半导体 半导体 集成电路 第三代半导体', '芯片设计':'芯片设计 集成电路设计',
@@ -239,7 +239,7 @@ def headline_path(root, headline):
             if group=='芯片设计' and '制造商' in headline and '研发' not in headline:
                 return '半导体',direction
             return group,direction
-    return product(root,headline)
+    return product(root,headline) or concrete(root,headline,role=True)
 
 
 def verified(entry):
@@ -385,7 +385,7 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
             detail=headline_path(r,fact.get('headline'))
             proof={}
             extra=(supplemental or {}).get(key)
-            proposed=product(r,extra['term']) if extra else None
+            proposed=disclosure_product(r,extra['term']) if extra else None
             equivalent=lambda x: (product(r,x[1]) or x)[1].replace('锂离子电池','锂电池')
             if key in conflicts or (detail and proposed and equivalent(detail)!=equivalent(proposed)):
                 detail=None

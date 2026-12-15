@@ -385,3 +385,31 @@ class BusinessSourceTests(unittest.TestCase):
             _,attempts,stats=stocks({},{A:'300001',B:'300002'},{A:LEGAL,B:'第二家公司'},
                                      {A:'health',B:'health'},w.PublicFetcher(),NOW,2)
             self.assertEqual((get.call_count,len(attempts),stats['rateLimited']),(1,1,1))
+
+
+class CompoundDisclosureTests(unittest.TestCase):
+    def test_unseen_concrete_nouns_require_complete_issuer_predicates(self):
+        from profile_business import concrete
+        from profile_subsectors import headline_path
+        self.assertEqual(concrete('chips-computing','蓝牙通信芯片研发商',True),('半导体','蓝牙通信芯片'))
+        self.assertEqual(concrete('health','关节镜手术器械'),('医疗器械与诊断','关节镜手术器械'))
+        self.assertEqual(headline_path('communications-electronics','星地通信终端提供商'),('通信设备与网络','星地通信终端'))
+        for term in ('通信芯片','客户生产通信芯片','面向蓝牙通信芯片制造商','蓝牙通信芯片产品经销商',
+                     '蓝牙通信芯片研发商投资方','芯片行业分析研究所','集成电路芯片制造商','软件及通信芯片开发商'):
+            self.assertIsNone(concrete('chips-computing',term,True),term)
+        self.assertIsNone(concrete('health','部分医疗器械'))
+        self.assertIsNone(concrete('health','代理家用医疗器械'))
+        self.assertIsNone(concrete('chips-computing','医疗设备研发商',True))
+
+    def test_new_product_keeps_precise_evidence_for_replay_and_abstains_on_two(self):
+        from profile_sources import choose,SINA
+        from profile_subsectors import validate
+        stocks={A:dict(url=SINA.format('300001'),hash='f'*64,terms=['超声波检测设备'])}
+        roots={A:'industrial'}
+        extra=choose(roots,{A:LEGAL},{},stocks)[0][A]
+        item=dict(extra,root='industrial',raw='机械设备',group='生产装备',direction='超声波检测设备')
+        validate(item)
+        with self.assertRaises(ValueError):
+            validate(dict(item,term='零部件'))
+        stocks[A]['terms'].append('水质监测设备')
+        self.assertEqual(choose(roots,{A:LEGAL},{},stocks),({},{A}))
