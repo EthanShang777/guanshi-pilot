@@ -3543,7 +3543,7 @@
     },
     "008ac7db507567a241630331": {
       "active": true,
-      "attempts": 4,
+      "attempts": 5,
       "company": {
         "aliases": [],
         "companyId": "008ac7db507567a241630331",
@@ -3558,8 +3558,8 @@
         "seedSourceUrls": []
       },
       "inputHash": "2ace81fe2b18c78f0c74ee570352f1616f70fcf918d55cb4e5dcab4cc22ee673",
-      "lastAttemptAt": "2026-12-14T07:19:27Z",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:56Z",
+      "nextCheckAt": "2026-12-18T05:37:56Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "65115cf159f9382a4ed9ba09fa197185b4db45bab5ca75170c311d5c4d742da9",
@@ -3620,15 +3620,44 @@
       ],
       "requeueReason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 5,
+        "checkedAt": "2026-12-15T05:37:56Z",
         "companyId": "008ac7db507567a241630331",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.szse.cn/market/product/stock/list/index.html"
+          }
+        ],
+        "inputFingerprint": "b3a87d657820f9448148fd0d6d802c941ec44ce70063e9781fee867bacc16a57",
         "name": "创益通",
-        "reason": "该规则版本存在产品归属与交付角色误核，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-18T05:37:56Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 16,
-      "status": "queued"
+      "sourceCursor": 20,
+      "status": "fetch_error"
     },
     "008c437c11d026e910b77e30": {
       "active": true,
@@ -29393,7 +29422,7 @@
     },
     "0867a87c6137f6ebaf7ffea3": {
       "active": true,
-      "attempts": 6,
+      "attempts": 7,
       "company": {
         "aliases": [],
         "companyId": "0867a87c6137f6ebaf7ffea3",
@@ -29412,8 +29441,8 @@
         ]
       },
       "inputHash": "dd9deebe6c9b09385a97d66b32374707b5851a20b882dade5ef7c048620ac584",
-      "lastAttemptAt": "2026-12-14T07:15:46Z",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:43Z",
+      "nextCheckAt": "2026-12-18T05:37:43Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "9d67a86350d24bf9c987b1042f3284e302e29939f40955b864f6536966f04155",
@@ -29656,15 +29685,130 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 7,
+        "checkedAt": "2026-12-15T05:37:43Z",
         "companyId": "0867a87c6137f6ebaf7ffea3",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 0,
+            "productStatements": 17,
+            "readablePages": 10,
+            "unmatchedStatements": 17
+          },
+          "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "rule_unmatched",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6b791009a26b9ba585bad52a3d5155e602584a3181ce010ca3dcdbc81ac17f49",
         "name": "灵生科技",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-18T05:37:43Z",
+        "products": [],
+        "reason": "已读取可绑定主体的官方页面，当前规则尚未提取到完整产品路径；不代表公司未披露。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "灵生科技版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.livsynrobotics.com/products/dex",
+            "url": "https://www.livsynrobotics.com/products/dex"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://invest.beijing.gov.cn/zwgk/sqgzdt/202604/t20260407_4575565.html",
+            "url": "https://invest.beijing.gov.cn/zwgk/sqgzdt/202604/t20260407_4575565.html"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "灵生科技版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.livsynrobotics.com/",
+            "url": "https://www.livsynrobotics.com/"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://news.pedaily.cn/202610/569884.shtml",
+            "url": "https://news.pedaily.cn/202610/569884.shtml"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2005-2023 ChinaVenture Investment Consulting Ltd. 投中网 沪ICP备2023019928号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.chinaventure.com.cn/news/114-20261008-393521.html",
+            "url": "https://www.chinaventure.com.cn/news/114-20261008-393521.html"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.guandian.cn/m/show/609942",
+            "url": "https://www.guandian.cn/m/show/609942"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "灵生科技版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.livsynrobotics.com/products/datacube",
+            "url": "https://www.livsynrobotics.com/products/datacube"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "灵生科技版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.livsynrobotics.com/products/dmp",
+            "url": "https://www.livsynrobotics.com/products/dmp"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "灵生科技版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.livsynrobotics.com/joinus",
+            "url": "https://www.livsynrobotics.com/joinus"
+          },
+          {
+            "companyId": "0867a87c6137f6ebaf7ffea3",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "灵生科技版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.livsynrobotics.com/news",
+            "url": "https://www.livsynrobotics.com/news"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "rule_unmatched",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 24,
-      "status": "queued"
+      "sourceCursor": 28,
+      "status": "rule_unmatched"
     },
     "08689d84a3c3d545b76e6b00": {
       "active": true,
@@ -31272,7 +31416,7 @@
     },
     "08edfb00726daf49714e6069": {
       "active": true,
-      "attempts": 6,
+      "attempts": 7,
       "company": {
         "aliases": [],
         "companyId": "08edfb00726daf49714e6069",
@@ -31289,8 +31433,8 @@
         ]
       },
       "inputHash": "094e88e9b52313acd47f08bdf5373dad75c82787745afeaac997efc2aaddd2ec",
-      "lastAttemptAt": "2026-12-14T07:15:47Z",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:35Z",
+      "nextCheckAt": "2026-12-22T05:37:35Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "9a96d33c286c5e36618aa654282d922fd79fcdf73960304c2e1200681ab56c75",
@@ -31411,15 +31555,49 @@
       ],
       "requeueReason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
       "result": {
+        "attempts": 7,
+        "checkedAt": "2026-12-15T05:37:35Z",
         "companyId": "08edfb00726daf49714e6069",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "aef6bb2bc14fdfcd6c5aed63008682b9611be9b48af29412713a4b57eb0078ac",
         "name": "昆腾动力",
-        "reason": "该过渡版本沿用已撤回的交付判断规则，结果已隔离并等待重新核查。",
+        "nextCheckAt": "2026-12-22T05:37:35Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "08edfb00726daf49714e6069",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/p/3917874427555457",
+            "url": "https://www.36kr.com/p/3917874427555457"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 24,
-      "status": "queued"
+      "sourceCursor": 28,
+      "status": "identity_conflict"
     },
     "08f00b5719438b9d7c6c886e": {
       "active": true,
@@ -72642,7 +72820,7 @@
     },
     "156f416230773ef5e559d4bb": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "156f416230773ef5e559d4bb",
@@ -72657,20 +72835,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "8e3799ba805390ed57d7d9a7c25359e10459ebb00e3b3fe5b1bcbf3904214411",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:34Z",
+      "nextCheckAt": "2026-12-22T05:37:34Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:34Z",
         "companyId": "156f416230773ef5e559d4bb",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "555517fb96ea23f0a787588213ef5e835fa808fb8ef666d59aaa4e2755b2fe8b",
         "name": "卓启云链",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:34Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "15700a73142e1b272a442e1d": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "15700a73142e1b272a442e1d",
@@ -72685,20 +72888,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "9f2d69491eb0574fa37a30159df4475e6ba193440aa6c72978c99fd1f4693280",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:36Z",
+      "nextCheckAt": "2026-12-22T05:37:36Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:36Z",
         "companyId": "15700a73142e1b272a442e1d",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "ce411110b6583460ea35aeb23c15a6b16837b7f19bef51371e4826168c41bbcf",
         "name": "合智熔炼",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:36Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "materials",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "1572eae14fcdb0950b123838": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "1572eae14fcdb0950b123838",
@@ -72713,20 +72941,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "4deef114f0ea0db9cc5076328ef93c3de9b6a26e0c3d993797803c977265b7db",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:42Z",
+      "nextCheckAt": "2026-12-22T05:37:42Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:42Z",
         "companyId": "1572eae14fcdb0950b123838",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "bb1235686fb718cebc36800264f23db1939fb7ec120a8bb130d0cb90703594a6",
         "name": "必肯国际",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:42Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "157409a289d8d14f33038906": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "157409a289d8d14f33038906",
@@ -72741,20 +72994,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "aac4803c323f6ef76d2e6f2f27e8ca24e8c73df79040fb7fef7a89ca5051c03c",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:45Z",
+      "nextCheckAt": "2026-12-22T05:37:45Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:45Z",
         "companyId": "157409a289d8d14f33038906",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "c5beecfdd18b1c2edc71349271be14852e7e5defa5596d4f5bb64bee4a2a7230",
         "name": "轻舞飞扬",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:45Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "health",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "15747482cf272772f4ed08cd": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "15747482cf272772f4ed08cd",
@@ -72769,20 +73047,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "2a03de77e1e0d02110f8e861b97e4be0c288116a7adee23ccd5521b3a2fc121d",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:49Z",
+      "nextCheckAt": "2026-12-22T05:37:49Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:49Z",
         "companyId": "15747482cf272772f4ed08cd",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "6709243a5204834668d7d3d09e89e1b8bd5952b10e46058c07c18a8f26753a80",
         "name": "海陆沙洲",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:49Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "1575fd9de987028e5a1e2156": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "1575fd9de987028e5a1e2156",
@@ -72797,16 +73100,80 @@
         "seedSourceUrls": []
       },
       "inputHash": "118a1776cf913101cbf32d17b2a638fb6f58227e68205a629de9af1157d27779",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:56Z",
+      "nextCheckAt": "2026-12-22T05:37:56Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:56Z",
         "companyId": "1575fd9de987028e5a1e2156",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "0488d783eb573c9854bdbf5190b6295c395491ee9e6430052fee0ce8766664f7",
         "name": "小佩宠物",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:56Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "communications-electronics",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "1575fd9de987028e5a1e2156",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2018 品牌星球 · 沪 ICP 备 17031723 号 – 2",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.brandstar.com.cn/articles/source-2314/",
+            "url": "https://www.brandstar.com.cn/news/2314"
+          },
+          {
+            "companyId": "1575fd9de987028e5a1e2156",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "All Rights Reserved 新浪公司 版权所有",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://finance.sina.com.cn/money/smjj/smgq/2019-02-21/doc-ihrfqzka7723158.shtml",
+            "url": "https://finance.sina.com.cn/money/smjj/smgq/2019-02-21/doc-ihrfqzka7723158.shtml"
+          },
+          {
+            "companyId": "1575fd9de987028e5a1e2156",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "©2019 Qiming Weichuang Venture Capital Management (Beijing) Co., Ltd. All Rights Reserved. 网站地图 隐私 沪ICP备12032307号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.qimingvc.com/en/node/2576",
+            "url": "https://www.qimingvc.com/en/node/2576"
+          },
+          {
+            "companyId": "1575fd9de987028e5a1e2156",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.petkit.com/app/about/policy/cn.html",
+            "url": "https://m.petkit.com/app/about/policy/cn.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "15762f2591060679b0a0e36c": {
       "active": true,
@@ -111118,7 +111485,7 @@
     },
     "1fd37dc60d1f10359789b183": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "1fd37dc60d1f10359789b183",
@@ -111133,20 +111500,87 @@
         "seedSourceUrls": []
       },
       "inputHash": "2a384b8ea16aac946de805d4d57cf81479bee6363aeac618a6c816c531a18ad9",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:37Z",
+      "nextCheckAt": "2026-12-22T05:37:37Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:37Z",
         "companyId": "1fd37dc60d1f10359789b183",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          },
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://www.aeroinno.com/page/807726/"
+          },
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.cninfo.com.cn/finalpage/2025-01-10/1222317483.pdf"
+          }
+        ],
+        "inputFingerprint": "3b88099e61b930fb9192ae43231e4b0b284521ae54bd90934b5ecc108e7ef0be",
         "name": "中科航星科技股份有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:37Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "1fd37dc60d1f10359789b183",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/f5e1c5f0-35e4-46ef-85f7-2e5072c6b830.html",
+            "url": "https://www.qcc.com/product/f5e1c5f0-35e4-46ef-85f7-2e5072c6b830.html"
+          },
+          {
+            "companyId": "1fd37dc60d1f10359789b183",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/e57d4453388be083f8d1b88dbc8e277e.html",
+            "url": "https://www.qcc.com/firm/e57d4453388be083f8d1b88dbc8e277e.html"
+          },
+          {
+            "companyId": "1fd37dc60d1f10359789b183",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "证券之星 Copyright © 1996-2026年",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://4g.stockstar.com/detail/IG2026120100034428",
+            "url": "https://4g.stockstar.com/detail/IG2026120100034428"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "1fd746a88f2a1933dc12f56d": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "1fd746a88f2a1933dc12f56d",
@@ -111161,16 +111595,65 @@
         "seedSourceUrls": []
       },
       "inputHash": "586780e4fc668e7bcba2af789392031fa14e43aa8a5e2c2b4cd07833ba77b936",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:37Z",
+      "nextCheckAt": "2026-12-22T05:37:37Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:37Z",
         "companyId": "1fd746a88f2a1933dc12f56d",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          }
+        ],
+        "inputFingerprint": "66ca52ba514eb0dd68c3f1d5fedbd3f4318390c315bda54f67644db47d74ff40",
         "name": "苏维中合复合材料（江苏）有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:37Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "1fd746a88f2a1933dc12f56d",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/ed7a589bfcc1dcbca61c566ac4c2c1c5.html",
+            "url": "https://www.qcc.com/product/ed7a589bfcc1dcbca61c566ac4c2c1c5.html"
+          },
+          {
+            "companyId": "1fd746a88f2a1933dc12f56d",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/dd69fdba69c97f2fa0b37d805aba5336.html",
+            "url": "https://www.qcc.com/firm/dd69fdba69c97f2fa0b37d805aba5336.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "1fd9c4db82e6239dfa3ddcf2": {
       "active": true,
@@ -111258,7 +111741,7 @@
     },
     "1fe64fa5e52df7f105352a2a": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "1fe64fa5e52df7f105352a2a",
@@ -111273,16 +111756,87 @@
         "seedSourceUrls": []
       },
       "inputHash": "db5de48dc811de60eb148b782f7a617e65afa77ee3aa82fd5d30bdcb0ed16d8d",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:39Z",
+      "nextCheckAt": "2026-12-22T05:37:39Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:39Z",
         "companyId": "1fe64fa5e52df7f105352a2a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 6,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 6
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "f67863232875dd776337347f61be5125bb96adb49a429c35946f2860a965d51a",
         "name": "鑫康合生物医药（北京）有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:39Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "1fe64fa5e52df7f105352a2a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/company/23795.html",
+            "url": "https://m.pedaily.cn/vc/company/23795.html"
+          },
+          {
+            "companyId": "1fe64fa5e52df7f105352a2a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v107080",
+            "url": "https://m.pedaily.cn/vc/invest/v107080"
+          },
+          {
+            "companyId": "1fe64fa5e52df7f105352a2a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v595958",
+            "url": "https://m.pedaily.cn/vc/invest/v595958"
+          },
+          {
+            "companyId": "1fe64fa5e52df7f105352a2a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v607619",
+            "url": "https://m.pedaily.cn/vc/invest/v607619"
+          },
+          {
+            "companyId": "1fe64fa5e52df7f105352a2a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/vc/29998.html",
+            "url": "https://m.pedaily.cn/vc/vc/29998.html"
+          },
+          {
+            "companyId": "1fe64fa5e52df7f105352a2a",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/vc/697725.html",
+            "url": "https://m.pedaily.cn/vc/vc/697725.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "1feac90e9036f8c4e735fbf9": {
       "active": true,
@@ -111426,7 +111980,7 @@
     },
     "1fee33543a20dc479b07d531": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "1fee33543a20dc479b07d531",
@@ -111441,16 +111995,65 @@
         "seedSourceUrls": []
       },
       "inputHash": "407120d82b6d0be292cbc345f1a1f16aa2f8b44b6e2078e00fc8cc7627b8a125",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:42Z",
+      "nextCheckAt": "2026-12-22T05:37:42Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:42Z",
         "companyId": "1fee33543a20dc479b07d531",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/8b9e7ab295e87570551db122a04c6f7c.html"
+          }
+        ],
+        "inputFingerprint": "9b6fd3de3807cf155dcab21112b4076ad1e0ea392c5f7ebf791c1bf891b22d5a",
         "name": "湖北玖恩智能科技有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:42Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "1fee33543a20dc479b07d531",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/a9ad88b119281121a4ae08fb242d959e.html",
+            "url": "https://www.qcc.com/product/a9ad88b119281121a4ae08fb242d959e.html"
+          },
+          {
+            "companyId": "1fee33543a20dc479b07d531",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/9d6c127780895d1e49c6309ddb795d8a.html",
+            "url": "https://www.qcc.com/firm/9d6c127780895d1e49c6309ddb795d8a.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "1fee941ce075b6e75ded2911": {
       "active": true,
@@ -112164,7 +112767,7 @@
     },
     "203fb0968992bcca6d71a1a6": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "203fb0968992bcca6d71a1a6",
@@ -112179,20 +112782,55 @@
         "seedSourceUrls": []
       },
       "inputHash": "46946d825b5ec84510768e8b083714bc68bc58b6c2dd8d39bd5f3fad044d979c",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:50Z",
+      "nextCheckAt": "2026-12-15T17:37:50Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:50Z",
         "companyId": "203fb0968992bcca6d71a1a6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: ConnectionRefusedError",
+            "url": "https://kyligence.io/blog/building-a-metrics-store-for-snowflake/"
+          },
+          {
+            "reason": "source redirect limit reached",
+            "url": "https://cn.kyligence.io/resources/kyligence-zen-ai-powered-metrics-platform-whitepaper/"
+          }
+        ],
+        "inputFingerprint": "139b6339d86591ca325380daa7ef1c6bc6d87a9e3536b907cd146a9ecf8244a5",
         "name": "跬智信息 / Kyligence",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-15T17:37:50Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "fetch_error"
     },
     "2041f4295b73fe15d2421820": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "2041f4295b73fe15d2421820",
@@ -112207,16 +112845,87 @@
         "seedSourceUrls": []
       },
       "inputHash": "674cb2e31ec6b9bc645f3b404f4bd31ce089adaf6c63f83204a94eac8eee7e37",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:48Z",
+      "nextCheckAt": "2026-12-22T05:37:48Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:48Z",
         "companyId": "2041f4295b73fe15d2421820",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 6,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 6
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "79e0bda4ea8a5874371b84fe39b040b68c2631ba212919a8c3ce6057ebfcd521",
         "name": "上海申生元医药科技有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:48Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "2041f4295b73fe15d2421820",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/company/908574.html",
+            "url": "https://m.pedaily.cn/vc/company/908574.html"
+          },
+          {
+            "companyId": "2041f4295b73fe15d2421820",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v107462",
+            "url": "https://m.pedaily.cn/vc/invest/v107462"
+          },
+          {
+            "companyId": "2041f4295b73fe15d2421820",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v107619",
+            "url": "https://m.pedaily.cn/vc/invest/v107619"
+          },
+          {
+            "companyId": "2041f4295b73fe15d2421820",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v672132",
+            "url": "https://m.pedaily.cn/vc/invest/v672132"
+          },
+          {
+            "companyId": "2041f4295b73fe15d2421820",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v700276",
+            "url": "https://m.pedaily.cn/vc/invest/v700276"
+          },
+          {
+            "companyId": "2041f4295b73fe15d2421820",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v715612",
+            "url": "https://m.pedaily.cn/vc/invest/v715612"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "204244d5e252edca19090351": {
       "active": true,
@@ -112304,7 +113013,7 @@
     },
     "20459dee5ebaa8060cc41788": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "20459dee5ebaa8060cc41788",
@@ -112319,16 +113028,65 @@
         "seedSourceUrls": []
       },
       "inputHash": "068a237f86b013194cefa7d43f0f2397bc09df75204e7bf54f487856bbb7f482",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:49Z",
+      "nextCheckAt": "2026-12-22T05:37:49Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:49Z",
         "companyId": "20459dee5ebaa8060cc41788",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          }
+        ],
+        "inputFingerprint": "cd0f8bd7211cf66049ebde87823e67053ccd1bd936ced76f1edd7ab3daceebd1",
         "name": "上海弼领生物技术有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:49Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "20459dee5ebaa8060cc41788",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/4db1bd42d2ef868506efba0267ef1a51.html",
+            "url": "https://www.qcc.com/product/4db1bd42d2ef868506efba0267ef1a51.html"
+          },
+          {
+            "companyId": "20459dee5ebaa8060cc41788",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/22fb7c796df4fedcc7778f1757ec18b8.html",
+            "url": "https://www.qcc.com/firm/22fb7c796df4fedcc7778f1757ec18b8.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "204884d5e1b1fec1f5637919": {
       "active": true,
@@ -112416,7 +113174,7 @@
     },
     "20540941fe0595e0b1fbf0b6": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "20540941fe0595e0b1fbf0b6",
@@ -112431,16 +113189,65 @@
         "seedSourceUrls": []
       },
       "inputHash": "013d47b62c4b8c5e109318a20d889844a72670a6edf938c804a7680df83027ba",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:50Z",
+      "nextCheckAt": "2026-12-22T05:37:50Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:50Z",
         "companyId": "20540941fe0595e0b1fbf0b6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/0db41981dedf06d2715605de0d1f1c3b.html"
+          }
+        ],
+        "inputFingerprint": "0de2533a4c48637c69212d92cacca50644e99f049cfc64d45939b3aa5ccf5ea3",
         "name": "陕西建工第五建设集团有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:50Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "20540941fe0595e0b1fbf0b6",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/f4328339-8659-4267-aa14-415d25efaf75.html",
+            "url": "https://www.qcc.com/product/f4328339-8659-4267-aa14-415d25efaf75.html"
+          },
+          {
+            "companyId": "20540941fe0595e0b1fbf0b6",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/76f73f26e76a0911acdb71eb5e2891ea.html",
+            "url": "https://www.qcc.com/firm/76f73f26e76a0911acdb71eb5e2891ea.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "2054834b6ef76bd37690fdf5": {
       "active": true,
@@ -113177,7 +113984,7 @@
     },
     "20a46966278e8631b88a1978": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "20a46966278e8631b88a1978",
@@ -113192,16 +113999,72 @@
         "seedSourceUrls": []
       },
       "inputHash": "44b255508890e85e094cdb74d4d8c226aace748b63c840b29c4533e37bf6ab59",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:57Z",
+      "nextCheckAt": "2026-12-22T05:37:57Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:57Z",
         "companyId": "20a46966278e8631b88a1978",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 3,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 3
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source body contains insufficient readable text",
+            "url": "https://www.qcc.com/investor/8aa9ce52e0ec48f9ec9c664e8898e882.html"
+          }
+        ],
+        "inputFingerprint": "c28d9a6b42d293fb77fa2a76404f1274fc1a41a041f690cfa68bc33556a749cd",
         "name": "苏州信汇达置业有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:57Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "20a46966278e8631b88a1978",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/product/a3ccd9b281240813533881fb621802ce.html",
+            "url": "https://www.qcc.com/product/a3ccd9b281240813533881fb621802ce.html"
+          },
+          {
+            "companyId": "20a46966278e8631b88a1978",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/privatefund_manager/ef74b14f4a09ff21fcdadbac76c7e15a.html",
+            "url": "https://www.qcc.com/privatefund_manager/ef74b14f4a09ff21fcdadbac76c7e15a.html"
+          },
+          {
+            "companyId": "20a46966278e8631b88a1978",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.qcc.com/firm/12173228f5ebfd03c6e0c87c715b27ba.html",
+            "url": "https://www.qcc.com/firm/12173228f5ebfd03c6e0c87c715b27ba.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "20a88d921cd712ad3ae95e14": {
       "active": true,
@@ -114645,7 +115508,7 @@
     },
     "2110ac9e6d39bdac835982dd": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "2110ac9e6d39bdac835982dd",
@@ -114660,16 +115523,80 @@
         "seedSourceUrls": []
       },
       "inputHash": "544397df24721301d948add682e6ff3d4e50a0fed45c542dee6ede81fa201672",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:58Z",
+      "nextCheckAt": "2026-12-22T05:37:58Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:58Z",
         "companyId": "2110ac9e6d39bdac835982dd",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 5,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 5
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "445188d71f1ee2ea2256555af9ba85ea33ae6e993a46791670cd66791fea788c",
         "name": "传智驿芯科技（上海）有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:58Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "2110ac9e6d39bdac835982dd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/company/906753.html",
+            "url": "https://m.pedaily.cn/vc/company/906753.html"
+          },
+          {
+            "companyId": "2110ac9e6d39bdac835982dd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v107409",
+            "url": "https://m.pedaily.cn/vc/invest/v107409"
+          },
+          {
+            "companyId": "2110ac9e6d39bdac835982dd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v128490",
+            "url": "https://m.pedaily.cn/vc/invest/v128490"
+          },
+          {
+            "companyId": "2110ac9e6d39bdac835982dd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/vc/127462.html",
+            "url": "https://m.pedaily.cn/vc/vc/127462.html"
+          },
+          {
+            "companyId": "2110ac9e6d39bdac835982dd",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/vc/592095.html",
+            "url": "https://m.pedaily.cn/vc/vc/592095.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "2110bf1ee752f31c4fbdf6b4": {
       "active": true,
@@ -123972,7 +124899,7 @@
     },
     "23f79e1da3b0b1ef3fa56483": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "23f79e1da3b0b1ef3fa56483",
@@ -123987,16 +124914,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "9f3b2046892ed626f0dbdb460b4e2981cd2ce48d2d54171fce7cba62735509e5",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:34Z",
+      "nextCheckAt": "2026-12-22T05:37:34Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:34Z",
         "companyId": "23f79e1da3b0b1ef3fa56483",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "1928de6d476a0e4d0e08a9b1151fce119b07d753ea0f8290a782815f2f2b3879",
         "name": "福赛特",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:34Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "23f7b5b8db70d1e73d93bad6": {
       "active": true,
@@ -124196,7 +125148,7 @@
     },
     "240a44b7f6abd29c013d56e8": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "240a44b7f6abd29c013d56e8",
@@ -124211,16 +125163,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "b1d16c1302bdab4593d98155a1bda39bc1c42b0b1aff93d997a0b946833272fc",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:36Z",
+      "nextCheckAt": "2026-12-22T05:37:36Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:36Z",
         "companyId": "240a44b7f6abd29c013d56e8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "211b55732635fcf8e4a96fd8fb7c250eb343256dc5ba7cea6d1c265e8079dcc1",
         "name": "羲悉智能",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:36Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "240a98d06027fb901bda2524": {
       "active": true,
@@ -124700,7 +125677,7 @@
     },
     "243124904606a908fc9b0e66": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "243124904606a908fc9b0e66",
@@ -124715,16 +125692,59 @@
         "seedSourceUrls": []
       },
       "inputHash": "ae9bbf7bd2b305532b8562848dec8f28d04b3ba19203db836d47fd3b374aa339",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:45Z",
+      "nextCheckAt": "2026-12-22T05:37:45Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:45Z",
         "companyId": "243124904606a908fc9b0e66",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "535157cb60bb5c90c6c40cdda4480cf98c6787325eca1b6a67fdb2de1d0f355b",
         "name": "009 Labs",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:45Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "243124904606a908fc9b0e66",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://sharikatmubasher.com/media-hub/news/21589164/009-14-",
+            "url": "https://sharikatmubasher.com/media-hub/news/21589164/009-14-"
+          },
+          {
+            "companyId": "243124904606a908fc9b0e66",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.wamda.com/index.php/en/2026/11/saudi-ai-startup-009-raises-1-4-million-pre-seed-led-outliers-venture-capital",
+            "url": "https://www.wamda.com/index.php/en/2026/11/saudi-ai-startup-009-raises-1-4-million-pre-seed-led-outliers-venture-capital"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "identity_conflict"
     },
     "24345da637a3f3f0c1c825b7": {
       "active": true,
@@ -125148,7 +126168,7 @@
     },
     "244fa12e7be1030dd6927284": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "244fa12e7be1030dd6927284",
@@ -125163,16 +126183,47 @@
         "seedSourceUrls": []
       },
       "inputHash": "48b45d2afc561a49c2aa6ef3f6820fd75ca88b783bcb0167b9f43ab316981f6f",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:46Z",
+      "nextCheckAt": "2026-12-15T17:37:46Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:46Z",
         "companyId": "244fa12e7be1030dd6927284",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source format is not supported: application/pdf",
+            "url": "https://static.cninfo.com.cn/finalpage/2025-04-28/1223348444.pdf"
+          }
+        ],
+        "inputFingerprint": "1910a04e2d6888ffb7166f22db6b2e7d2dc5334e16327480050ef336570e0ef4",
         "name": "哈工智能",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-15T17:37:46Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "fetch_error"
     },
     "24543662f206d61c3a960dc1": {
       "active": true,
@@ -125400,7 +126451,7 @@
     },
     "246c99669f8fd642b67d37d6": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "246c99669f8fd642b67d37d6",
@@ -125415,16 +126466,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "8cb4352c565529c0a838abcbea6a89fdf16d9f333b238b9f8ae80f5ffe7a486f",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:49Z",
+      "nextCheckAt": "2026-12-22T05:37:49Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:49Z",
         "companyId": "246c99669f8fd642b67d37d6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "585c3054e77f98ee3c3e7f38027d3850917bdfc5fbbec6bde0689b0339cc1496",
         "name": "博微联控",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:49Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "2471813010c64669b3d88412": {
       "active": true,
@@ -125708,7 +126784,7 @@
     },
     "247eae9e32f7377da409851d": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "247eae9e32f7377da409851d",
@@ -125723,16 +126799,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "3011579a24d784327ab568b1282603320e3e8ef38f576a72172810271dded419",
-      "nextCheckAt": "2026-12-15T05:28:08Z",
+      "lastAttemptAt": "2026-12-15T05:37:50Z",
+      "nextCheckAt": "2026-12-22T05:37:50Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-15T05:37:50Z",
         "companyId": "247eae9e32f7377da409851d",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "2dcb3fbec4f7d995069647d228db12638d4ce985face071a844df88482d72f69",
         "name": "深度内核",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T05:37:50Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "248107a4746e3c9160e61d47": {
       "active": true,
@@ -532297,7 +533398,7 @@
     },
     "ac6bf8acf9c430c4382ba183": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "ac6bf8acf9c430c4382ba183",
@@ -532312,8 +533413,167 @@
         "seedSourceUrls": []
       },
       "inputHash": "bb8c11c5eb930aeeefaba6fd78f45cfaec12aed7f34a8b1b1066fd91b5e6f98c",
-      "lastAttemptAt": "2026-12-14T15:14:15Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:37:45Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:45Z",
+        "companyId": "ac6bf8acf9c430c4382ba183",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 21,
+            "readablePages": 9,
+            "unmatchedStatements": 20
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "5759e5f9ac507a43eae0b59413856364391e01a6db4f394e2b14a5f629623fd2",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "公司核心团队具有山东大学、中国科学院自动化所等知名院校背景,拥有自主研发的四足机器狗全系列机型、全省第一家自主研发的人形机器人“行者泰山”,入选山东省“泰山产业领军人才企业”,“济南市引进海内外高层次创业人才企业”。",
+            "retrievedAt": "2026-12-15T05:37:36Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们 - 山东优宝特智能机器人有限公司",
+            "title": "www.yobotics.cn",
+            "url": "https://www.yobotics.cn/about/"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://m.pedaily.cn/vc/invest/r3133-v126602-c315"
+          }
+        ],
+        "inputFingerprint": "b24fc74602d480e60a08c89232131ee0eb8aab571c67549347cc0555649219ce",
+        "name": "优宝特",
+        "nextCheckAt": "2027-01-14T05:37:45Z",
+        "products": [
+          {
+            "description": "公司核心团队具有山东大学、中国科学院自动化所等知名院校背景,拥有自主研发的四足机器狗全系列机型、全省第一家自主研发的人形机器人“行者泰山”,入选山东省“泰山产业领军人才企业”,“济南市引进海内外高层次创业人才企业”。",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "公司核心团队具有山东大学、中国科学院自动化所等知名院校背景,拥有自主研发的四足机器狗全系列机型、全省第一家自主研发的人形机器人“行者泰山”,入选山东省“泰山产业领军人才企业”,“济南市引进海内外高层次创业人才企业”。"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形",
+              "四足"
+            ],
+            "group": "机器人整机",
+            "id": "d290da40f442eccb",
+            "models": [],
+            "pathVerified": true,
+            "productName": "行者泰山",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/about/",
+            "url": "https://www.yobotics.cn/about/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.legendstar.cn/news/480073762772058320",
+            "url": "https://www.legendstar.cn/news/480073762772058320"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://jntzcjj.jinan.gov.cn/col/col88375/art/2026/art_51409347efa344aa99280527c5acf760.html",
+            "url": "https://jntzcjj.jinan.gov.cn/col/col88375/art/2026/art_51409347efa344aa99280527c5acf760.html"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/xinwenzixun/gongsixinwen/20251201281.html",
+            "url": "https://www.yobotics.cn/xinwenzixun/gongsixinwen/20251201281.html"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 1997-2026 网易公司版权所有 About NetEase | 公司简介 | 联系方法 | 招聘信息 | 客户服务 | 隐私政策 | 不良信息举报 Complaint Center | 廉正举报 | 侵权投诉",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.163.com/dy/article/L5UCF44O0550B1DU.html",
+            "url": "https://www.163.com/dy/article/L5UCF44O0550B1DU.html"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/about/zxns/",
+            "url": "https://www.yobotics.cn/about/zxns/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/cpzx/jqrgjmz/",
+            "url": "https://www.yobotics.cn/cpzx/jqrgjmz/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/cpzx/yyjxbxl/",
+            "url": "https://www.yobotics.cn/cpzx/yyjxbxl/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright©2023 Shandong Youbaote Intelligent Robot Co., Ltd 鲁ICP备16000176号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.yobotics.cn/en/",
+            "url": "https://www.yobotics.cn/en"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:37:45Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "3dff16be2de31dfe605a88a253a4661129e77e1f1b1aeacb5fadc6a69156a92e",
@@ -532494,18 +533754,168 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:45Z",
         "companyId": "ac6bf8acf9c430c4382ba183",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 21,
+            "readablePages": 9,
+            "unmatchedStatements": 20
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "5759e5f9ac507a43eae0b59413856364391e01a6db4f394e2b14a5f629623fd2",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "公司核心团队具有山东大学、中国科学院自动化所等知名院校背景,拥有自主研发的四足机器狗全系列机型、全省第一家自主研发的人形机器人“行者泰山”,入选山东省“泰山产业领军人才企业”,“济南市引进海内外高层次创业人才企业”。",
+            "retrievedAt": "2026-12-15T05:37:36Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们 - 山东优宝特智能机器人有限公司",
+            "title": "www.yobotics.cn",
+            "url": "https://www.yobotics.cn/about/"
+          }
+        ],
+        "fetchErrors": [
+          {
+            "reason": "source HTTP 403",
+            "url": "https://m.pedaily.cn/vc/invest/r3133-v126602-c315"
+          }
+        ],
+        "inputFingerprint": "b24fc74602d480e60a08c89232131ee0eb8aab571c67549347cc0555649219ce",
         "name": "优宝特",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:37:45Z",
+        "products": [
+          {
+            "description": "公司核心团队具有山东大学、中国科学院自动化所等知名院校背景,拥有自主研发的四足机器狗全系列机型、全省第一家自主研发的人形机器人“行者泰山”,入选山东省“泰山产业领军人才企业”,“济南市引进海内外高层次创业人才企业”。",
+            "direction": "人形机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "公司核心团队具有山东大学、中国科学院自动化所等知名院校背景,拥有自主研发的四足机器狗全系列机型、全省第一家自主研发的人形机器人“行者泰山”,入选山东省“泰山产业领军人才企业”,“济南市引进海内外高层次创业人才企业”。"
+            ],
+            "factsVerified": true,
+            "forms": [
+              "人形",
+              "四足"
+            ],
+            "group": "机器人整机",
+            "id": "d290da40f442eccb",
+            "models": [],
+            "pathVerified": true,
+            "productName": "行者泰山",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "人形机器人",
+            "topicGroup": "机器人整机",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/about/",
+            "url": "https://www.yobotics.cn/about/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.legendstar.cn/news/480073762772058320",
+            "url": "https://www.legendstar.cn/news/480073762772058320"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://jntzcjj.jinan.gov.cn/col/col88375/art/2026/art_51409347efa344aa99280527c5acf760.html",
+            "url": "https://jntzcjj.jinan.gov.cn/col/col88375/art/2026/art_51409347efa344aa99280527c5acf760.html"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/xinwenzixun/gongsixinwen/20251201281.html",
+            "url": "https://www.yobotics.cn/xinwenzixun/gongsixinwen/20251201281.html"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 1997-2026 网易公司版权所有 About NetEase | 公司简介 | 联系方法 | 招聘信息 | 客户服务 | 隐私政策 | 不良信息举报 Complaint Center | 廉正举报 | 侵权投诉",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.163.com/dy/article/L5UCF44O0550B1DU.html",
+            "url": "https://www.163.com/dy/article/L5UCF44O0550B1DU.html"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/about/zxns/",
+            "url": "https://www.yobotics.cn/about/zxns/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/cpzx/jqrgjmz/",
+            "url": "https://www.yobotics.cn/cpzx/jqrgjmz/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "版权所有©2023 山东优宝特智能机器人有限公司 鲁ICP备16000176号-1",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yobotics.cn/cpzx/yyjxbxl/",
+            "url": "https://www.yobotics.cn/cpzx/yyjxbxl/"
+          },
+          {
+            "companyId": "ac6bf8acf9c430c4382ba183",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright©2023 Shandong Youbaote Intelligent Robot Co., Ltd 鲁ICP备16000176号-1",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.yobotics.cn/en/",
+            "url": "https://www.yobotics.cn/en"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "verified"
     },
     "ac6ff060fe3d91b666f8ac9d": {
       "active": true,
@@ -554461,7 +555871,7 @@
     },
     "b380936e4e943b97a89cac02": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "b380936e4e943b97a89cac02",
@@ -554476,8 +555886,168 @@
         "seedSourceUrls": []
       },
       "inputHash": "a09d01d890cca6163af029b9a3f09ace31b0eb289df312fae4e398de23ddff22",
-      "lastAttemptAt": "2026-12-14T15:16:12Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:37:41Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:41Z",
+        "companyId": "b380936e4e943b97a89cac02",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 2,
+            "productStatements": 58,
+            "readablePages": 6,
+            "unmatchedStatements": 56
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "80e859cde1981a92965c75ca10f96e9e7ec5355cd69c8cb4693d5343b1969fbd",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "We’ve since launched additional tools like an AI-powered CRM, invoicing, and marketing automation - all tied together with the Durable AI Assistant.",
+            "retrievedAt": "2026-12-15T05:37:37Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Blog / Durable news",
+            "title": "durable.com",
+            "url": "https://durable.com/blog/series-a"
+          },
+          {
+            "contentHash": "f5977c0c0c7c12fb3ec50c3da2a20f31106c8e43e68640ff9f544d718b372ce9",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "Built-in CRM",
+            "retrievedAt": "2026-12-15T05:37:38Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Durable Pricing - Launch your site in 30 seconds",
+            "title": "durable.com",
+            "url": "https://durable.com/pricing"
+          }
+        ],
+        "inputFingerprint": "f3031da29d744180a8800cd96be1a1d1ecadeb8cc68c71d4c7dcc8ebff7ae08f",
+        "name": "Durable",
+        "nextCheckAt": "2027-01-14T05:37:41Z",
+        "products": [
+          {
+            "description": "We’ve since launched additional tools like an AI-powered CRM, invoicing, and marketing automation - all tied together with the Durable AI Assistant.",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "We’ve since launched additional tools like an AI-powered CRM, invoicing, and marketing automation - all tied together with the Durable AI Assistant."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "8ca5c1ab7d527a6f",
+            "models": [],
+            "pathVerified": true,
+            "productName": "AI-powered",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "Built-in CRM",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "Built-in CRM"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "01701181dffcdcac",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Built-in",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "ai",
+        "sourceAssessments": [
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/blog/series-a",
+            "url": "https://durable.com/blog/series-a"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/blog/durable-fundraise",
+            "url": "https://durable.com/blog/durable-fundraise"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/ai-website-builder",
+            "url": "https://durable.com/ai-website-builder"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/blog",
+            "url": "https://durable.com/blog"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/pricing",
+            "url": "https://durable.com/pricing"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/seo-geo",
+            "url": "https://durable.com/seo-geo"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:37:41Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "216299a7c751178d57d6807adcc146f2170a0210108b6884dca8b58f28ad57ef",
@@ -554626,18 +556196,169 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:41Z",
         "companyId": "b380936e4e943b97a89cac02",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 6,
+            "matchedProducts": 2,
+            "productStatements": 58,
+            "readablePages": 6,
+            "unmatchedStatements": 56
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "80e859cde1981a92965c75ca10f96e9e7ec5355cd69c8cb4693d5343b1969fbd",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "We’ve since launched additional tools like an AI-powered CRM, invoicing, and marketing automation - all tied together with the Durable AI Assistant.",
+            "retrievedAt": "2026-12-15T05:37:37Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Blog / Durable news",
+            "title": "durable.com",
+            "url": "https://durable.com/blog/series-a"
+          },
+          {
+            "contentHash": "f5977c0c0c7c12fb3ec50c3da2a20f31106c8e43e68640ff9f544d718b372ce9",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "Built-in CRM",
+            "retrievedAt": "2026-12-15T05:37:38Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Durable Pricing - Launch your site in 30 seconds",
+            "title": "durable.com",
+            "url": "https://durable.com/pricing"
+          }
+        ],
+        "inputFingerprint": "f3031da29d744180a8800cd96be1a1d1ecadeb8cc68c71d4c7dcc8ebff7ae08f",
         "name": "Durable",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:37:41Z",
+        "products": [
+          {
+            "description": "We’ve since launched additional tools like an AI-powered CRM, invoicing, and marketing automation - all tied together with the Durable AI Assistant.",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "We’ve since launched additional tools like an AI-powered CRM, invoicing, and marketing automation - all tied together with the Durable AI Assistant."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "8ca5c1ab7d527a6f",
+            "models": [],
+            "pathVerified": true,
+            "productName": "AI-powered",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "Built-in CRM",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "Built-in CRM"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "01701181dffcdcac",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Built-in",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/blog/series-a",
+            "url": "https://durable.com/blog/series-a"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/blog/durable-fundraise",
+            "url": "https://durable.com/blog/durable-fundraise"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/ai-website-builder",
+            "url": "https://durable.com/ai-website-builder"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/blog",
+            "url": "https://durable.com/blog"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/pricing",
+            "url": "https://durable.com/pricing"
+          },
+          {
+            "companyId": "b380936e4e943b97a89cac02",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "©2026 Durable Technologies Inc",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://durable.com/seo-geo",
+            "url": "https://durable.com/seo-geo"
+          }
+        ],
+        "sourceCount": 2,
+        "status": "multi_business",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "multi_business"
     },
     "b383a4bc7f8297ba8cf6d2e6": {
       "active": true,
@@ -595017,7 +596738,7 @@
     },
     "c1661a8592c8b96e324f90a2": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c1661a8592c8b96e324f90a2",
@@ -595032,8 +596753,308 @@
         "seedSourceUrls": []
       },
       "inputHash": "8af574578b4725a6fcef02c032aa901dbd729e00b156fc7dae6a21bf169e3a79",
-      "lastAttemptAt": "2026-12-14T15:19:42Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:37:48Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:48Z",
+        "companyId": "c1661a8592c8b96e324f90a2",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 7,
+            "matchedProducts": 9,
+            "productStatements": 106,
+            "readablePages": 9,
+            "unmatchedStatements": 97
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "791b0ed3cf97b9908c3233d5490f1db8adcfd06dc44362bd09e36226c2c29963",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "On top of it, we build the world’s fastest video and world models.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart AI Lab | About Our Mission & Generative AI Research",
+            "title": "decart.ai",
+            "url": "https://decart.ai/about"
+          },
+          {
+            "contentHash": "f4c23fe136879635c6495cd1cb48e169453444942c2421eb019ab89affbb84a6",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart AI Lab | Resources",
+            "title": "decart.ai",
+            "url": "https://decart.ai/blog"
+          },
+          {
+            "contentHash": "f4c23fe136879635c6495cd1cb48e169453444942c2421eb019ab89affbb84a6",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart AI Lab | Resources",
+            "title": "decart.ai",
+            "url": "https://decart.ai/blog"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e5",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e6",
+            "publishedOn": "",
+            "quote": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e7",
+            "publishedOn": "",
+            "quote": "Today we're launching Oasis 3, a generative world model built for physical AI, starting with autonomous vehicles.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "a2bca701f1778145bbcbd7d1fd3a009a36fef8c42bd9eb1d64aab3235d2d0160",
+            "id": "e8",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "retrievedAt": "2026-12-15T05:37:45Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart Optimization Stack.",
+            "title": "decart.ai",
+            "url": "https://decart.ai/"
+          },
+          {
+            "contentHash": "a2bca701f1778145bbcbd7d1fd3a009a36fef8c42bd9eb1d64aab3235d2d0160",
+            "id": "e9",
+            "publishedOn": "",
+            "quote": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "retrievedAt": "2026-12-15T05:37:45Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart Optimization Stack.",
+            "title": "decart.ai",
+            "url": "https://decart.ai/"
+          }
+        ],
+        "inputFingerprint": "f3bd5796ffaf8aa62e09fad128866aee80ee17fcd0044fa7fce6c13f4a55483d",
+        "name": "Decart",
+        "nextCheckAt": "2027-01-14T05:37:48Z",
+        "products": [
+          {
+            "description": "On top of it, we build the world’s fastest video and world models.",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "On top of it, we build the world’s fastest video and world models."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "5745e0e4cbe1576f",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e2",
+              "e4",
+              "e5",
+              "e8"
+            ],
+            "factQuotes": [
+              "Introducing Oasis 3: First Interactive World Model for Physical AI",
+              "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "9adb781f95a56a93",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Introducing Oasis 3",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e3",
+              "e6",
+              "e7",
+              "e9"
+            ],
+            "factQuotes": [
+              "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+              "Today we're launching Oasis 3, a generative world model built for physical AI, starting with autonomous vehicles."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "585f6804afc5873c",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Oasis 3",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "ai",
+        "sourceAssessments": [
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/about",
+            "url": "https://decart.ai/about"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://decart.ai/blog",
+            "url": "https://decart.ai/blog"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Fortune Media IP Limited. All Rights Reserved. Use of this site constitutes acceptance of our Terms of Use and Privacy Policy | CA Notice at Collection and Privacy Notice | Do Not Sell/Share My Personal Information",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://fortune.com/2025/08/07/exclusive-decart-raises-100-million-at-a-3-1-billion-valuation-chasing-the-future-of-real-time-creative-ai/",
+            "url": "https://fortune.com/2025/08/07/exclusive-decart-raises-100-million-at-a-3-1-billion-valuation-chasing-the-future-of-real-time-creative-ai/"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.calcalistech.com/ctechnews/article/rj6ocgbb1x",
+            "url": "https://www.calcalistech.com/ctechnews/article/rj6ocgbb1x"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/lucy-2-introducing-sota-video-generation-in-realtime",
+            "url": "https://decart.ai/publications/lucy-2-introducing-sota-video-generation-in-realtime"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/oasis-interactive-ai-video-game-model",
+            "url": "https://decart.ai/publications/oasis-interactive-ai-video-game-model"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/",
+            "url": "https://decart.ai/"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/introducing-lucy-2-6",
+            "url": "https://decart.ai/publications/introducing-lucy-2-6"
+          }
+        ],
+        "sourceCount": 4,
+        "status": "multi_business",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:37:48Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "e08ffb62ae53dc69e363bd77714c9aa0c8e0fdf8b192887e5aff19f79d4ebf05",
@@ -595313,18 +597334,309 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:48Z",
         "companyId": "c1661a8592c8b96e324f90a2",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 7,
+            "matchedProducts": 9,
+            "productStatements": 106,
+            "readablePages": 9,
+            "unmatchedStatements": 97
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 6,
+            "third_party": 1,
+            "unresolved": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "791b0ed3cf97b9908c3233d5490f1db8adcfd06dc44362bd09e36226c2c29963",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "On top of it, we build the world’s fastest video and world models.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart AI Lab | About Our Mission & Generative AI Research",
+            "title": "decart.ai",
+            "url": "https://decart.ai/about"
+          },
+          {
+            "contentHash": "f4c23fe136879635c6495cd1cb48e169453444942c2421eb019ab89affbb84a6",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart AI Lab | Resources",
+            "title": "decart.ai",
+            "url": "https://decart.ai/blog"
+          },
+          {
+            "contentHash": "f4c23fe136879635c6495cd1cb48e169453444942c2421eb019ab89affbb84a6",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart AI Lab | Resources",
+            "title": "decart.ai",
+            "url": "https://decart.ai/blog"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e4",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e5",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e6",
+            "publishedOn": "",
+            "quote": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "6efda1d15809ea1f238d84872300c282b8daf231191ac345307433fbd0d88c54",
+            "id": "e7",
+            "publishedOn": "",
+            "quote": "Today we're launching Oasis 3, a generative world model built for physical AI, starting with autonomous vehicles.",
+            "retrievedAt": "2026-12-15T05:37:43Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI",
+            "title": "decart.ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "contentHash": "a2bca701f1778145bbcbd7d1fd3a009a36fef8c42bd9eb1d64aab3235d2d0160",
+            "id": "e8",
+            "publishedOn": "",
+            "quote": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "retrievedAt": "2026-12-15T05:37:45Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart Optimization Stack.",
+            "title": "decart.ai",
+            "url": "https://decart.ai/"
+          },
+          {
+            "contentHash": "a2bca701f1778145bbcbd7d1fd3a009a36fef8c42bd9eb1d64aab3235d2d0160",
+            "id": "e9",
+            "publishedOn": "",
+            "quote": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "retrievedAt": "2026-12-15T05:37:45Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "Decart Optimization Stack.",
+            "title": "decart.ai",
+            "url": "https://decart.ai/"
+          }
+        ],
+        "inputFingerprint": "f3bd5796ffaf8aa62e09fad128866aee80ee17fcd0044fa7fce6c13f4a55483d",
         "name": "Decart",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:37:48Z",
+        "products": [
+          {
+            "description": "On top of it, we build the world’s fastest video and world models.",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "On top of it, we build the world’s fastest video and world models."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "5745e0e4cbe1576f",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "Introducing Oasis 3: First Interactive World Model for Physical AI",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e2",
+              "e4",
+              "e5",
+              "e8"
+            ],
+            "factQuotes": [
+              "Introducing Oasis 3: First Interactive World Model for Physical AI",
+              "Introducing Oasis 3: First Interactive World Model for Physical AI | Decart AI"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "9adb781f95a56a93",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Introducing Oasis 3",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          },
+          {
+            "description": "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+            "direction": "世界模型",
+            "evidenceRefs": [
+              "e3",
+              "e6",
+              "e7",
+              "e9"
+            ],
+            "factQuotes": [
+              "Today, we’re introducing Oasis 3 — Decart’s flagship interactive world model, a major step towards a future where robots are an everyday reality.",
+              "Today we're launching Oasis 3, a generative world model built for physical AI, starting with autonomous vehicles."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "基础与专用模型",
+            "id": "585f6804afc5873c",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Oasis 3",
+            "rootId": "ai",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [
+              "世界模型"
+            ],
+            "topicDirection": "世界与动作模型",
+            "topicGroup": "具身模型与控制软件",
+            "topicVerified": true
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/about",
+            "url": "https://decart.ai/about"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://decart.ai/blog",
+            "url": "https://decart.ai/blog"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Fortune Media IP Limited. All Rights Reserved. Use of this site constitutes acceptance of our Terms of Use and Privacy Policy | CA Notice at Collection and Privacy Notice | Do Not Sell/Share My Personal Information",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://fortune.com/2025/08/07/exclusive-decart-raises-100-million-at-a-3-1-billion-valuation-chasing-the-future-of-real-time-creative-ai/",
+            "url": "https://fortune.com/2025/08/07/exclusive-decart-raises-100-million-at-a-3-1-billion-valuation-chasing-the-future-of-real-time-creative-ai/"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.calcalistech.com/ctechnews/article/rj6ocgbb1x",
+            "url": "https://www.calcalistech.com/ctechnews/article/rj6ocgbb1x"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai",
+            "url": "https://decart.ai/publications/introducing-oasis-3-first-interactive-world-model-for-physical-ai"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/lucy-2-introducing-sota-video-generation-in-realtime",
+            "url": "https://decart.ai/publications/lucy-2-introducing-sota-video-generation-in-realtime"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/oasis-interactive-ai-video-game-model",
+            "url": "https://decart.ai/publications/oasis-interactive-ai-video-game-model"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/",
+            "url": "https://decart.ai/"
+          },
+          {
+            "companyId": "c1661a8592c8b96e324f90a2",
+            "kind": "official",
+            "method": "publisher",
+            "ownerQuote": "Decart",
+            "reason": "站点发布者的结构化身份与公司一致。",
+            "sourceUrl": "https://decart.ai/publications/introducing-lucy-2-6",
+            "url": "https://decart.ai/publications/introducing-lucy-2-6"
+          }
+        ],
+        "sourceCount": 4,
+        "status": "multi_business",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "multi_business"
     },
     "c169943c13a89a3fb968b9d1": {
       "active": true,
@@ -605166,7 +607478,7 @@
     },
     "c4cdd17a5093eb3353a87003": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c4cdd17a5093eb3353a87003",
@@ -605181,8 +607493,126 @@
         "seedSourceUrls": []
       },
       "inputHash": "eef368e899ea5052f9cdc71ef212a83a6aa89517f0ddaafef2663c25364ab456",
-      "lastAttemptAt": "2026-12-14T15:20:53Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:37:56Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:56Z",
+        "companyId": "c4cdd17a5093eb3353a87003",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 45,
+            "readablePages": 5,
+            "unmatchedStatements": 44
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "a941ce35ce4f6976a91191517039d9ff8ae11a43c3fea84509125f7b9352b147",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2022年8月,作为科技研发的智能护理设备通过医疗器械产品认证,可以正式进入全国医院各科室销售,在医院市场的布局已全面展开,将为更多的患者提供智能护理服务。",
+            "retrievedAt": "2026-12-15T05:37:45Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "近日, 深圳作为科技有限公司 正式宣布完成数千万A轮融资。",
+            "title": "zuowei.com",
+            "url": "https://zuowei.com/article/575/23.html"
+          }
+        ],
+        "inputFingerprint": "c37682078e4b3143b49f7402a6334bd07e872219804086fd89f857b5151bdf5f",
+        "name": "作为科技",
+        "nextCheckAt": "2027-01-14T05:37:56Z",
+        "products": [
+          {
+            "description": "2022年8月,作为科技研发的智能护理设备通过医疗器械产品认证,可以正式进入全国医院各科室销售,在医院市场的布局已全面展开,将为更多的患者提供智能护理服务。",
+            "direction": "医疗器械",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "2022年8月,作为科技研发的智能护理设备通过医疗器械产品认证,可以正式进入全国医院各科室销售,在医院市场的布局已全面展开,将为更多的患者提供智能护理服务。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "医疗器械与诊断",
+            "id": "5bea4d10ec21d46c",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "health",
+            "scenarios": [
+              "医疗"
+            ],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/article/575/23.html",
+            "url": "https://zuowei.com/article/575/23.html"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/IntelligentCareSeries.html",
+            "url": "https://zuowei.com/IntelligentCareSeries.html"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/",
+            "url": "https://zuowei.com/"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/lichunsheng.html",
+            "url": "https://zuowei.com/lichunsheng.html"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/list/11.html",
+            "url": "https://zuowei.com/list/11.html"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:37:56Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "29bb44c2788b6620805e8fbd85e3f338ccb47faecebc5c0d517bbaf2d0bcf5cd",
@@ -605324,18 +607754,127 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:56Z",
         "companyId": "c4cdd17a5093eb3353a87003",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 1,
+            "productStatements": 45,
+            "readablePages": 5,
+            "unmatchedStatements": 44
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "a941ce35ce4f6976a91191517039d9ff8ae11a43c3fea84509125f7b9352b147",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "2022年8月,作为科技研发的智能护理设备通过医疗器械产品认证,可以正式进入全国医院各科室销售,在医院市场的布局已全面展开,将为更多的患者提供智能护理服务。",
+            "retrievedAt": "2026-12-15T05:37:45Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "近日, 深圳作为科技有限公司 正式宣布完成数千万A轮融资。",
+            "title": "zuowei.com",
+            "url": "https://zuowei.com/article/575/23.html"
+          }
+        ],
+        "inputFingerprint": "c37682078e4b3143b49f7402a6334bd07e872219804086fd89f857b5151bdf5f",
         "name": "作为科技",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:37:56Z",
+        "products": [
+          {
+            "description": "2022年8月,作为科技研发的智能护理设备通过医疗器械产品认证,可以正式进入全国医院各科室销售,在医院市场的布局已全面展开,将为更多的患者提供智能护理服务。",
+            "direction": "医疗器械",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "2022年8月,作为科技研发的智能护理设备通过医疗器械产品认证,可以正式进入全国医院各科室销售,在医院市场的布局已全面展开,将为更多的患者提供智能护理服务。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "医疗器械与诊断",
+            "id": "5bea4d10ec21d46c",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "health",
+            "scenarios": [
+              "医疗"
+            ],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/article/575/23.html",
+            "url": "https://zuowei.com/article/575/23.html"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/IntelligentCareSeries.html",
+            "url": "https://zuowei.com/IntelligentCareSeries.html"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/",
+            "url": "https://zuowei.com/"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/lichunsheng.html",
+            "url": "https://zuowei.com/lichunsheng.html"
+          },
+          {
+            "companyId": "c4cdd17a5093eb3353a87003",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2020 ZUOWEI 深圳作为科技有限公司 版权所有",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://zuowei.com/list/11.html",
+            "url": "https://zuowei.com/list/11.html"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "verified"
     },
     "c4d2ef13550934ebef9f6ac3": {
       "active": true,
@@ -617243,7 +619782,7 @@
     },
     "c8d32d92ac7ad6551ec753c2": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c8d32d92ac7ad6551ec753c2",
@@ -617258,8 +619797,191 @@
         "seedSourceUrls": []
       },
       "inputHash": "c6ac094e7737d2fa8b011946feb5654b30ae07005d7589da61139ab5abb2e08e",
-      "lastAttemptAt": "2026-12-14T15:21:57Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:37:56Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:56Z",
+        "companyId": "c8d32d92ac7ad6551ec753c2",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 3,
+            "productStatements": 68,
+            "readablePages": 7,
+            "unmatchedStatements": 65
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "b5b3263d2540ae49246b30d1ea96df17ee7f11b4610b9d4993686d51a86ab92d",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "Introducing Dreamteam: $53M to build an AI-native CRM",
+            "retrievedAt": "2026-12-15T05:37:48Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Dreamteam AI Inc.",
+            "title": "www.dreamteam.ai",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          },
+          {
+            "contentHash": "b5b3263d2540ae49246b30d1ea96df17ee7f11b4610b9d4993686d51a86ab92d",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "Introducing Dreamteam: $53M to build an AI-native CRM that actually gets work done",
+            "retrievedAt": "2026-12-15T05:37:48Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Dreamteam AI Inc.",
+            "title": "www.dreamteam.ai",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          },
+          {
+            "contentHash": "b5b3263d2540ae49246b30d1ea96df17ee7f11b4610b9d4993686d51a86ab92d",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "We founded Dreamteam to build a CRM from scratch for how people work today.",
+            "retrievedAt": "2026-12-15T05:37:48Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Dreamteam AI Inc.",
+            "title": "www.dreamteam.ai",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          }
+        ],
+        "inputFingerprint": "38f4bdf12131e9e8570dbe03454f5e3b3781a2efb483ee0bd3568e2df093f5d6",
+        "name": "Dreamteam AI",
+        "nextCheckAt": "2027-01-14T05:37:56Z",
+        "products": [
+          {
+            "description": "Introducing Dreamteam: $53M to build an AI-native CRM",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "Introducing Dreamteam: $53M to build an AI-native CRM",
+              "Introducing Dreamteam: $53M to build an AI-native CRM that actually gets work done"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "25bf66cd35fdad5b",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Introducing Dreamteam",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "We founded Dreamteam to build a CRM from scratch for how people work today.",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "We founded Dreamteam to build a CRM from scratch for how people work today."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "49641b80d69a0c43",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "ai",
+        "sourceAssessments": [
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/blog/introducing-dreamteam",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Just Raised",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://justraised.io/rounds/2589",
+            "url": "https://www.justraised.io/rounds/2589"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "GlobeNewswire",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://www.globenewswire.com/news-release/2026/11/16/3403639/0/en/ai-native-crm-dreamteam-raises-53m-to-challenge-incumbents-with-ai-native-crm.html",
+            "url": "https://www.globenewswire.com/news-release/2026/11/16/3403639/0/en/ai-native-crm-dreamteam-raises-53m-to-challenge-incumbents-with-ai-native-crm.html"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/product",
+            "url": "https://www.dreamteam.ai/product"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/",
+            "url": "https://www.dreamteam.ai/"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/pricing",
+            "url": "https://www.dreamteam.ai/pricing"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/about",
+            "url": "https://www.dreamteam.ai/about"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:37:56Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "5087dc943d53c10095aa31cc1dc2c96c85148e66b74d1467aaca8483a61c6330",
@@ -617463,18 +620185,192 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:56Z",
         "companyId": "c8d32d92ac7ad6551ec753c2",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 3,
+            "productStatements": 68,
+            "readablePages": 7,
+            "unmatchedStatements": 65
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5,
+            "third_party": 2
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "b5b3263d2540ae49246b30d1ea96df17ee7f11b4610b9d4993686d51a86ab92d",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "Introducing Dreamteam: $53M to build an AI-native CRM",
+            "retrievedAt": "2026-12-15T05:37:48Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Dreamteam AI Inc.",
+            "title": "www.dreamteam.ai",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          },
+          {
+            "contentHash": "b5b3263d2540ae49246b30d1ea96df17ee7f11b4610b9d4993686d51a86ab92d",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "Introducing Dreamteam: $53M to build an AI-native CRM that actually gets work done",
+            "retrievedAt": "2026-12-15T05:37:48Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Dreamteam AI Inc.",
+            "title": "www.dreamteam.ai",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          },
+          {
+            "contentHash": "b5b3263d2540ae49246b30d1ea96df17ee7f11b4610b9d4993686d51a86ab92d",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "We founded Dreamteam to build a CRM from scratch for how people work today.",
+            "retrievedAt": "2026-12-15T05:37:48Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 Dreamteam AI Inc.",
+            "title": "www.dreamteam.ai",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          }
+        ],
+        "inputFingerprint": "38f4bdf12131e9e8570dbe03454f5e3b3781a2efb483ee0bd3568e2df093f5d6",
         "name": "Dreamteam AI",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:37:56Z",
+        "products": [
+          {
+            "description": "Introducing Dreamteam: $53M to build an AI-native CRM",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e1",
+              "e2"
+            ],
+            "factQuotes": [
+              "Introducing Dreamteam: $53M to build an AI-native CRM",
+              "Introducing Dreamteam: $53M to build an AI-native CRM that actually gets work done"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "25bf66cd35fdad5b",
+            "models": [],
+            "pathVerified": true,
+            "productName": "Introducing Dreamteam",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "We founded Dreamteam to build a CRM from scratch for how people work today.",
+            "direction": "CRM",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "We founded Dreamteam to build a CRM from scratch for how people work today."
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "管理与行业软件",
+            "id": "49641b80d69a0c43",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "software-enterprise",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/blog/introducing-dreamteam",
+            "url": "https://www.dreamteam.ai/blog/introducing-dreamteam"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Just Raised",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://justraised.io/rounds/2589",
+            "url": "https://www.justraised.io/rounds/2589"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "third_party",
+            "method": "publisher",
+            "ownerQuote": "GlobeNewswire",
+            "reason": "站点发布者与被介绍公司不同，保留为第三方来源。",
+            "sourceUrl": "https://www.globenewswire.com/news-release/2026/11/16/3403639/0/en/ai-native-crm-dreamteam-raises-53m-to-challenge-incumbents-with-ai-native-crm.html",
+            "url": "https://www.globenewswire.com/news-release/2026/11/16/3403639/0/en/ai-native-crm-dreamteam-raises-53m-to-challenge-incumbents-with-ai-native-crm.html"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/product",
+            "url": "https://www.dreamteam.ai/product"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/",
+            "url": "https://www.dreamteam.ai/"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/pricing",
+            "url": "https://www.dreamteam.ai/pricing"
+          },
+          {
+            "companyId": "c8d32d92ac7ad6551ec753c2",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 Dreamteam AI Inc.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.dreamteam.ai/about",
+            "url": "https://www.dreamteam.ai/about"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "verified"
     },
     "c8d4878182dddaf04b4210b8": {
       "active": true,
@@ -623220,7 +626116,7 @@
     },
     "cab18bfafe102b95861b8ec5": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "cab18bfafe102b95861b8ec5",
@@ -623235,8 +626131,194 @@
         "seedSourceUrls": []
       },
       "inputHash": "7aa5879644844e741e35a9ed28224d5c7596c626101cfb92b7a5033c0b5866aa",
-      "lastAttemptAt": "2026-12-14T17:13:26Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:38:02Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:38:02Z",
+        "companyId": "cab18bfafe102b95861b8ec5",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 3,
+            "productStatements": 14,
+            "readablePages": 5,
+            "unmatchedStatements": 11
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "af31427671915b56cadbb2d48159727b5228fa3bbe1ed4c859f947abf35c00da",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "发布单臂协作机器人,重新构筑人机共生协作新方式。",
+            "retrievedAt": "2026-12-15T05:37:51Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们-北京云迹科技股份有限公司",
+            "title": "www.yunjichina.com.cn",
+            "url": "https://www.yunjichina.com.cn/about"
+          },
+          {
+            "contentHash": "af31427671915b56cadbb2d48159727b5228fa3bbe1ed4c859f947abf35c00da",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "全球学界与产业界齐聚IMPACT2026,见证云迹科技联合香港理工大学发布《服务机器人重塑酒旅行业》白皮书",
+            "retrievedAt": "2026-12-15T05:37:51Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们-北京云迹科技股份有限公司",
+            "title": "www.yunjichina.com.cn",
+            "url": "https://www.yunjichina.com.cn/about"
+          },
+          {
+            "contentHash": "af31427671915b56cadbb2d48159727b5228fa3bbe1ed4c859f947abf35c00da",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "云迹科技 × 北京漂流熊打造青年社交智能酒店,「具身智能 × AIoT × HDOS」实现全场景万物互协",
+            "retrievedAt": "2026-12-15T05:37:51Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们-北京云迹科技股份有限公司",
+            "title": "www.yunjichina.com.cn",
+            "url": "https://www.yunjichina.com.cn/about"
+          }
+        ],
+        "inputFingerprint": "35ab8739bcd0b3b6ce90cd67dfb2af66976f25a4b94d35abb43f9d4ec38ba6db",
+        "name": "云迹科技",
+        "nextCheckAt": "2027-01-14T05:38:02Z",
+        "products": [
+          {
+            "description": "发布单臂协作机器人,重新构筑人机共生协作新方式。",
+            "direction": "协作机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "发布单臂协作机器人,重新构筑人机共生协作新方式。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "6513a7261860c810",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "全球学界与产业界齐聚IMPACT2026,见证云迹科技联合香港理工大学发布《服务机器人重塑酒旅行业》白皮书",
+            "direction": "服务机器人",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "全球学界与产业界齐聚IMPACT2026,见证云迹科技联合香港理工大学发布《服务机器人重塑酒旅行业》白皮书"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "f930d245396a79ad",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "云迹科技 × 北京漂流熊打造青年社交智能酒店,「具身智能 × AIoT × HDOS」实现全场景万物互协",
+            "direction": "社交",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "云迹科技 × 北京漂流熊打造青年社交智能酒店,「具身智能 × AIoT × HDOS」实现全场景万物互协"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "活动与互动平台",
+            "id": "0d60c29f6e75072f",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "media",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "robotics-automation",
+        "sourceAssessments": [
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/about",
+            "url": "https://www.yunjichina.com.cn/about"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product",
+            "url": "https://www.yunjichina.com.cn/product"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product/10",
+            "url": "https://www.yunjichina.com.cn/product/10"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product/2",
+            "url": "https://www.yunjichina.com.cn/product/2"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product/3",
+            "url": "https://www.yunjichina.com.cn/product/3"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "multi_business",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:38:02Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "e46753771c02979469c32ea3def1e6e2fe3fa8084ee6ae6cf79c605432cb26e3",
@@ -623446,18 +626528,195 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:38:02Z",
         "companyId": "cab18bfafe102b95861b8ec5",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 5,
+            "matchedProducts": 3,
+            "productStatements": 14,
+            "readablePages": 5,
+            "unmatchedStatements": 11
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 5
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "af31427671915b56cadbb2d48159727b5228fa3bbe1ed4c859f947abf35c00da",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "发布单臂协作机器人,重新构筑人机共生协作新方式。",
+            "retrievedAt": "2026-12-15T05:37:51Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们-北京云迹科技股份有限公司",
+            "title": "www.yunjichina.com.cn",
+            "url": "https://www.yunjichina.com.cn/about"
+          },
+          {
+            "contentHash": "af31427671915b56cadbb2d48159727b5228fa3bbe1ed4c859f947abf35c00da",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "全球学界与产业界齐聚IMPACT2026,见证云迹科技联合香港理工大学发布《服务机器人重塑酒旅行业》白皮书",
+            "retrievedAt": "2026-12-15T05:37:51Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们-北京云迹科技股份有限公司",
+            "title": "www.yunjichina.com.cn",
+            "url": "https://www.yunjichina.com.cn/about"
+          },
+          {
+            "contentHash": "af31427671915b56cadbb2d48159727b5228fa3bbe1ed4c859f947abf35c00da",
+            "id": "e3",
+            "publishedOn": "",
+            "quote": "云迹科技 × 北京漂流熊打造青年社交智能酒店,「具身智能 × AIoT × HDOS」实现全场景万物互协",
+            "retrievedAt": "2026-12-15T05:37:51Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "关于我们-北京云迹科技股份有限公司",
+            "title": "www.yunjichina.com.cn",
+            "url": "https://www.yunjichina.com.cn/about"
+          }
+        ],
+        "inputFingerprint": "35ab8739bcd0b3b6ce90cd67dfb2af66976f25a4b94d35abb43f9d4ec38ba6db",
         "name": "云迹科技",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:38:02Z",
+        "products": [
+          {
+            "description": "发布单臂协作机器人,重新构筑人机共生协作新方式。",
+            "direction": "协作机器人",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "发布单臂协作机器人,重新构筑人机共生协作新方式。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "6513a7261860c810",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "全球学界与产业界齐聚IMPACT2026,见证云迹科技联合香港理工大学发布《服务机器人重塑酒旅行业》白皮书",
+            "direction": "服务机器人",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "全球学界与产业界齐聚IMPACT2026,见证云迹科技联合香港理工大学发布《服务机器人重塑酒旅行业》白皮书"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "机器人整机",
+            "id": "f930d245396a79ad",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "robotics-automation",
+            "scenarios": [],
+            "stage": "已发布",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "云迹科技 × 北京漂流熊打造青年社交智能酒店,「具身智能 × AIoT × HDOS」实现全场景万物互协",
+            "direction": "社交",
+            "evidenceRefs": [
+              "e3"
+            ],
+            "factQuotes": [
+              "云迹科技 × 北京漂流熊打造青年社交智能酒店,「具身智能 × AIoT × HDOS」实现全场景万物互协"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "活动与互动平台",
+            "id": "0d60c29f6e75072f",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "media",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "robotics-automation",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/about",
+            "url": "https://www.yunjichina.com.cn/about"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product",
+            "url": "https://www.yunjichina.com.cn/product"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product/10",
+            "url": "https://www.yunjichina.com.cn/product/10"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product/2",
+            "url": "https://www.yunjichina.com.cn/product/2"
+          },
+          {
+            "companyId": "cab18bfafe102b95861b8ec5",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "Copyright © 2026 北京云迹科技股份有限公司 all rights reserved.",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.yunjichina.com.cn/product/3",
+            "url": "https://www.yunjichina.com.cn/product/3"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "multi_business",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "multi_business"
     },
     "cab22d6a9b84b4278e5c970a": {
       "active": true,
@@ -639118,7 +642377,7 @@
     },
     "cfcc8236d969634ddc0974a1": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "cfcc8236d969634ddc0974a1",
@@ -639133,8 +642392,159 @@
         "seedSourceUrls": []
       },
       "inputHash": "0f2d63890113f2c57c9815297fc5f678febdf979c79fba414f2244a314554846",
-      "lastAttemptAt": "2026-12-14T17:15:38Z",
-      "nextCheckAt": "2026-12-15T05:28:11Z",
+      "lastAttemptAt": "2026-12-15T05:37:59Z",
+      "lastVerified": {
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:59Z",
+        "companyId": "cfcc8236d969634ddc0974a1",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 1,
+            "matchedProducts": 2,
+            "productStatements": 9,
+            "readablePages": 5,
+            "unmatchedStatements": 7
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 1,
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "adba7b5fd922c5abd384ac4a4d7bd318d2010df2a5846ed1ecd229971add64bc",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "AI驱动自研管线,加速创新药物发现",
+            "retrievedAt": "2026-12-15T05:37:56Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 北京水木分子生物科技有限公司",
+            "title": "www.pharmolix.com",
+            "url": "https://www.pharmolix.com/zh"
+          },
+          {
+            "contentHash": "adba7b5fd922c5abd384ac4a4d7bd318d2010df2a5846ed1ecd229971add64bc",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "围绕自身免疫疾病和肿瘤等领域,公司持续推进自研管线,致力于开发满足临床需求的差异化创新药物。",
+            "retrievedAt": "2026-12-15T05:37:56Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 北京水木分子生物科技有限公司",
+            "title": "www.pharmolix.com",
+            "url": "https://www.pharmolix.com/zh"
+          }
+        ],
+        "inputFingerprint": "9067caafd90d3476fc5076355788e13f2f716e813a6e9fcc73c91a6977b5e74e",
+        "name": "水木分子",
+        "nextCheckAt": "2027-01-14T05:37:59Z",
+        "products": [
+          {
+            "description": "AI驱动自研管线,加速创新药物发现",
+            "direction": "创新药",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "AI驱动自研管线,加速创新药物发现"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "药品与生物制品",
+            "id": "f184781afd523cb0",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "health",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "围绕自身免疫疾病和肿瘤等领域,公司持续推进自研管线,致力于开发满足临床需求的差异化创新药物。",
+            "direction": "创新药",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "围绕自身免疫疾病和肿瘤等领域,公司持续推进自研管线,致力于开发满足临床需求的差异化创新药物。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "药品与生物制品",
+            "id": "acc8a0e525374e44",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "health",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
+        "rootId": "ai",
+        "sourceAssessments": [
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 北京水木分子生物科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.pharmolix.com/zh",
+            "url": "https://www.pharmolix.com/zh"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 GitHub, Inc.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://github.com/PharMolix/OpenBioMed/blob/main/README-CN.md",
+            "url": "https://github.com/PharMolix/OpenBioMed/blob/main/README-CN.md"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/p/2904341540313729",
+            "url": "https://www.36kr.com/p/2904341540313729"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "京ICP备15006448号 |   版权所有©清华大学智能产业研究院",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://air.tsinghua.edu.cn/info/1007/2060.htm",
+            "url": "https://air.tsinghua.edu.cn/info/1007/2060.htm"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "About · Help · Contact · Subscribe · Copyright · Privacy · Accessibility · Operational Status (opens in new tab)",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://arxiv.org/abs/2405.06708v5",
+            "url": "https://arxiv.org/abs/2405.06708v5"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
+      },
+      "nextCheckAt": "2027-01-14T05:37:59Z",
       "quarantinedClassifications": [
         {
           "fingerprint": "a90b9fe835a6f4fd03b1adb9fbe9c4a49c0a3af1483d136677c3200ec4ce7d18",
@@ -639309,18 +642719,160 @@
           "validatedRuleVersion": "938d42aa5e92ed735779ce73"
         }
       ],
-      "requeueReason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
       "result": {
-        "attempts": 1,
+        "attempts": 2,
+        "checkedAt": "2026-12-15T05:37:59Z",
         "companyId": "cfcc8236d969634ddc0974a1",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 1,
+            "matchedProducts": 2,
+            "productStatements": 9,
+            "readablePages": 5,
+            "unmatchedStatements": 7
+          },
+          "reason": "已从官方原文识别产品；未出现的名称和维度保留为空。",
+          "sourceTypes": {
+            "official": 1,
+            "third_party": 3,
+            "unresolved": 1
+          },
+          "status": "",
+          "truncatedProducts": 0
+        },
+        "evidence": [
+          {
+            "contentHash": "adba7b5fd922c5abd384ac4a4d7bd318d2010df2a5846ed1ecd229971add64bc",
+            "id": "e1",
+            "publishedOn": "",
+            "quote": "AI驱动自研管线,加速创新药物发现",
+            "retrievedAt": "2026-12-15T05:37:56Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 北京水木分子生物科技有限公司",
+            "title": "www.pharmolix.com",
+            "url": "https://www.pharmolix.com/zh"
+          },
+          {
+            "contentHash": "adba7b5fd922c5abd384ac4a4d7bd318d2010df2a5846ed1ecd229971add64bc",
+            "id": "e2",
+            "publishedOn": "",
+            "quote": "围绕自身免疫疾病和肿瘤等领域,公司持续推进自研管线,致力于开发满足临床需求的差异化创新药物。",
+            "retrievedAt": "2026-12-15T05:37:56Z",
+            "sourceKind": "official_product",
+            "subjectQuote": "© 2026 北京水木分子生物科技有限公司",
+            "title": "www.pharmolix.com",
+            "url": "https://www.pharmolix.com/zh"
+          }
+        ],
+        "inputFingerprint": "9067caafd90d3476fc5076355788e13f2f716e813a6e9fcc73c91a6977b5e74e",
         "name": "水木分子",
-        "reason": "历史核准结果来自旧规则且未对应已发布资料，已隔离并等待重新核查。",
+        "nextCheckAt": "2027-01-14T05:37:59Z",
+        "products": [
+          {
+            "description": "AI驱动自研管线,加速创新药物发现",
+            "direction": "创新药",
+            "evidenceRefs": [
+              "e1"
+            ],
+            "factQuotes": [
+              "AI驱动自研管线,加速创新药物发现"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "药品与生物制品",
+            "id": "f184781afd523cb0",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "health",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          },
+          {
+            "description": "围绕自身免疫疾病和肿瘤等领域,公司持续推进自研管线,致力于开发满足临床需求的差异化创新药物。",
+            "direction": "创新药",
+            "evidenceRefs": [
+              "e2"
+            ],
+            "factQuotes": [
+              "围绕自身免疫疾病和肿瘤等领域,公司持续推进自研管线,致力于开发满足临床需求的差异化创新药物。"
+            ],
+            "factsVerified": true,
+            "forms": [],
+            "group": "药品与生物制品",
+            "id": "acc8a0e525374e44",
+            "models": [],
+            "pathVerified": true,
+            "productName": "",
+            "rootId": "health",
+            "scenarios": [],
+            "stage": "未明确",
+            "technology": [],
+            "topicDirection": "",
+            "topicGroup": "",
+            "topicVerified": false
+          }
+        ],
+        "reason": "已按可绑定主体的官方产品资料核准；产品披露不代表收入、性能或市场份额得到验证。",
         "rootId": "ai",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "official",
+            "method": "copyright",
+            "ownerQuote": "© 2026 北京水木分子生物科技有限公司",
+            "reason": "页面明确的版权或运营主体与公司一致。",
+            "sourceUrl": "https://www.pharmolix.com/zh",
+            "url": "https://www.pharmolix.com/zh"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2026 GitHub, Inc.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://github.com/PharMolix/OpenBioMed/blob/main/README-CN.md",
+            "url": "https://github.com/PharMolix/OpenBioMed/blob/main/README-CN.md"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/p/2904341540313729",
+            "url": "https://www.36kr.com/p/2904341540313729"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "京ICP备15006448号 |   版权所有©清华大学智能产业研究院",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://air.tsinghua.edu.cn/info/1007/2060.htm",
+            "url": "https://air.tsinghua.edu.cn/info/1007/2060.htm"
+          },
+          {
+            "companyId": "cfcc8236d969634ddc0974a1",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "About · Help · Contact · Subscribe · Copyright · Privacy · Accessibility · Operational Status (opens in new tab)",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://arxiv.org/abs/2405.06708v5",
+            "url": "https://arxiv.org/abs/2405.06708v5"
+          }
+        ],
+        "sourceCount": 1,
+        "status": "verified",
+        "validatedRuleVersion": "c733a81da00c6d7a54204dac"
       },
       "ruleVersion": "c733a81da00c6d7a54204dac",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "verified"
     },
     "cfcead15af8d43d5dcb875d7": {
       "active": true,
@@ -784311,7 +787863,7 @@
       "status": "queued"
     }
   },
-  "cursor": "1fd3389c7ca3427b0f9f7a80",
+  "cursor": "2110ac9e6d39bdac835982dd",
   "inventoryHash": "99fc2ba0495b59e8c2025cb00a99cdf2137bc222cb2c36e538efac5cfa48167e",
   "profileChecks": {
     "https://m.pedaily.cn/vc/company/113796.html": {
