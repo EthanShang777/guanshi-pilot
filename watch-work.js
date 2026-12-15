@@ -262,8 +262,8 @@ const watchWork = (() => {
     const displayName = w => w.target.name;
     const updates=groupChanges(watches,options);
     const list=node('ul'),details=node('details'),status=node('p');
-    details.open=host.querySelector(':scope > details')?.open??!options.foldObjects;
-    details.append(node('summary','关注对象 · '+watches.length));
+    details.open=(options.manage||host).querySelector(':scope > details')?.open??!options.foldObjects;
+    details.append(node('summary',(options.manage?'管理关注 · ':'关注对象 · ')+watches.length));
     function render(includeRead=false,limit=5,maintenance=false){
       host.replaceChildren();list.replaceChildren();
       const pending=updates.filter(({change})=>includeRead||!change.read);
@@ -300,7 +300,9 @@ const watchWork = (() => {
       if(edits.length)host.append(control(maintenance?'返回关注动态':'资料更正与补充 · '+edits.length,()=>render(includeRead,5,!maintenance)));
       if(updates.some(row=>row.change.read))host.append(control(includeRead?'收起已读':'查看已读',()=>render(!includeRead,5,maintenance)));
       if(failed.length){status.textContent=failed.length+' 项暂未获得完整结果，保留上次成功基准。';host.append(status,control('重新检查',()=>panel(host,options)));}
-      if(watches.length)host.prepend(details);
+      if(options.manage){
+        options.manage.replaceChildren(...(watches.length?[details]:[]));
+      }else if(watches.length)host.prepend(details);
       options.onDisplay?.({watches,failed,updates,judgments});
     }
     const ul=node('ul');details.append(ul);

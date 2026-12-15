@@ -25,13 +25,17 @@ async function verify(browser, width) {
   }
   for(const name of ['cold','warm']){
     const start=Date.now();
-    await visit('','#today-edition > :is(section,p)');
+    await visit('','#flow-latest a, #flow-latest[data-empty="true"]');
     metrics[name+'Ms']=Date.now()-start;
     await page.waitForTimeout(600);
     metrics[name+'Shift']=await page.evaluate(()=>window.shiftSum);
   }
-  await page.locator('#today-range').selectOption('30');
-  await page.locator('.edition-financing tbody tr').first().waitFor();
+  assert.equal(await page.locator('#funding-edition,.edition-financing,.work-switch').count(),0);
+  await visit('institutions.html','#id-results article');
+  assert((await page.locator('#id-results article').count())>0);
+  await visit('index.html#today-tracking','#watch-reading .wr-subject');
+  await visit('search.html?days=30','#matches tr');
+  assert.equal(await page.locator('select[name="days"]').inputValue(),'30');
   await visit('company.html?id='+co,'#financing tbody tr');
   const box=page.locator('#financing');
   assert((await box.innerText()).includes('2026-12-11'));

@@ -4,13 +4,6 @@ body:has(.top[data-investor-shell]){background:#fff}
 body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell]{background:#fff;color:var(--ink);display:grid;grid-template-columns:auto minmax(205px,535px) max-content;gap:clamp(15px,3vw,50px);justify-content:space-between}
 body .top[data-investor-shell] nav{flex-wrap:nowrap;gap:clamp(13px,1.55vw,25px)}
 body .top[data-investor-shell] nav a,body .top[data-investor-shell] summary{text-decoration:none;white-space:nowrap}
-body .top[data-investor-shell] .work-switch>div{width:265px;max-height:calc(100dvh - 112px);overflow:auto;padding:10px 14px}
-body .top[data-investor-shell] .work-switch a{display:block;text-align:left}
-body .top[data-investor-shell] [data-work-recent]{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
-body .top[data-investor-shell] [data-work-recent]:empty{display:none}
-body .top[data-investor-shell] [data-work-recent] a{white-space:normal;overflow-wrap:anywhere;line-height:1.5;min-height:38px}
-body [data-work-recent] a small{display:block;margin-top:2px;color:var(--muted);font:400 13px/1.45 var(--desk-font)}
-body .top[data-investor-shell] [data-work-recent] button{min-width:30px;min-height:30px}
 body :is(.top[data-investor-shell],main) :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 body main :is(.flow-links,.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more,.wr-related,.flow-shortcuts,.flow-scope,.flow-tabs) a,body main a:is(.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more),#weekly .wr-related a{font-size:14px;line-height:1.55;color:#2246bd;font-weight:550;text-decoration:none}
 body main a:hover,#weekly .wr-related a:hover{text-decoration:underline;text-underline-offset:4px}
@@ -44,14 +37,7 @@ body:has(#brief-leads) #brief-leads details[open] summary strong{text-wrap:balan
 #flow-latest small{grid-column:1/-1;color:#394b65;font-size:14px}
 .flow-side .brief-library{border-top:2px solid var(--ink)}
 .flow-side .brief-library li a{padding:11px 0}
-body #investor-workbench.show-watches .brief-grid{display:block;max-width:900px;margin:auto}
-body:has(.show-watches) main>.hero,body #investor-workbench.show-watches #brief-status{max-width:900px;margin-inline:auto}
-body #investor-workbench.show-watches .flow-side,body #investor-workbench.show-watches #funding-edition{display:none}
-.flow-overview{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:18px 0}
-#flow-watch h2{font:680 22px/1.5 var(--desk-font);margin:0}
-#flow-watch .flow-names{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;grid-column:1/-1}
 .flow-names a{font-size:16px;font-weight:580;color:#2445bb;text-decoration:none}
-#flow-watch button{grid-row:1;grid-column:2;background:white;color:var(--accent);font-size:14px;border:1px solid #bac8f4;border-radius:6px;padding:7px 13px}
 #watch-recent h2{font:650 19px/1.5 var(--desk-font);border-top:1px solid var(--line);padding-top:15px}
 #watch-recent .follow-focus{max-width:780px;padding-block:17px}
 #watch-recent .follow-focus h3{font:700 23px/1.48 var(--object-serif)}
@@ -112,8 +98,6 @@ body main #fa-projects :is(a,button).fa-primary:hover{color:#fff;background:#183
 .flow-finance main .finance-grid{min-width:0}
 .flow-finance .finance-grid.flow-group tr>:first-child{width:34%}
 .flow-finance .finance-grid.flow-group tr>:last-child{width:44%}
-
-
 @media(min-width:761px) and (max-width:1100px){
  body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell],body:has(#weekly) .top[data-investor-shell]{grid-template-columns:auto minmax(0,1fr) max-content;gap:17px}
  body .top[data-investor-shell] nav,body:has(#weekly) .top[data-investor-shell] nav{gap:13px}
@@ -163,9 +147,7 @@ body main #fa-projects :is(a,button).fa-primary:hover{color:#fff;background:#183
  .flow-side .brief-library{border-top:0}
  .flow-side .brief-library li:nth-child(n+4){display:none}
  .flow-side .brief-library li a{grid-template-columns:6em minmax(0,1fr);font-size:15px}
- #flow-watch h2{font-size:19px}
  #watch-recent .follow-focus h3{font-size:21px}
- .flow-overview{padding:14px 0 11px}
  .flow-finance #archive-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin:4px 0 14px}
  .flow-finance #archive-form>label:has(input){font-size:0;gap:0}
  .flow-finance #archive-form :is(input,select){font-size:16px;height:40px;padding:6px 8px}
@@ -202,8 +184,6 @@ body main #fa-projects :is(a,button).fa-primary:hover{color:#fff;background:#183
  body main .flow-shortcuts a{font-size:13px}
  .flow-finance .finance-grid tbody tr>th:first-child{gap:7px}
 }
-
-
 #brief-leads .brief-actions [hidden],#brief-leads .brief-copy [hidden]{display:none}
 #brief-leads .brief-copy>.brief-links{margin-top:10px}
 #brief-leads details[open] strong .flow-phrase{display:inline-block;max-width:100%;vertical-align:top}
@@ -226,11 +206,7 @@ body .industry-main .industry-controls :is(select,input){border-radius:4px;borde
  .flow-row .flow-links{justify-content:flex-start}
  body #today-tracking button{min-height:38px}
 }
-
 #flow-funding:not([hidden]){min-height:261px}
-#flow-watch .follow-proof{grid-column:1/-1;display:flex;gap:6px 13px;align-items:baseline;flex-wrap:wrap;margin:4px 0 1px;font-size:14px}
-#flow-watch .follow-proof small{color:var(--muted);font-size:14px}
-#flow-watch .follow-proof a{color:#314969;text-decoration:none}
 .flow-lookup{display:grid;grid-template-columns:1fr 1fr;gap:20px 48px;padding-top:17px;max-width:890px}
 .flow-lookup h2{font-size:18px;margin:0 0 12px}
 .flow-lookup a{display:block;font-size:16px;color:#1c3257;text-decoration:none;padding:11px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}

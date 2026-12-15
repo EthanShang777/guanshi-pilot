@@ -34,9 +34,9 @@ async function verify(browser,width,height){
  const header=p.locator('.top[data-investor-shell]');
  try{
  await go('index.html');
- await p.locator('.edition-financing tbody tr').first().waitFor();
+ await p.locator('#flow-latest a').first().waitFor();
  await p.locator(width<=760?'.flow-shortcuts a':'#flow-latest a').first().waitFor();
- assert.equal(await header.locator('nav>a').count(),4);
+ assert.equal(await header.locator('nav>a').count(),5);
  assert(await header.locator('nav').evaluate(n=>n.offsetHeight<63),'nav wrapping');
  await snap('home');
  if(width<=760){
@@ -69,8 +69,8 @@ async function verify(browser,width,height){
  assert.equal(await sector.inputValue(),'');
  await sector.selectOption({label:'待归类'});await p.locator('.flow-scope').waitFor();await snap('scoped');
  await role(p,'link','清除筛选').click();await p.locator('.flow-origin').waitFor();assert.equal(await sector.inputValue(),'');
- await header.getByText('我的工作',{exact:true}).click();await p.locator('[data-work-recent] small').first().waitFor();await snap('menu');
- await header.getByText('我的工作',{exact:true}).click();
+ await role(p,'link','我的关注').click();await p.locator('#watch-reading .wr-subject').waitFor();
+ await p.locator('#watch-history summary').click();await p.locator('[data-work-recent] small').first().waitFor();await snap('menu');
  await role(p,'link','融资').click();const first=p.locator('#matches tr').first();await first.waitFor();
  await snap('finance');
  assert(await p.locator('.finance-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
@@ -92,8 +92,10 @@ async function verify(browser,width,height){
   }
   await role(p,'button','导出 CSV').waitFor();await snap('compare');
   await go('company.html?id='+firm);await role(p,'button','关注').click();await p.getByText('已保存到本机',{exact:true}).waitFor();
-  await role(p,'link','我的关注').click();await p.locator('#flow-watch .flow-names a').first().waitFor();
-  await role(p,'heading','暂无未读变化').waitFor();await role(p,'heading','同行对照').waitFor();await snap('following');
+  await role(p,'link','我的关注').click();await p.locator('#watch-reading .wr-deal').waitFor();
+  assert.equal(await p.locator('.brief-grid').isVisible(),false);
+  assert((await p.locator('#watch-reading .wr-deal').boundingBox()).y<height);
+  await p.locator('#watch-reading [href*="report-2026-12-14-ai4s"]').first().waitFor();await snap('following');
  }
  assert.deepEqual(errors,[]);
  console.log('PASS',width,live?'live':'fixture',counts(30));

@@ -1,0 +1,27 @@
+<link rel="stylesheet" href="investor-directory.css">
+<section id="investor-directory" aria-label="按机构类型和阶段筛选">
+  <form class="id-criteria" role="search" aria-label="筛选机构">
+    <div id="id-facets"></div>
+    <label class="id-verified" hidden><input type="checkbox" name="verified"> 仅看机构类型有公开来源的结果</label>
+    <div class="id-fields">
+      <input name="q" type="search" maxlength="160" placeholder="机构名称、全称或别名" aria-label="搜索机构惯用名、全称或别名">
+      <select name="sector" aria-label="投资赛道"><option value="">全部赛道</option></select>
+      <select name="sub" aria-label="细分方向"><option value="">全部方向</option></select>
+      <select name="letter" aria-label="首字母"><option value="">首字母</option></select>
+      <button type="reset">清除筛选</button>
+    </div>
+  </form>
+  <div class="id-result-bar">
+    <h2 role="status">正在读取机构…</h2>
+    <details class="id-key"><summary>分类口径</summary>
+      <p>币种按已披露的基金或管理基金标注。双币表示有两种币种的记录，也会出现在人民币和美元筛选中。单币标签仅说明已有记录，不能排除其他币种。</p>
+      <p>国资、产投可重叠。可展开机构名下的标签核对依据。「名称线索」仅按主体名称标记，最终控制权仍待核实。政策平台不自动计为国资。</p>
+      <p>早期含种子、天使和 A 轮，中期含 B、C 轮，后期含 D 至 H 轮和 Pre-IPO。Pre 和加轮随对应主轮次。阶段按具名参投记录统计，可跨阶段。战略融资等阶段不明的计入「未分阶段」。股权转让等非融资交易不计入。</p>
+      <p>赛道按披露时分类。行业与阶段须命中同一笔事件，榜单按命中笔数排序。仅计该主体直接具名参与，同一笔只算一次。机构名打开完整档案。</p>
+    </details>
+  </div>
+  <div id="id-results" aria-busy="true"></div>
+  <nav id="id-pages" aria-label="机构分页"></nav>
+</section>
+<script src="sector-filter.js?v=1"></script>
+<script defer src="investor-directory.js"></script>

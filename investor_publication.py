@@ -44,13 +44,11 @@ def header(area):
     return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
             '<label for="site-query" class="sr-only">搜索对象或问题</label>'
-            '<input id="site-query" name="q" type="search" placeholder="搜索公司、资金、方向或研究问题" required maxlength="500">'
+            '<input id="site-query" name="q" type="search" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
-            f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a><a href="reports.html">研究周报</a>'
-            '<a href="index.html#today-tracking">我的关注</a><details class="work-switch"><summary>我的工作</summary>'
-            '<div><a href="compare.html">比较清单</a>'
-            '<a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a><a href="index.html#workbench-backup">数据与备份</a>'
-            '<section data-work-recent aria-label="最近工作"></section></div></details></nav></header>')
+            f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
+            '<a href="institutions.html">机构</a><a href="reports.html">研究周报</a>'
+            '<a href="index.html#today-tracking">我的关注</a></nav></header>')
 
 
 
@@ -102,6 +100,8 @@ def publish_workspace(out, page):
     publish_capital(out)
     publish_answers(out)
     publish_today(out)
+    from investor_directory import publish as publish_directory
+    publish_directory(out)
     # Match the existing two-character company shards without shipping profile payloads.
     records = out / 'records'
     for profile in records.glob('company-??.json'):
@@ -117,7 +117,7 @@ def publish_workspace(out, page):
 
 def publish_shell(out, page):
     from investor_brief import home
-    for asset in (*ASSETS, 'desk-flow.css', 'investor-brief.js', 'investor-judgments.js', 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
+    for asset in (*ASSETS, 'investor-directory.js', 'investor-directory.css', 'watch-reader.js', 'watch-reader.css', 'desk-flow.css', 'investor-brief.js', 'investor-judgments.js', 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
         shutil.copyfile(asset,out / asset)
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
     desk_revision = sha256(Path('investor-desk.css').read_bytes()).hexdigest()[:12]
@@ -126,6 +126,7 @@ def publish_shell(out, page):
         (out / 'discover.html').write_text(timeline)
     (out / 'records' / 'investor-sectors.json').write_text(_sector_json())
     page('index.html','今日研判','工作台',home(out),with_find=False)
+    page('institutions.html','投资机构','机构库',Path('investor-directory.html').read_text(),with_find=False)
     page('lookup.html','查找公司与机构','发现与检索','<section id="investor-lookup" aria-label="搜索结果"></section>',with_find=False)
     page('compare.html','公司比较','研究','<section id="investor-compare" aria-label="公司比较"></section>',with_find=False)
     page('judgments.html','研究判断','研究','<section id="investor-judgments" aria-label="我的研究判断"></section>',with_find=False)
@@ -152,7 +153,7 @@ def publish_shell(out, page):
         html = html[:anchor]+'<section id="investor-evidence" aria-label="公开证据变动"></section>'+html[anchor:]
         changes.write_text(html)
     # Immutable revisions prevent an old object renderer from running against new markup.
-    revisioned = ('desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+    revisioned = ('investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','investor-brief.js','investor-judgments.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
@@ -190,7 +191,7 @@ def publish_shell(out, page):
             # Start the public edition after its two dependencies, before secondary research tools.
             evidence = script('investor-evidence.js')
             assert evidence in assets
-            assets = assets.replace(evidence, evidence + script('investor-brief.js') + script('investor-today.js'), 1)
+            assets = assets.replace(evidence, evidence + '<link rel="stylesheet" href="watch-reader.css">' + script('watch-reader.js') + script('investor-brief.js') + script('investor-today.js'), 1)
         rebuilt = THEME + ('<div data-investor-assets="1" hidden>'+assets+'</div>' if assets else '') + header(area)
         rebuilt = rebuilt.replace('<header class="top"', f'<link rel="stylesheet" href="investor-desk.css?v={desk_revision}"><header class="top"', 1)
         html = re.sub(r'<link rel="stylesheet" href="investor-desk.css[^"]*">', '', html)
@@ -200,6 +201,8 @@ def publish_shell(out, page):
         html=re.sub(r'<link rel="stylesheet" href="desk-flow.css[^"]*">','',html)
         if path.name in {'search.html','deal.html','discover.html'} or path.name.startswith('index-'):
             rebuilt=rebuilt.replace('href="search.html">融资','href="search.html" aria-current="page">融资')
+        if area == 'institutions':
+            rebuilt=rebuilt.replace('href="institutions.html">机构','href="institutions.html" aria-current="page">机构')
         if 'data-weekly-reader' in html or path.name.startswith(('landscape','changes.','research.')):
             rebuilt = rebuilt.replace('href="reports.html">研究周报','href="reports.html" aria-current="page">研究周报')
         html = HEADER.sub(lambda _: rebuilt,html,count=1)

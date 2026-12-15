@@ -29,11 +29,11 @@
   const hero=document.querySelector('main>.hero');
   const quick=el('nav','','flow-shortcuts');
   quick.setAttribute('aria-label','今日快捷入口');
-  quick.append(link('融资披露','#funding-edition'),link('周报目录','reports.html#archive'));
+  quick.append(link('最新融资','search.html'),link('周报目录','reports.html#archive'));
   if(hero)hero.append(quick);
   const followLink=nav.querySelector('a[href$="#today-tracking"]');
-  const personal=$('brief-personal'),recent=$('watch-recent'),status=$('brief-status');
-  let watches=[],updates=[],failed=[],related=[],range='',judgments=[],ready=false,checked=false,customized=false;
+  const personal=$('brief-personal'),recent=$('watch-reading'),status=$('brief-status');
+  let watches=[],updates=[],failed=[],week=[],judgments=[],ready=false,customized=false;
   const watching=()=>['#today-tracking','#workbench-watch','#workbench-changes'].includes(location.hash);
   const own=(key)=>watches.find(w=>w.id===key);
   const lenses=new Map(items.map(i=>[i,JSON.parse(i.dataset.lenses||'[]')]));
@@ -81,7 +81,7 @@
     if(side)side.hidden=active;
     const date=document.querySelector('main>.hero time');
     if(date)date.hidden=active;
-    $('funding-edition').hidden=active;
+    document.querySelector('.brief-grid').hidden=active;
     document.querySelector('main>.hero h1').textContent=active?'我的关注':headline;
     document.title=(active?'我的关注':headline)+' · 观势';
     const current=active?followLink:nav.querySelector('a[href="index.html"]');
@@ -92,6 +92,7 @@
     if(active)window.scrollTo(0,0);
     message('');
     paint();
+    if(location.hash==='#workbench-watch')$('workbench-watch').scrollIntoView({block:'nearest'});
   }
 
   function evidenceBlock(row){
@@ -145,6 +146,7 @@
       customized=false;
     }
     const unread=updates.filter(({change:c})=>!c.read && !['source','review','correction','backfill','historical','text'].includes(c.kind));
+    const related=week.filter(row=>watches.some(w=>row.targets.includes(w.target?.id)));
     const followTopics=rail.filter(i=>keys.has('sector:topic-'+i.dataset.topic));
     for(const item of items){
       const row=own(item.dataset.key);
@@ -177,114 +179,12 @@
       a.append(el('b',state),el('span',text),el('strong','我的关注'));
       personal.append(a);
     }
-    leads.hidden=active && (!ready || watches.length>0);
-    if(active&&ready&&!watches.length&&!$('workbench-watch').dataset.offered)for(const item of items)item.open=false;
-    $('watch-suggestions').hidden=!active||!ready||watches.length>0;
     if(!active)return;
-    recent.replaceChildren();
-    const summary=$('flow-watch');summary.replaceChildren();
-    if(!ready){if(status.hidden)recent.append(el('p','正在读取本机关注…'));return;}
-    if(!watches.length){
-      if(!$('workbench-watch').dataset.offered){$('workbench-watch').open=true;$('workbench-watch').dataset.offered='yes';}
-      return;
-    }
-    const state=failed.length?'部分资料待核对':!checked?'正在核对新变化…':
-      unread.length?unread.length+' 条未读变化':updates.some(t=>!t.change.read)?'有资料更正与补充':'暂无未读变化';
-    const overview=el('div','','flow-overview');
-    overview.append(el('h2',state));
-    const list=el('div','','flow-names');
-    const sorted=[...watches].sort((a,b)=>Number(Boolean(b.target?.type==='company'))-Number(Boolean(a.target?.type==='company')));
-    for(const w of sorted.slice(0,6)){
-      if(!w.target?.name)continue;
-      const hits=unread.filter(change=>change.members.some(m=>m.w.id===w.id)).length;
-      const obj=link(w.target.name,w.target.href);
-      if(hits)obj.append(el('b',' '+hits));
-      list.append(obj);
-    }
-    if(watches.length>6)list.append(el('span','等 '+watches.length+' 项'));
-    overview.append(list);
-    if(sorted.length===1&&sorted[0].target?.type==='company'&&!unread.length){
-      const latest=latestFor(sorted[0]);
-      if(latest){latest.prepend(el('small','最近依据'));overview.append(latest);}
-    }
-    const add=el('button','添加关注');add.type='button';add.onclick=()=>{
-      const d=$('workbench-watch');d.open=true;d.querySelector('summary').focus();
-    };
-    overview.append(add);summary.append(overview);
-    const refs=new Set();
-    const open=watches.filter(w=>w.target && (w.brief||w.focus));
-    const proofs=[];
-    for(const w of open){
-      proofs.push(evidenceBlock(w));
-      if(Array.isArray(w.brief?.evidence))for(const f of w.brief.evidence)refs.add(f?.href);
-    }
-    for(const t of followTopics){
-      const a=t.querySelector('a');
-      const g=el('article','','follow-focus');
-      const header=el('div',t.querySelector('strong').textContent+'　·　最近一期 '+local(a).slice(7,17),'follow-label');
-      g.append(header,link(t.querySelector('span').textContent,local(a)));
-      if(t.dataset.read)g.append(el('p',t.dataset.read));
-      if(t.dataset.check)g.append(el('p','下一步　'+t.dataset.check,'follow-check'));
-      const refs=el('div','','brief-links');
-      if(t.dataset.proof)refs.append(link('核对周报原文',t.dataset.proof));
-      refs.append(link('该主题历期','reports.html?topic='+t.dataset.topic));
-      g.append(refs);
-      proofs.push(g);
-    }
-    // When a saved sector matches several disclosures, surface the shared research question first.
-    const suggested=matches[0];
-    const notes=[],comparisons=[];
-    for(const item of matches){
-      const b=brief(item),g=el('article','','follow-focus');
-      const why=reasons.get(item);
-      if(own(item.dataset.key)?.brief?.question===b.question)continue;
-      const title=el('h3',b.question);
-      const reason=el('div','','brief-relevance');
-      displayReason(reason,why);
-      g.append(el('div',(current(item)?'今日研判':'研判')+'　·　'+b.date,'follow-label'),title,
-        el('p',b.read),reason,el('p','下一步　'+b.check,'follow-check'));
-      const actions=el('div','','brief-links');
-      for(const source of b.evidence)actions.append(link(source.title,source.href));
-      const button=el('button','跟踪这个问题','task-button');
-      button.type='button';
-      button.onclick=()=>trackItem(item,button);
-      actions.append(button);g.append(actions);
-      (why.why.startsWith('周报对照')?comparisons:notes).push(g);
-    }
-    const evidence=related.filter(r=>!refs.has(r.href)&&!unread.some(u=>u.change.href===r.href));
-
-    const linkedNotes=judgments.filter(j=>j.targets?.some(t=>keys.has(t.type+':'+t.id))&&/^[a-f0-9-]{36}$/.test(j.id));
-    for(const j of linkedNotes.slice(0,3)){
-      const p=el('p','','follow-note');
-      p.append(link(j.title,'judgments.html?judgment='+j.id));
-      if(j.trigger)p.append(el('span','复核条件　'+j.trigger));
-      recent.append(p);
-    }
-    if(proofs.length)recent.append(el('h2','正在跟踪'),...proofs);
-    if(evidence.length){
-      recent.append(el('h2','相关披露'),el('small',range+'　·　含关注前已收录的记录'));
-      const list=el('ul','','follow-list');
-      for(const r of evidence){
-        const li=el('li');
-        const why=watches.filter(w=>r.targets.includes(w.target?.id)).map(w=>w.target.name);
-        li.append(el('time',r.day.slice(5).replace('-','.')),link(r.title,r.href),
-          el('span',[r.stage,r.amount,why.slice(0,2).join('、')].filter(Boolean).join(' · ')));
-        list.append(li);
-      }
-      recent.append(list);
-    }
-
-    if(!suggested&&!evidence.length&&!proofs.length&&!linkedNotes.length&&!unread.length){
-      recent.append(el('h2','最近依据'));
-      for(const w of watches){
-        const block=el('article','','follow-focus');
-        block.append(link(w.target.name,w.target.href),latestFor(w)||el('p',failed.includes(w.id)?
-          '资料暂时不完整，可重新检查。':checked?'当前范围内未匹配到带日期的披露。':'正在核对公开资料…'));
-        recent.append(block);
-      }
-    }
-    if(notes.length)recent.append(el('h2','相关研判'),...notes);
-    if(comparisons.length)recent.append(el('h2','同行对照'),el('small','用于复核此前的问题，不计入公司的新披露。'),...comparisons);
+    if(!ready){if(status.hidden)recent.replaceChildren(el('p','正在读取本机关注…'));return;}
+    window.watchReader.render({
+      watches,unread,failed,judgments,rail,items,
+      link,el,brief,local,track,trackItem,current,own,evidenceBlock,latestFor,
+    });
   }
 
   async function save(target,material){
@@ -306,7 +206,8 @@
     button.disabled=true;
     try{
       await save(target,material);
-      watches=await faStore.listResearch('watch');ready=true;checked=false;
+      watches=await faStore.listResearch('watch');ready=true;
+      window.watchReader.pick(target.type+':'+target.id);
       if(watching())$('workbench-watch').open=false;
       paint();
     }catch(error){message(error.message||'关注暂未保存，请重试。');}
@@ -314,7 +215,7 @@
   }
   function trackItem(item,button){
     const {key,actor,name}=item.dataset,[type,id]=key.split(':');
-    if(own(key)?.brief?.question===question(item)){location.hash='today-tracking';return;}
+    if(own(key)?.brief?.question===question(item)){window.watchReader.pick(key);location.hash='today-tracking';return;}
     track(button,{type,id,name,href:actor},brief(item));
   }
   for(const item of items){
@@ -329,10 +230,10 @@
     $('watch-topics').append(button);
   }
   window.investorBrief={
-    edition(state){related=state.related;range=state.first;paint();},
+    edition(rows){week=rows;paint();},
     changes(state){
       ({watches,updates,failed,judgments}=state);
-      checked=true;ready=true;paint();
+      ready=true;paint();
     },
   };
   let loadId=0;
@@ -350,7 +251,7 @@
   }
   faStore.subscribe(change=>{
     if(change.trackingOnly)return;
-    if(change.kind==='import'||['watch','judgment'].includes(change.recordKind)){checked=false;message('');read();}
+    if(change.kind==='import'||['watch','judgment'].includes(change.recordKind)){message('');read();}
   });
   const phone=matchMedia('(max-width:760px)');
   for(const [index,item] of items.entries()){

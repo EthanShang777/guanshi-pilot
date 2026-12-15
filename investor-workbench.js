@@ -103,9 +103,7 @@
   if(location.hash==='#workbench-watch')$('workbench-watch').open=true;
   const backup=$('workbench-backup');
   const backupLink=document.querySelector('a[href="index.html#workbench-backup"]');
-  const menu=backupLink?.closest('details');
   function showBackup(){
-    if(menu)menu.open=false;
     if(!backup.open)backup.showModal();
   }
   backupLink?.addEventListener('click',event=>{
@@ -118,11 +116,12 @@
   }
   backup.addEventListener('close',()=>{
     if(location.hash==='#workbench-backup')history.replaceState(history.state,'',location.pathname+location.search);
-    menu?.querySelector('summary').focus({preventScroll:true});
+    backupLink?.focus({preventScroll:true});
   });
   window.addEventListener('hashchange',routeBackup);
   routeBackup();
-  $('watch-view').append($('workbench-watch'));
+  $('watch-rail').append($('workbench-watch'));
+  $('watch-files').append(root.querySelector('.workbench-layout'));
   $('workbench-changes').closest('section').hidden=true;
   const watchForm=$('workbench-watch-form');
   let sectors=[];
@@ -136,8 +135,10 @@
     const status=$('workbench-watch-status'), id='sector:'+sector.id;
     try{
       if(await faStore.getResearch('watch',id)){status.textContent='已关注 '+sector.name;return;}
+      window.watchReader?.pick(id);
       await faStore.saveResearch('watch',{id,target:investorActions.watchTarget('sector',sector.id,sector.name)});
       status.textContent='已关注 '+sector.name;
+      $('workbench-watch').open=false;
     }catch(error){status.textContent=error.message;}
   };
   const backupStatus=$('workbench-backup-status');

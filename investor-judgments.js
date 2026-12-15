@@ -488,7 +488,7 @@
       root.append(button('重试', () => { root.replaceChildren(notice, layout); start(); }));
       return;
     }
-    notice.textContent = '判断和备注保存在此设备的当前浏览器，可在「我的工作」中备份。';
+    notice.textContent = '判断和备注保存在此设备的当前浏览器，可在「我的关注」底部备份。';
     try {
       context = await resolveContext();
       sourceContext = await incomingEvidence();

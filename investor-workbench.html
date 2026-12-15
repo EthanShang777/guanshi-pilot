@@ -3,29 +3,32 @@
   <div id="brief-personal" hidden></div>
   <div class="brief-grid">
     <div class="brief-column">
-      <section id="watch-view" aria-label="关注动态" hidden>
-        <div id="flow-watch" aria-live="polite"></div>
-        <div id="today-tracking"></div>
-        <div id="watch-recent"></div>
-      </section>
-      <div id="watch-suggestions" hidden><h2>从一个问题开始跟踪</h2></div>
       <section id="brief-leads" data-edition="__BRIEF_DATE__" aria-label="值得跟进的研究问题"><!--research-leads--></section>
     </div>
     <div class="flow-side">
-      <section id="flow-funding" aria-label="最新披露"><header><h2>最新融资</h2><a href="search.html">全部融资</a></header><div id="flow-latest"></div></section>
+      <section id="flow-funding" aria-label="最新披露"><header><h2>最新融资</h2><a href="search.html">全部融资</a></header><div id="flow-latest"><p>读取最新披露…</p></div></section>
       <!--research-library-->
       <div id="flow-guide"><a href="landscape.html">赛道画布</a><a href="changes.html">历史复核</a></div>
     </div>
   </div>
-  <section class="edition-section" id="funding-edition"><header><div><h2>融资披露</h2><a class="flow-more" href="search.html">按条件检索</a><p id="edition-date"></p></div><div><label><input type="checkbox" id="edition-read"> 显示已读</label> <select id="today-range" aria-label="观察时间范围"><option value="week">本周</option><option value="30">近 30 天</option></select></div></header>
-    <div id="today-edition" aria-live="polite">正在读取公开资料…</div><small id="edition-through"></small></section>
+  <section id="watch-view" aria-label="关注动态" hidden>
+    <div id="today-tracking"></div>
+    <div id="watch-reader">
+      <aside id="watch-rail"><div id="watch-selection"></div><div id="watch-manage"></div></aside>
+      <div id="watch-reading" aria-live="polite"></div>
+    </div>
+    <section id="watch-files" aria-label="我的记录">
+      <nav aria-label="研究工具"><a href="compare.html">比较清单</a><a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a><a href="index.html#workbench-backup">数据与备份</a></nav>
+      <details id="watch-history"><summary>最近浏览</summary><div data-work-recent></div></details>
+    </section>
+  </section>
   <div class="workbench-layout" hidden>
     <section class="workbench-panel workbench-changes" aria-labelledby="workbench-change-title">
       <header><h2 id="workbench-change-title">与我有关的变化</h2><a href="changes.html">全部变化</a></header>
       <div id="workbench-changes" aria-live="polite"><p class="task-state">正在读取关注与证据…</p></div>
     </section>
     <div class="workbench-side">
-      <section class="workbench-panel desk-pulse" aria-labelledby="desk-pulse-title"><header><h2 id="desk-pulse-title">本周速览</h2></header><div id="desk-counts"></div></section>
+
       <section class="workbench-panel" aria-labelledby="workbench-next-title">
         <header><h2 id="workbench-next-title">下一步事项</h2></header>
         <div id="workbench-next"><p class="task-state">正在读取待推进事项…</p></div>
@@ -42,7 +45,7 @@
     <form id="workbench-watch-form" class="workbench-form">
       <label>添加赛道<select name="sector" required><option value="">选择赛道</option></select></label>
       <button type="submit">关注赛道</button>
-      <a href="lookup.html">查找公司和机构</a>
+      <a href="lookup.html">查找公司</a><a href="institutions.html">查找机构</a>
     </form>
     <p id="workbench-watch-status" class="task-state" role="status"></p>
     <div id="workbench-watches"></div>

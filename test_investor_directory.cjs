@@ -1,0 +1,127 @@
+// Run against a published build using an isolated, ephemeral browser.
+// The public readback option follows links without editing personal data.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const live=process.env.GUANSHI_DESK_LIVE==='1';
+const base=live?'https://ethanshang777.github.io/guanshi-pilot/':'http://localhost/';
+const root=path.resolve(process.env.GUANSHI_PAGES_FIXTURE||'public');
+const output=process.env.DESK_SCREENSHOTS;
+const record=name=>JSON.parse(fs.readFileSync(path.join(root,'records',name+'.json')));
+const role=(p,k,name)=>p.getByRole(k,{name,exact:true});
+const firm='fcfcc894aadcae85b231c56b',key='7fb9981574b2f15a4cb5f728';
+async function verify(browser,width,height){
+ const errors=[],p=await browser.newPage({viewport:{width,height},timezoneId:'Asia/Shanghai',locale:'zh-CN'});
+ p.setDefaultTimeout(live?25000:8000);
+ p.on('pageerror',e=>errors.push(e.message));
+ if(!live)await p.route('**/*',r=>{
+  const u=new URL(r.request().url()),file=path.resolve(root,'.'+decodeURIComponent(u.pathname));
+  if(u.origin!=='http://localhost'||!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return r.fulfill({status:404});
+  return r.fulfill({path:file});
+ });
+ const snap=async n=>{
+  await p.evaluate(()=>document.fonts.ready);
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),n+' overflow '+width);
+  if(output)await p.screenshot({path:path.join(output,(live?'live-':'qa-')+n+'-'+width+'.jpg'),type:'jpeg',quality:90});
+ };
+ const go=async url=>{const r=await p.goto(base+url,{waitUntil:'domcontentloaded'});assert(r.ok(),url)};
+ const header=p.locator('.top[data-investor-shell]');
+ try{
+ await go('index.html');
+ await p.locator('#flow-latest a').first().waitFor();
+ assert.strictEqual(await p.locator('#today-edition,#funding-edition,.work-switch').count(),0);
+ assert.equal(await header.locator('nav>a').count(),5);
+ await snap('daily');
+ await role(p,'link','我的关注').click();
+ const view=p.locator('#watch-reading');
+ await view.locator('.wr-measure').waitFor();
+ assert(!await p.locator('.brief-grid').isVisible());
+ assert.equal(await p.locator('.wr-select button').count(),6);
+ const pulse=record('watch-pulse'),watch=p.locator('#watch-selection');
+ const choose=async name=>watch.locator('button').filter({hasText:name}).first().click();
+ await choose('具身智能');
+ await view.getByRole('heading',{name:'具身智能',exact:true}).waitFor();
+ await view.locator('.wr-idea').first().waitFor();
+ const stats=pulse.scope['topic-embodied-intelligence'];
+ assert.deepEqual(await view.locator('.wr-series b').allTextContents(),[stats.count+' 笔',stats.previous+' 笔']);
+ await snap('overview');
+ await choose('递归自我改进');await view.getByRole('heading',{name:'递归自我改进',exact:true}).waitFor();await view.locator('.wr-idea').first().waitFor();await snap('quiet');
+ await choose('具身智能');await view.locator('.wr-feed').first().waitFor();
+ if(!live){
+  await view.getByText('关注这个方向',{exact:true}).click();
+  await p.locator('#watch-manage summary').first().waitFor();await view.locator('.wr-idea').first().waitFor();await snap('topic');
+  await p.reload();await view.locator('.wr-feed').first().waitFor();
+  assert.equal(await p.locator('.wr-select button').count(),1);
+  await role(p,'link','数据与备份').click();await p.locator('dialog[open]').waitFor();await p.keyboard.press('Escape');await p.locator('dialog[open]').waitFor({state:'hidden'});
+  await go('institution.html?id='+key);await role(p,'button','关注').first().click();
+  await role(p,'button','已关注').first().waitFor();
+  await role(p,'link','我的关注').click();await choose('华盖资本');
+  await view.locator('.wr-feed a[href*="deal.html"]').first().waitFor();await p.getByText('管理关注 · 2').waitFor();await snap('watched');
+  await go('company.html?id='+firm);await role(p,'button','关注').click();await p.getByText('已保存到本机',{exact:true}).waitFor();
+  await role(p,'link','我的关注').click();await choose('华源智因');
+  await view.locator('.wr-deal').first().waitFor();await view.locator('a[href*="report-"]').first().waitFor();await p.getByText('管理关注 · 3').waitFor();await snap('personal');
+  const manage=p.locator('#watch-manage');
+  await manage.getByText('管理关注 · 3').click();
+  await manage.getByText('添加关注重点',{exact:true}).first().click();await manage.locator('input:visible').first().fill('临床验收');
+  await manage.getByText('保存重点',{exact:true}).first().click();await manage.getByText('关注重点 · 临床验收').waitFor();
+  await manage.getByText('取消关注',{exact:true}).first().click();await manage.getByText('管理关注 · 2').waitFor();
+ }
+ await role(p,'link','机构').click();
+ const root=p.locator('#investor-directory'),list=p.locator('#id-results'),lines=list.locator('article');
+ const button=(label)=>root.getByRole('button',{name:label,exact:true}).first();
+ const done=async()=>{await p.locator('#id-results[aria-busy="false"]').waitFor();};
+ await done();assert.equal(await lines.count(),20);
+ const registry=record('investor-directory'),rows=registry.rows;
+ const check=async items=>{
+  await done();
+  assert.equal(await root.locator('h2 b').textContent(),items.length.toLocaleString('zh-CN')+' 家');
+  assert.equal(await lines.count(),Math.min(items.length,20));
+  if(items.length){
+   assert.equal(await lines.first().locator('.id-name>a').textContent(),items[0][0]);
+  }
+ };
+ await check(rows);
+ assert(!(await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('/investor-directory.json')))));
+ await snap('directory');
+ await button('下一页').click();await done();
+ assert.equal(await lines.first().locator('.id-name>a').textContent(),rows[20][0]);
+ await button('双币').click();const dual=rows.filter(r=>r[6].includes('rmb')&&r[6].includes('usd'));
+ await check(dual);
+ const count=(r,i)=>r[7].filter(n=>n%4===i).length;
+ await button('早期').click();await check(dual.filter(r=>count(r,1)).sort((a,b)=>count(b,1)-count(a,1)));
+ await snap('dual');await lines.first().locator('summary').click();await lines.first().locator('.id-proof a[href*="deal.html"]').first().waitFor();await snap('evidence');
+ await button('清除筛选').click();await check(rows);
+ await button('国资').click();await button('中期').click();
+ const state=rows.filter(r=>r[6].includes('state')&&count(r,2)).sort((a,b)=>count(b,2)-count(a,2));await check(state);
+ await role(p,'combobox','投资赛道').selectOption({label:'机器人与自动化'});
+ const cross=r=>r[7].filter(n=>n%4===2&&registry.paths[n>>2][0]==='机器人与自动化').length;
+ const both=state.filter(cross).sort((a,b)=>cross(b)-cross(a)||b[7].length-a[7].length);
+ await check(both);await snap('state');
+ await p.reload();await check(both);
+ const evidence=role(p,'checkbox','仅看机构类型有公开来源的结果');
+ await evidence.check();await check(both.filter(r=>registry.verified[r[1]]?.includes('state')));
+ await p.reload();await done();assert(await evidence.isChecked());
+ await evidence.uncheck();await check(both);
+ await button('清除筛选').click();
+ await button('产投').click();await button('后期').click();
+ await check(rows.filter(r=>r[6].includes('industrial')&&count(r,3)).sort((a,b)=>count(b,3)-count(a,3)));
+ await evidence.check();
+ await check(rows.filter(r=>registry.verified[r[1]]?.includes('industrial')&&count(r,3)).sort((a,b)=>count(b,3)-count(a,3)));
+ await button('清除筛选').click();await button('美元').click();await check(rows.filter(r=>r[6].includes('usd')));
+ await button('人民币').click();await check(rows.filter(r=>r[6].includes('rmb')));
+ await button('清除筛选').click();
+ const box=role(p,'searchbox','搜索机构惯用名、全称或别名');await box.fill('华盖资本');await box.press('Enter');await done();
+ await lines.first().locator('.id-name>a').click();await p.locator('.iw-section-links').waitFor();
+ assert.equal(new URL(p.url()).searchParams.get('id'),key);
+ await p.goBack();await done();assert.equal(await box.inputValue(),'华盖资本');
+ await box.fill('不匹配的筛选00z');await box.press('Enter');await check([]);
+ await snap('nomatch');
+ assert.deepEqual(errors,[]);
+ console.log('PASS',width,live?'live':'fixture',stats.count,dual.length,both.length);
+ }catch(e){console.log('FAILED',width,p.url(),errors);throw e}finally{await p.close()}
+}
+(async()=>{const b=await chromium.launch({channel:'chrome'});try{
+ const sizes=live?[[1280,800],[390,844]]:[[1280,800],[390,844],[834,1024],[320,720]];
+ const checks=await Promise.allSettled(sizes.map(s=>verify(b,...s)));
+ for(const c of checks)if(c.status==='rejected'){console.error(c.reason);process.exitCode=1;}
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1;});

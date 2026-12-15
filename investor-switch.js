@@ -1,6 +1,6 @@
 (() => {
   const slot=document.querySelector('[data-work-recent]');
-  if(!slot)return;
+
   const key='guanshi-work-recent-v1';
   const directory=new URL('.',location.href);
   function allowed(path) {
@@ -17,10 +17,10 @@
     const info={
       'deal.html':row.stage||'融资详情','company.html':'公司档案',
       'institution.html':params.get('view')==='capital'?'基金与 LP':params.get('mode')==='company'?'投资布局':'投资事件',
-      'search.html':'融资检索','projects.html':'融资项目','judgments.html':'研究判断',
+      'institutions.html':'机构库','search.html':'融资检索','projects.html':'融资项目','judgments.html':'研究判断',
       'reports.html':u.hash==='#archive'?'全部周报':'本期周报'
     }[page];
-    const filters=['sector','sub','stage','company','investor','year','days'].map(key=>params.get(key)).filter(Boolean);
+    const filters=['sector','sub','stage','company','investor','year','days','currency','role','phase','q'].map(key=>params.get(key)).filter(Boolean);
     if(page==='institution.html'&&params.get('time'))filters.push('近 '+params.get('time')+' 天');
     if(page==='institution.html'&&!filters.length&&info!=='基金与 LP')filters.push('全部赛道');
     return [info,...filters].filter(v=>v&&v!==row.title).join(' · ');
@@ -32,6 +32,8 @@
     u.searchParams.sort();return u.href;
   }
   function draw(){
+    if(!slot)return;
+    slot.closest('details').hidden=load().length===0;
     slot.replaceChildren();
     for(const row of load()){
       const line=document.createElement('div'),a=document.createElement('a'),button=document.createElement('button');
@@ -65,9 +67,6 @@
     location.replace(dest.href);return;
   }
   remember();draw();window.addEventListener('pagehide',remember);
-  const menu=slot.closest('details');
-  menu.addEventListener('toggle',()=>{if(menu.open){remember();draw();}});
-  document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
-  menu.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget))menu.open=false;});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}});
+  if(slot)slot.closest('details').addEventListener('toggle',event=>{if(event.target.open)draw();});
+  window.addEventListener('pageshow',draw);
 })();
