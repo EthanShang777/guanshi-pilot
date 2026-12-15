@@ -92,7 +92,7 @@ window.watchReader=(()=>{
     let shown=Boolean(w.brief);
     for(const item of direct){
       const b=brief(item);if(w.brief?.question===b.question)continue;
-      const caption=(current(item)?'今日研判':'近期研判')+' · '+b.date;
+      const caption=(item.dataset.update?'研究更新':current(item)?'今日研判':'近期研判')+' · '+b.date;
       const links=essay(host,caption,b.question,b.read,b.check,b.evidence.map(a=>[a.title,a.href]),!shown);
       if(model.own(w.id)){
         const follow=control('跟踪这个问题',()=>trackItem(item,follow));links.append(follow);
@@ -106,7 +106,7 @@ window.watchReader=(()=>{
     }
     for(const item of peers){
       const b=brief(item);if(b.question!==w.brief?.question)
-        essay(host,'同行对照 · '+b.date,b.question,b.read,b.check,b.evidence.map(a=>[a.title,a.href]),false);
+        essay(host,'周报对照 · '+b.date,b.question,b.read,b.check,b.evidence.map(a=>[a.title,a.href]),false);
     }
   }
   async function details(w,saved){
@@ -123,7 +123,8 @@ window.watchReader=(()=>{
     const valid=()=>body.contains(section)&&selected===w.id;
     if(saved&&failed.includes(w.id))section.append(el('p','更新未完成，以下包含上次成功获取的资料。','wr-note'));
     const latest=el('div','','wr-latest');
-    section.append(latest);
+    const researchFirst=Boolean(w.brief||type==='sector');
+    if(!researchFirst)section.append(latest);
     if(saved&&w.brief){
       section.append(el('h3','正在跟踪','wr-notice'),evidenceBlock(w));
     }else if(saved&&w.focus)section.append(el('p','关注重点　'+w.focus,'wr-point'));
@@ -134,6 +135,7 @@ window.watchReader=(()=>{
       section.append(line);
     }
     const rest=el('div');section.append(rest);
+    if(researchFirst)section.append(latest);
     if(type==='company'||type==='institution'){
       if(!/^[a-f0-9]{24}$/.test(id))return;
       const [rows,reports]=await Promise.all([read(type+'-'+id.slice(0,2)),type==='company'?read('weekly-companies').catch(()=>null):null]);

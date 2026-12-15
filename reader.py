@@ -109,6 +109,8 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
     archives = archive_lookup(all_routes, live, profiles, filename, fund_ids)
     from weekly_reader import Journal
     journal = Journal(reports, TOPICS, atlas_output_directory().parent)
+    from research_updates import load as load_updates, impact_list, render_article
+    follow_ups = impact_list(load_updates(reports))
     sheet = '<link rel="stylesheet" href="report-reader.css?v=workbench1">'
 
     def sources(refs):
@@ -203,7 +205,10 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
                                    ''.join(evidence_card(rid,e) for e in events)+'</section>')
         extra = (linked+'<details class="wr-info"><summary>完整摘要与本期来源</summary>'
                  '<p>'+esc(r['title'])+'</p><p>'+esc(r['summary'])+'</p>'+sources(r['sources'])+'</details>')
-        body = journal.article(rid, ''.join(grouped_content), directory(toc) if len(toc)>1 else '',extra)
+        changes = follow_ups.get(rid, [])
+        postscript = render_article(rid, changes, reports)
+        body = journal.article(rid, ''.join(grouped_content), directory(toc) if len(toc)>1 else '',extra,
+                               postscript=postscript, change_count=len(changes))
         page('report-'+rid+'.html',r['title'],'研究周报',journal.page(rid,body))
         if rid==journal.first:
             page('reports.html','研究周报','研究周报',journal.page(rid,body,directory=True))

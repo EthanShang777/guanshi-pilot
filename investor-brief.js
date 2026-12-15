@@ -3,8 +3,10 @@
   const $=id=>document.getElementById(id);
   const leads=$('brief-leads');
   if(!leads)return;
-  const items=[...leads.querySelectorAll('.brief-item')];
-  const rail=[...document.querySelectorAll('.brief-library [data-topic]')];
+  const hot=$('ai-news-list');
+  const items=[...document.querySelectorAll('#brief-leads .brief-item,#ai-news-list .brief-item')];
+  const rail=[...($('watch-topics-data')?.content.querySelectorAll('[data-topic]')||[])];
+  const newsSize=hot?.children.length||0;
   const el=(tag,text,cls)=>Object.assign(document.createElement(tag),{textContent:text||'',className:cls||''});
   function link(text,href){
     const a=el('a',text);
@@ -21,7 +23,7 @@
   const question=item=>item.querySelector('summary strong').textContent;
   const brief=item=>({
     question:question(item),read:item.querySelector('.brief-copy p').textContent,date:item.dataset.day,check:item.querySelector('.brief-check span').textContent,
-    evidence:[...item.querySelectorAll('.brief-links a')].map(a=>({
+    evidence:[...item.querySelectorAll('.brief-links a:not(.hot-origin)')].map(a=>({
       ...JSON.parse(a.dataset.reference||'{}'),href:local(a),title:a.textContent,
     })),
   });
@@ -29,7 +31,8 @@
   const hero=document.querySelector('main>.hero');
   const quick=el('nav','','flow-shortcuts');
   quick.setAttribute('aria-label','今日快捷入口');
-  quick.append(link('最新融资','search.html'),link('周报目录','reports.html#archive'));
+  quick.append(link('最新融资','search.html'));
+  if(hot)quick.append(link('AI 热点','index.html#ai-news'));
   if(hero)hero.append(quick);
   const followLink=nav.querySelector('a[href$="#today-tracking"]');
   const personal=$('brief-personal'),recent=$('watch-reading'),status=$('brief-status');
@@ -42,6 +45,12 @@
   const headline=issued===today?'今日研判':issued?'最近研判':'近期线索';
   const current=(i)=>i.dataset.day===issued && issued===today;
   function relevance(item){
+    const saved=own(item.dataset.key);
+    if(saved?.brief?.question===question(item)){
+      const inputs=[saved.focus,saved.brief.check].filter(Boolean).join(' ').toLowerCase();
+      const focus=lenses.get(item).find(a=>a.terms.some(t=>inputs.includes(t.toLowerCase())));
+      return {why:'正在跟踪 · '+saved.target.name,extra:focus?.text,rank:20};
+    }
     const earlier=new Set(item.dataset.case.split(' '));
     const hits=item.dataset.relevant.split(' ').map(own).filter(w=>w?.target);
     const weight=w=>earlier.has(w.id)?1:w.target.type==='sector'?2:w.id===item.dataset.key?4:3;
@@ -108,7 +117,7 @@
     if(saved?.check)node.append(el('p','下一步　'+saved.check,'follow-check'));
     const sources=el('div','','brief-links');
     for(const proof of Array.isArray(saved?.evidence)?saved.evidence:[]){
-      if(typeof proof?.href==='string' && (/^https:\/\/[^\s]+$/i.test(proof.href) || /^(deal\.html\?id=[a-f0-9]{24}|report-[a-z0-9-]+\.html(#evidence-[a-f0-9]+)?)$/.test(proof.href))){
+      if(typeof proof?.href==='string' && (/^https:\/\/[^\s]+$/i.test(proof.href) || /^(deal\.html\?id=[a-f0-9]{24}|report-[a-z0-9-]+\.html(#evidence-[a-f0-9]+|#update-[a-f0-9]{18})?)$/.test(proof.href))){
         sources.append(link(proof.title,proof.href));
       }
     }
@@ -136,12 +145,26 @@
     return p;
   }
 
+  // A save must not collapse the question being read or move the button under the pointer.
+  let keepPosition=false;
+  const divider=$('brief-more');
+  function orderStories(order){
+    const side=newsSize?order.slice(1).filter(m=>m.dataset.hot).slice(-newsSize):[];
+    const main=order.filter(i=>!side.includes(i));
+    const present=[...leads.querySelectorAll('.brief-item')];
+    if(main.every((m,i)=>m===present[i])&&side.every((m,i)=>m===hot.children[i]))return false;
+    leads.append(...main);
+    if(hot)hot.append(...side);
+    if(divider&&main[4])leads.insertBefore(divider,main[4]);
+    return true;
+  }
   function paint(){
     const active=watching(),keys=new Set(watches.map(w=>w.id));
+    if(active)keepPosition=false;
     const reasons=new Map(items.map(i=>[i,relevance(i)]));
     const matches=items.filter(i=>reasons.get(i)).sort((a,b)=>reasons.get(b).rank-reasons.get(a).rank);
     if(ready && customized && !matches.length && !leads.contains(document.activeElement)){
-      leads.append(...items);
+      orderStories(items);
       for(const i of items)i.open=i===items[0];
       customized=false;
     }
@@ -153,6 +176,8 @@
       const button=item.querySelector('[data-track]');
       button.textContent=row?.brief?.question===question(item)?'已跟踪 · 查看':'跟踪这个问题';
       const why=reasons.get(item);
+      const tagline=item.querySelector('.brief-tag');
+      if(why)tagline.title=why.why;else tagline.removeAttribute('title');
       displayReason(item.querySelector('.brief-relevance'),why);
       item.classList.toggle('followed',!!why);
     }
@@ -161,9 +186,9 @@
       button.textContent=(pressed?'已关注　':'')+button.dataset.name;
       button.disabled=pressed;
     }
-    if(ready && !customized && matches.length && !leads.contains(document.activeElement)){
-      leads.prepend(...matches);
-      for(const i of items)i.open=i===matches[0];
+    if(ready && !keepPosition && matches.length && !document.activeElement?.closest('.brief-item')){
+      const moved=orderStories([...matches,...items.filter(i=>!reasons.get(i))]);
+      if(moved||!customized)for(const i of items)i.open=i===matches[0];
       customized=true;
     }
     // Link to a distinct update. Avoid restating a saved question or weekly headline already in view.
@@ -216,6 +241,7 @@
   function trackItem(item,button){
     const {key,actor,name}=item.dataset,[type,id]=key.split(':');
     if(own(key)?.brief?.question===question(item)){window.watchReader.pick(key);location.hash='today-tracking';return;}
+    keepPosition=!!button.closest('.brief-item');
     track(button,{type,id,name,href:actor},brief(item));
   }
   for(const item of items){
@@ -281,7 +307,10 @@
   }
   window.addEventListener('hashchange',route);
   leads.addEventListener('toggle',event=>{
-    if(event.target.open && items.includes(event.target))for(const item of items)if(item!==event.target)item.open=false;
+    if(event.target.open && items.includes(event.target))for(const item of items)if(item!==event.target&&leads.contains(item))item.open=false;
+  },true);
+  hot?.addEventListener('toggle',event=>{
+    if(event.target.open)for(const i of hot.querySelectorAll('details[open]'))if(i!==event.target)i.open=false;
   },true);
   window.addEventListener('pageshow',event=>{if(event.persisted)read();});
   route();read();

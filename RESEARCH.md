@@ -24,6 +24,7 @@ Dots 负责公开研究和写稿，GitHub 托管运行器负责接收、检查�
 | date | 上海投递日期，所有日期都用 YYYY-MM-DD |
 | daily | 当日研判数组。只交周报时为 [] |
 | weekly | 同一期完整的待补主题数组。只交研判时为 [] |
+| updates | 可选，单独投递 1 至 4 条日内更新。daily、weekly 都为空，不带 notice |
 | notice | 可选，已完整检索却无实质进展时写明范围，至少 18 字，daily 留空。读取失败不能当作没有变化 |
 
 topic 仅使用 `embodied-intelligence`、`world-model`、`ai-applications`、`ai-infra`、`ai4s` 或 `rsi`。一次包内每个方向至多一条。资料用公开 HTTPS 原文，日期采用原始披露时间。多家媒体转述同一公告不重复计数。
@@ -40,10 +41,35 @@ topic 仅使用 `embodied-intelligence`、`world-model`、`ai-applications`、`a
 
 每期六个主题齐备后合投。晚交时 date 仍为实际投递日，week 保持原期次。已有部分主题时仅提交所有缺失主题。跨周缺稿拆成每期一包。未齐全的包不入库。旧期和同日云稿不允许覆盖。同一内容重送可安全复查。
 
+## 从热点发现到判断追踪
+
+AIHOT 供私人研究选题，启用前核对[使用范围](https://aihot.news/terms)。在涉及对外商业用途、公开镜像、批量再分发或客户交付时，先取得相应书面授权。个人关注、公司名单、交易明细和笔记不随请求传出。网站浏览器不会请求 AIHOT。
+
+### 编辑步骤
+
+1. 在私人环境查看[热点](https://aihot.news/api/v1/hot-topics)和[最近 24 小时精选](https://aihot.news/api/v1/items?mode=selected&window=24h&limit=20)。同一事件合并讨论，按 storyPublicId、消息 ID、去跟踪参数的原文地址查重，再核对公司、产品、事件和时间。多家转述不增加证据强度。latestAt 是话题变化时间，不能当作原始披露日期。
+2. 有命令行时在网站源码目录执行 `python3 -B aihot_candidates.py` 查看统计。`--private` 在终端额外输出未核验的选题、参考链接和待复查的周报问题。不要在公开工作流日志中使用。可选 `--cache-dir` 必须指向仓库之外的私人缓存目录。请求启用 gzip，使用缓存时五分钟内复用，过期后带 ETag。遇 429 停止请求，遵循 Retry-After。单源失败会标明 partial 并返回 2。无可用源时不推断为当天无变化。
+3. 重新查阅公开论文、官方发布、公告或客户材料，与 [历期周报](https://ethanshang777.github.io/guanshi-pilot/records/answer-research.json)、[已发表进展](https://ethanshang777.github.io/guanshi-pilot/records/research-updates.json) 和原始披露对照。逐条回答发生了什么、具体影响哪个问题、什么证据会改变判断。不能把热度、公司名或同赛道当作业务关系。缺乏原文与新信息就不交稿。不投递候选列表、AIHOT 标题、摘要和排名。云端仅对新稿核对原始来源，匹配后另存 AIHOT 的出处链接。该链接不计入研究证据。
+4. 09:20 早报筛选热点，周一汇总时回看上一完整自然周的证据和未解决的问题。日内仅对新证据独立补稿。缺少候选源时仍可独立查阅第一手来源。
+
+### 早报与增量稿
+
+早报可以增加 impacts。增量稿每条沿用早报各字段，禁止附带 deal，必须有 impacts。每条用 1 至 3 个对象指向已发布周报，包含主报告。report 取完整周报 ID。state 取 support、challenge 或 open。why 用 6 至 68 字说明判断变化。只涉及同行时，写清原项目还缺什么证据。同一研究跨主题只提交一次。示例为一条比较记录。
+
+```json
+{"report":"2026-12-14-ai4s","state":"open","why":"计算用时减少，原项目的实验验收仍无新证据"}
+```
+
+日内更新使用同一 schema 和投递日期，daily 和 weekly 均为 []，另将稿件放入 updates 数组。须先有当天早报或已核查的无进展说明。每天最多 6 条增量。早报和原周报保留，次日换版时把既有研判存入 research-updates.json。原文已刊、日期不符、比较对象不合法、一个包内混投或重投时改稿都会被拒绝。完全相同的更新可幂等复查。无法访问网站原文、尚未核完的情况不得报成无进展。
+
+## 今日页面
+
+「今日」保留研判、最新融资和 AI 热点。首页没有周报目录。展开问题可查看对应的研究进展和原始出处。周报页面保留发表时的内容，后续依据追加在独立段落。关注使用不显示的主题数据。云端补充的 discovery 只接受 AIHOT 官方条目链接，投稿者不能指定它。接口故障不影响已经核实的稿件。在已匹配的研究不足时，优先在主文中展示更新，不从未核实的榜单填充侧栏。
+
 ## 发布与核对
 
-[Dots research delivery](https://github.com/EthanShang777/guanshi-pilot/actions/workflows/dots-research.yml) 在独立队列上复验评论所属仓库、收件箱、作者、时间和格式。只允许快进提交 research-index.json、research-daily.json。用既有 daily.yml 的 published_run 刷新已发布快照，保留线上清单和身份版本检查，不传融资、历史队列或 Dots 融资参数。写入过的版本若尚未上线，下一次检查会从主分支恢复。不得强推或改动用户原稿。
+[Dots research delivery](https://github.com/EthanShang777/guanshi-pilot/actions/workflows/dots-research.yml) 在独立队列上复验评论所属仓库、收件箱、作者、时间和格式。只允许快进提交 research-index.json、research-daily.json 和 research-updates.json。用既有 daily.yml 的 published_run 刷新已发布快照，保留线上清单和身份版本检查，不传融资、历史队列或 Dots 融资参数。写入过的版本若尚未上线，下一次检查会从主分支恢复。不得强推或改动用户原稿。
 
 观察 Actions 和 [正式站](https://ethanshang777.github.io/guanshi-pilot/) 的实际更新时间，逐项核对首页、当期目录、全文索引、来源和证据锚点。融资工作流成功本身不代表研究验收通过。正文和索引中的 dotsComment 对应 GitHub 评论 ID。失败时先查当前提交和回读结果。可通过本研究工作流的 Run workflow 重新核对当天收件与发布，避免重复发稿。
 
-开发自检可运行 `python3 -m unittest test_dots_research test_research_cycle test_investor_brief`、`python3 research_cycle.py plan` 和 `python3 research_cycle.py live`。测试使用过去一整期的公开材料回放，不写正式站。
+开发自检可运行 `python3 -m unittest test_dots_research test_research_cycle test_investor_brief test_research_updates`、`python3 research_cycle.py plan` 和 `python3 research_cycle.py live`。测试使用过去一整期的公开材料回放，不写正式站。

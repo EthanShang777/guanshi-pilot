@@ -153,7 +153,7 @@ class Journal:
                 f'<p role="status">{len(self.dates)} 期 · {len(self.reports)} 篇</p>'
                 +''.join(panels)+'</section>')
 
-    def article(self,rid,sections,contents,more):
+    def article(self,rid,sections,contents,more, postscript='', change_count=0):
         r=self.reports[rid]
         k,w=r['topic'],r['week']
         topic=self.names[k]
@@ -168,6 +168,8 @@ class Journal:
             data.append(r['updated']+' 更新')
         notes='　·　'.join(data)
         check=('<section class="wr-check"><h2>下一步核验</h2><p>'+h(r['check'])+'</p></section>') if r.get('check') else ''
+        latest=(f'<a class="proof-jump" href="#updates">本期判断追踪 · {change_count} 条进展 ↓</a>'
+                if change_count else '')
         toc=('<details class="wr-toc"><summary>本篇目录</summary>'+contents+'</details>') if contents else ''
         # Keep the supplied text intact, including titles consisting only of a topic and date.
         return (f'<article class="wr-paper" data-subject="{k}" data-period="{w}" id="story">'
@@ -176,7 +178,7 @@ class Journal:
                 f'<div class="wr-kicker"><a href="{url(rid)}?topic={k}">{h(topic)}</a>'
                 f'<span>{period(r)}</span></div><h1>{title}</h1>'
                 f'<p class="wr-lead">{lead}</p></header>'
-                +check+toc+sections+
+                +check+latest+toc+sections+postscript+
                 f'<footer class="wr-endmatter"><p>{h(notes)}</p>'+more+
                 f'<div class="wr-tools"><a href="landscape-{k}.html">{h(topic)}研究档案</a>'
                 '<a href="landscape.html">赛道探索</a><a href="compare.html">公司比较</a>'

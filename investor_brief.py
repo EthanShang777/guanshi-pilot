@@ -9,6 +9,7 @@ import json
 import re
 
 from reader import TOPICS, event_url
+import research_updates as updates
 from research_cycle import check_daily, today as shanghai_today
 
 ORDER = ['embodied-intelligence', 'world-model', 'ai-applications', 'ai-infra', 'ai4s', 'rsi']
@@ -33,7 +34,8 @@ def issues(reports):
     return {t: latest[t] for t in dict.fromkeys(ORDER + list(TOPICS)) if t in latest}
 
 
-def archive(reports):
+def watch_topics(reports):
+    # Inert topic data supports watch matching. The directory lives on reports.html.
     current = issues(reports)
     common = {(r['day'], r['published'], r['start'], r['end']) for r in current.values()}
     rows = []
@@ -49,18 +51,15 @@ def archive(reports):
         rows.append(f'<li data-topic="{h(topic)}" data-read="{h(excerpt)}" data-check="{h(check or "")}" '
                     f'data-proof="{h(proof)}"><a href="{h(r["url"])}">'
                     f'<strong>{h(r["name"])}</strong><span>{h(r["title"])}</span>{day}</a></li>')
-    period = ''
-    if len(common) == 1:
-        day, published, start, end = next(iter(common))
-        period = ('最近一期　' + stamp(day) + ' 期')
-        if start and end:
-            period += '　·　覆盖 ' + stamp(start) + ' – ' + stamp(end)
-        if published and all(r.get('backfilled') for r in current.values()):
-            period += '　·　' + stamp(published) + ' 补编'
-    return ('<aside class="brief-library" aria-labelledby="brief-weekly">'
-            '<header><h2 id="brief-weekly">研究周报</h2>'
-            f'<a href="reports.html#archive">全部 {len(reports)} 篇</a></header>'
-            f'<p>{h(period)}</p><ul>{"".join(rows)}</ul></aside>')
+    return '<template id="watch-topics-data"><ul>'+''.join(rows)+'</ul></template>'
+
+
+def hot_panel(rows):
+    if not rows:
+        return '<a class="hot-direct" href="https://aihot.news/" target="_blank" rel="noreferrer">查看 AIHOT 最新热点 ↗</a>'
+    return ('<section id="ai-news" aria-labelledby="ai-news-title"><header>'
+            '<h2 id="ai-news-title">AI 热点</h2><a href="https://aihot.news/" target="_blank" rel="noreferrer">AIHOT ↗</a>'
+            '</header><div id="ai-news-list">'+''.join(rows)+'</div></section>')
 
 
 def candidates(reports, days, through, evidence=()):
@@ -179,16 +178,30 @@ def lead(item, first, root=None):
     attrs = ' '.join(f'data-{key}="{h(item[key])}"' for key in ('key','name','actor','day'))
     lenses = h(json.dumps(item.get('lenses',[]),ensure_ascii=False,separators=(',',':')))
     attrs += f' data-lenses="{lenses}" data-case="{h(" ".join(item.get("case",[])))}"'
+    # Surface a complete statement on compact rows without cutting numbers or qualifications.
+    sentences=re.split('(?<=[。！？])',item['read'])
+    fact=next((v.strip() for v in sentences[:2] if 18<=len(v.strip())<=78
+               and v.strip().endswith('。') and not re.match(r'^(上期|上周|.{0,10}周报|.{0,10}论文选读)',v.strip())), '')
+    teaser=f'<span class="brief-fact">{h(fact)}</span>' if fact else ''
     marker = ('<span class="brief-toggle" aria-hidden="true"></span>' if item.get('lenses') else
               f'<time datetime="{h(item["day"])}">{stamp(item["day"])}</time>')
+    discovery=''
+    if item.get('discovery'):
+        attrs+=' data-hot="true"'
+        discovery=f'<a class="hot-origin" href="{h(item["discovery"])}" rel="noreferrer" target="_blank">AIHOT 线索 ↗</a>'
+    if item.get('kind')=='update':
+        attrs+=' data-update="true"'
+    note=('<em class="brief-date">'+stamp(item['day'])+' 更新</em>' if item.get('dated') else
+          '<em>日内更新</em>' if item.get('kind')=='update' else '')
     return (f'<details class="brief-item" {attrs} data-relevant="{h(" ".join(sorted(targets)))}"'
             + (' open' if first else '') + '><summary>'
-            + f'<span class="brief-tag">{h(item["label"])}</span><strong>{h(item["question"])}</strong>'
-              f'{marker}</summary>'
+            + f'<span class="brief-tag">{h(item["label"])}{note}</span>'
+            + f'<strong>{h(item["question"])}</strong>'
+              f'{marker}{teaser}</summary>'
               f'<div class="brief-copy"><p>{h(item["read"])}</p>'
-              f'<div class="brief-relevance" hidden></div><p class="brief-check"><b>下一步</b><span>{h(item["check"])}</span></p>'
+              f'<div class="brief-relevance" hidden></div>{updates.research_status(item)}<p class="brief-check"><b>下一步</b><span>{h(item["check"])}</span></p>'
               '<div class="brief-actions"><button type="button" data-track>跟踪这个问题</button>'
-              f'<div class="brief-links">{links}</div></div></div></details>')
+              f'<div class="brief-links">{links}{discovery}</div></div></div></details>')
 
 
 def daily_rows(issue, reports, days, root):
@@ -213,19 +226,17 @@ def daily_rows(issue, reports, days, root):
         snapshot = json.loads(path.read_bytes()).get(digest,{}) if path.is_file() else {}
         if snapshot.get('href')==old:
             earlier.extend(t['type']+':'+t['id'] for t in snapshot['targets'])
-        links = [(stamp(r['week'])+' 周报',old)]
-        ref = row.get('deal',{})
-        if not ref and issue.get('dotsComment'):
-            # A shared industry or a same-name mention is insufficient. The dated source,
-            # exact public company name and one unambiguous financing event must all agree.
-            references={(s['date'],s['url']) for s in row['sources']}
-            matched=[e for e in deals.values()
-                     if any((e['day'],url) in references for url in e['sources'])]
-            if len(matched)==1:
-                hit=matched[0]
-                identity=ID.fullmatch(hit.get('objectHref',''))
-                if identity and identity[1]=='company' and hit['title'] and hit['title'] in row['read']:
-                    ref=dict(id=hit['id'],name=hit['title'],company=identity[2])
+        links = [(stamp(r['week'])+' 周报',old),('判断追踪',updates.ref(rid,updates.identity(row)))]
+        links.extend(updates.lead_links(row,reports))
+        related = [*earlier]
+        for extra in updates.impacted(row):
+            related.extend(('research:'+extra['report'],'sector:topic-'+reports[extra['report']]['topic']))
+            if extra['report']!=rid:
+                earlier.extend(('research:'+extra['report'],'sector:topic-'+reports[extra['report']]['topic']))
+        # Preserve editor-curated historical IDs, still checked against company, round and date
+        # below. Incoming Dots briefs and inferred connections must match the original as well.
+        trusted = row.get('deal') if not issue.get('dotsComment') and not row.get('kind') else None
+        ref = trusted or updates.exact_deal(row,deals)
         event = deals.get(ref.get('id'))
         if event and event['href']=='deal.html?id='+ref['id'] and event['title']==ref['name'] and (
                 event['objectHref']=='company.html?id='+ref['company']) and event['day']>r['end']:
@@ -236,7 +247,7 @@ def daily_rows(issue, reports, days, root):
             links.append((stamp(event['day'])+' 融资档案',event['href']))
         links.extend((stamp(s['date'])+' '+s['title'],s['url']) for s in row['sources'])
         rows.append(dict(row, label=TOPICS[topic],key=target,actor=href,name=name,day=issue['date'],
-                         links=links,events=events,related=earlier,case=earlier))
+                         links=links,events=events,related=related,case=earlier))
     return rows
 
 
@@ -250,9 +261,17 @@ def home(out):
             for d in today['days'] if first <= d <= through}
     issue = json.loads(Path('research-daily.json').read_bytes())
     (root/'research-daily.json').write_text(json.dumps(issue, ensure_ascii=False,separators=(',',':')))
-    age = (shanghai_today()-date.fromisoformat(issue['date'])).days
+    timeline=updates.load(reports,issue)
+    (root/updates.FILE).write_text(json.dumps(timeline,ensure_ascii=False,separators=(',',':')))
+    updates.write_relations(root,timeline,days)
+    now=shanghai_today()
+    age = (now-date.fromisoformat(issue['date'])).days
     if 0<=age<=6:
         stories = daily_rows(issue,reports,days,root)
+        extra=[row for row in timeline if row['kind']=='update' and row['edition']==issue['date']]
+        if extra:
+            news=daily_rows(dict(date=issue['date'],items=extra),reports,days,root)
+            stories=news[:1]+stories[:3]+news[1:]+stories[3:]
         edition = issue['date']
         fallback = h(issue.get('notice',''))
     else:
@@ -262,10 +281,31 @@ def home(out):
         stories = candidates(reports, days, min(through,str(shanghai_today())), evidence)
         edition = ''
         fallback = '本期没有可交叉核对的披露。'
-    html = ''.join(lead(s, i == 0, root) for i,s in enumerate(stories))
+    # Do not repeat a hot event in both columns. Keep the lead and at least four main rows.
+    featured=[s for s in stories[1:] if s.get('discovery')]
+    take=min(3,len(featured),max(0,len(stories)-4))
+    hot=featured[-take:] if take else []
+    # A sparse morning should retain a recent reviewed lead, visibly dated.
+    if len(hot)<3 and 0<=age<=2:
+        for prior in timeline:
+            if len(hot)==3:
+                break
+            lag=(now-date.fromisoformat(prior['edition'])).days
+            if prior['edition']>=issue['date'] or not 0<=lag<=2 or not prior.get('discovery'):
+                continue
+            if any(v.get('question')==prior['question'] or v.get('discovery')==prior['discovery'] for v in [*stories,*hot]):
+                continue
+            brief=daily_rows(dict(date=prior['edition'],items=[prior]),reports,days,root)[0]
+            hot.append(dict(brief,dated=True))
+    panel=hot_panel([lead(s,False,root) for s in hot])
+    rows=[lead(s,i==0,root) for i,s in enumerate(v for v in stories if v not in hot)]
+    if len(rows)>5:
+        rows.insert(4,'<h2 id="brief-more">值得关注的新变化</h2>')
+    html=''.join(rows)
     if not html:
         html = f'<p>{fallback} <a href="reports.html">回看研究周报</a></p>'
     return (Path('investor-workbench.html').read_text()
             .replace('__BRIEF_DATE__',edition)
             .replace('<!--research-leads-->',html)
-            .replace('<!--research-library-->',archive(reports)))
+            .replace('<!--hot-research-->',panel)
+            .replace('<!--watch-topics-data-->',watch_topics(reports)))

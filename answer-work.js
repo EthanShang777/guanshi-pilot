@@ -793,6 +793,7 @@
     const lead=[row.namesakes?.length&&row.registeredName!==display?row.registeredName:null,sectorPath,row.location].filter(v=>v&&!/^(待归类|待细分|未知|未分类)$/.test(v)).join(' · ');
     const bar=heading('公司',display,lead);
     bar.parentElement.classList.add('company-heading');
+    globalThis.researchUpdates?.show(bar.parentElement,'company',id);
     const more=actions(bar,'company',id,display,route('company',id));
     const identity=details('主体资料');
     const legal=[row.registeredName,...(row.formerNames||[]),...(row.aliases||[]),...(row.legalCandidates||[])].filter(n=>n&&n!==display);

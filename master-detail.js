@@ -194,6 +194,7 @@
         const cell=el('div','');cell.append(el('small',label),el('strong',value||'未列明'));summary.append(cell);
       }
       root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')),link(row.companyHref,'公司档案 →'));
+      globalThis.researchUpdates?.show(root.lastElementChild,'deal',row.key);
       for(const url of row.sources){const p=el('p','');p.append(link(url,'来源 · '+new URL(url).hostname));root.append(p);}
       const parties=el('section','');parties.className='counterparties';parties.append(el('h2',row.stage==='股权转让'?'受让方':row.parties.some(([name])=>globalThis.isInvestorRole?.(name))?'参与方':'参与机构'));
       const allocations = new Map((row.partyAllocations || []).map(p=>[p.institutionId,p]));

@@ -120,20 +120,45 @@ def verify(read_file, reports, issue):
         if deal := item.get('deal'):
             require("deal.html?id="+deal['id'] in home and "company:"+deal['company'] in home,
                     "wrong financing link "+deal['name'])
+    from research_updates import load as followups, impact_list, identity
+    updates=followups(reports,issue)
+    require(json.loads(read_file('records/research-updates.json'))==updates,'updates mismatch')
+    groups=impact_list(updates)
+    related=json.loads(read_file('records/research-relations.json'))
+    targets={'report-'+rid+'.html#update-'+identity(row)
+             for rid,pairs in groups.items() for row,_ in pairs}
+    require(all(item['href'] in targets for refs in related.values() for item in refs),
+            'stale link from company or investment')
+    for item in issue['items']:
+        if deal:=item.get('deal'):
+            for key in ['deal:'+deal['id'],'company:'+deal['company']]:
+                require(any(x['href'].endswith('#update-'+identity(item)) for x in related.get(key,[])),
+                        'missing direct research link '+key)
+    for extra in updates:
+        if extra['edition']==issue['date']:
+            require('report-'+extra['report']+'.html#update-'+identity(extra) in home,
+                    'missing direct follow-up link')
+            require(escape(extra['question']) in home and all(escape(s['url']) in home for s in extra['sources']),
+                    'missing same-day research update')
     directory = read_file("reports.html").decode()
     latest = max(r['week'] for r in reports.values())
     def article(pair):
         rid,r = pair
         url = 'report-'+rid+'.html'
         require(url in directory,"missing directory item "+rid)
-        if r.get('published') in {issue['date'],str(today())} or r['week']==latest:
+        if r.get('published') in {issue['date'],str(today())} or r['week']==latest or any(x['edition']==issue['date'] for x,_ in groups[rid]):
             html = read_file(url).decode()
+            for row,impact in groups[rid]:
+                require('id="update-'+identity(row)+'"' in html and escape(impact['why']) in html,
+                        'missing follow-up for '+rid)
             require(escape(r['reading_lead']) in html and all(event_url(rid,e).split('#')[1] in html
                     for e in r['events']),"missing article or anchor "+rid)
             require(all(escape(s['url']) in html for s in r['sources']),"missing source "+rid)
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(article,reports.items()))
-    print("Verified",issue["date"],len(issue["items"]),"judgments,",len(reports),"reports")
+    print("Verified",issue["date"],len(issue["items"]),"judgments,",
+          sum(x['kind']=='update' and x['edition']==issue['date'] for x in updates),"supplements,",
+          len(reports),"reports,",len(related),"linked objects")
 
 
 def live_reader():

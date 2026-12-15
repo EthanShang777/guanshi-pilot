@@ -200,3 +200,28 @@ html body .wr-search label input:focus-visible{outline:0}
   #weekly{display:block}
   .wr-entry{break-inside:avoid}
 }
+
+#weekly .proof-jump{display:inline-flex;align-items:center;min-height:38px;margin:2px 0 15px;color:#2044bd;font-size:14px;text-decoration:none;font-weight:550}
+#weekly .proof-jump:hover,#weekly .proof-links a:hover{text-decoration:underline}
+#weekly .proof-after{border-top:2px solid var(--ink,#17233d);margin:38px 0 25px;padding:19px 0 0;scroll-margin-top:84px}
+#weekly .proof-after h2{font-size:21px;line-height:1.55;margin:0 0 14px}
+#weekly .proof-entry{border:0;border-top:1px solid #d7dfe9;margin:0;padding:0;background:transparent;scroll-margin-top:90px;overflow-wrap:anywhere}
+#weekly .proof-entry summary{cursor:pointer;display:grid;grid-template-columns:auto auto 1fr 16px;gap:8px 17px;align-items:baseline;padding:16px 0;font-size:16px;line-height:1.65;list-style:none}
+#weekly .proof-entry summary::-webkit-details-marker{display:none}
+#weekly .proof-entry summary::after{content:"+";font-size:17px;color:#627189}
+#weekly .proof-entry[open] summary::after{content:"−"}
+#weekly .proof-entry time{font-size:13px;color:#536580;font-variant-numeric:tabular-nums}
+#weekly .proof-entry summary strong{font-size:17px;font-weight:620;color:#182643}
+#weekly .proof-entry[open] summary strong,#weekly .proof-entry summary:hover strong{color:#2146ba}
+#weekly .proof-return{display:inline-block;color:#455980;font-size:14px;line-height:1.7;margin:0 0 10px;text-decoration:none}
+#weekly .proof-return:hover{text-decoration:underline}
+#weekly .proof-entry p{font-size:16px;line-height:1.9;margin:0 0 13px}
+#weekly .proof-entry .proof-next{padding:0 0 0 13px;border-left:2px solid #3455d9;color:#394765;font-size:15px}
+#weekly .proof-links{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 17px;margin:14px 0 22px}
+#weekly .proof-links a{font-size:14px;line-height:1.65;color:#2446c5;text-decoration:none}
+@media(max-width:760px){
+ #weekly .proof-entry summary{grid-template-columns:auto 1fr auto;gap:5px 12px}
+ #weekly .proof-entry summary strong{grid-area:2/1/3/-1;font-size:16px}
+ #weekly .proof-entry summary::after{grid-area:1/3}
+ #weekly .proof-entry p{font-size:15px}
+}

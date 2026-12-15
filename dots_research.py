@@ -5,6 +5,8 @@ import json
 import re
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+from ipaddress import ip_address
+from research_updates import STATES, check_update, original, source_key
 
 from reader import TOPICS
 from research_cycle import FIRST, WEEK, check_daily, check_week, missing, require
@@ -39,6 +41,15 @@ def link(value):
             and not p.password and not re.search(r'[\s\\]',u)
             and not re.search(r'(?i)[?&](signature|token|access_token|x-amz-signature|key|sig|auth)=',u),
             'expected a public HTTPS source')
+    require(original(u), 'cite the primary material, not a discovery service')
+    host=p.hostname.rstrip('.').lower()
+    require(not host.endswith(('.local','.localhost','.internal')), 'public link required')
+    try:
+        address=ip_address(host)
+    except ValueError:
+        require(not host.split('.')[-1].isdigit(),'invalid hostname')
+    else:
+        require(address.is_global,'public link required')
     return u
 
 
@@ -57,11 +68,15 @@ def envelope(comment, day):
     m = re.fullmatch(r'\s*```json[ \t]*\r?\n(.*?)\r?\n```\s*',comment['body'],re.S)
     require(m and len(comment['body'])<=65000,'expected one JSON block')
     data = json.loads(m[1],object_pairs_hook=unique)
-    fields(data,'schema date daily weekly',('notice',))
+    fields(data,'schema date daily weekly',('notice','updates'))
     require(data['schema']==SCHEMA and day_key(data['date'])==day,'wrong schema or delivery day')
     require(type(data['daily']) is list and len(data['daily'])<=6 and
             type(data['weekly']) is list and len(data['weekly'])<=6, 'invalid item count')
-    require((data['daily'] or data['weekly'] or data.get('notice')) and
+    if 'updates' in data:
+        require(type(data['updates']) is list and 1<=len(data['updates'])<=4 and
+                not data['daily'] and not data['weekly'] and 'notice' not in data,
+                'updates must be an independent packet')
+    require((data['daily'] or data['weekly'] or data.get('notice') or data.get('updates')) and
             not (data['daily'] and data.get('notice')), 'empty or contradictory submission')
     return data
 
@@ -96,7 +111,7 @@ def weekly(raw, day, comment_id):
 
 
 def brief(raw, reports):
-    fields(raw,'topic prior question read check terms lens sources',('anchor','deal'))
+    fields(raw,'topic prior question read check terms lens sources',('anchor','deal','impacts'))
     topic=raw['topic']
     rid=f'{day_key(raw["prior"])}-{topic}'
     require(topic in TOPICS and rid in reports,'unknown weekly reference')
@@ -110,7 +125,7 @@ def brief(raw, reports):
         refs.append(dict(title=clean(s['title'],80),date=str(day_key(s['date'])),url=link(s['url'])))
     latest=max(s['date'] for s in refs)
     require(latest>=report['week'],'need new evidence after the weekly period')
-    require(any(s['date']==latest and s['url'] not in {z['url'] for z in report['sources']}
+    require(any(s['date']==latest and source_key(s['url']) not in {source_key(z['url']) for z in report['sources']}
                 for s in refs),'do not redate the weekly evidence')
     row=dict(topic=topic,report=rid,evidence=clean(anchor),question=clean(raw['question'],92),
              read=clean(raw['read'],800,45),check=clean(raw['check'],360,12),sources=refs,
@@ -118,6 +133,14 @@ def brief(raw, reports):
     if 'deal' in raw:
         fields(raw['deal'],'id company name')
         row['deal']={k:clean(v,120) for k,v in raw['deal'].items()}
+    if 'impacts' in raw:
+        require(type(raw['impacts']) is list and 1<=len(raw['impacts'])<=3,'one to three weekly comparisons')
+        effects=[]
+        for x in raw['impacts']:
+            fields(x,'report state why')
+            require(x['state'] in STATES and x['state']!='follow','invalid assessment')
+            effects.append(dict(report=clean(x['report'],64),state=x['state'],why=clean(x['why'],68,6)))
+        row['impacts']=effects
     return row
 
 
@@ -125,10 +148,45 @@ def fingerprint(row):
     return sha256(json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 
 
-def integrate(reports, issue, comment, day):
+def append_updates(archive, issue, reports, packet, day, cid):
+    from research_updates import identity, combined
+    require(issue['date']==str(day), 'deliver the morning issue before a supplement')
+    existing=combined(archive,issue)
+    known={identity(item):item for item in existing}
+    covered={source_key(s['url']) for item in existing for s in item['sources']}
+    titles={item['question'] for item in existing}
+    pending=[]
+    for raw in packet['updates']:
+        # Use the regular briefing validator; never accept private profile data, arbitrary
+        # paths, markup, or actor/financing links supplied by a news feed.
+        fields(raw,'topic prior question read check terms lens sources impacts',('anchor',))
+        row=dict(brief(raw,reports),edition=str(day),kind='update',dotsComment=cid)
+        check_update(row,reports)
+        key=identity(row)
+        if key in known:
+            prior=known[key]
+            require(prior.get('kind')=='update' and dict(row,dotsComment=None,discovery=None)==dict(prior,dotsComment=None,discovery=None),
+                    'already covered or conflicting event')
+            continue
+        require(row['question'] not in titles,'duplicate research question')
+        require(key not in covered,'already covered original')
+        covered.update(source_key(s['url']) for s in row['sources'])
+        known[key]=row
+        titles.add(row['question'])
+        pending.append(row)
+    require(len(pending)+sum(x.get('kind')=='update' and x['edition']==str(day) for x in archive)<=6,
+            'too many updates for one day')
+    archive.extend(pending)
+
+
+def integrate(reports, issue, comment, day, *, archive=None):
     """One atomic packet. Never overwrite a published week or a Dots daily edition."""
     packet=envelope(comment,day)
     cid=comment['id']
+    if packet.get('updates'):
+        require(archive is not None, 'no history store')
+        append_updates(archive,issue,reports,packet,day,cid)
+        return reports,issue
     changed=dict(reports)
     if packet['weekly']:
         periods={w['week'] for w in packet['weekly']}
@@ -156,6 +214,15 @@ def integrate(reports, issue, comment, day):
         if issue['date']==str(day) and issue.get('dotsComment'):
             require(issue.get('dotsFingerprint')==key,'cannot replace an accepted daily packet')
             return changed,issue
+        # Do not reissue yesterday's news with a new headline or a tracking query.
+        covered={source_key(s['url']) for v in archive or [] for s in v['sources']}
+        # The hand-edited migration issue may already cite the same release in a different topic.
+        kept_topics={v['topic'] for v in items}
+        for previous in issue['items']:
+            if issue['date']!=str(day) or previous['topic'] in kept_topics:
+                covered.update(source_key(s['url']) for s in previous['sources'])
+        leads=[source_key(b['sources'][0]['url']) for b in items]
+        require(len(set(leads))==len(leads) and covered.isdisjoint(leads),'reused daily source')
         require(not any(r['read']==b['read'] or r['question']==b['question']
                         for r in issue['items'] for b in items),'do not recycle a prior judgment')
         new=dict(date=str(day),items=items,dotsComment=cid,dotsFingerprint=key)
@@ -166,4 +233,6 @@ def integrate(reports, issue, comment, day):
         elif not items:
             new['notice']=clean(packet['notice'],360,18)
         check_daily(new,changed)
+        for item in items:
+            check_update(dict(item,edition=str(day),kind='daily'),changed)
     return changed,new

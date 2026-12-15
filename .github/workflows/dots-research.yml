@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Check weekly and daily ingestion with offline fixtures
-        run: python3 -m unittest test_dots_research test_research_cycle test_investor_brief
+        run: python3 -m unittest test_dots_research test_research_cycle test_investor_brief test_research_updates
       - name: Accept research and verify actual Pages articles
         env:
           GH_TOKEN: ${{ github.token }}

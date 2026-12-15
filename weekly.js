@@ -2,6 +2,16 @@
 (() => {
   const book = document.querySelector('[data-weekly-reader]');
   if (!book) return;
+  const jumpToUpdate=()=>{
+    if(!/^#update-[a-f0-9]{18}$/.test(location.hash))return;
+    const update=document.getElementById(location.hash.slice(1));
+    if(!update)return;
+    update.open=true;
+    requestAnimationFrame(()=>update.scrollIntoView({block:'start'}));
+  };
+  window.addEventListener('hashchange',jumpToUpdate);
+  window.addEventListener('pageshow',jumpToUpdate);
+  jumpToUpdate();
   const article=book.querySelector('#story'),archive=document.getElementById('archive');
   const topic=new URLSearchParams(location.search).get('topic');
   const dateList=book.querySelector('.wr-issue'),timeline=book.querySelector('.wr-timeline');

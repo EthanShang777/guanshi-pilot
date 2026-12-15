@@ -1,0 +1,228 @@
+[
+  {
+    "kind": "update",
+    "edition": "2026-12-15",
+    "topic": "ai4s",
+    "report": "2026-12-14-ai4s",
+    "evidence": "中珠医疗参与华源智因天使轮并共建实验室",
+    "question": "100 个智能体一起筛抗体，省下的时间值多少钱？",
+    "read": "Anthropic 的一项内部测试中，100 个智能体用约一半时间，追平了 10 个智能体的最终抗体设计得分。这一得分来自模型对结合能力的预测。药企能否更早拿到合格样本，还取决于实验排期、命中率和返工次数。",
+    "check": "向研发团队要两组数据。每个通过实验验证的候选物耗费多少算力？从提出设计到拿到实验结果，实际缩短了几天？",
+    "sources": [
+      {
+        "title": "Anthropic · 智能体协作研究，图 13",
+        "date": "2026-12-15",
+        "url": "https://www.anthropic.com/institute/scaling-agents"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "药企验收",
+          "抗体",
+          "实验验证",
+          "智能体成本"
+        ],
+        "text": "若实验室按周排期，提前几小时交付设计可能并不会缩短一轮研发。先核对送样批次。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-14-ai4s",
+        "state": "open",
+        "why": "更早达到设计评分，距药企验收还有实验这一关"
+      },
+      {
+        "report": "2026-12-14-ai-applications",
+        "state": "open",
+        "why": "协作能缩短一次任务的用时，长期使用率还缺数据"
+      }
+    ],
+    "discovery": "https://aihot.news/items/bv46ydj3kaw23qpp6k5zebenc"
+  },
+  {
+    "kind": "update",
+    "edition": "2026-12-15",
+    "topic": "ai-applications",
+    "report": "2026-12-14-ai-applications",
+    "evidence": "Klaviyo 员工两个月搭建 750 个智能体",
+    "question": "电脑操作越来越快，谁能接住出错的任务？",
+    "read": "OpenAI 的 Skydive 让用户直接指挥 Mac 操作应用，DeepSeek 也通过并行工具调用减少等待。两端都在提速。独立应用要证明自己的价值，可以从异常处理入手，看权限不足、页面变化或重复提交时，谁能把任务安全交付。",
+    "check": "对同一批跨软件任务记录一次完成率、人工接管次数和返工分钟数。把失败任务也计入每单成本。",
+    "sources": [
+      {
+        "title": "OpenAI · Skydive",
+        "date": "2026-12-14",
+        "url": "https://openai.com/index/meet-skydive/"
+      },
+      {
+        "title": "DeepSeek · Flash 模型说明",
+        "date": "2026-12-14",
+        "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "电脑操作",
+          "智能体",
+          "权限",
+          "工具调用"
+        ],
+        "text": "如果价值来自替用户点按钮，系统入口会挤压差异化。权限管理和异常恢复仍值得单独测试。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-14-ai-applications",
+        "state": "open",
+        "why": "电脑操作提速，持续使用还要看出错后谁来接手"
+      }
+    ],
+    "discovery": "https://aihot.news/items/bmyeqhrjzv7kug05nh2vpkmmo"
+  },
+  {
+    "kind": "update",
+    "edition": "2026-12-15",
+    "topic": "ai-infra",
+    "report": "2026-12-14-ai-infra",
+    "evidence": "Karman 披露超过 3 GW 的数据中心需求",
+    "question": "数据中心提前建成，现金为什么反而流出？",
+    "read": "Oracle 披露，得州 Abilene 园区提前建成，部分资本开支也随之前移，当季自由现金流为负 244 亿美元。工程交付、开始计费和收到客户款项各有时间表。只看这一个季度，无法判断项目的长期回报。",
+    "check": "对照下季资本开支、云收入与经营现金流，再查园区开始计费的时间。Karman 的订单和验收情况仍需单独核实。",
+    "sources": [
+      {
+        "title": "Oracle · 2027 财年第二季度业绩",
+        "date": "2026-12-14",
+        "url": "https://investor.oracle.com/investor-news/news-details/2026/Oracle-announces-Strong-Q2-Results-beating-revenue-guidance-by-nearly-1-billion/default.aspx"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "算力",
+          "回款",
+          "资本开支",
+          "数据中心"
+        ],
+        "text": "设备商确认出货时，运营商可能刚开始支付建设款。需要分开跟踪供应商应收和园区计费。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-14-ai-infra",
+        "state": "support",
+        "why": "园区提前交付，建设支出与回款仍要分开看"
+      }
+    ],
+    "discovery": "https://aihot.news/items/w9ani9p0i9092vf44hfg1ngmg"
+  },
+  {
+    "kind": "update",
+    "edition": "2026-12-15",
+    "topic": "ai-applications",
+    "report": "2026-12-14-ai-applications",
+    "evidence": "Klaviyo 员工两个月搭建 750 个智能体",
+    "question": "Claude 小组件能让用户每天回来吗？",
+    "read": "Claude 已支持自建手机桌面组件。连续七天没打开应用，来自 Claude 和已连接应用的更新会暂停。把信息放到桌面能减少打开应用的次数，单看启动次数就可能低估使用频率。判断产品有没有留住人，还要看组件是否持续更新、任务是否完成。",
+    "check": "分别统计四周后仍在更新的组件、点击后实际完成的任务和手动重开的次数。",
+    "sources": [
+      {
+        "title": "Claude · 手机桌面组件",
+        "date": "2026-12-14",
+        "url": "https://claude.com/blog/make-widgets"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "留存",
+          "组件",
+          "桌面",
+          "手机"
+        ],
+        "text": "组件会改变用户进入产品的方式，先对照四周活跃和任务完成率。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-14-ai-applications",
+        "state": "open",
+        "why": "桌面入口减少操作步骤，持续使用仍需按任务核实"
+      }
+    ],
+    "discovery": "https://aihot.news/items/jzgpu4ylpv71667cqkn2damj2"
+  },
+  {
+    "kind": "update",
+    "edition": "2026-12-15",
+    "topic": "ai-infra",
+    "report": "2026-12-14-ai-infra",
+    "evidence": "Karman 披露超过 3 GW 的数据中心需求",
+    "question": "Windows 按需启动，跑一单能省多少？",
+    "read": "Modal 开放 Windows 沙箱公测，智能体可以按需启动独立的 Windows 环境。对一天只使用几十分钟的旧软件，空闲成本有望下降。长期运行的任务还得算上内存、启动等待和失败重试。",
+    "check": "拿同一批桌面自动化任务比较固定虚拟机和按需沙箱的账单，用成功完成的任务数作分母。",
+    "sources": [
+      {
+        "title": "Modal · Windows 沙箱公测",
+        "date": "2026-12-14",
+        "url": "https://modal.com/blog/windows-sandboxes-available-beta"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "算力",
+          "沙箱",
+          "内存",
+          "计费"
+        ],
+        "text": "计费规则变化后，需要按实际成功任务核算总成本。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-14-ai-infra",
+        "state": "open",
+        "why": "弹性供给增加，能否带来持续付费取决于任务成本"
+      }
+    ],
+    "discovery": "https://aihot.news/items/smjrtakw0zn4pt8hbr0w6t9m7"
+  },
+  {
+    "kind": "update",
+    "edition": "2026-12-15",
+    "topic": "rsi",
+    "report": "2026-12-14-rsi",
+    "evidence": "搜索智能体的改进程序出现代际波动",
+    "question": "AI 改进了自己，谁能复核改动？",
+    "read": "OpenAI 提出，必要时可以放慢研发速度，给人保留理解和评估系统的能力。这是一项研究主张。对能反复改写自身程序的智能体，还需要检验另一名研究员能否解释改动、重现收益，并识别失效条件。",
+    "check": "抽取一次得分提升的代码改动，让未参与的团队在新任务上独立复现，并记录复核工时。",
+    "sources": [
+      {
+        "title": "OpenAI · 人类理解与监督",
+        "date": "2026-12-14",
+        "url": "https://openai.com/index/preserving-human-understanding"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "复现",
+          "递归",
+          "自我改进",
+          "复核"
+        ],
+        "text": "将独立复现所需的人力计入改进成本，分开看原题重试和新题效果。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-14-rsi",
+        "state": "open",
+        "why": "复核标准值得提高，改进能否跨任务复现仍待验证"
+      }
+    ],
+    "discovery": "https://aihot.news/items/p8yrbqauhsf7lgdlyhwu1td5n"
+  }
+]

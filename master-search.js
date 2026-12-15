@@ -218,6 +218,11 @@
           }
           if(browse){
             const parts=tr.cells[5];
+            globalThis.researchUpdates?.matches('deal',r[0]).then(items=>{
+              if(!items.length||!company.isConnected)return;
+              const ref=anchor('研究进展',items[0].href);
+              ref.className='flow-profile';ref.title=items[0].title;company.append(ref);
+            });
             if(r[7].length>2){
               const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
               top.textContent=r[7].slice(0,2).join('、')+' 等 '+r[7].length+(r[7].some(n=>globalThis.isInvestorRole?.(n))?' 项':' 家');

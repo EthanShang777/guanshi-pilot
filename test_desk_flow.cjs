@@ -43,7 +43,9 @@ async function verify(browser,width,height){
  const c=p.locator('details.brief-item[open] .flow-inspect');
  await c.click();await p.locator('details.brief-item[open] .brief-check').waitFor();await c.click();
  }
- await p.locator('.brief-library header a').click();await role(p,'searchbox','搜索周报').waitFor();
+ assert.equal(await p.locator('.brief-library,#brief-weekly,#proof-review').count(),0);
+ await header.locator('nav>a[href="reports.html"]').click();
+ await p.locator('.wr-browse').click();await role(p,'searchbox','搜索周报').waitFor();
  await role(p,'searchbox','搜索周报').fill('华源智因');
  await p.locator('.wr-week li:visible').first().waitFor();await snap('archive');
  const bar=role(p,'searchbox','搜索对象或问题');

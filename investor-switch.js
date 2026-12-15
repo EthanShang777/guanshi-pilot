@@ -70,3 +70,28 @@
   if(slot)slot.closest('details').addEventListener('toggle',event=>{if(event.target.open)draw();});
   window.addEventListener('pageshow',draw);
 })();
+
+/* Company, investor and deal connections are generated once from sourced records.
+   The browser never joins on a company name or on keywords. */
+(() => {
+  let cache;
+  async function matches(kind,id){
+    if(!/^[a-f0-9]{24}$/.test(id))return [];
+    cache??=fetch('records/research-relations.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+    const items=(await cache)[kind+':'+id]||[];
+    return items.filter(r=>/^report-\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.html#update-[a-f0-9]{18}$/.test(r.href));
+  }
+  async function show(after,kind,id){
+    const items=await matches(kind,id);
+    if(!items.length||!after.isConnected||after.nextElementSibling?.classList.contains('proof-object'))return;
+    const block=document.createElement('aside');
+    block.className='proof-object';block.setAttribute('aria-label','关联研究');
+    for(const row of items.slice(0,3)){
+      const p=document.createElement('p'),title=document.createElement('span'),a=document.createElement('a');
+      title.textContent=(kind==='institution'?'参投公司 · '+row.name:'相关研究')+'　'+row.date.slice(5).replace('-','.');
+      a.textContent=row.title+' →';a.href=row.href;p.append(title,a);block.append(p);
+    }
+    after.after(block);
+  }
+  window.researchUpdates={show,matches};
+})();

@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from classification_publish import api, command, dispatch_payload
+import research_updates as updates
 from dots_research import AUTHOR, ISSUE, REPO, SHANGHAI, integrate
 from research_cycle import live_reader, missing, publication_base, read, require, today, verify
 
@@ -25,11 +26,11 @@ def collect(day, comment_id='', get=api):
     return [c for c in batch if c.get('user',{}).get('id')==AUTHOR]
 
 
-def receive(old, prior, comments, day, strict=False):
+def receive(old, prior, comments, day, strict=False, *, archive=None):
     reports, issue=old, prior
     for c in sorted(comments,key=lambda item:item['id']):
         try:
-            reports,issue=integrate(reports,issue,c,day)
+            reports,issue=integrate(reports,issue,c,day,archive=archive)
         except ERRORS as error:
             # Do not log content from malformed or unrelated public comments.
             print('Rejected research comment',c['id'],type(error).__name__)
@@ -38,15 +39,23 @@ def receive(old, prior, comments, day, strict=False):
     return reports,issue
 
 
-def persist(old, prior, reports, issue):
+def persist(old, prior, reports, issue, history, archive):
     changed=[]
-    for file, before, after, indent in ((INDEX,old,reports,1),(DAILY,prior,issue,2)):
+    require(archive[:len(history)]==history,'cannot rewrite previously accepted research updates')
+    require(all(reports.get(k)==v for k,v in old.items()),'a published issue changed')
+    if prior['date']!=issue['date']:
+        # Save yesterday on rollover, never replace a previously published research note.
+        known={updates.identity(item) for item in archive}
+        archive=archive+[v for v in updates.combined([],prior) if updates.identity(v) not in known]
+    # Validate the entire proposed edition before writing to the checkout.
+    for row in updates.combined(archive,issue):
+        updates.check_update(row,reports)
+    for file,before,after,indent in ((INDEX,old,reports,1),(DAILY,prior,issue,2),(updates.FILE,history,archive,2)):
         if before!=after:
             Path(file).write_text(json.dumps(after,ensure_ascii=False,indent=indent)+'\n')
             changed.append(file)
     if not changed:
         return False
-    require(all(reports.get(k)==v for k,v in old.items()),'a published issue changed')
     command('git','add','--',*changed)
     require(set(command('git','diff','--cached','--name-only').stdout.splitlines())==set(changed),
             'only research data may be committed')
@@ -105,9 +114,14 @@ def main():
     require(bool(comment_id)==(os.environ['GITHUB_EVENT_NAME']=='issue_comment'),
             'incorrect trigger')
     old,prior=read(INDEX),read(DAILY)
-    reports,issue=receive(old,prior,collect(day,comment_id),day,strict=bool(comment_id))
+    history=read(updates.FILE)
+    archive=history.copy()
+    reports,issue=receive(old,prior,collect(day,comment_id),day,strict=bool(comment_id),archive=archive)
+    from aihot_candidates import attach_discovery
+    incoming=archive[len(history):]+[row for row in issue['items'] if row not in prior['items']]
+    print('AIHOT source matches on new research',attach_discovery(incoming))
     require(today()==day,'day changed during validation')
-    changed=persist(old,prior,reports,issue)
+    changed=persist(old,prior,reports,issue,history,archive)
     print('Saved new data' if changed else 'No new data', 'daily',issue['date'],'reports',len(reports))
     gaps=missing(reports,day)
     # A Monday weekly packet may arrive before the new daily and vice versa.

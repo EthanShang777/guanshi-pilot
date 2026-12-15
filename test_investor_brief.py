@@ -2,7 +2,7 @@
 from pathlib import Path
 import json
 import unittest
-from investor_brief import archive, issues, candidates, lead
+from investor_brief import watch_topics, issues, candidates, lead
 from investor_publication import header
 
 
@@ -24,12 +24,13 @@ class Brief(unittest.TestCase):
         for k,v in rows.items():
             self.assertEqual(v['day'], max(r['week'] for r in self.reports.values()
                                             if r['topic']==k))
-        self.assertEqual(archive(self.reports).count('<li data-topic='),6)
-        self.assertIn(f'全部 {len(self.reports)} 篇',archive(self.reports))
+        self.assertEqual(watch_topics(self.reports).count('<li data-topic='),6)
+        self.assertIn('<template id="watch-topics-data">',watch_topics(self.reports))
+        self.assertNotIn('brief-library',watch_topics(self.reports))
 
     def test_new_topic_uses_own_title_date_and_no_old_verification_text(self):
         r={'week':'2099-01-05','topic':'ai4s','title':'<某公司> & 研究'}
-        html=archive({**self.reports,'2099-01-05-ai4s':r})
+        html=watch_topics({**self.reports,'2099-01-05-ai4s':r})
         self.assertIn('&lt;某公司&gt; &amp; 研究',html)
         self.assertNotIn('药企愿意为虚拟细胞',html)
         self.assertIn('01.05',html)

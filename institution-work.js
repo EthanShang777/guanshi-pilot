@@ -182,6 +182,7 @@ const institutionWork = (() => {
       identity.append(info);
     }
     title.append(identity,actions);main.append(title);
+    globalThis.researchUpdates?.show(title,'institution',id);
     if(missing.length){const note=node('p',missing.join('、')+'暂时无法读取。 ','iw-muted');note.append(button('重试',()=>location.reload()));main.append(note);}
     const watchId=!events.length&&!managed.length&&lpKeys.length?lpKeys[0]:id;
     const watchType=watchId!==id||(!events.length&&!managed.length&&lpKeys.length)?'lp':'institution';
