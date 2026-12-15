@@ -19,7 +19,7 @@ def publish(out, deals):
             cases = row['events']
             case = cases[0] if cases else ('', '', '', '', '', '', '')
             lookup[key] = [row['name'], len(cases), case[1], case[6] or case[5], case[0], case[2]]
-    (records/'institution-names.json').write_text(json.dumps([[v[0], k] for k,v in lookup.items() if not role_only(v[0])],ensure_ascii=False))
+    (records/'institution-names.json').write_text(json.dumps([[v[0], k] for k,v in sorted(lookup.items(),key=lambda pair:(pair[1][0],pair[0])) if not role_only(v[0])],ensure_ascii=False))
     for asset in ('atlas.js','company-browser.js','master-search.js','directory-search.js'):
         shutil.copyfile(asset,out/asset)
     def write(path, text):

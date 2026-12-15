@@ -42,3 +42,29 @@ class InvestorScopeTests(unittest.TestCase):
         code=script+'console.log(JSON.stringify('+json.dumps(strings)+'.map(s=>[isInvestorRole(s),isPlacement(s)])));'
         self.assertEqual(json.loads(subprocess.check_output(['node','-e',code])),
                          [[role_only(s),placement(s)] for s in strings])
+
+    def test_archive_subsets_keep_original_order_and_named_substring_hits(self):
+        import tempfile
+        from pathlib import Path
+        from investor_scope import search_slices
+        def row(key, stage, investor):
+            return [key, '企业', [], '2026', '', stage, '', [investor]]
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            def write(key,obj):
+                (p/(key+'.json')).write_text(json.dumps(obj))
+            a=row('1','定向增发','员工')
+            b=row('2','股权融资','爱员工')
+            c=row('3','新三板定向发行','投资企业')
+            d=row('4','天使轮','投资机构甲')
+            write('manifest',dict(years=['2026','2025'],institutionAliases={'投资企业':['首期员工参与战略配售资管计划']}))
+            write('institution-directory',dict(rows=[['员工'],['爱员工']]))
+            write('search-2026',[a,b])
+            write('search-2025',[c,d])
+            result=search_slices(p)
+            self.assertEqual(result['terms'],['员工'])
+            self.assertEqual(json.loads((p/'archive-placements.json').read_bytes()),[a,c])
+            self.assertEqual(json.loads((p/'archive-roles.json').read_bytes()),[a,b,c])
+            self.assertEqual(result,search_slices(p))
+            write('search-2025',[d])
+            self.assertNotEqual(result['versions'],search_slices(p)['versions'])

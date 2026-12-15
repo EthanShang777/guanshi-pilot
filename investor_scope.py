@@ -35,11 +35,14 @@ def event_group(stage):
     return 's' if stage=='员工持股增资' else '0'
 
 
-def scope_script():
+def scope_script(slices=None):
     tests = []
     for name, pattern in [('isInvestorRole', ROLE), ('isPlacement', PLACEMENT)]:
         pattern_js = json.dumps(pattern.pattern, ensure_ascii=False)
         tests.append('globalThis.' + name + '=((p)=>s=>p.test((s||"").trim()))(RegExp(' + pattern_js + '));')
+    if slices:
+        value=json.dumps(slices,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+        tests.append('globalThis.archiveSlices='+value+';')
     return '<script>' + ''.join(tests) + '</script>'
 
 
@@ -55,3 +58,41 @@ def policy_tag(name, kind):
     if '政府母基金' in name:
         return '政府母基金'
     return '政府投资基金'
+
+
+def search_slices(records):
+    """Publish narrow, ordered subsets for direct links without changing the master or annual files."""
+    from hashlib import sha256
+    import unicodedata
+
+    def load(key):
+        return json.loads((records/(key+'.json')).read_bytes())
+
+    def normalize(name):
+        return re.sub(r'\s+', '', unicodedata.normalize('NFKC', name)).lower()
+
+    meta = load('manifest')
+    aliases = meta.get('institutionAliases', {})
+    terms = sorted({normalize(name) for name, *_ in load('institution-directory')['rows'] if role_only(name)})
+    pattern = re.compile('|'.join(map(re.escape, terms))) if terms else None
+    flags = {}
+    placements, roles = [], []
+    for year in meta['years']:
+        for row in load('search-'+str(year)):
+            if placement(row[5]):
+                placements.append(row)
+            # Querying a role may also find a named plan or an alias containing that word.
+            # Keep every potential hit, then run the original filters on these rows.
+            for name in row[7]:
+                if name not in flags:
+                    flags[name] = pattern and any(pattern.search(normalize(n))
+                                                  for n in [name, *aliases.get(name, [])])
+                if flags[name]:
+                    roles.append(row)
+                    break
+    versions = {}
+    for tag, rows in [('placements', placements), ('roles', roles)]:
+        body = json.dumps(rows, ensure_ascii=False, separators=(',', ':')).encode()
+        (records/('archive-'+tag+'.json')).write_bytes(body)
+        versions[tag] = sha256(body).hexdigest()[:12]
+    return dict(versions=versions, terms=terms)

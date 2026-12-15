@@ -193,8 +193,15 @@ async function verify(browser,width,height){
   await p.locator('#matches tr').first().waitFor();
   const placements=record('manifest').years.flatMap(y=>record('search-'+y)).filter(r=>/定向增发|定向发行|定增/.test(r[5]));
   assert((await p.locator('#match-count').textContent()).replace(/,/g,'').startsWith(String(placements.length)));
+  assert.deepEqual(record('archive-placements'),placements);
+  const resources=()=>p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name));
+  const annual=s=>/\/search-(?:[0-9]+|%[A-F0-9]+).*\.json/.test(s);
+  assert((await resources()).some(s=>s.includes('/archive-placements.json?v=')));
+  assert(!(await resources()).some(annual));
   await go('search.html?view=institutions&investor=员工');
   await p.locator('#match-count').filter({hasText:/机构/}).waitFor();
+  assert((await resources()).some(s=>s.includes('/archive-roles.json?v=')));
+  assert(!(await resources()).some(annual));
   assert(!(await p.locator('#matches th a').allTextContents()).some(n=>['员工','在册员工','核心员工'].includes(n)));
  }
  assert.deepEqual(errors,[]);

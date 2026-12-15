@@ -1,7 +1,7 @@
 (async()=>{
   const form=document.querySelector('#archive-form'), count=document.querySelector('#match-count'),list=document.querySelector('#matches');
   const keys=['company','investor','sector','year','stage','sub','mode','view'];
-  const load=async name=>{const res=await fetch('records/'+name+'.json');if(!res.ok)throw Error();return res.json();};
+  const load=async (name,version='')=>{const res=await fetch('records/'+name+'.json'+(version?'?v='+version:''));if(!res.ok)throw Error();return res.json();};
   if(typeof faMatching!=='undefined' && new URLSearchParams(location.search).has('project')){
     await faMatching.start({form,count,list,load});
     return;
@@ -110,10 +110,23 @@
           if(seq!==version)return;
           cutoff=new Date(Date.parse(through)-(days-1)*86400000).toISOString().slice(0,10);
         }
-        for(const y of year?[form.elements.year.value]:meta.years){
-          if(days&&(y<cutoff.slice(0,4)||y>through.slice(0,4)))continue;
-          if(!cache.has(y))cache.set(y,load('search-'+y).catch(e=>{cache.delete(y);throw e;}));
-          const rows=await cache.get(y);if(seq!==version)return;
+        const slices=browse&&!year&&globalThis.archiveSlices;
+        const lookup=slices&&(slices.terms.includes(investorQuery)?'roles':
+          !mode&&(stage==='定增'||stage==='定向增发'||stage==='定向发行')?'placements':'');
+        function cached(key,revision){
+          if(!cache.has(key))cache.set(key,load(key,revision).catch(e=>{cache.delete(key);throw e;}));
+          return cache.get(key);
+        }
+        // Old snapshots or a temporarily unavailable slice still have the complete annual archive.
+        let subset=null;
+        if(lookup){
+          try{subset=await cached('archive-'+lookup,slices.versions[lookup]);}catch{}
+          if(seq!==version)return;
+        }
+        const years=year?[form.elements.year.value]:meta.years;
+        for(const y of subset?[null]:years){
+          if(y!==null&&days&&(y<cutoff.slice(0,4)||y>through.slice(0,4)))continue;
+          const rows=subset||await cached('search-'+y);if(seq!==version)return;
           for(const r of rows){
             if(days&&(!/^\d{4}-\d\d-\d\d$/.test(r[3])||r[3]<cutoff||r[3]>through))continue;
             if(![r[1],...r[2]].some(n=>n.trim().toLowerCase().includes(company)) ||
