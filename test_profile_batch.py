@@ -140,3 +140,56 @@ class BatchTests(unittest.TestCase):
         self.assertFalse(check(5))
         record['head_branch']='branch'
         self.assertFalse(check(80))
+
+
+class ProductQualityTests(unittest.TestCase):
+    def setUp(self):
+        from profile_quality import risk, review
+        self.risk, self.review = risk, review
+
+    def test_unsupported_labels_and_internal_tasks(self):
+        for name in ['Built-in','AI-powered','Introducing Atlas 2','L4']:
+            self.assertTrue(self.risk(dict(productName=name,description=name+' CRM',direction='CRM')))
+        for direction,text in [('建筑','开放接口满足建筑物需求'),('锂电池','为锂电池工厂打造物流解决方案'),
+                               ('服务机器人','发布《服务机器人》白皮书'),
+                               ('软件开发智能体','Our own marketing website is built with coding agents.'),
+                               ('社交','打造社交智能酒店'),('模型与智能体评测','Protein model evaluation')]:
+            self.assertTrue(self.risk(dict(description=text,direction=direction)),text)
+        self.assertFalse(self.risk(dict(productName='Atlas 2',direction='人形机器人',description='发布人形机器人Atlas 2')))
+        self.assertFalse(self.risk(dict(direction='锂电池',description='发布用于电动车的锂电池系列产品')))
+
+    def task(self):
+        p=dict(id='p1',productName='AI-powered',direction='CRM',description='AI-powered CRM',evidenceRefs=['one'])
+        value=dict(products=[p],status='verified',evidence=[dict(id='one',contentHash='source1')],nextCheckAt=w.iso(NOW))
+        return dict(status='verified',result=value,lastVerified=value)
+
+    def test_no_reappearance_via_last_verified(self):
+        t=self.task()
+        self.assertEqual(set(self.review(t,{},NOW)),{'p1'})
+        self.assertEqual(t['status'],'evidence_gap')
+        self.assertNotIn('lastVerified',t)
+        self.assertEqual(t['result']['products'],[])
+        self.assertEqual(t['profileHolds']['p1']['evidence'][0]['contentHash'],'source1')
+        self.assertEqual(self.review(t,{},NOW),{})
+
+    def test_keep_good_ids_and_only_their_bound_evidence(self):
+        t=self.task()
+        product=dict(id='p2',productName='Spectrum 3',direction='CRM',
+                     description='We launched Spectrum 3 CRM',evidenceRefs=['two'])
+        t['result']['products'].append(product)
+        t['result']['evidence'].append(dict(id='two',contentHash='source2'))
+        self.review(t,{},NOW)
+        self.assertEqual(t['result']['products'],[product])
+        self.assertEqual(t['lastVerified']['products'],[product])
+        self.assertEqual([e['id'] for e in t['result']['evidence']],['two'])
+        self.assertEqual(t['status'],'verified')
+
+    def test_unchanged_live_facts_not_rewritten_by_an_increment(self):
+        t=self.task()
+        self.assertFalse(self.review(t,t['result'],NOW))
+        self.assertEqual(t['status'],'verified')
+
+    def test_website_lead_precedes_rechecking_other_holds(self):
+        state=make_state(A,B)
+        state['companies'][A]['quarantinedClassifications']=[{}]
+        self.assertEqual(select(state,NOW,1,{B:'https://example.org/'}),[B])

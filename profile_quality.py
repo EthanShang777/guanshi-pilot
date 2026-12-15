@@ -1,0 +1,76 @@
+"""Conservative publication review for newly proposed facts. Keep originals for rechecks."""
+from copy import deepcopy
+from datetime import timedelta
+from hashlib import sha256
+from pathlib import Path
+import re
+
+from classification_worker import GOOD, iso
+from company_classification import business_status
+
+VERSION = sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+GENERIC = re.compile(r'(?i)^(?:AI[- ](?:powered|driven|enabled|native)|built[- ]in|all[- ]in[- ]one|'
+                     r'next[- ]generation|state[- ]of[- ]the[- ]art|available now|learn more|new|'
+                     r'introducing\b.*|announcing\b.*|welcome to\b.*|meet the\b.*|L[0-5][+＋]?)$')
+DELIVERY = re.compile(r'发布|上市|提供|销售|推出|研发|生产|自研|交付|\b(?:offer|provide|develop|build|launch|ship)\w*\b', re.I)
+
+
+def risk(product):
+    name=(product.get('productName') or '').strip()
+    text=(product.get('description') or '').strip()
+    direction=product.get('direction') or ''
+    if name and (GENERIC.fullmatch(name) or re.search(re.escape(name)+r'[”」』"]?\s*(?:难题|痛点|挑战|困境)',text)):
+        return 'modifier_or_headline'
+    if re.search(r'发布.{0,65}(?:白皮书|研究报告|倡议书)|_媒体报道_|\b(?:white paper|research report)\b',text,re.I):
+        return 'report_not_product'
+    if direction and re.search(re.escape(direction)+r'(?:工厂|行业客户|企业|领域客户).{0,25}(?:解决方案|服务|系统|设备)',text):
+        return 'customer_industry'
+    if direction in ('建筑','社交','自动驾驶') and not name:
+        if not DELIVERY.search(text) or re.search(r'建筑物|社交.{0,6}酒店|自动驾驶级别',text):
+            return 'application_only'
+    if not name and re.search(r"\b(?:our|own) (?:marketing )?website.{0,130}\b(?:with|using)\b.{0,50}agents?\b",text,re.I):
+        return 'internal_use'
+    if not name and re.search(r'致力于打造|\bfounded\b.{0,48}\bto build\b|入选.{0,15}应用场景',text,re.I):
+        return 'intention_or_use_case'
+    if not name and (re.search(r'(?:经营范围|长期主义者|生产、加工、销售[:：]|技术转让、技术咨询|底层技术|视觉系统\))',text)
+                     or (direction=='模型与智能体评测' and not DELIVERY.search(text))):
+        return 'insufficient_delivery_evidence'
+    return ''
+
+
+def review(task, published, now):
+    """Never rewrite published IDs, synthesize names, or alter a quotation."""
+    served={p['id'] for p in published.get('products',[])}
+    held={}
+    for field in ('result','lastVerified'):
+        value=task.get(field)
+        if not value or not value.get('products'):
+            continue
+        reasons={p['id']:why for p in value['products'] if p['id'] not in served and (why:=risk(p))}
+        if not reasons:
+            continue
+        for product in value['products']:
+            key=product['id']
+            if key in reasons:
+                refs=set(product['evidenceRefs'])
+                held[key]=dict(rule=VERSION,reason=reasons[key],product=deepcopy(product),
+                               evidence=[e for e in value['evidence'] if e['id'] in refs],
+                               checkedAt=value.get('checkedAt',''))
+        kept=[p for p in value['products'] if p['id'] not in reasons]
+        refs={ref for p in kept for ref in p['evidenceRefs']}
+        evidence=[e for e in value['evidence'] if e['id'] in refs]
+        result=dict(value,products=kept,evidence=evidence,sourceCount=len({e['contentHash'] for e in evidence}))
+        if not kept:
+            if field=='lastVerified':
+                task.pop(field,None)
+                continue
+            result.update(status='evidence_gap',reason='现有引文不足以确认独立产品或交付对象，待补证。',
+                          nextCheckAt=iso(now+timedelta(days=7)))
+        elif value['status'] in GOOD:
+            result['status']=business_status(kept)
+        task[field]=result
+        if field=='result':
+            task.update(status=result['status'],nextCheckAt=result['nextCheckAt'])
+    if held:
+        task.setdefault('profileHolds',{}).update(held)
+    return held

@@ -12,6 +12,7 @@ import time
 from urllib.parse import urljoin
 
 import classification_worker as w
+import profile_quality as quality
 from classification_checkpoint import checkpoint
 from company_classification import classification_catalog
 from company_names import reviewed_names
@@ -150,6 +151,8 @@ def select(state, now, limit, leads):
         else:
             bucket='other'
         buckets[bucket].append(k)
+    # New explicit website leads should not wait behind old quarantines.
+    buckets['lead']=deque(sorted(buckets['lead'],key=lambda k:k not in leads))
     # Within each bucket give new IDs priority over rule-change requeues.
     for key in ('gap','priority','other'):
         buckets[key]=deque(sorted(buckets[key],key=lambda k:bool(current[k].get('attempts'))))
@@ -165,7 +168,7 @@ def select(state, now, limit, leads):
 
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
-    def run_joint(self, limit, leads, workers=4, stride=32):
+    def run_joint(self, limit, leads, workers=4, stride=32, published=None):
         if self.calibrating:
             limit=min(limit,self.calibration_limit)
         batch=select(self.state,self.now(),limit,leads)
@@ -185,7 +188,14 @@ class ParallelReview(w.Worker):
                     return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
                 local.profile=profile
             local.process(k)
-            return task,local.report
+            original=task['status']
+            holds=quality.review(task,(published or {}).get(k,{}),self.now())
+            if task['status']!=original:
+                local.report['statusCounts']={task['status']:1}
+                if original in w.GOOD:
+                    local.report['verified']=0
+                    local.report['awaitingEvidence']=1
+            return task,local.report,holds
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for i in range(0,len(batch),stride):
                 chunk=batch[i:i+stride]
@@ -193,7 +203,8 @@ class ParallelReview(w.Worker):
                     if not result:
                         self.report['timeLimitReached']=True
                         continue
-                    task,report=result
+                    task,report,holds=result
+                    self.report['heldFacts'] = self.report.get('heldFacts',0)+len(holds)
                     self.report['firstChecks']+=int(not self.state['companies'][k]['attempts'])
                     self.state['companies'][k]=task
                     self.state['cursor']=k
@@ -223,6 +234,16 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     version=w.rule_version(classification_catalog())
     w.reconcile_inventory(state,inventory,version,now)
     w.restore_verified(state,prior['companies'])
+    gate_changed=state.get('profileQualityVersion')!=quality.VERSION
+    held={}
+    frozen=protected(state)
+    for key,task in state['companies'].items():
+        if key not in frozen and task.get('active'):
+            reasons=quality.review(task,prior['companies'].get(key,{}),now)
+            if reasons:
+                held[key]={k:v['reason'] for k,v in reasons.items()}
+    state['profileQualityVersion']=quality.VERSION
+    w.atomic_json(output/'quality-review.json',dict(version=quality.VERSION,held=held))
     decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48)
     summary.update(verifyOnly=verify,inventory=len(inventory),run=os.getenv('GITHUB_RUN_ID',''),
                    archiveRevision=os.getenv('PROFILE_SOURCE_REF',''),
@@ -234,14 +255,18 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         if not verify:
             w.atomic_json(statefile,value)
             checkpoint(statefile.parent)
-    worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 900)
-    worker.run_joint(limit,leads)
+    worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
+    if gate_changed and not worker.calibrating:
+        worker.report['batchMode']='quality_calibration'
+    worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'])
     value=w.public_output(state,prior['companies'])
     if decisions:
         value['profileDecisions']=decisions
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}
     report={**worker.report,
+            'profileQualityVersion':quality.VERSION,
+            'priorFactsHeld':sum(map(len,held.values())),
             'verifiedProductIds':len({p['id'] for t in checked.values() for p in t['result']['products']}),
             'verifiedProductCompanies':len(checked),
             'reservedFixed':len(protected(state)),**getattr(fetcher,'reads',{}),'inventory':len(inventory),
