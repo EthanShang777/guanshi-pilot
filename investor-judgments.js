@@ -181,7 +181,8 @@
     heading.append(el('h2', context ? '此对象的判断' : '已保存判断'), button('新建', () => show(null, {focus:true})));
     list.replaceChildren(heading);
     const saved = filterNotes();
-    if (!saved.length) list.append(el('p', '暂无记录。', 'investor-evidence-muted'));
+    list.hidden=!saved.length;
+    layout.classList.toggle('no-saved-notes',!saved.length);
     for (const note of saved) {
       const row = button(note.title || '未命名判断', () => show(note, {focus:true}));
       if (active?.id === note.id) row.setAttribute('aria-current', 'true');
@@ -268,10 +269,11 @@
     const form = el('form', '', 'investor-judgment-form');
     const inputs = {};
     if (!note && !fromWatch && citations.length) {
-      const initial=el('section');
-      initial.append(el('h3','当前引用'),...citations.map(citationBlock));
+      const initial=el('details','','flow-citation');
+      initial.append(el('summary','引用 · '+citations[0].title),...citations.map(citationBlock));
       const existing=notes.filter(row=>row.evidence?.some(entry=>entry.evidenceId===sourceContext?.id));
       if (sourceContext?.id && existing.length) {
+        initial.open = true;
         const related=el('div');
         related.append(el('p','已有关联判断，也可继续填写新的研究问题。'));
         for (const row of existing) related.append(button(row.title,()=>show(row,{focus:true})));

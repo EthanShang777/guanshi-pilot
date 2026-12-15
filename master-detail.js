@@ -182,7 +182,7 @@
     const name=row.company||row.name;
     document.querySelector('h1').textContent=name;document.title=name+' · 观势';
     if(kind==='deal'){
-      const summary=el('section','');summary.className='deal-summary';
+      const summary=el('section','');summary.className='deal-summary';summary.dataset.stage=row.stage||'';
       const summaryItems=row.stage==='股权转让'
         ? [['转让对价',row.amount],['交易类型',row.stage]]
         : row.stage==='资产作价'
@@ -198,11 +198,18 @@
       const allocations = new Map((row.partyAllocations || []).map(p=>[p.institutionId,p]));
       const observations=row.participation||[];
       for(const [n,url] of row.parties){
-        const target=context(url,row.sector,row.sub);
+        // An institution name opens its full profile. Preserve the source, not a silent filter.
+        const refer=new URL(url,location.href);
+        refer.searchParams.set('via',row.key);
+        const target=context(refer.href);
         const id=new URL(target).searchParams.get('id'), detail=allocations.get(id);
         const roles=[...new Set(observations.filter(item=>item.name===n).flatMap(item=>item.roles))];
         const line=el('p','');
         line.append(link(target,[n,...roles,detail&&(detail.basis+' '+contributionAmount(detail))].filter(Boolean).join(' · ')+' →'));
+        if(row.sector && row.sector!=='待归类') {
+          const same=link(context(refer.href,row.sector),'只看'+row.sector);
+          same.className='flow-sector-link';line.append(same);
+        }
         if(detail?.source)line.append(' ',link(detail.source,'出资来源 ↗'));
         if(row.allocationConflicts?.includes(id))line.append(' · 出资披露口径待核');
         parties.append(line);

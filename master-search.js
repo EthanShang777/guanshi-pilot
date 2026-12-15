@@ -10,11 +10,28 @@
   compare?.mountTray(form);
   try{
     const work=typeof researchWorkspace!=='undefined'?researchWorkspace:null;
+    const browse=!work&&location.pathname.endsWith('search.html');
+    let cutoff='',through='';
+    if(browse){
+      document.body.classList.add('flow-finance');
+      const span=document.createElement('label');span.textContent='披露时间';
+      const range=document.createElement('select');range.name='days';
+      for(const d of ['',7,30,90,180,365])range.add(new Option(d?'近 '+d+' 天':'全部时间',String(d)));
+      const given=new URLSearchParams(location.search).get('days');
+      if(given&&/^[1-9]\d{0,2}$/.test(given)&&Number(given)<=730&&![...range.options].some(o=>o.value===given))range.add(new Option('近 '+given+' 天',given));
+      span.append(range);form.elements.year.closest('label').before(span);
+      keys.push('days');
+      range.addEventListener('input',()=>{form.elements.year.value='';});
+      form.elements.year.addEventListener('input',()=>{range.value='';});
+      for(const k of ['company','investor'])form.elements[k].placeholder=k==='company'?'公司名称':'投资机构名称';
+      form.querySelector('button[type="reset"]').textContent='清除';
+    }
     const meta=await load('manifest'),args=work?.args||new URLSearchParams(location.search),cache=new Map();
     if(!work){
       const extra=document.createElement('details'),label=document.createElement('summary');label.textContent='更多条件';extra.append(label);
-      for(const key of ['sub','stage','mode'])extra.append(form.elements[key].closest('label'));
-      form.append(extra);extra.open=['sub','stage','mode'].some(k=>args.get(k));
+      const advanced=browse?['year','sub','stage','mode']:['sub','stage','mode'];
+      for(const key of advanced)extra.append(form.elements[key].closest('label'));
+      form.append(extra);extra.open=advanced.some(k=>args.get(k));
     }
     const excluded=work?await work.prepare(meta):new Set();
     const route=work?'workspace.html':'search.html';
@@ -79,6 +96,7 @@
     async function show(){
       const seq=++version, values=keys.map(k=>form.elements[k].value.trim().toLowerCase());
       const [company,investor,sector,year,stage,sub,mode,view]=values;
+      const days=browse?Number(form.elements.days.value):0;
       const filtering=values.some(Boolean), found=[];
       const scope=sectorFilter.resolve(form.elements.sector.value,form.elements.sub.value);
       const investorQuery=nameKey(investor);
@@ -86,10 +104,17 @@
       if(work)table.parentElement.setAttribute('aria-busy','true');
       count.textContent='正在检索…';
       try{
+        if(days){
+          if(!through)through=(await load('today')).through;
+          if(seq!==version)return;
+          cutoff=new Date(Date.parse(through)-(days-1)*86400000).toISOString().slice(0,10);
+        }
         for(const y of year?[form.elements.year.value]:meta.years){
+          if(days&&(y<cutoff.slice(0,4)||y>through.slice(0,4)))continue;
           if(!cache.has(y))cache.set(y,load('search-'+y).catch(e=>{cache.delete(y);throw e;}));
           const rows=await cache.get(y);if(seq!==version)return;
           for(const r of rows){
+            if(days&&(!/^\d{4}-\d\d-\d\d$/.test(r[3])||r[3]<cutoff||r[3]>through))continue;
             if(![r[1],...r[2]].some(n=>n.trim().toLowerCase().includes(company)) ||
                investorQuery && !r[7].some(n=>matchesInvestor(n,investorQuery)) ||
                !sectorFilter.matches(scope,r[4],r[9]||'',r[12]) || !matchRound(r[5]||'',stage,mode))continue;
@@ -111,11 +136,12 @@
         const n=view?groups.length:filtering?found.length:meta.events,pages=Math.max(1,Math.ceil(n/24));page=Math.min(page,pages);
         const q=new URLSearchParams();for(const k of keys)if(form.elements[k].value)q.set(k,form.elements[k].value);
         if(work)for(const key of ['question','client','adjacent'])if(args.has(key))q.set(key,args.get(key));
-        if(page>1)q.set('page',page);history.replaceState(null,'',route+(q.size?'?'+q:''));
+        if(page>1)q.set('page',page);history.replaceState(history.state,'',route+(q.size?'?'+q:''));
         const type=view==='companies'?'公司':view==='institutions'?'机构':'交易';
-        const filters=keys.filter(k=>!['view','mode'].includes(k)).map(k=>form.elements[k].value).filter(Boolean).join(' · ');
+        const filters=keys.filter(k=>!['view','mode'].includes(k)).map(k=>k==='days'&&days?cutoff+' 至 '+through:form.elements[k].value).filter(Boolean).join(' · ');
         const resultText=(n ? n.toLocaleString()+(view?' 家'+type:' 笔交易')+' · 第 '+page+' / '+pages+' 页' : '没有匹配的'+type)+(!work&&filters?'　'+filters:'');
         list.replaceChildren();
+        if(browse)table.classList.toggle('flow-group',!!view);
         if(work){
           table.classList.toggle('grouped-results',!!view);
           if(view)table.prepend(columns);else columns.remove();
@@ -164,24 +190,46 @@
               party.textContent=name+(index===r[7].length-1?'':'、');return party;
             }));
           }
+          if(browse){
+            const parts=tr.cells[5];
+            if(r[7].length>2){
+              const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
+              top.textContent=r[7].slice(0,2).join('、')+' 等 '+r[7].length+' 家';
+              rest.textContent=r[7].slice(2).join('、');all.append(top,rest);parts.replaceChildren(all);
+            }
+            if(/^company\.html\?id=[a-f0-9]{24}$/.test(r[11])){const profile=anchor('公司档案',r[11]);profile.className='flow-profile';company.append(profile);}
+            tr.cells[3].replaceChildren(anchor(r[5]||'事件详情','deal.html?id='+r[0]));
+            tr.cells[4].textContent=r[6]||'金额未披露';
+            tr.cells[2].textContent=r[3]||'日期未披露';
+          }
           if(r[9]){
             const next=new URLSearchParams(q);next.delete('page');next.set('sector',r[4]);next.set('sub',r[9]);
             tr.lastElementChild.replaceChildren(document.createTextNode(r[4]+' / '),anchor(r[9],route+'?'+next));
           }
           list.append(tr);
         }
+        if(browse)for(const tr of list.rows){
+          Array.from(tr.cells).forEach((cell,i)=>{cell.dataset.label=headings.cells[i].textContent;if([1,6].includes(i)&&cell.textContent==='未记录')cell.classList.add('flow-empty');});
+        }
         document.querySelector('#prev').disabled=page<=1;document.querySelector('#next').disabled=page>=pages;
         count.textContent=resultText;
+        if(browse&&history.state?.financeOffset>0){
+          const y=history.state.financeOffset;
+          history.replaceState({...history.state,financeOffset:0},'');
+          requestAnimationFrame(()=>window.scrollTo(0,y));
+        }
         if(work)table.parentElement.hidden=!n;
       }catch{if(seq===version)count.textContent='数据加载失败，请刷新重试。';}
       finally{if(work&&seq===version)table.parentElement.setAttribute('aria-busy','false');}
     }
+    if(browse)window.addEventListener('pagehide',()=>history.replaceState({...history.state,financeOffset:window.scrollY},''));
     function update(){page=1;version++;clearTimeout(timer);timer=setTimeout(show,200);}
     form.oninput=update;form.onreset=()=>{
       const display=form.elements.view.value;
       setTimeout(()=>{if(work)form.elements.view.value=display;directions('');update();});
     };form.onsubmit=e=>{e.preventDefault();update();};
-    document.querySelector('#prev').onclick=()=>{page--;show();};document.querySelector('#next').onclick=()=>{page++;show();};
+    async function flip(delta){page+=delta;await show();if(browse)count.scrollIntoView({block:'start'});}
+    document.querySelector('#prev').onclick=()=>flip(-1);document.querySelector('#next').onclick=()=>flip(1);
     show();
   }catch{count.textContent='索引加载失败，请刷新重试。';}
 })();

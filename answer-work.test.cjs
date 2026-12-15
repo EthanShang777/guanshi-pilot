@@ -150,3 +150,18 @@ test('轮次多选取并集，同一机构只取最新匹配案例，清空恢�
     assert.deepEqual(Array.from((await evaluate(spec)).rows,r=>r.evidenceHref),expected);
   }
 });
+
+test('融资问句保留方向与时间，不能把未识别的其他条件当作已处理',async()=>{
+  const work=browser({...common,'answer-suggest-0':[]});
+  for (const [q,days] of [['最近一个月有哪些具身智能公司融资？',30],['近 7 天具身智能融资',7],['具身智能过去90天有哪些公司获投',90]]){
+    const r=await work.resolve(q);
+    assert.equal(r.mode,'funding');assert.equal(r.sector,'topic-embodied-intelligence');assert.equal(r.days,days);
+  }
+  assert.equal((await work.resolve('近一个月机器人与自动化有哪些公司融资？')).sector,'robot');
+  assert.equal((await work.resolve('近30天有哪些公司融资？')).options[0].href,'search.html?days=30');
+  assert.equal((await work.resolve('融资交叉检索')).options[0].href,'search.html');
+  assert.equal((await work.resolve('全部周报')).options[0].href,'reports.html#archive');
+  const other='近30天上海具身智能公司融资';
+  const app=browser({...common,['answer-suggest-'+(other.codePointAt(0)%128)]:[]});
+  assert.notEqual((await app.resolve(other)).mode,'funding');
+});

@@ -231,7 +231,16 @@ const institutionWork = (() => {
       if(!managed.length&&!affiliated.length&&!deposits.length&&!ownedFund&&!pending.length&&!row?.fundPartnerRelations?.length)capital.append(node('p','尚无可关联到具体基金的出资披露。','iw-muted'));
     }else{
       const layout=panel;layout.classList.add('iw-layout-wide');
+      const origin=events.find(e=>e.id===params.get('via'));
+      if(origin)layout.append(anchor('返回 '+origin.name+' · '+(origin.stage||'融资披露'),origin.eventHref,'flow-origin'));
       institutionPortfolio.filters(layout,scope,local);
+      if(scope.requested.sector||scope.requested.sub||scope.stage||scope.start||params.has('end')||params.has('time')){
+        const bar=node('div','','flow-scope');
+        const subset=[scope.requested.sector,scope.requested.sub,scope.stage,scope.start,params.has('end')&&scope.end].filter(Boolean);
+        bar.append(node('span',subset.join(' · ')+'　筛选后 '+scoped.length+' 笔 / 全部 '+events.length+' 笔'),
+          anchor('清除筛选',local({sector:null,sub:null,stage:null,start:null,end:null,time:null,selected:null,recent:null})));
+        layout.append(bar);
+      }
       metrics(layout,[[uniq(scoped.map(e=>e.companyId)).length,'被投公司'],[scoped.length,'具名参与事件']]);
       const range=scope.start?' · '+scope.start+' 至 '+scope.end:'';
       layout.append(node('p',(scope.historic?'事件发生时分类':'当前业务分类')+(scope.legalName&&scope.legalName!==name?' · '+scope.legalName:'')+range,'iw-scope-note'));
@@ -353,7 +362,7 @@ const institutionWork = (() => {
       }).catch(()=>{if(token===sequence)body.replaceChildren(node('p','该基金披露暂时无法读取。'),button('重试',syncDrawer));});
     }
     window.addEventListener('popstate',syncDrawer);syncDrawer();
-    if(!params.has('fund')&&(params.has('role')||scope.requested.sub||scope.requested.sector))requestAnimationFrame(()=>{
+    if(!params.has('fund')&&params.has('role'))requestAnimationFrame(()=>{
       const target=params.get('view')==='capital'?(params.get('role')==='partner'?document.getElementById('partner-relations')||panel:params.get('role')==='lp'?document.getElementById('outbound')||panel:panel):panel;
       target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
     });

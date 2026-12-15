@@ -10,8 +10,7 @@
   const title=document.querySelector('main>.hero');
   const edition=document.getElementById('brief-leads')?.dataset.edition;
   const label=edition ? (edition===today?'':'上次更新 ')+edition.slice(5).replace('-',' 月 ')+' 日':'按披露日期整理';
-  if(title)title.append(element('time',label));
-  if(title?.lastElementChild)title.lastElementChild.className='desk-day';
+  if(title){const date=element('time',label);date.className='desk-day';date.hidden=document.getElementById('investor-workbench')?.classList.contains('show-watches');title.append(date);}
   const midnight = new Date(today+'T00:00:00Z');
   const range = document.getElementById('today-range');
   range.prepend(new Option('近 7 天','7'));
@@ -185,6 +184,17 @@
       const related=rows.filter(r=>r.related);
       window.investorBrief?.edition({related,first:document.getElementById('edition-date').textContent});
       document.querySelector('#funding-edition h2').textContent=rows.some(row=>row.kind==='研究')?'融资与研究记录':'融资披露';
+      const latestHost=document.getElementById('flow-latest');
+      if(latestHost){
+        const fresh=rows.filter(r=>r.kind==='融资').sort((a,b)=>b.day.localeCompare(a.day));
+        latestHost.replaceChildren();
+        for(const r of fresh.slice(0,3)){
+          const item=link('',r.href);
+          item.append(element('strong',r.title),element('small',[r.stage,r.amount].filter(Boolean).join(' · ')||'金额未披露'),element('time',r.day.slice(5).replace('-','.')));
+          latestHost.append(item);
+        }
+        document.getElementById('flow-funding').hidden=!fresh.length;
+      }
       const summary=element('nav');summary.className='edition-summary';summary.setAttribute('aria-label','本期速览');
       host.append(summary);
       if(related.length){

@@ -692,6 +692,7 @@ const investorCompare = (() => {
       feedback('已下载比较结果。');
     });
     const library = make('select', 'cmp-input cmp-saved-select');
+    library.hidden=true;
     library.setAttribute('aria-label', '打开已保存的比较');
     library.add(new Option('已保存的比较', ''));
     library.addEventListener('change', () => {
@@ -765,6 +766,7 @@ const investorCompare = (() => {
           library.add(new Option(record.name || '公司比较', record.id));
         }
         library.value = saved?.id || '';
+        library.hidden=library.options.length<=1;
       } catch { /* Saved-comparison links remain directly accessible. */ }
     }
 
@@ -839,6 +841,8 @@ const investorCompare = (() => {
       missingSummary.textContent=(missing.open?'收起':'展开')+'共同待补的 '+emptyFields.length+' 个字段';
       counts.textContent = companies.length ? '已选 ' + companies.length + ' 家' : '';
       const exportable = display.length >= 2 && display.every(item => item.state !== 'loading');
+      fieldChooser.hidden=companies.length<2;
+      copy.hidden=exportButton.hidden=companies.length<2;
       copy.disabled = !exportable;
       exportButton.disabled = !exportable;
       saveButton.disabled = !ready || companies.length < 2 || saving;
@@ -850,7 +854,7 @@ const investorCompare = (() => {
       scroll.hidden = !display.length;
       blank.hidden = display.length >= 2;
       blank.replaceChildren();
-      if (!display.length) blank.append(make('h2', '', '选择 2–5 家公司'), make('p', 'cmp-muted', '可以在此查找，也可以从公司档案和融资检索加入。'));
+      if (!display.length) blank.append(make('h2', '', '选择 2–5 家公司'), make('p', 'cmp-muted', '在上方查找公司，或从融资检索加入。'), link('search.html','从融资检索挑选','cmp-button'));
       if (display.length === 1) blank.append(make('p', 'cmp-muted', '再添加一家公司即可并排比较。'));
       const table = make('table', 'cmp-table');
       table.style.setProperty('--cmp-companies', String(display.length));

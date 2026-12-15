@@ -130,7 +130,7 @@ class Journal:
                 f'<a class="wr-by-topic" href="{url(rid)}?topic={t}">按主题</a></div>'
                 f'<div class="wr-issue">{self.picker(rid,False)}{self.rows(rid,self.by_week(w))}</div>'
                 f'<div class="wr-timeline" hidden>{self.picker(rid,True)}{self.rows(rid,self.archive[t],True)}</div>'
-                '</aside>')
+                '<div class="wr-related"><a href="landscape.html">赛道画布</a><a href="changes.html">历史复核</a></div></aside>')
 
     def archive_html(self):
         panels=[]

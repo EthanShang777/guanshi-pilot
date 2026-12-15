@@ -55,6 +55,7 @@ def reviewed_company_registrations():
 def page(path,title,section,content,*,meta='',cover=False,with_find=True):
     nav=''.join('<a href="'+u+'"'+(' aria-current="location"' if label==section else '')+'>'+label+'</a>' for u,label in NAV)
     journal = 'data-weekly-reader' in content
+    if path in ('deal.html','search.html'):with_find=False
     search=BAR if not journal and with_find and path not in ('landscape.html','companies.html','projects.html') else ''
     if not journal and path not in ('landscape.html','companies.html','company.html') and 'class="arc-track"' not in content:
         component=DECKS.get(section,'')
@@ -130,7 +131,7 @@ def search_page():
              '<option value="family">含相邻轮次</option></select></label>'
              '<label>查看<select name="view"><option value="">融资事件</option><option value="companies">公司名单</option>'
              '<option value="institutions">机构名单</option></select></label>')
-    page('search.html','融资交叉检索','融资事件','<form id="archive-form">'+form+'</form><p id="match-count" role="status"></p>'+financing_table('', 'matches')+SECTOR_SCRIPT+'<nav><button id="prev">上一页</button><button id="next">下一页</button></nav><script defer src="master-search.js?v=fa-projects1"></script>')
+    page('search.html','融资检索','融资事件','<form id="archive-form">'+form+'</form><p id="match-count" role="status"></p>'+financing_table('', 'matches')+SECTOR_SCRIPT+'<nav><button id="prev">上一页</button><button id="next">下一页</button></nav><script defer src="master-search.js?v=fa-projects1"></script>')
 
 def research_pages(deals):
     publish_fa_assets(OUT)

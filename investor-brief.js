@@ -26,6 +26,11 @@
     })),
   });
   const nav=document.querySelector('.top nav');
+  const hero=document.querySelector('main>.hero');
+  const quick=el('nav','','flow-shortcuts');
+  quick.setAttribute('aria-label','今日快捷入口');
+  quick.append(link('融资披露','#funding-edition'),link('周报目录','reports.html#archive'));
+  if(hero)hero.append(quick);
   const followLink=nav.querySelector('a[href$="#today-tracking"]');
   const personal=$('brief-personal'),recent=$('watch-recent'),status=$('brief-status');
   let watches=[],updates=[],failed=[],related=[],range='',judgments=[],ready=false,checked=false,customized=false;
@@ -71,6 +76,11 @@
   function route(){
     const active=watching();
     $('watch-view').hidden=!active;
+    $('investor-workbench').classList.toggle('show-watches',active);
+    const side=document.querySelector('.flow-side');
+    if(side)side.hidden=active;
+    const date=document.querySelector('main>.hero time');
+    if(date)date.hidden=active;
     $('funding-edition').hidden=active;
     document.querySelector('main>.hero h1').textContent=active?'我的关注':headline;
     document.title=(active?'我的关注':headline)+' · 观势';
@@ -78,6 +88,7 @@
     for(const a of nav.querySelectorAll(':scope > a'))a.removeAttribute('aria-current');
     current.setAttribute('aria-current','page');
     if(location.hash==='#workbench-watch')$('workbench-watch').open=true;
+    quick.hidden=active;
     if(active)window.scrollTo(0,0);
     message('');
     paint();
@@ -167,14 +178,39 @@
       personal.append(a);
     }
     leads.hidden=active && (!ready || watches.length>0);
+    if(active&&ready&&!watches.length&&!$('workbench-watch').dataset.offered)for(const item of items)item.open=false;
     $('watch-suggestions').hidden=!active||!ready||watches.length>0;
     if(!active)return;
     recent.replaceChildren();
+    const summary=$('flow-watch');summary.replaceChildren();
     if(!ready){if(status.hidden)recent.append(el('p','正在读取本机关注…'));return;}
     if(!watches.length){
       if(!$('workbench-watch').dataset.offered){$('workbench-watch').open=true;$('workbench-watch').dataset.offered='yes';}
       return;
     }
+    const state=failed.length?'部分资料待核对':!checked?'正在核对新变化…':
+      unread.length?unread.length+' 条未读变化':updates.some(t=>!t.change.read)?'有资料更正与补充':'暂无未读变化';
+    const overview=el('div','','flow-overview');
+    overview.append(el('h2',state));
+    const list=el('div','','flow-names');
+    const sorted=[...watches].sort((a,b)=>Number(Boolean(b.target?.type==='company'))-Number(Boolean(a.target?.type==='company')));
+    for(const w of sorted.slice(0,6)){
+      if(!w.target?.name)continue;
+      const hits=unread.filter(change=>change.members.some(m=>m.w.id===w.id)).length;
+      const obj=link(w.target.name,w.target.href);
+      if(hits)obj.append(el('b',' '+hits));
+      list.append(obj);
+    }
+    if(watches.length>6)list.append(el('span','等 '+watches.length+' 项'));
+    overview.append(list);
+    if(sorted.length===1&&sorted[0].target?.type==='company'&&!unread.length){
+      const latest=latestFor(sorted[0]);
+      if(latest){latest.prepend(el('small','最近依据'));overview.append(latest);}
+    }
+    const add=el('button','添加关注');add.type='button';add.onclick=()=>{
+      const d=$('workbench-watch');d.open=true;d.querySelector('summary').focus();
+    };
+    overview.append(add);summary.append(overview);
     const refs=new Set();
     const open=watches.filter(w=>w.target && (w.brief||w.focus));
     const proofs=[];
@@ -197,6 +233,7 @@
     }
     // When a saved sector matches several disclosures, surface the shared research question first.
     const suggested=matches[0];
+    const notes=[],comparisons=[];
     for(const item of matches){
       const b=brief(item),g=el('article','','follow-focus');
       const why=reasons.get(item);
@@ -211,7 +248,8 @@
       const button=el('button','跟踪这个问题','task-button');
       button.type='button';
       button.onclick=()=>trackItem(item,button);
-      actions.append(button);g.append(actions);recent.append(g);
+      actions.append(button);g.append(actions);
+      (why.why.startsWith('周报对照')?comparisons:notes).push(g);
     }
     const evidence=related.filter(r=>!refs.has(r.href)&&!unread.some(u=>u.change.href===r.href));
 
@@ -245,9 +283,8 @@
         recent.append(block);
       }
     }
-    if(checked && !failed.length && !updates.some(u=>!u.change.read)){
-      recent.append(el('p','暂无未读变化。','follow-state'));
-    }
+    if(notes.length)recent.append(el('h2','相关研判'),...notes);
+    if(comparisons.length)recent.append(el('h2','同行对照'),el('small','用于复核此前的问题，不计入公司的新披露。'),...comparisons);
   }
 
   async function save(target,material){
@@ -315,7 +352,36 @@
     if(change.trackingOnly)return;
     if(change.kind==='import'||['watch','judgment'].includes(change.recordKind)){checked=false;message('');read();}
   });
+  const phone=matchMedia('(max-width:760px)');
+  for(const [index,item] of items.entries()){
+    const title=item.querySelector('summary strong');
+    const parts=title.textContent.split(/(?<=，)/u);
+    if(parts.length===2&&parts.every(p=>p.length>=4&&p.length<=19)){
+      title.replaceChildren(...parts.map(t=>el('span',t,'flow-phrase')));
+    }
+    const copy=item.querySelector('.brief-copy'),check=copy.querySelector('.brief-check');
+    const action=copy.querySelector('.brief-actions'),links=copy.querySelector('.brief-links');
+    check.id='check-'+index;links.id='proofs-'+index;
+    const reveal=el('button','核验方法与来源','flow-inspect');
+    reveal.type='button';reveal.setAttribute('aria-controls',check.id+' '+links.id);
+    const show=expanded=>{
+      check.hidden=links.hidden=!expanded;reveal.hidden=!phone.matches;
+      reveal.setAttribute('aria-expanded',String(expanded));
+      reveal.textContent=expanded?'收起方法与来源':'核验方法与来源';
+    };
+    reveal.onclick=()=>show(check.hidden);
+    action.insertBefore(reveal,links);
+    copy.append(check,links);copy.insertBefore(action,links);
+    const resize=()=>{
+      if(phone.matches)copy.insertBefore(action,check);else copy.insertBefore(check,action);
+      show(!phone.matches);
+    };
+    phone.addEventListener('change',resize);resize();
+  }
   window.addEventListener('hashchange',route);
+  leads.addEventListener('toggle',event=>{
+    if(event.target.open && items.includes(event.target))for(const item of items)if(item!==event.target)item.open=false;
+  },true);
   window.addEventListener('pageshow',event=>{if(event.persisted)read();});
   route();read();
 })();

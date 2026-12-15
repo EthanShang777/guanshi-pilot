@@ -50,7 +50,7 @@ def judgment_link(link, archive='', source='', evidence_id=''):
         params['evidence'] = evidence_id
     elif source:
         params['source'] = source
-    return link('judgments.html?'+urlencode(params), '保存到我的判断') if params else ''
+    return link('judgments.html?'+urlencode(params), '引用并写判断' if evidence_id else '记录判断') if params else ''
 
 
 def archive_lookup(index_rows, live, profiles, filename, fund_ids):
@@ -214,6 +214,19 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
 
     if not journal.first:
         page('reports.html','研究周报','研究周报',reading('<p>暂无已发布的周报。</p>'))
+
+    # Backlinks are keyed by resolved object IDs. Text mentions never establish identity.
+    by_company = defaultdict(list)
+    for shard in evidence_index.values():
+        for item in shard.values():
+            rid = item['href'].split('#',1)[0][7:-5]
+            entry = reports[rid]
+            for company_id in {t['id'] for t in item['targets'] if t['type']=='company'}:
+                by_company[company_id].append(dict(week=entry['week'], question=entry.get('question') or entry['title'],
+                    title=item['title'], excerpt=item['excerpt'], href=item['href'], check=entry.get('check',''), topic=item['topic']))
+    for items in by_company.values():
+        items.sort(key=lambda t:t['week'], reverse=True)
+    (records_dir/'weekly-companies.json').write_text(json.dumps(by_company,ensure_ascii=False,separators=(',',':')))
 
     from atlas import build_atlas
     page('landscape.html','赛道画布','赛道画布',build_atlas(index_rows,reports,live,filename,TOPICS,subject,archives,event_url,fund_ids))

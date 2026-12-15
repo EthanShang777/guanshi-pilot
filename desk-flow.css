@@ -1,0 +1,237 @@
+/* Shared routes. The reader, evidence inspector and personal store keep their own state. */
+html:has(.top[data-investor-shell]){background:white;--paper:#fff;--surface:#fff;--ink:#141e2d;--muted:#58657a;--line:#dde3ed;--soft:#f3f6fa;--accent:#203de1}
+body:has(.top[data-investor-shell]){background:#fff}
+body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell]{background:#fff;color:var(--ink);display:grid;grid-template-columns:auto minmax(205px,535px) max-content;gap:clamp(15px,3vw,50px);justify-content:space-between}
+body .top[data-investor-shell] nav{flex-wrap:nowrap;gap:clamp(13px,1.55vw,25px)}
+body .top[data-investor-shell] nav a,body .top[data-investor-shell] summary{text-decoration:none;white-space:nowrap}
+body .top[data-investor-shell] .work-switch>div{width:265px;max-height:calc(100dvh - 112px);overflow:auto;padding:10px 14px}
+body .top[data-investor-shell] .work-switch a{display:block;text-align:left}
+body .top[data-investor-shell] [data-work-recent]{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+body .top[data-investor-shell] [data-work-recent]:empty{display:none}
+body .top[data-investor-shell] [data-work-recent] a{white-space:normal;overflow-wrap:anywhere;line-height:1.5;min-height:38px}
+body [data-work-recent] a small{display:block;margin-top:2px;color:var(--muted);font:400 13px/1.45 var(--desk-font)}
+body .top[data-investor-shell] [data-work-recent] button{min-width:30px;min-height:30px}
+body :is(.top[data-investor-shell],main) :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+body main :is(.flow-links,.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more,.wr-related,.flow-shortcuts,.flow-scope,.flow-tabs) a,body main a:is(.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more),#weekly .wr-related a{font-size:14px;line-height:1.55;color:#2246bd;font-weight:550;text-decoration:none}
+body main a:hover,#weekly .wr-related a:hover{text-decoration:underline;text-underline-offset:4px}
+body main :is(input,select,button,summary){font-family:var(--desk-font)}
+.flow-back{margin-left:auto}
+.flow-scope,.flow-links,.flow-tabs,.flow-shortcuts,.wr-related,#flow-guide{display:flex;align-items:center;flex-wrap:wrap;gap:9px 19px}
+.flow-tabs{border-bottom:1px solid var(--line);margin:0 0 24px}
+.flow-tabs a,.flow-shortcuts a,.flow-links a,.wr-related a,#flow-guide a,.flow-origin{display:inline-block;padding:9px 0}
+body main .flow-tabs a{color:var(--muted);font-size:15px;border-bottom:2px solid transparent}
+body main .flow-tabs a[aria-current]{color:var(--accent);border-color:currentColor}
+.flow-scope{background:#f1f5ff;padding:10px 14px;margin:8px 0 12px;color:#263d68;font-size:15px;justify-content:space-between}
+.flow-origin{margin:0 0 8px}
+.wr-related,#flow-guide{border-top:1px solid var(--line);margin-top:9px;padding:6px 0}
+#flow-guide a{color:#364b71;font-size:14px}
+#weekly .wr-list{max-height:calc(100dvh - 252px)}
+body:has(#brief-leads) main>.hero .flow-shortcuts{margin-left:auto;order:3}
+body:has(#brief-leads) main>.hero .flow-shortcuts[hidden]{display:none}
+body:has(#brief-leads) main>.hero{padding:21px 0 14px}
+body:has(#brief-leads) #brief-leads details[open] summary strong{text-wrap:balance;font-size:clamp(25px,2.4vw,36px)}
+#brief-leads .brief-copy>p:first-child{font-size:17px;line-height:1.88;color:#2b3950}
+#brief-leads .brief-links a{font-weight:510}
+.brief-grid .flow-side{min-width:0}
+#flow-funding{margin-bottom:24px}
+#flow-funding header,.flow-side .brief-library header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:15px 0 9px}
+#flow-funding header a,.flow-side .brief-library header a{font-size:14px;font-weight:560;color:#203de1;text-decoration:none}
+#flow-funding header h2,.flow-side .brief-library header h2{margin:0;font-size:18px}
+#flow-latest a{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:baseline;gap:4px 12px;padding:11px 0;text-decoration:none;border-top:1px solid var(--line)}
+#flow-latest strong{font-size:16px;color:var(--ink);font-weight:620}
+#flow-latest a:hover strong{color:var(--accent)}
+#flow-latest time{grid-column:2;grid-row:1;font-size:13px;color:var(--muted)}
+#flow-latest small{grid-column:1/-1;color:#394b65;font-size:14px}
+.flow-side .brief-library{border-top:2px solid var(--ink)}
+.flow-side .brief-library li a{padding:11px 0}
+body #investor-workbench.show-watches .brief-grid{display:block;max-width:900px;margin:auto}
+body:has(.show-watches) main>.hero,body #investor-workbench.show-watches #brief-status{max-width:900px;margin-inline:auto}
+body #investor-workbench.show-watches .flow-side,body #investor-workbench.show-watches #funding-edition{display:none}
+.flow-overview{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:18px 0}
+#flow-watch h2{font:680 22px/1.5 var(--desk-font);margin:0}
+#flow-watch .flow-names{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;grid-column:1/-1}
+.flow-names a{font-size:16px;font-weight:580;color:#2445bb;text-decoration:none}
+#flow-watch button{grid-row:1;grid-column:2;background:white;color:var(--accent);font-size:14px;border:1px solid #bac8f4;border-radius:6px;padding:7px 13px}
+#watch-recent h2{font:650 19px/1.5 var(--desk-font);border-top:1px solid var(--line);padding-top:15px}
+#watch-recent .follow-focus{max-width:780px;padding-block:17px}
+#watch-recent .follow-focus h3{font:700 23px/1.48 var(--object-serif)}
+#watch-recent .follow-focus p{font-size:16px;line-height:1.84}
+#funding-edition .flow-more{display:inline-block;margin-top:3px}
+#aw-result .flow-reading,.flow-funding{grid-column:1/-1;min-width:0;padding:18px 0;border-top:2px solid var(--ink);background:white}
+#aw-result .flow-reading h2,#aw-result .flow-funding h2{font:650 20px/1.5 var(--desk-font);margin:0 0 6px}
+#aw-result .flow-reading article{padding:10px 0 12px}
+.flow-reading article+article,.flow-row{border-top:1px solid var(--line)}
+#aw-result .flow-reading small,.flow-funding small{color:var(--muted);font-size:14px;display:block;line-height:1.65}
+#aw-result .flow-reading article>a{display:block;width:fit-content;max-width:100%;font:700 clamp(21px,2.05vw,29px)/1.47 var(--object-serif);color:#152449;text-decoration:none;margin:6px 0;text-wrap:balance}
+#aw-result .flow-reading article>a:hover{color:var(--accent)}
+#aw-result .flow-reading p{margin:4px 0 6px;font-size:16px;line-height:1.8;max-width:48em;color:#35465e}
+#aw-result .flow-reading summary{color:#2142be;cursor:pointer;padding:4px 0;font-size:14px}
+body:has(.flow-funding) #aw-result{max-width:960px;margin:auto}
+.flow-funding>small{margin-bottom:15px}
+.flow-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 26px;align-items:baseline;padding:16px 0 9px;overflow-wrap:anywhere}
+#aw-result .flow-row>div:first-child a{display:inline-block;font-size:18px;font-weight:630;color:var(--ink);text-decoration:none;margin-bottom:5px}
+#aw-result .flow-row>div:first-child a:hover{color:var(--accent)}
+.flow-row .flow-links{grid-column:1/-1}
+.flow-row strong{font-size:17px;color:#1d365d;justify-self:end}
+.flow-row .cmp-quick{margin:0 0 0 auto}
+body main .flow-funding .card-link{padding:10px 0;display:block}
+body .industry-view-switch{flex-wrap:wrap;gap:3px 24px}
+body main .counterparties p{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:baseline}
+body main .counterparties p .flow-sector-link{margin-left:auto;color:var(--muted)}
+body:has(#record[data-kind="deal"]) main{max-width:1040px;margin:auto}
+body:has(#record[data-kind="deal"]) #local-find{display:none}
+body main .deal-summary strong{font:670 clamp(22px,2.4vw,33px)/1.55 var(--desk-font)}
+body main .deal-summary{margin-top:8px}
+body #investor-compare [hidden],body #investor-judgments [hidden]{display:none}
+body #investor-compare .cmp-toolbar:not(:has(.cmp-selection-count:not(:empty),button:not([hidden]),select:not([hidden]),details:not([hidden]))){display:none}
+body #investor-judgments .no-saved-notes{grid-template-columns:minmax(0,1.5fr) minmax(245px,1fr)}
+body #investor-judgments .flow-citation{padding:12px 15px;background:#f0f4ff;border-left:3px solid var(--accent);color:#22385b}
+body #investor-judgments .flow-citation summary{font-size:15px;font-weight:550;cursor:pointer}
+body #investor-judgments .flow-citation>div{margin-top:10px}
+body main #fa-projects :is(a,button).fa-primary{color:#fff;background:#233bff;border-color:#233bff}
+body main #fa-projects :is(a,button).fa-primary:hover{color:#fff;background:#1832d2}
+.flow-finance .top,.flow-finance main{min-width:0}
+.flow-finance #archive-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:7px 0 18px;position:relative}
+.flow-finance #archive-form>label{flex:1;min-width:110px}
+.flow-finance #archive-form>label:has(input){min-width:145px}
+.flow-finance #archive-form :is(input,select,button[type=reset]){width:100%;min-width:0;max-width:100%;padding:8px 10px;height:42px;box-sizing:border-box;font-size:15px;line-height:1.45;border-radius:5px}
+.flow-finance #archive-form button[type=reset]{width:auto;order:5}
+.flow-finance #archive-form label{font-size:14px;font-weight:510;gap:6px}
+.flow-finance #archive-form>details{order:4;min-width:0}
+.flow-finance #archive-form>details>summary{font-size:14px;line-height:42px;color:#2948b3;cursor:pointer}
+.flow-finance #archive-form>details[open]{order:6;flex:1 1 100%;padding:5px 15px 15px;background:var(--soft)}
+.flow-finance #archive-form>details[open] label{display:inline-grid;width:23%;margin-right:2%}
+.flow-finance #match-count{font-size:15px;color:#425471;scroll-margin-top:20px;overflow-wrap:anywhere}
+.flow-finance .finance-grid :is(th,td){padding:14px 11px}
+.flow-finance .finance-grid tbody tr:hover>*{background:#f7f9ff}
+.flow-finance .finance-grid .flow-profile{display:inline-block;font-size:13px;margin:6px 0 0 10px}
+.flow-finance .finance-grid tbody th>a:first-child{font-size:16px;display:block;color:#172b50;text-decoration:none}
+.flow-finance .finance-grid tbody th>a:first-child:hover{color:var(--accent)}
+.flow-finance .finance-grid details summary{cursor:pointer;color:#364b70}
+.flow-finance .finance-grid details div{margin-top:6px}
+.flow-finance main .finance-grid{min-width:0}
+.flow-finance .finance-grid.flow-group tr>:first-child{width:34%}
+.flow-finance .finance-grid.flow-group tr>:last-child{width:44%}
+
+
+@media(min-width:761px) and (max-width:1100px){
+ body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell],body:has(#weekly) .top[data-investor-shell]{grid-template-columns:auto minmax(0,1fr) max-content;gap:17px}
+ body .top[data-investor-shell] nav,body:has(#weekly) .top[data-investor-shell] nav{gap:13px}
+ body .top[data-investor-shell] input#site-query{min-width:0;width:100%}
+ .flow-finance #archive-form>label{min-width:24%}
+ .brief-grid{grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:30px}
+}
+@media(max-width:990px){
+ .flow-finance #archive-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+ .flow-finance #archive-form>label,.flow-finance #archive-form>label:has(input){min-width:0;width:100%}
+ .flow-finance #archive-form>button[type=reset]{order:3;justify-self:end}
+ .flow-finance #archive-form>details,.flow-finance #archive-form>.cmp-tray{grid-column:1/-1}
+ .flow-finance .finance-scroll{overflow:visible;border:0}
+ .flow-finance .finance-grid{display:block;table-layout:auto}
+ .flow-finance .finance-grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .flow-finance .finance-grid tbody{display:block}
+ .flow-finance .finance-grid tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-block-start:1px solid var(--line);padding:16px 0;gap:6px 12px;position:relative}
+ .flow-finance .finance-grid tbody tr>:is(th,td){background:transparent;border:0;padding:0;display:block;position:static;width:auto;min-width:0;font-weight:400;font-size:14px;color:#39475b;white-space:normal;grid-column:1/-1}
+ .flow-finance .finance-grid tbody tr>th:first-child{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;grid-column:1/-1;grid-row:1}
+ .flow-finance .finance-grid tbody tr>th>a:first-child{font-size:18px;min-width:0;line-height:1.45;color:var(--ink);font-weight:660;flex:1}
+ .flow-finance .finance-grid tbody tr>th .cmp-quick{margin:0}
+ .flow-finance .finance-grid tbody tr>th .flow-profile{margin:0;font-weight:480}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:nth-child(4){grid-column:1;grid-row:2;font-weight:580}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:nth-child(5){grid-column:2;grid-row:2;font-weight:640;text-align:right;font-size:16px;color:#142446;max-width:46vw}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:nth-child(6){grid-row:3;font-size:14px;line-height:1.6}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:nth-child(3){grid-column:1;grid-row:4;font-size:13px;color:var(--muted)}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:nth-child(8){grid-column:2;grid-row:4;font-size:13px;color:var(--muted);max-width:44vw;text-align:right}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:is(:nth-child(2),:nth-child(7)){font-size:13px;color:var(--muted)}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td:is(:nth-child(2),:nth-child(7))::before{content:attr(data-label)'　'}
+ .flow-finance .finance-grid:not(.flow-group) tbody tr>td.flow-empty{display:none}
+ .flow-finance .finance-grid.flow-group tbody tr>td:last-child{width:100%}
+ .flow-finance .finance-grid.flow-group tbody tr>td:last-child::before{content:'最近案例　'}
+}
+@media(max-width:760px){
+ body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell]{grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 0 0;align-items:center}
+ body .top[data-investor-shell] nav{grid-column:1/-1;grid-row:2;gap:6px;justify-content:space-between;width:100%}
+ body .top[data-investor-shell] nav>a,body .top[data-investor-shell] summary{font-size:14px;padding:10px 0;min-height:40px}
+ body .top[data-investor-shell] .site-lookup{width:100%}
+ body .top[data-investor-shell] .site-lookup input#site-query{font-size:16px;min-width:0;width:50%}
+ body:has(#brief-leads) main>.hero{gap:6px 13px;padding:16px 0 10px}
+ body:has(#brief-leads) main>.hero h1{font-size:21px}
+ .flow-shortcuts{gap:13px}
+ .flow-shortcuts a{padding:6px 0}
+ body:has(#brief-leads) #brief-leads details[open] summary strong{font-size:24px;line-height:1.45}
+ #brief-leads .brief-copy>p:first-child{font-size:16px;line-height:1.8}
+ .flow-side #flow-funding{display:none}
+ .flow-side .brief-library{border-top:0}
+ .flow-side .brief-library li:nth-child(n+4){display:none}
+ .flow-side .brief-library li a{grid-template-columns:6em minmax(0,1fr);font-size:15px}
+ #flow-watch h2{font-size:19px}
+ #watch-recent .follow-focus h3{font-size:21px}
+ .flow-overview{padding:14px 0 11px}
+ .flow-finance #archive-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin:4px 0 14px}
+ .flow-finance #archive-form>label:has(input){font-size:0;gap:0}
+ .flow-finance #archive-form :is(input,select){font-size:16px;height:40px;padding:6px 8px}
+ .flow-finance #archive-form>label:has(select[name=view]){display:flex;align-items:center;font-size:0;gap:0}
+ .flow-finance #archive-form>button[type=reset]{height:40px;justify-self:stretch}
+ .flow-finance #archive-form>details>summary{line-height:2.25}
+ .flow-finance #archive-form>details[open] label{width:100%;margin:4px 0}
+ .flow-finance #match-count{margin-top:6px;font-size:14px}
+ .flow-finance #archive-form>.cmp-tray{min-width:0;position:static}
+ body #investor-judgments .no-saved-notes{grid-template-columns:minmax(0,1fr)}
+ body #investor-judgments .investor-judgment-layout:has(.flow-citation) .investor-judgment-list{order:2}
+ body .industry-view-switch{display:flex;flex-wrap:nowrap;gap:10px;justify-content:space-between;font-size:14px;overflow-x:auto}
+ body .industry-view-switch a{flex:none}
+ #aw-result .flow-reading{padding:15px 0}
+ #aw-result .flow-reading article>a{font-size:21px}
+ #aw-result .flow-reading p{font-size:15px}
+ .flow-row{grid-template-columns:minmax(0,1fr) minmax(0,max-content);gap:2px 10px}
+ .flow-row strong{max-width:38vw;font-size:15px}
+ #aw-result .flow-row>div:first-child a{font-size:16px}
+ body main .flow-tabs{gap:4px 15px;flex-wrap:wrap}
+ .flow-row .flow-links{gap:3px 14px}
+ .flow-row .flow-links button{margin-left:auto}
+ .flow-scope{padding:8px 12px;gap:5px}
+ body main .deal-summary strong{font-size:clamp(19px,5.5vw,24px)}
+}
+@media(max-width:830px){
+ #weekly .wr-list{max-height:none}
+ #weekly .wr-related{display:none}
+}
+@media(max-width:385px){
+ body .top[data-investor-shell] nav>a,body .top[data-investor-shell] summary{font-size:13px}
+ body:has(#brief-leads) main>.hero .desk-day{font-size:12px}
+ body:has(#brief-leads) main>.hero{gap:4px 8px}
+ body main .flow-shortcuts a{font-size:13px}
+ .flow-finance .finance-grid tbody tr>th:first-child{gap:7px}
+}
+
+
+#brief-leads .brief-actions [hidden],#brief-leads .brief-copy [hidden]{display:none}
+#brief-leads .brief-copy>.brief-links{margin-top:10px}
+#brief-leads details[open] strong .flow-phrase{display:inline-block;max-width:100%;vertical-align:top}
+#brief-leads details[open] summary strong:has(.flow-phrase){text-wrap:pretty}
+#brief-leads .brief-actions button.flow-inspect{background:white;border:0;color:#304b95;padding:6px 0;font-size:14px;font-weight:520}
+.flow-finance .finance-grid .cmp-quick{display:inline-flex;margin-top:6px}
+.flow-finance .finance-grid tbody td:nth-child(4)>a{text-decoration:none}
+.flow-finance .finance-grid tbody th>a.flow-profile{font-size:13px;font-weight:480}
+#aw-result .flow-reading article p{max-width:48em}
+body:has(.flow-funding) .object-heading .object-actions>a{text-decoration:none;font-size:14px}
+body:has(.flow-funding) .object-heading .object-position{font-size:14px}
+body .industry-main .industry-controls :is(select,input){border-radius:4px;border:1px solid #cbd3e0;min-height:39px;background:white;padding:6px 8px;color:var(--ink)}
+#investor-compare .cmp-blank{border:0;border-radius:0;padding:18px 0}
+#investor-compare .cmp-blank p{font-size:15px;margin-block:8px 12px}
+#investor-judgments .investor-judgment-form .investor-citation a,#investor-judgments .investor-judgment-form a{color:var(--accent)}
+@media(max-width:760px){
+ #brief-leads details[open] summary strong:has(.flow-phrase){font-size:clamp(21px,5.7vw,25px);line-height:1.48}
+ #brief-leads .brief-copy .brief-actions{margin-top:15px}
+ #brief-leads .brief-copy .brief-check{margin:12px 0 5px}
+ .flow-row .flow-links{justify-content:flex-start}
+ body #today-tracking button{min-height:38px}
+}
+
+#flow-funding:not([hidden]){min-height:261px}
+#flow-watch .follow-proof{grid-column:1/-1;display:flex;gap:6px 13px;align-items:baseline;flex-wrap:wrap;margin:4px 0 1px;font-size:14px}
+#flow-watch .follow-proof small{color:var(--muted);font-size:14px}
+#flow-watch .follow-proof a{color:#314969;text-decoration:none}
+.flow-lookup{display:grid;grid-template-columns:1fr 1fr;gap:20px 48px;padding-top:17px;max-width:890px}
+.flow-lookup h2{font-size:18px;margin:0 0 12px}
+.flow-lookup a{display:block;font-size:16px;color:#1c3257;text-decoration:none;padding:11px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+@media(max-width:680px){.flow-lookup{grid-template-columns:1fr;gap:22px}}

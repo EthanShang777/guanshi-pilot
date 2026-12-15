@@ -11,7 +11,32 @@
   const link=(label,href)=>{const a=el('a',label);a.href=href;return a;};
   const subheading=el('p',query?'查找「'+raw+'」':'输入公司或机构名称开始查找。');
   subheading.className='task-state'; root.append(subheading);
-  if(!query)return;
+  if(!query){
+    field.focus();
+    const links=el('nav');links.className='flow-links';links.setAttribute('aria-label','查找方式');
+    links.append(link('浏览公司','companies.html'),link('看融资披露','search.html'),link('按赛道探索','landscape.html'));
+    root.append(links);
+    const recent=el('section');recent.className='flow-lookup';
+    fetch('records/today.json').then(r=>r.ok?r.json():null).then(data=>{
+      if(!data)return;
+      const firms=new Map(),institutions=new Map();
+      for(const day of Object.keys(data.week).sort().reverse()){
+        for(const row of data.week[day]){
+          if(row.kind!=='融资')continue;
+          if(/^company\.html\?id=[a-f0-9]{24}$/.test(row.objectHref))firms.set(row.objectHref,row.title);
+          for(const [name,url] of row.parties||[])if(/^institution\.html\?id=[a-f0-9]{24}$/.test(url))institutions.set(url,name);
+        }
+      }
+      for(const [title,items] of [['近期披露的公司',firms],['参与机构',institutions]]){
+        if(!items.size)continue;
+        const block=el('div');block.append(el('h2',title));
+        for(const [url,name] of [...items].slice(0,5))block.append(link(name,url));
+        recent.append(block);
+      }
+      root.append(recent);
+    }).catch(()=>{});
+    return;
+  }
   const host=el('div');host.className='lookup-results';root.append(host);
   const cache=new Map();
   function load(name){

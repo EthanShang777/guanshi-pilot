@@ -80,6 +80,8 @@
   const status=archive.querySelector('[role=status]'),groups=[...archive.querySelectorAll('.wr-week')];
   const items=[...archive.querySelectorAll('li[data-topic]')];
   const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const queryParam=new URLSearchParams(location.search).get('q');
+  if(queryParam)search.value=queryParam;
   const originals = new Map(items.map(el=>[el,normalize(el.textContent)]));
   const content = new Map();
   const returnTo=new URLSearchParams(location.search).get('read');

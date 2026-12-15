@@ -59,7 +59,7 @@ def archive(reports):
             period += '　·　' + stamp(published) + ' 补编'
     return ('<aside class="brief-library" aria-labelledby="brief-weekly">'
             '<header><h2 id="brief-weekly">研究周报</h2>'
-            f'<a href="reports.html">全部 {len(reports)} 篇</a></header>'
+            f'<a href="reports.html#archive">全部 {len(reports)} 篇</a></header>'
             f'<p>{h(period)}</p><ul>{"".join(rows)}</ul></aside>')
 
 

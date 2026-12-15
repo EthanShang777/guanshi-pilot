@@ -4,15 +4,20 @@
   <div class="brief-grid">
     <div class="brief-column">
       <section id="watch-view" aria-label="关注动态" hidden>
+        <div id="flow-watch" aria-live="polite"></div>
         <div id="today-tracking"></div>
         <div id="watch-recent"></div>
       </section>
       <div id="watch-suggestions" hidden><h2>从一个问题开始跟踪</h2></div>
       <section id="brief-leads" data-edition="__BRIEF_DATE__" aria-label="值得跟进的研究问题"><!--research-leads--></section>
     </div>
-    <!--research-library-->
+    <div class="flow-side">
+      <section id="flow-funding" aria-label="最新披露"><header><h2>最新融资</h2><a href="search.html">全部融资</a></header><div id="flow-latest"></div></section>
+      <!--research-library-->
+      <div id="flow-guide"><a href="landscape.html">赛道画布</a><a href="changes.html">历史复核</a></div>
+    </div>
   </div>
-  <section class="edition-section" id="funding-edition"><header><div><h2>融资披露</h2><p id="edition-date"></p></div><div><label><input type="checkbox" id="edition-read"> 显示已读</label> <select id="today-range" aria-label="观察时间范围"><option value="week">本周</option><option value="30">近 30 天</option></select></div></header>
+  <section class="edition-section" id="funding-edition"><header><div><h2>融资披露</h2><a class="flow-more" href="search.html">按条件检索</a><p id="edition-date"></p></div><div><label><input type="checkbox" id="edition-read"> 显示已读</label> <select id="today-range" aria-label="观察时间范围"><option value="week">本周</option><option value="30">近 30 天</option></select></div></header>
     <div id="today-edition" aria-live="polite">正在读取公开资料…</div><small id="edition-through"></small></section>
   <div class="workbench-layout" hidden>
     <section class="workbench-panel workbench-changes" aria-labelledby="workbench-change-title">

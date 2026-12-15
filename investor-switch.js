@@ -10,12 +10,35 @@
   function save(rows){try{localStorage.setItem(key,JSON.stringify(rows.slice(0,6)));}catch{}}
   let closed='';
   const current=()=>location.pathname.split('/').pop()+location.search+location.hash;
+  // Keep deep links intact but distinguish the task and view in recent work.
+  function describe(row){
+    const u=new URL(row.path,directory),params=u.searchParams;
+    const page=u.pathname.split('/').pop();
+    const info={
+      'deal.html':row.stage||'融资详情','company.html':'公司档案',
+      'institution.html':params.get('view')==='capital'?'基金与 LP':params.get('mode')==='company'?'投资布局':'投资事件',
+      'search.html':'融资检索','projects.html':'融资项目','judgments.html':'研究判断',
+      'reports.html':u.hash==='#archive'?'全部周报':'本期周报'
+    }[page];
+    const filters=['sector','sub','stage','company','investor','year','days'].map(key=>params.get(key)).filter(Boolean);
+    if(page==='institution.html'&&params.get('time'))filters.push('近 '+params.get('time')+' 天');
+    if(page==='institution.html'&&!filters.length&&info!=='基金与 LP')filters.push('全部赛道');
+    return [info,...filters].filter(v=>v&&v!==row.title).join(' · ');
+  }
+  function recentKey(path){
+    const u=new URL(path,directory);
+    u.searchParams.delete('via');
+    if(u.searchParams.get('mode')==='event')u.searchParams.delete('mode');
+    u.searchParams.sort();return u.href;
+  }
   function draw(){
     slot.replaceChildren();
     for(const row of load()){
       const line=document.createElement('div'),a=document.createElement('a'),button=document.createElement('button');
+      const label=describe(row);
       a.href=row.path;a.textContent=row.title;
-      button.type='button';button.textContent='×';button.setAttribute('aria-label','关闭 '+row.title);
+      if(label){const meta=document.createElement('small');meta.textContent=label;a.append(meta);}
+      button.type='button';button.textContent='×';button.setAttribute('aria-label','关闭 '+[row.title,label].filter(Boolean).join(' · '));
       button.onclick=()=>{if(row.path===current())closed=row.path;save(load().filter(x=>x.path!==row.path));draw();};
       line.append(a,button);slot.append(line);
     }
@@ -25,7 +48,9 @@
     if(path.startsWith('answer-work.html') && !document.querySelector('#aw-result h1'))return;
     if(path!==closed&&!path.startsWith('index.html')&&allowed(path)){
       const title=(document.querySelector('main h1')?.textContent || document.title).split(' · 观势')[0];
-      save([{path,title:title.slice(0,90)},...load().filter(x=>x.path!==path)]);
+      if(!title||title.startsWith('正在')||['机构档案','融资详情','公司档案'].includes(title))return;
+      const stage=document.querySelector('.deal-summary')?.dataset.stage;
+      save([{path,title:title.slice(0,90),stage},...load().filter(x=>recentKey(x.path)!==recentKey(path))]);
     }
   }
   const filename=location.pathname.split('/').pop(), id=new URLSearchParams(location.search).get('id');
@@ -42,5 +67,7 @@
   remember();draw();window.addEventListener('pagehide',remember);
   const menu=slot.closest('details');
   menu.addEventListener('toggle',()=>{if(menu.open){remember();draw();}});
+  document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
+  menu.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget))menu.open=false;});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}});
 })();
