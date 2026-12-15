@@ -1,6 +1,7 @@
 """Exercise the classification CLI, durable queue, evidence and request boundaries."""
 from copy import deepcopy
 from datetime import datetime, timedelta
+import gzip
 import hashlib
 import io
 import json
@@ -226,6 +227,31 @@ class InventoryTests(unittest.TestCase):
 
 
 class FetchBoundaryTests(unittest.TestCase):
+    def test_gzip_document_obeys_the_decompressed_size_limit(self):
+        text = '<p>独立交付的具名型号空间机器人支持车间自动堆放及搬运，并提供产品试用。</p>'
+        headers = {'content-type': 'text/html; charset=utf-8', 'content-encoding': 'gzip'}
+        body = gzip.compress(text.encode())
+        for raw, limit, error in ((body, 1024, ''), (body[:-8], 1024, 'invalid gzip'),
+                                  (gzip.compress((text * 40).encode()), 500, 'decompressed size limit')):
+            with self.subTest(limit=limit, error=error):
+                fetcher = w.PublicFetcher(max_bytes=limit, resolver=self.resolve,
+                                          transport=lambda *args: (200, headers, raw))
+                if error:
+                    with self.assertRaisesRegex(w.FetchError, error):
+                        fetcher.page(SOURCE, NOW)
+                else:
+                    self.assertIn('具名型号空间机器人', fetcher.page(SOURCE, NOW)['text'])
+
+    def test_html_without_http_charset_uses_its_meta_encoding(self):
+        body = '<meta charset="gb2312"><p>示例语音转文字软件支持录音转写并提供文本导出，适用于会议及课堂记录。</p>'.encode('gb2312')
+        fetcher = w.PublicFetcher(
+            resolver=lambda *args, **kwargs: [(2, 1, 6, '', ('1.1.1.1', 443))],
+            transport=lambda *args: (200, {'content-type': 'text/html'}, body),
+        )
+        page = fetcher.page(SOURCE, NOW)
+        self.assertIn('示例语音转文字软件', page['text'])
+        self.assertNotIn('�', page['text'])
+
     @staticmethod
     def resolve(host, port, **kwargs):
         return [(2, 1, 6, '', ('93.184.216.34', port))]

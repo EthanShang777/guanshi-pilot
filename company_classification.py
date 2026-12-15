@@ -49,15 +49,16 @@ DIRECTION_CUES = {
     '具身世界与动作模型': ['world action model', 'world-action model'],
     '生命科学基础模型': ['biology foundation model', 'foundation model for biology'],
     '科研基础模型': ['scientific foundation model'], '工业模型': ['industrial foundation model'],
-    '端侧模型': ['on-device model'], '决策模型': ['decision model'], '结构化数据模型': ['tabular model'],
+    '端侧模型': ['on-device model', '端侧流式多模态模型'], '决策模型': ['decision model', '决策模型族'],
+    '结构化数据模型': ['tabular model'],
     'AI开发与编排': ['workflow orchestration', 'ai development platform'],
     '智能体开发工具': ['agent framework', 'agent development platform', 'agent builder',
                      'platform where you can build AI agents', 'platform for building AI agents',
                      'no-code builder for dialog agents', 'build adaptive agents in', 'agent workforce platform'],
-    '推理优化与调度': ['inference platform', 'inference optimization', 'inference engine',
+    '推理优化与调度': ['inference platform', 'inference optimization', 'inference engine', '大模型推理服务平台',
                      'serverless gpu inference', 'run our own inference workloads'],
     '模型部署': ['model deployment', 'deploy models'], '模型训练与适配': ['fine-tuning platform', 'post-training platform'],
-    '模型训练与推理': ['training and inference'], '模型算力与运行': ['ai compute platform'],
+    '模型训练与推理': ['training and inference'], '模型算力与运行': ['ai compute platform', '异构算力调度平台', '调度平台是企业虚拟ai基础设施'],
     '智能体运行基础设施': ['agent infrastructure', 'agent memory', 'mcp gateway'],
     '搜索与检索API': ['search api', 'retrieval api'], '训练数据处理平台': ['data curation', 'training data platform'],
     '训练数据': ['training data'], '数据采集与标注': ['data annotation', 'data labeling', 'data collection', '数据采集', '数据标注'],
@@ -68,24 +69,45 @@ DIRECTION_CUES = {
     '仿真训练平台': ['robot simulation platform'], '编程工具': ['coding tool', 'code editor', 'coding assistant',
                                                  'ai-powered legacy discovery & migration platform'],
     '软件开发智能体': ['coding agent', 'software engineering agent'],
-    '内容创作工具': ['content creation tool', 'video creation tool'], '视频创作智能体': ['video creation agent'],
+    '内容创作工具': ['content creation tool', 'video creation tool', '长音频数字内容生产开放平台'],
+    '视频创作智能体': ['video creation agent'],
     '设计软件与工具': ['design software', 'design tool'], '学习与写作软件': ['writing assistant', 'learning software'],
-    '个人助手与智能体': ['personal assistant', 'personal agent'], '通用智能体': ['general-purpose agent'],
+    '个人助手与智能体': ['personal assistant', 'personal agent', '个人智能伴侣平台'], '通用智能体': ['general-purpose agent'],
     '计算机使用智能体': ['computer use agent', 'computer-using agent'],
     '企业流程软件与智能体': ['workflow software', 'enterprise agent'], '客服智能体': ['customer support agent', 'customer service agent'],
-    '销售与营销智能体': ['sales agent', 'marketing agent'], '运维智能体': ['it operations agent'],
+    '销售与营销智能体': ['sales agent', 'marketing agent', 'shopping agent', '售前专家智能体'], '运维智能体': ['it operations agent'],
     '供应链与物流智能体': ['logistics agent', 'supply chain agent'], '工业研发智能体': ['engineering agent'],
     '科研工具与智能体': ['research agent', 'scientific tool'], '金融智能体': ['financial agent'],
     '药物研发软件': ['drug discovery software', 'drug discovery platform', '药物设计软件', '药物研发平台'],
     '自研药物资产': ['proprietary pipeline', 'internal pipeline', '自研管线', '自有管线', '自主研发管线'],
-    '语音工具': ['voice tool', 'speech tool'], '陪伴应用': ['companion app'],
+    '语音工具': ['voice tool', 'speech tool', '录音转写', '语音转文字软件'], '陪伴应用': ['companion app', '虚拟AI连结、对话'],
     '个人内容硬件': ['wearable recorder'], '智能眼镜': ['smart glasses'],
     '系统集成': ['system integration'], '人形机器人': ['humanoid robot'],
-    '协作机器人': ['collaborative robot', 'cobot'],
-    '四足机器人': ['quadruped robot'], '机器人本体': ['robot hardware', 'robot platform', '机器人整机', '轮足机器人'],
+    '协作机器人': ['collaborative robot', 'cobot', '协作六轴机械臂'],
+    '四足机器人': ['quadruped robot'], '机器人本体': ['robot hardware', 'robot platform', '机器人整机',
+                                                '轮足机器人', '直膝行走机器人'],
+    '工业巡检机器人': ['列车智能巡检机器人', '皮带机智能巡检机器人', '防爆轮式智能巡检机器人'],
+    '文档解析与结构化': ['文档智能解析接口', '文档智能解析', 'document parsing'],
+    '工业机器人': ['并联机器人'],
+    '消费机器人': ['全自动变形机器人'],
+    '机器人整机': ['双臂型 空间机器人', '单臂型 空间机器人'],
+    '仓储搬运机器人': ['智能物流机器人面向集装箱与厢式货车'],
+    '工业喷涂机器人': ['具身智能喷涂机器人'],
+    '陪伴机器人': ['companion robot'],
+    '自动化设备': ['在线式视觉点胶机', '全自动在线式点胶设备', '智能焊接工作站'],
+    '通信设备': ['随身 wifi', '随身 wi-fi'],
+    'B2B电商': ['机电产品在线交易服务平台', '工业品在线交易服务平台'],
+    '数据分析': ['三维空间数据极速浏览与分析软件', '三维空间数据分析软件'],
+    '农业设备': ['pollination platform', 'mechanical pollination equipment'],
+    '可再生能源项目软件': ['renewable energy planning software',
+                  'software platform for planning, selling, and installing renewable energy systems'],
+    '金融软件': ['营销自动化平台为金融企业', '金融客户经营平台', 'AI投研工作台'],
+    '移动社交应用': ['ai 社交应用', '真实的 ai 社交'],
+    '在线教育': ['线上学习平台', '在线学习平台'],
+    '水面无人艇': ['测量无人船', '无人测量船'],
     '水下作业机器人': ['工作级ROV', 'work-class rov'],
     '关节与执行器': ['robot actuator', 'joint module', '机器人关节', '机器人执行器'],
-    '末端执行器': ['end effector', 'robot gripper', 'dexterous hand', '灵巧手'],
+    '末端执行器': ['end effector', 'robot gripper', 'dexterous hand', '灵巧手', '二指平行气爪'],
     '灵巧手': ['dexterous hand'], '机器人关节模组': ['robot joint module'],
     '计算与控制硬件': ['robotics chip', 'robot controller hardware', '具身计算', '机器人计算平台'],
     '动作与控制软件': ['robot control software', 'teleoperation software', '遥操作系统'],
@@ -218,6 +240,79 @@ def _page_for(pages, url):
                  canonical in {_url(key), _url(page.get('finalUrl') or page.get('url'))}), {})
 
 
+def _bilingual_copyright(page, company):
+    """Bind an exact legal copyright repeated under the same ICP number."""
+    legal_name = _key(company.get('registeredName'))
+    if not legal_name:
+        return ''
+    tail = _text(page.get('text'))[-6000:]
+    lines = tail.splitlines()
+    owner_lines = [i for i, line in enumerate(lines) if re.search(r'©|版权所有|copyright', line, re.I)]
+    if not owner_lines:
+        return ''
+    last = owner_lines[-1]
+    owner = _key(lines[last])
+    registration = re.search(r'(?:icp record no\.?\s*|icp备)\s*(\d{8,})', owner)
+    if not registration or LEGAL_SUFFIX.search(owner):
+        return ''
+    legal_copyright = re.compile(r'(?:版权所有|©)[\s©]*' + re.escape(legal_name))
+    chinese_registration = re.compile(r'icp备\s*' + registration[1] + r'(?!\d)', re.I)
+    for index in reversed(owner_lines[:-1]):
+        if (legal_copyright.search(_key(lines[index]))
+                and chinese_registration.search(_key('\n'.join(lines[index:last])))):
+            return lines[index]
+    return ''
+
+
+def _app_policy_operator(page, company):
+    """Read the operator named in the introduction of an app's own legal notice."""
+    path = urlsplit(page.get('finalUrl', '')).path
+    if not re.search(r'/(?:user[-_]?(?:agreement|yinsi|privacy)|privacy[-_]?policy|terms)(?:\.html)?/?$', path, re.I):
+        return ''
+    head = _text(page.get('text'))[:1800]
+    if not re.search(r'用户(?:服务)?协议|隐私政策', head[:160]):
+        return ''
+    for line in head.splitlines():
+        for name in _names(company):
+            if not LEGAL_SUFFIX.search(name):
+                continue
+            exact = re.escape(_key(name))
+            if (re.fullmatch(r'适用主体\s*:\s*' + exact, _key(line))
+                    and re.search(r'本协议缔约双方为平台用户与' + exact + r'。', _key(head))):
+                return line.strip()[:400]
+            if re.search(r'(?:^运营公司\s*:\s*' + exact + r'$|'
+                         r'是由\s*【' + exact + r'】.{0,120}开发及运营|'
+                         r'产品或服务运营方\s*' + exact + r'(?:或其关联方)?[（(].{0,90}之间关于)',
+                         _key(line)):
+                return line.strip()[:400]
+    return ''
+
+
+def _declared_copyright_holder(line, company):
+    """Recognize exact legal ownership in two dated footer formats."""
+    normalized = _key(line)
+    for name in _names(company):
+        if not LEGAL_SUFFIX.search(name):
+            continue
+        exact = re.escape(_key(name))
+        if re.fullmatch(exact + r'\s+20\d{2}\s+版权所有[.。]?', normalized):
+            return line
+        if re.search(r'©\s*20\d{2}\s+all rights reserved\s+' + exact
+                     + r'\s*[-–]\s*[\u4e00-\u9fff]{1,2}icp备\d+号(?:-\d+)?[.。]?$', normalized):
+            return line
+    return ''
+
+
+def _bilingual_legal_footer(page, company):
+    """A trailing registered name next to the final copyright is the site owner."""
+    lines = [line.strip() for line in _text(page.get('text'))[-1800:].splitlines() if line.strip()]
+    if len(lines) < 2 or not re.fullmatch(r'©\s*20\d{2}\s+[a-z][a-z .,&-]{2,90}\.\s+all rights reserved\.?',
+                                         lines[-2], re.I):
+        return ''
+    return lines[-1] if any(LEGAL_SUFFIX.search(name) and _key(lines[-1]) == _key(name)
+                            for name in _names(company)) else ''
+
+
 def _legal_binding(page, company, quote=''):
     if isinstance(page.get('sourceOwnership'), dict) and page['sourceOwnership'].get('kind') == 'third_party':
         return False
@@ -225,18 +320,82 @@ def _legal_binding(page, company, quote=''):
     text = _text(page.get('text'))
     if not legal_names:
         return False
+    if _app_policy_operator(page, company) or _bilingual_legal_footer(page, company):
+        return True
+    footer_lines = [line.strip() for line in text[-1200:].splitlines()
+                    if '版权所有' in line or '©' in line]
+    if footer_lines and _declared_copyright_holder(footer_lines[-1], company):
+        return True
     # The legal name must be the copyright owner/operator in this clause. A
     # company mention before an unrelated publisher's footer is insufficient.
     normalized = _key(text)
+    path = urlsplit(page.get('finalUrl', '')).path
+    host = _host(page.get('finalUrl')).removeprefix('www.')
     for name in legal_names:
         exact = re.escape(_key(name))
-        patterns = [r'(?:©|copyright|版权所有)[\s\d©,，.：:\-–]*' + exact,
+        if host and re.search(r'/(?:about|intro)(?:\.html|/|$)', path) and re.search(
+                exact + r'\s*(?:\(简称|成立于)', normalized) and re.search(
+                r'(?:邮箱|销售)\s*:\s*[a-z0-9._%+-]+@' + re.escape(host) + r'(?![a-z0-9.-])', normalized):
+            return True
+        patterns = [r'(?:©|copyright|版权所有)[\s\d©,，.：:/\-–]*(?:all rights reserved to\s+)?' + exact,
                     exact + r'\s*[,，:：]?\s*(?:版权所有|©|copyright)',
                     r'(?:本网站由|网站运营主体[:：]?|operated by|owned by|we are)\s*' + exact,
                     r'these terms[^\n]{0,80}(?:between|with)[^\n]{0,60}' + exact]
+        # Chinese policies can introduce the legal entity, then identify the
+        # products it operates. A mere third-party mention is not sufficient.
+        if re.search(r'/(?:legal/)?(?:privacy-policy|disclaimer|terms)(?:/|$)',
+                     urlsplit(page.get('finalUrl', '')).path):
+            patterns.append(exact + r'(?:[（(][^）)]{0,160}[）)])?\s*(?:系|为)[^。；]{1,250}的运营者')
+            host = _host(page.get('finalUrl'))
+            if host:
+                patterns.append(exact + r'.{0,300}(?:我们的网站|本公司网站|本网站)'
+                                r'.{0,70}(?<![a-z0-9.-])' + re.escape(host) + r'(?![a-z0-9.-])')
         if any(re.search(pattern, normalized, re.I) for pattern in patterns):
             return True
     return False
+
+
+def _declared_product_brand(publisher, company, brand, footer, name):
+    """Confirm a legal company self-introduces the exact footer brand and named product."""
+    if not re.fullmatch(r'/about/?', urlsplit(publisher.get('finalUrl', '')).path):
+        return False
+    legal = _normalized(company.get('registeredName')).casefold()
+    if not legal or not name or not brand or not re.fullmatch(
+            r'(?:copyright\s*)?©\s*[\d -]*' + re.escape(brand)
+            + r'\s*[\u4e00-\u9fff]{1,2}icp备(?:案)?\d+号(?:-\d+)?', footer):
+        return False
+    lines = [_normalized(line).casefold() for line in publisher.get('text', '').splitlines() if line.strip()]
+    introduction = (re.escape(legal) + r'\s*[（(]\s*(?:以下简称(?:为)?|简称)\s*[“\"]?'
+                    + re.escape(brand) + r'[”\"]?\s*[）)]\s*成立于')
+    return (footer in lines and any(re.match(introduction, line) for line in lines)
+            and any(line.startswith('基于自主研发') and brand in line and _has_name(line, [name]) and '产品线' in line
+                    for line in lines))
+
+
+def _linked_company_profile(publisher, article, company):
+    """Bind a first-party article to the exact legal profile linked in its footer."""
+    about = _url(publisher.get('finalUrl'))
+    article_url = _url(article.get('finalUrl'))
+    if (not about.startswith('https://') or not article_url.startswith('https://')
+            or _host(about) != _host(article_url) or urlsplit(about).path.rstrip('/') != '/about'
+            or not re.fullmatch(r'/news/\d+/?', urlsplit(article_url).path)):
+        return False
+    links = article.get('links') or []
+    if not any(isinstance(link, dict) and _url(link.get('url')) == about
+               and _key(link.get('text')) in {'关于我们', '公司介绍'} for link in links):
+        return False
+    profile = [_key(line) for line in _text(publisher.get('text')).splitlines() if line.strip()]
+    body = [_key(line) for line in _text(article.get('text')).splitlines() if line.strip()]
+    registered = _key(company.get('registeredName'))
+    if not registered or len(profile) < 5 or len(body) < 4:
+        return False
+    footer = profile[-2:]
+    return (footer == body[-2:]
+            and footer[0].startswith('© ') and footer[0].endswith('all rights reserved.')
+            and bool(re.fullmatch(r'[\u4e00-\u9fff]{1,2}icp备\d+号(?:-\d+)?', footer[1]))
+            and any(profile[i:i + 3] == [registered, 'company profile', '公司简介']
+                    for i in range(len(profile) - 4))
+            and any(registered in line for line in body[:-2]))
 
 
 def _brand_binding(page, company, url=''):
@@ -271,7 +430,7 @@ def _brand_binding(page, company, url=''):
         owner_text = ''
     for name in names:
         exact = re.escape(_key(name)) + (r'(?![a-z0-9])' if name[-1:].isascii() else '')
-        if re.search(r'(?:©|copyright|版权所有)[\s\d©,，.：:\-–]*' + exact, owner_text) or re.search(
+        if re.search(r'(?:©|copyright|版权所有)[\s\d©,，.：:/\-–]*(?:all rights reserved to\s+)?' + exact, owner_text) or re.search(
                 exact + r'\s*[,，:：]?\s*(?:版权所有|©|copyright)', owner_text) or re.search(
                 r'(?:本网站由|网站运营主体[:：]?|operated by|owned by)\s*' + exact, owner_text):
             return True
@@ -292,6 +451,18 @@ def _brand_binding(page, company, url=''):
     return False
 
 
+def _app_store_rights_holder(page, company):
+    url = urlsplit(page.get('finalUrl', ''))
+    if url.scheme != 'https' or url.hostname != 'apps.apple.com' or not re.fullmatch(
+            r'/[a-z]{2}/app/(?:[^/]+/)?id[0-9]+/?', url.path):
+        return ''
+    text = _text(page.get('text'))
+    # Apple renders this metadata in its Information section, below reviews.
+    section = re.search(r'(?:^|\n)提供者 [^\n]+\n.{0,450}?\n版权 © ([^\n]+)', text, re.S)
+    legal_names = {_key(name) for name in _names(company) if LEGAL_SUFFIX.search(name)}
+    return section[1].strip() if section and _key(section[1]) in legal_names else ''
+
+
 def _official_kind(company, page, url, pages, subject_quote, _seen=None):
     final = _url(page.get('finalUrl') or page.get('url') or url)
     host = _host(final)
@@ -304,6 +475,10 @@ def _official_kind(company, page, url, pages, subject_quote, _seen=None):
     ownership = page.get('sourceOwnership') or {}
     if isinstance(ownership, dict) and ownership.get('kind') == 'third_party':
         return ''
+    if ownership.get('method') == 'app_store_listing' and _app_store_rights_holder(page, company):
+        return 'official_product'
+    if _bilingual_copyright(page, company):
+        return 'official_product'
     if any(_domain_matches(host, d) for d in company.get('officialDomains', []) or []):
         return 'official_product'
     # A bare boundOfficial flag is not an ownership credential. Same-host
@@ -335,6 +510,13 @@ def _official_kind(company, page, url, pages, subject_quote, _seen=None):
         if (binding.get('kind') == 'legal_identity' and _host(source_url) == host
                 and _legal_binding(source, company, quote)):
             return 'official_product'
+        if (binding.get('kind') == 'named_product_brand' and _host(source.get('finalUrl', '')) == host
+                and quote in {_normalized(line).casefold() for line in page['text'].splitlines()}
+                and _has_name(subject_quote, [binding.get('name')])
+                and _declared_product_brand(source, company, binding.get('brand'), quote, binding.get('name'))):
+            return 'official_product'
+        if binding.get('kind') == 'linked_company_profile' and _linked_company_profile(source, page, company):
+            return 'official_product'
     if _legal_binding(page, company, subject_quote):
         return 'official_product'
     if _brand_binding(page, company, url):
@@ -359,6 +541,7 @@ def _catalog_rows():
             for term in terms.split('|'):
                 direction = ALIASES.get(term, term)
                 rows[root][group].setdefault(direction, []).append(term)
+    rows['robotics-automation']['机器人整机']['水面无人艇'] = ['水面无人艇']
     for group, direction, aliases in AI_PRODUCTS:
         if group != AI_DELIVERY_PENDING and '待核' not in direction:
             rows['ai'][group][direction] = list(dict.fromkeys([direction, *aliases.split('|')]))
@@ -681,6 +864,57 @@ def _supports(direction, aliases, text, company):
     return False
 
 
+def _supports_named_definition(direction, aliases, name, quote, page):
+    """Match a named definition anchored by the same first-party product introduction."""
+    if not name or not re.fullmatch(r'[A-Za-z][A-Za-z0-9 .+°-]{1,45}', name):
+        return False
+    path = urlsplit(page.get('finalUrl', '')).path
+    product_path = re.match(r'^/(?:[a-z]{2}(?:-[a-z]{2})?/)?products?/', path)
+    if path not in {'', '/'} and not product_path:
+        return False
+    name_pattern = re.escape(name)
+    headings = [r'^Meet ' + name_pattern + r', (?:our|your) [^\n]{3,60}$']
+    if product_path:
+        headings.extend((r'^' + name_pattern + r' [–—-] [^\n]{3,85}$',
+                         r'^What is ' + name_pattern + r'\?$'))
+    definition = r'^' + name_pattern + r' is an? '
+    return bool(any(re.search(heading, page.get('text', ''), re.I | re.M) for heading in headings)
+                and re.match(definition, quote, re.I) and _supports(direction, aliases, quote, {'name': name}))
+
+
+def _supports_app_definition(direction, aliases, name, quote, page, company):
+    if not name or not _app_policy_operator(page, company):
+        return False
+    heading = next(iter(_text(page.get('text')).splitlines()), '')
+    title = re.escape(_key(name)) + r'\s*(?:[-–—]\s*)?(?:用户(?:服务)?协议|隐私政策)'
+    return (bool(re.fullmatch(title, _key(heading))) and _has_name(quote, [name])
+            and _supports(direction, aliases, quote, {'name': name}))
+
+
+def _supports_mobile_robot_spec(direction, name, quote, page):
+    """Treat one first-party model's indoor robot spec as a complete product."""
+    if direction != '移动机器人' or not re.fullmatch(r'[a-z][a-z0-9. -]{1,40}', name, re.I):
+        return False
+    if not re.match(r'^/(?:[a-z]{2}(?:-[a-z]{2})?/)?products?/', urlsplit(page.get('finalUrl', '')).path):
+        return False
+    text = _key(quote)
+    return (bool(re.match(re.escape(_key(name)) + r'\s+在\s*3d\s*空间中的移动能力', text))
+            and bool(re.search(r'机器人室内最大速度\s*[\d.]+\s*m/s', text))
+            and not re.search(r'竞品|第三方|对标|客户的|拟采购|待研', text)
+            and any(_key(line) == _key(name) for line in page.get('text', '').splitlines()))
+
+
+def _supports_power_market_product(direction, name, quote, company):
+    if direction != '工程与行业软件' or not name:
+        return False
+    text = _key(quote)
+    owner, _, _ = text.partition('以电力交易垂域模型为核心')
+    if not owner.startswith('底层是') or owner[3:].strip() not in {_key(n) for n in _names(company)}:
+        return False
+    return bool(re.search(r'以电力交易垂域模型为核心.{0,280}这些能力已落地为[^。]{0,120}[“\"]'
+                          + re.escape(_key(name)) + r'[”\"](?:智能量化交易系统|交易智能体)(?=[、,，。\s])', text))
+
+
 def _supports_at(direction, aliases, text, company, start, end):
     """Validate one category occurrence without borrowing another product's verb."""
     normalized = _key(text)
@@ -704,7 +938,7 @@ def _stage(value, quotes):
     cues = {'已发布': ['已发布', '正式发布', '发布', '推出', '现已', 'now available', 'released', 'launched',
                      'introducing', 'introduces', 'introduced'],
             '研发中': ['研发中', '正在研发', '在研', 'under development', 'developing'],
-            '预订': ['预订', '预售', 'preorder', 'pre-order'],
+            '预订': ['预订', '预售', 'preorder', 'pre-order', 'early booking'],
             '停止服务': ['停止服务', '停止销售', '停售', '停用', 'discontinued', 'no longer available']}
     if value not in cues:
         return '未明确'
@@ -886,7 +1120,14 @@ def validate_proposal(company, proposal, pages, checked_at):
         allowed = roots.get(root, {}).get(group, {})
         def supported_path(label, aliases):
             if not scopes:
-                return _supports(label, aliases, quotes, company)
+                name = _text(proposed.get('productName'))
+                return _supports(label, aliases, quotes, company) or any(
+                    (_supports_named_definition(label, aliases, name, row['quote'], page)
+                     or _supports_app_definition(label, aliases, name, row['quote'], page, company)
+                     or _supports_mobile_robot_spec(label, name, row['quote'], page)
+                     or _supports_power_market_product(label, name, row['quote'], company))
+                    for row in evidence_rows if row['sourceKind'] == 'official_product'
+                    for page in [_page_for(pages, row['url'])])
             terms = [label, *aliases, *DIRECTION_CUES.get(label, [])]
             for row in evidence_rows:
                 normalized = _key(row['quote'])

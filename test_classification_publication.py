@@ -1,7 +1,43 @@
 import unittest
 from io import BytesIO
 import json
+from pathlib import Path
+from subprocess import CompletedProcess
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from classification_checkpoint import BRANCH, FILENAME, checkpoint
 from classification_publish import already_published, dispatch_payload, snapshot_run, source_hash, wait_for_publication
+
+
+class ClassificationCheckpoint(unittest.TestCase):
+    def test_failed_push_uses_one_exact_ref_readback_and_reports_allowlisted_reason(self):
+        previous, expected, other = (ch * 40 for ch in 'abc')
+        branch = 'refs/heads/' + BRANCH
+
+        def response(output='', error='', code=0):
+            return CompletedProcess([], code, output, error)
+
+        with TemporaryDirectory() as directory:
+            Path(directory, FILENAME).write_text('{}')
+            for readback, error in ((response(expected + '\t' + branch), ''),
+                                    (response(previous + '\t' + branch), 'push=non_fast_forward, ref=different'),
+                                    (response(other + '\t' + branch), 'push=non_fast_forward, ref=different'),
+                                    (response(code=1, error='private diagnostic'), 'push=non_fast_forward, ref=unavailable')):
+                with self.subTest(error=error), patch('classification_checkpoint.git', side_effect=[
+                        response(directory), response(), response(), response(expected),
+                        response(previous + '\t' + branch),
+                        response(code=1, error='[rejected] (non-fast-forward): private details'), readback,
+                ]) as git:
+                    if not error:
+                        checkpoint(directory)
+                    else:
+                        with self.assertRaises(RuntimeError) as failure:
+                            checkpoint(directory)
+                        self.assertIn(error, str(failure.exception))
+                        self.assertNotIn('private', str(failure.exception))
+                    self.assertEqual([call.args[1:] for call in git.call_args_list if call.args[1] == 'push'],
+                                     [('push', 'origin', 'HEAD:' + branch)])
+                    self.assertEqual(sum(call.args[1:] == ('ls-remote', 'origin', branch) for call in git.call_args_list), 2)
 
 
 class ClassificationPublication(unittest.TestCase):

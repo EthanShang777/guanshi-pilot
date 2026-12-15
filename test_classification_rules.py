@@ -39,6 +39,23 @@ class DeterministicRules(unittest.TestCase):
         self.assertIn('Nova', {p['productName'] for p in result['products']})
         self.assertTrue(all('ThirdCo' not in e['quote'] for e in result['evidence']))
 
+    def test_marketing_workbench_maps_to_marketing_software(self):
+        result, _ = extract('我们推出 Meridian AI 营销工作台。', {'rootId': 'ai'})
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual([(p['productName'], p['direction']) for p in result['products']],
+                         [('Meridian', 'AI 营销软件')])
+        for quote in ('我们希望将来推出 Meridian AI 营销工作台。', '我们的客户正在使用第三方 AI 营销工作台。'):
+            with self.subTest(quote=quote):
+                result, _ = extract(quote, {'rootId': 'ai'})
+                self.assertFalse(result.get('products'))
+
+    def test_learning_platform_requires_a_supplied_product(self):
+        result, _ = extract('我们推出明思线上学习平台。', {'rootId': 'education-talent'})
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(result['products'][0]['direction'], '在线教育')
+        result, _ = extract('客户通过第三方线上学习平台完成培训。', {'rootId': 'education-talent'})
+        self.assertFalse(result.get('products'))
+
     def test_regular_plurals_preserve_category_and_optional_fields(self):
         for quote in ('We develop a humanoid robot for industrial applications.',
                       'We develop humanoid robots for industrial applications.'):

@@ -14,6 +14,20 @@ def git(directory, *args, check=True):
                           text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
+def push_failure_kind(diagnostics):
+    """Classify Git errors without putting raw remote responses in Actions logs."""
+    messages = diagnostics.casefold()
+    markers = {
+        'non_fast_forward': ('non-fast-forward', '(fetch first)'),
+        'remote_policy': ('protected branch', 'repository rule violations', 'pre-receive hook declined'),
+        'rate_limited': ('rate limit', 'too many requests', 'returned error: 429'),
+        'authorization': ('authentication failed', 'permission denied', 'returned error: 401', 'returned error: 403'),
+        'transport': ('remote end hung up', 'connection reset', 'timed out', 'could not resolve host',
+                      'returned error: 500', 'returned error: 502', 'returned error: 503', 'returned error: 504'),
+    }
+    return next((kind for kind, patterns in markers.items() if any(p in messages for p in patterns)), 'unknown')
+
+
 def checkpoint(directory):
     directory = Path(directory).resolve()
     top = Path(git(directory, 'rev-parse', '--show-toplevel').stdout.strip()).resolve()
@@ -40,9 +54,13 @@ def checkpoint(directory):
     if result.returncode:
         # An interrupted response may follow a successful push. Read the exact
         # remote ref once; never force or overwrite another checkpoint.
-        actual = git(directory, 'ls-remote', 'origin', 'refs/heads/' + BRANCH).stdout.split()
-        if not actual or actual[0] != expected:
-            raise RuntimeError('Classification checkpoint could not be confirmed')
+        readback = git(directory, 'ls-remote', 'origin', 'refs/heads/' + BRANCH, check=False)
+        actual = readback.stdout.split()
+        if readback.returncode or not actual or actual[0] != expected:
+            push_status = push_failure_kind(result.stderr)
+            ref_status = 'unavailable' if readback.returncode else 'different' if actual else 'missing'
+            raise RuntimeError(f'Classification checkpoint could not be confirmed '
+                               f'(push={push_status}, ref={ref_status})')
     print('Classification checkpoint saved', expected[:12])
 
 

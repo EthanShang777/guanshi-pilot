@@ -2,44 +2,150 @@
 import argparse
 from collections import Counter
 from datetime import datetime
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from classification_worker import (
     DEFAULT_BASE, GOOD, UTC, FetchError, PublicFetcher, atomic_json, company_context, iso,
     public_output, published_verified, rule_version, source_ownership,
 )
-from company_classification import _excerpt, classification_catalog, validate_proposal
+from company_classification import (
+    _app_store_rights_holder, _declared_product_brand, _excerpt, _has_name, _legal_binding,
+    _linked_company_profile, _normalized, classification_catalog, validate_proposal,
+)
+
+
+def bind_reviewed_publisher(row, page, company, pages, fetcher, checked_at):
+    """Verify a same-host legal operator for explicitly labeled product pages."""
+    url = row.get('publisherUrl', '')
+    if not url:
+        return
+    label = _normalized(page['sourceOwnership'].get('ownerQuote')).casefold()
+    name = _normalized(row['productName']).casefold()
+    brand = _normalized(row.get('publisherBrand')).casefold()
+    brand_only = bool(brand and re.match(
+        r'^(?:copyright\s*)?©\s*[\d -]*' + re.escape(brand)
+        + r'(?=\s*(?:all rights reserved|[。.]|$|[\u4e00-\u9fff]{1,2}icp备))', label))
+    if label not in {name + ' 文档', name + ' docs', name + ' documentation'} and not brand_only:
+        return
+    hostname = urlsplit(page['finalUrl']).hostname
+    if not hostname or urlsplit(url).hostname != hostname:
+        return
+    if url not in pages:
+        pages[url] = fetcher.page(url, checked_at)
+    publisher = pages[url]
+    if urlsplit(publisher['finalUrl']).hostname != hostname:
+        return
+    binding = {'kind': 'legal_identity', 'sourceUrl': url}
+    if not _legal_binding(publisher, company):
+        if brand_only and _declared_product_brand(publisher, company, brand, label, name):
+            binding.update(kind='named_product_brand', name=name, brand=brand, quote=label)
+        elif brand_only and _linked_company_profile(publisher, page, company):
+            binding.update(kind='linked_company_profile')
+        else:
+            return
+    if binding['kind'] == 'named_product_brand' and not _has_name(row['quote'], [row['productName']]):
+        return
+    page['sourceOwnership'] = {'kind': 'official'}
+    if binding['kind'] == 'linked_company_profile':
+        page['sourceOwnership']['ownerQuote'] = company['registeredName']
+    page['officialBinding'] = binding
+
+
+def bind_reviewed_brand_site(row, page, company, fetcher, checked_at):
+    """Allow a product domain linked explicitly as the legal operator's product."""
+    origin = fetcher.page(row['makerUrl'], checked_at)
+    brand = row['productBrand']
+    product_host = urlsplit(page['finalUrl']).hostname
+    if not _legal_binding(origin, company) or not any(
+        not link.get('navigation') and _has_name(link.get('text', ''), [brand])
+        and re.search(r'我们的产品|本公司的产品|\bour products\b', link.get('context', ''), re.I)
+        and urlsplit(link['url']).scheme == 'https' and urlsplit(link['url']).hostname == product_host
+        for link in origin.get('links', [])
+    ):
+        raise ValueError('Manufacturer does not link the named brand product domain')
+    if not _has_name(row['productName'], [brand]):
+        raise ValueError('Product is not named for the linked brand')
+    company['officialDomains'].append(product_host)
+    page['sourceOwnership'] = {'kind': 'official'}
+
+
+def bind_reviewed_manual(row, page, company, fetcher):
+    """Recheck the bytes of the manufacturer manual audited in a fixed review."""
+    manual = row['publisherManual']
+    host = urlsplit(page['finalUrl']).hostname
+    if (not host or manual.get('manufacturer') != company.get('registeredName')
+            or manual.get('productName') != row['productName']
+            or manual.get('domain') != host):
+        raise ValueError('Reviewed manual does not identify this manufacturer, product and website')
+    final, headers, body = fetcher.raw(manual['url'], 8_000_000, document=True)
+    if (urlsplit(final).scheme != 'https' or urlsplit(final).netloc != urlsplit(manual['url']).netloc
+            or headers.get('content-type', '').split(';')[0] != 'application/pdf'
+            or not body.startswith(b'%PDF-') or sha256(body).hexdigest() != manual['sha256']):
+        raise ValueError('Reviewed manufacturer manual changed or could not be verified')
+    company['officialDomains'].append(host)
+    page['sourceOwnership'] = {'kind': 'official'}
 
 
 def evaluate(case, task, profile, fetcher, checked_at):
     company = company_context(task['company'], profile)
     pages, products, evidence = {}, [], []
-    for row in case['products']:
+
+    def add_evidence(row):
         url = row['url']
         if url not in pages:
             page = fetcher.page(url, checked_at)
             page['sourceOwnership'] = source_ownership(company, page, url)
             pages[url] = page
         page = pages[url]
+        if row.get('storeListing'):
+            holder = _app_store_rights_holder(page, company)
+            listing_text = re.split(r'(?:^|\n)评分及评论\s*(?:\n|$)', page['text'], maxsplit=1)[0]
+            if not holder or not _excerpt(row['quote'], listing_text[:1400]):
+                raise ValueError('App Store developer or listing description is unproven')
+            page['sourceOwnership'] = {'kind': 'official', 'method': 'app_store_listing', 'ownerQuote': holder}
+        if row.get('makerUrl'):
+            bind_reviewed_brand_site(row, page, company, fetcher, checked_at)
+        if row.get('publisherManual'):
+            bind_reviewed_manual(row, page, company, fetcher)
+        if page['sourceOwnership']['kind'] not in {'official', 'regulatory'}:
+            bind_reviewed_publisher(row, page, company, pages, fetcher, checked_at)
         if page['sourceOwnership']['kind'] not in {'official', 'regulatory'}:
             raise ValueError('Publisher identity is unproven')
+        if page['sourceOwnership']['kind'] == 'official':
+            company['sourceUrls'] = list(dict.fromkeys([*company['sourceUrls'], url, page['finalUrl']]))
         ref = 'e' + str(len(evidence) + 1)
         quote = next((text for text in [row['quote'], *row.get('alternateQuotes', [])]
                       if _excerpt(text, page['text'])), row['quote'])
         evidence.append({'id': ref, 'url': url, 'quote': quote,
                          'subjectQuote': page['sourceOwnership'].get('ownerQuote') or quote,
                          'publishedOn': row.get('publishedOn', '')})
-        products.append({key: row[key] for key in ('rootId', 'group', 'direction', 'productName')}
-                        | {'evidenceRefs': [ref]})
+        return ref
+
+    for row in case['products']:
+        product = {key: row[key] for key in ('rootId', 'group', 'direction', 'productName')}
+        product['evidenceRefs'] = [add_evidence(row)]
+        if 'stageSource' in row:
+            stage = row['stageSource']
+            if not _has_name(stage['quote'], [row['productName']]):
+                raise ValueError('Lifecycle source names a different product')
+            product['evidenceRefs'].append(add_evidence(stage))
+            product.update(stage=stage['stage'], stageQuote=stage['quote'],
+                           factQuote=evidence[-2]['quote'])
+        products.append(product)
     result = validate_proposal(company, {'products': products, 'evidence': evidence}, pages, iso(checked_at))
     expected = {(p['rootId'], p['group'], p['direction'], p['productName']) for p in products}
     actual = {(p['rootId'], p['group'], p['direction'], p['productName']) for p in result.get('products', [])
               if p.get('pathVerified')}
+    stages = {p['productName']: p['stage'] for p in result.get('products', [])}
+    for row in case['products']:
+        if 'stageSource' in row and stages.get(row['productName']) != row['stageSource']['stage']:
+            raise ValueError('Product lifecycle is unproven')
     if result['status'] not in GOOD or not expected <= actual:
         diagnostics = {'status': result['status'], 'notes': result.get('validationNotes', []),
                        'sourceMatches': {row['url']: _excerpt(row['quote'], pages[row['url']]['text'])

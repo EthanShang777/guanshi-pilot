@@ -10,7 +10,9 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+import gzip
 import hashlib
+from io import BytesIO
 from html.parser import HTMLParser
 import http.client
 import ipaddress
@@ -25,6 +27,7 @@ from threading import BoundedSemaphore, Lock
 import time
 from urllib.parse import parse_qsl, quote, unquote, urljoin, urlsplit, urlunsplit
 import xml.etree.ElementTree as ET
+import zlib
 
 
 UTC = timezone.utc
@@ -518,13 +521,26 @@ class PublicFetcher:
 
     def page(self, url, now):
         final, headers, body = self.raw(url, document=True)
+        if headers.get('content-encoding', '').strip().lower() == 'gzip':
+            try:
+                with gzip.GzipFile(fileobj=BytesIO(body)) as source:
+                    body = source.read(self.max_bytes + 1)
+            except (OSError, EOFError, zlib.error):
+                raise FetchError('source returned invalid gzip') from None
+            if len(body) > self.max_bytes:
+                raise FetchError('source exceeds decompressed size limit')
         kind = headers.get('content-type', '').split(';')[0].lower()
         if kind not in ('text/html', 'application/xhtml+xml', 'text/plain', 'application/json',
                         'application/ld+json', 'application/xml', 'text/xml'):
             raise FetchError('source format is not supported: ' + kind)
-        charset = re.search(r'charset\s*=\s*([\w-]+)', headers.get('content-type', ''), re.I)
+        charset = re.search(r'''charset\s*=\s*["']?([\w-]+)''', headers.get('content-type', ''), re.I)
+        encoding = charset[1] if charset else ''
+        if not encoding and kind in {'text/html', 'application/xhtml+xml'}:
+            meta = re.search(rb'''<meta\b[^>]*?\bcharset\s*=\s*["']?([\w-]+)''', body[:2048], re.I)
+            if meta:
+                encoding = meta[1].decode('ascii')
         try:
-            text = body.decode(charset[1] if charset else 'utf-8', errors='replace')
+            text = body.decode(encoding or 'utf-8', errors='replace')
         except LookupError:
             text = body.decode('utf-8', errors='replace')
         organizations, subject_organizations = [], []
@@ -754,12 +770,23 @@ def company_context(company, profile):
 
 def source_ownership(company, page, url):
     """Distinguish the publisher/site owner from a company described on it."""
-    from company_classification import LEGAL_SUFFIX, REGULATORY_DOMAINS, _host, _key, _names
+    from company_classification import (
+        LEGAL_SUFFIX, REGULATORY_DOMAINS, _app_policy_operator, _bilingual_copyright,
+        _bilingual_legal_footer, _declared_copyright_holder, _host, _key, _names,
+    )
     final = page.get('finalUrl') or url
     host = _host(final)
     base = {'companyId': company['companyId'], 'sourceUrl': diagnostic_url(final)}
     if any(host == domain or host.endswith('.' + domain) for domain in REGULATORY_DOMAINS):
         return {**base, 'kind': 'regulatory', 'reason': '监管原文，需另行核对文件中的公司主体。'}
+    policy_operator = _app_policy_operator(page, company)
+    if policy_operator:
+        return {**base, 'kind': 'official', 'method': 'app_policy_operator',
+                'ownerQuote': policy_operator, 'reason': '应用协议明确列出该法律运营主体。'}
+    legal_footer = _bilingual_legal_footer(page, company)
+    if legal_footer:
+        return {**base, 'kind': 'official', 'method': 'copyright', 'ownerQuote': legal_footer,
+                'reason': '版权页脚紧邻的完整法律主体与公司一致。'}
     names = _names(company)
     names += [re.sub(r'(?:,\s*|\s+)(?:incorporated|inc\.?|limited|ltd\.?|llc|corporation)\s*$', '', name, flags=re.I)
               for name in names]
@@ -774,14 +801,25 @@ def source_ownership(company, page, url):
         left = max(tail.rfind('\n', 0, marker.start()) + 1, marker.start() - 120)
         right = tail.find('\n', marker.end())
         owner_quote = tail[left:right if right >= 0 else marker.end() + 300].strip()[:420]
+        if right >= 0 and _key(owner_quote).strip(' ©:：') in {'copyright', '版权所有'}:
+            following = next((line.strip() for line in tail[right:].splitlines() if line.strip()), '')
+            if following and len(following) <= 130:
+                owner_quote += '\n' + following
         normalized = _key(owner_quote)
+        if _declared_copyright_holder(owner_quote, company):
+            return {**base, 'kind': 'official', 'method': 'copyright', 'ownerQuote': owner_quote,
+                    'reason': '页脚的版权声明列明与档案完全匹配的法律主体。'}
         for name in names:
             term = re.escape(_key(name)) + (r'(?![a-z0-9])' if name[-1:].isascii() else '')
-            if (re.search(r'(?:©|copyright|版权所有)[\s\d©,，.：:\-–]*' + term, normalized)
+            if (re.search(r'(?:©|copyright|版权所有)[\s\d©,，.：:/\-–]*(?:all rights reserved to\s+)?' + term, normalized)
                     or re.search(term + r'\s*[,，:：]?\s*(?:版权所有|©|copyright)', normalized)
                     or re.search(r'(?:本网站由|网站运营主体[:：]?|operated by|owned by)\s*' + term, normalized)):
                 return {**base, 'kind': 'official', 'method': 'copyright', 'ownerQuote': owner_quote,
                         'reason': '页面明确的版权或运营主体与公司一致。'}
+        bilingual = _bilingual_copyright(page, company)
+        if bilingual:
+            return {**base, 'kind': 'official', 'method': 'bilingual_icp_copyright', 'ownerQuote': bilingual,
+                    'reason': '中英文页脚备案编号相同，中文版权声明列明该法律主体。'}
         residual = re.sub(r'copyright|all (?:rights|copyrights) reserved|rights reserved|版权所有|'
                           r'privacy|terms|cookies?|policy|©|[\d\s\W_]+', '', normalized)
         if len(residual) >= 2:
