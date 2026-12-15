@@ -94,6 +94,8 @@ def publish_workspace(out, page):
     from capital_work import publish as publish_capital
     from answer_work import publish as publish_answers
     from investor_today import publish as publish_today
+    from profile_projection import apply as apply_profiles
+    apply_profiles(out / 'records')
     apply_to_records(out / 'records')
     publish_capital(out)
     publish_answers(out)

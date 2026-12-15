@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+CODE = ('profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):
@@ -178,4 +178,19 @@ def publish(output, repository):
 
 
 if __name__ == '__main__':
-    publish(sys.argv[1], os.environ['GITHUB_REPOSITORY'])
+    path = Path(sys.argv[1])
+    publish(path, os.environ['GITHUB_REPOSITORY'])
+    if path.exists():
+        receipt = path.with_name('publication-report.json')
+        delivered = json.loads(receipt.read_bytes())
+        decisions = json.loads(path.read_bytes()).get('profileDecisions', {})
+        if delivered['status'] == 'published' and decisions:
+            from profile_projection import verify_index
+            from classification_worker import PublicFetcher, DEFAULT_BASE
+            fetcher = PublicFetcher()
+            report = verify_index(decisions, lambda f: fetcher.json(
+                DEFAULT_BASE + 'records/' + f + '?verification=' + delivered['expectedSourceHash']))
+            path.with_name('profile-site.json').write_text(json.dumps(report))
+            print('Profile readback', json.dumps(report)[:400])
+            if report['notConfirmed']:
+                raise RuntimeError('Some company IDs did not match the public indexes')

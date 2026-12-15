@@ -31,8 +31,9 @@ def name_strings(*groups):
     return result
 
 
-def refresh_snapshot(records):
-    labels = reviewed_names()
+def refresh_snapshot(records, labels=None):
+    if labels is None:
+        labels = reviewed_names()
     load = lambda path: json.loads(path.read_bytes())
     def save(path, obj):
         path.write_text(json.dumps(obj, ensure_ascii=False, separators=(',', ':')))

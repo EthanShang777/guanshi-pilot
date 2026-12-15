@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/company-classification.yml'
       - 'classification_*.py'
+      - 'profile_*.py'
       - 'company_classification.py'
       - 'industry_taxonomy.py'
       - 'embodied_taxonomy.py'
@@ -21,7 +22,7 @@ on:
         type: string
         default: ''
   workflow_run:
-    workflows: ['Daily financing update']
+    workflows: ['Daily financing update', 'Prepare disclosed historical investments']
     types: [completed]
 permissions:
   contents: read
@@ -36,7 +37,9 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.display_title == 'Guanshi automatic daily'))
+        github.event.workflow_run.head_branch == 'main' &&
+        (github.event.workflow_run.display_title == 'Guanshi automatic daily' ||
+         github.event.workflow_run.name == 'Prepare disclosed historical investments')))
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:
@@ -52,7 +55,13 @@ jobs:
         env:
           SOURCE_RUN: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
-        run: python3 release_order.py automatic
+          SOURCE_FLOW: ${{ github.event.workflow_run.name }}
+        run: |
+          if [[ "$SOURCE_FLOW" == 'Prepare disclosed historical investments' ]]; then
+            python3 profile_batch.py check-source
+          else
+            python3 release_order.py automatic
+          fi
   classify:
     needs: eligibility
     if: needs.eligibility.outputs.eligible == 'true'
@@ -71,7 +80,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:
@@ -96,11 +105,21 @@ jobs:
           mkdir -p "$RUNNER_TEMP/company-classification"
       - name: Check accepted history and verify fixed review 49186550839
         id: fixed
-        if: github.event_name == 'workflow_run' || github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Daily financing update')
         env:
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
           GH_TOKEN: ${{ github.token }}
         run: python3 review16.py verify
+      - name: Read existing company sources without checking out the finance queue
+        if: (steps.fixed.outputs.action == '' || steps.fixed.outputs.action == 'normal') && !inputs.review_batch
+        uses: actions/checkout@v4
+        with:
+          ref: codex/history-daily-queue
+          path: profile-input
+          persist-credentials: false
+          sparse-checkout: |
+            preparation/observations
+            preparation/qcc-candidates
       - name: Discover all companies and verify the next due batch
         if: steps.fixed.outputs.action == '' || steps.fixed.outputs.action == 'normal'
         env:
@@ -113,11 +132,11 @@ jobs:
             if [ -f "$CLASSIFICATION_STATE_DIR/classification-state.json" ]; then
               cp "$CLASSIFICATION_STATE_DIR/classification-state.json" "$state"
             fi
-            limit=8
+            mode=(--verify-only)
           else
             state="$CLASSIFICATION_STATE_DIR/classification-state.json"
             export CLASSIFICATION_CHECKPOINT_COMMAND='["python3","classification_checkpoint.py"]'
-            limit=160
+            mode=()
           fi
           if [ -n "$REVIEW_BATCH" ]; then
             [[ "$REVIEW_BATCH" =~ ^[0-9]{8,14}$ ]] || exit 1
@@ -127,13 +146,9 @@ jobs:
               --report "$RUNNER_TEMP/company-classification/report.json"
             exit
           fi
-          python3 classification_worker.py \
-            --public-base https://ethanshang777.github.io/guanshi-pilot/ \
-            --state "$state" \
-            --output "$RUNNER_TEMP/company-classification/company-classifications.json" \
-            --report "$RUNNER_TEMP/company-classification/report.json" \
-            --roots all --limit "$limit" --max-seconds 900 \
-            --calibration-limit 32 --calibration-seconds 180
+          export PROFILE_SOURCE_REF="$(git -C profile-input rev-parse HEAD)"
+          python3 -u profile_batch.py --sources profile-input/preparation --state "$state" \
+            --output "$RUNNER_TEMP/company-classification" "${mode[@]}"
       - name: Publish classifications through the current Pages snapshot
         if: inputs.verify_only != true && steps.fixed.outputs.action != 'read'
         env:

@@ -1,0 +1,287 @@
+"""Combined read-only discovery and a single serialized checkpoint/publication."""
+import argparse
+from collections import Counter, defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from urllib.parse import urljoin
+
+import classification_worker as w
+from classification_checkpoint import checkpoint
+from company_classification import classification_catalog
+from company_names import reviewed_names
+from profile_evidence import LEGAL, PE, KR, read_archive, references, direct_page, resolve
+
+LOCK = Path('classification-reviews/49186550839.lock.json')
+DATA = Path('company-classifications.json')
+TAG = 'review49186550839'
+
+
+def read(p):
+    return json.loads(p.read_bytes())
+
+
+def protected(state):
+    mark = state.get(TAG,{})
+    if (mark.get('acceptedRun') or mark.get('readRetries',0)>=3
+            or (mark.get('attempts',0)>=3 and not mark.get('hash'))):
+        return set()
+    return set(read(LOCK)['companies'])
+
+
+def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, limit):
+    aliases = {r[0]:r[2] for r in alias_rows}
+    if set(inventory) != set(aliases) or len(aliases)!=len(alias_rows) or any(
+            inventory[r[0]]['name'] != r[1] for r in alias_rows):
+        raise w.InventoryError('Company and alias indexes differ. Retry a consistent snapshot.')
+    if not all((folder/n).is_dir() for n in ('observations','qcc-candidates')):
+        raise w.InventoryError('Incomplete evidence checkout')
+    manual = reviewed_names()
+    frozen = protected(state)
+    old = prior.get('profileDecisions',{})
+    # A local decision can be saved for days while the history snapshot is frozen.
+    # Recheck it against the authoritative public ID, spelling and alias registry.
+    targets = {k:old.get(k,{}).get('legal',v['name']) for k,v in inventory.items()
+               if k not in frozen and (k not in manual or v['rootId']=='unknown')}
+    targets = {k:v for k,v in targets.items() if LEGAL.fullmatch(v) and
+               inventory[k]['name'] in {v,old.get(k,{}).get('name')}}
+    events, links = references(Path('historical-financing'), targets)
+    records, owners = read_archive(folder,targets,events)
+    initial, _ = resolve(inventory,aliases,manual,frozen,records,owners,links,old)
+    saved = state.setdefault('profileChecks',{})
+    available = defaultdict(set)
+    for k, rows in records.items():
+        available[k].update(row['url'] for row in rows if PE.fullmatch(row['url']))
+    for k, urls in links.items():
+        available[k].update(urls)
+    pending = []
+    for k, urls in available.items():
+        for url in urls:
+            cache = saved.get(url,{})
+            if cache.get('id')==k and cache.get('legal')==targets[k] and w.date_value(cache.get('next'))>now:
+                continue
+            done = initial.get(k,{})
+            if not KR.fullmatch(url) and done.get('name') and (inventory[k]['rootId']!='unknown' or done.get('root')):
+                continue
+            pending.append((bool(cache),inventory[k]['rootId']!='unknown',not bool(KR.fullmatch(url)),k,url))
+    # Limit contact with a single publisher. A failed page cannot replace a decision.
+    start=time.monotonic()
+    attempted, failures = 0,0
+    for _,_,_,k,url in sorted(pending)[:limit]:
+        if time.monotonic()-start > (25 if limit<10 else 100):
+            break
+        attempted+=1
+        try:
+            fact = direct_page(targets[k], url, fetcher.page(url,now))
+        except w.FetchError:
+            fact=None
+            failures+=1
+        if not fact and saved.get(url,{}).get('id')==k and saved[url].get('fact'):
+            saved[url]['next']=w.iso(now+timedelta(days=1))
+        else:
+            saved[url]=dict(id=k,legal=targets[k],fact=fact,next=w.iso(now+timedelta(days=30 if fact else 3)))
+    leads={}
+    for url,cache in sorted(saved.items()):
+        k=cache['id']
+        if (k in targets and targets[k]==cache['legal'] and url in available[k]
+                and cache.get('fact')):
+            fact=cache['fact']
+            records[k].append(fact)
+            if fact.get('website'):
+                try:
+                    leads[k]=w.source_document(fact['website'])
+                except w.FetchError:
+                    continue
+    proposed, holds=resolve(inventory,aliases,manual,frozen,records,owners,links,old)
+    decisions=deepcopy(old)
+    for k,d in proposed.items():
+        if k in old:
+            # An existing decision stays immutable on later disagreement.
+            if any(old[k].get(f) and d.get(f) and old[k][f]!=d[f] for f in ('legal','name','root')):
+                holds['priorConflict']=holds.get('priorConflict',0)+1
+                continue
+            if not any(d.get(f) and not old[k].get(f) for f in ('name','root')):
+                continue
+            d={**old[k],**d,'proof':old[k]['proof']+[x for x in d['proof'] if x not in old[k]['proof']]}
+        decisions[k]=d
+    before=state.get('profileProgress',{})
+    sets={field:sorted(k for k,d in decisions.items() if d.get(field)) for field in ('name','root')}
+    state['profileProgress']=sets
+    state['profileDecisions']=decisions
+    live_names={k for k,row in inventory.items() if (
+        (manual.get(k,{}).get('name')==row['name']) or
+        (old.get(k,{}).get('name')==row['name'] and old[k]['legal'] in aliases[k]))}
+    summary={'eligibleLegalNames':len(targets),'archiveMatches':len(records),'reasons':holds,
+             'directAttempts':attempted,'directFetchErrors':failures,'directLeads':len(leads),
+             'sourceSeconds':round(time.monotonic()-start,2),'pendingDirect':len(pending)-attempted,
+             'remainingPrimaryLive':sum(v['rootId']=='unknown' for v in inventory.values()),
+             'remainingNamesLive':len(inventory)-len(live_names),
+             'bothMissingLive':sum(v['rootId']=='unknown' and k not in live_names for k,v in inventory.items())}
+    for field,ids in sets.items():
+        summary[field]={'approved':len(ids),'newVsCheckpoint':len(set(ids)-set(before.get(field,[]))),
+                        'newVsMain':sum(not old.get(k,{}).get(field) for k in ids)}
+    return decisions,leads,summary
+
+
+def select(state, now, limit, leads):
+    """Interleave double gaps, official leads, priority and overdue work."""
+    frozen=protected(state)
+    current=state['companies']
+    order=w.choose_tasks(state,now,len(current))
+    buckets=defaultdict(deque)
+    for k in order:
+        if k in frozen:
+            continue
+        task=current[k]
+        c=task['company']
+        if k in leads or (task.get('quarantinedClassifications') and not task.get('lastVerified')):
+            bucket='lead'
+        elif task['status']!='queued':
+            bucket='due'
+        elif c['rootId']=='unknown':
+            bucket='gap'
+        elif w.priority_company(c):
+            bucket='priority'
+        else:
+            bucket='other'
+        buckets[bucket].append(k)
+    # Within each bucket give new IDs priority over rule-change requeues.
+    for key in ('gap','priority','other'):
+        buckets[key]=deque(sorted(buckets[key],key=lambda k:bool(current[k].get('attempts'))))
+    pattern=('lead','gap','priority','other','gap','due','priority','other','lead','gap')
+    chosen=[]
+    for i in range(limit):
+        bucket=next((b for b in (pattern[i%10],'lead','priority','gap','other','due') if buckets[b]),None)
+        if not bucket:
+            break
+        chosen.append(buckets[bucket].popleft())
+    return chosen
+
+
+class ParallelReview(w.Worker):
+    """Only independent company copies run concurrently. Merge in selection order."""
+    def run_joint(self, limit, leads, workers=4, stride=32):
+        if self.calibrating:
+            limit=min(limit,self.calibration_limit)
+        batch=select(self.state,self.now(),limit,leads)
+        self.report.update(selected=len(batch),batchLimit=limit,timeLimitReached=False,firstChecks=0)
+        def one(k):
+            if self.monotonic()>=self.deadline-30:
+                return
+            task=deepcopy(self.state['companies'][k])
+            local=w.Worker({'companies':{k:task}},self.fetcher,lambda _:None,self.base,now=self.now)
+            local.deadline=self.deadline
+            local.cache_lock,local.host_limits=self.cache_lock,self.host_limits
+            local.documents,local.document_errors=self.documents,self.document_errors
+            local.shards=self.shards
+            if k in leads:
+                def profile(t):
+                    source=w.Worker.profile(local,t)
+                    return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
+                local.profile=profile
+            local.process(k)
+            return task,local.report
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for i in range(0,len(batch),stride):
+                chunk=batch[i:i+stride]
+                for k,result in zip(chunk,pool.map(one,chunk)):
+                    if not result:
+                        self.report['timeLimitReached']=True
+                        continue
+                    task,report=result
+                    self.report['firstChecks']+=int(not self.state['companies'][k]['attempts'])
+                    self.state['companies'][k]=task
+                    self.state['cursor']=k
+                    for field in ('attempted','verified','awaitingEvidence','fetchErrors','cachedDocuments','cachedSourceErrors'):
+                        self.report[field]+=report[field]
+                    counts=self.report['statusCounts']
+                    counts[task['status']]=counts.get(task['status'],0)+1
+                if i+stride<len(batch) and not self.report['timeLimitReached']:
+                    self.checkpoint(self.state)
+                if self.report['timeLimitReached']:
+                    break
+        if self.calibrating and (self.report['attempted'] or not batch):
+            self.state['ruleCalibration'].update(status='completed',completedAt=w.iso(self.now()),
+                selected=len(batch),attempted=self.report['attempted'],timeLimitReached=self.report['timeLimitReached'])
+        self.report['queued']=sum(t['status']=='queued' for t in self.state['companies'].values() if t.get('active'))
+        self.checkpoint(self.state)
+
+
+def run(folder, statefile, output, verify, limit, fetcher=None):
+    start=time.monotonic()
+    now=datetime.now(w.UTC)
+    fetcher=fetcher or w.PublicFetcher()
+    state=read(statefile) if statefile.exists() else {}
+    prior=read(DATA)
+    inventory=w.load_inventory(fetcher.json,w.DEFAULT_BASE,('all',))
+    aliases=fetcher.json(urljoin(w.DEFAULT_BASE,'records/answer-companies.json'))
+    version=w.rule_version(classification_catalog())
+    w.reconcile_inventory(state,inventory,version,now)
+    w.restore_verified(state,prior['companies'])
+    decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48)
+    summary.update(verifyOnly=verify,inventory=len(inventory),run=os.getenv('GITHUB_RUN_ID',''),
+                   archiveRevision=os.getenv('PROFILE_SOURCE_REF',''),
+                   projectedCompanies=len(decisions),bothApproved=sum(bool(d.get('name') and d.get('root')) for d in decisions.values()))
+    w.atomic_json(output/'profile-report.json',summary)
+    w.atomic_json(output/'profile-decisions.json',decisions)
+    print('Profile verification',json.dumps(summary,ensure_ascii=False),flush=True)
+    def save(value):
+        if not verify:
+            w.atomic_json(statefile,value)
+            checkpoint(statefile.parent)
+    worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 900)
+    worker.run_joint(limit,leads)
+    value=w.public_output(state,prior['companies'])
+    if decisions:
+        value['profileDecisions']=decisions
+    active={k:t for k,t in state['companies'].items() if t.get('active')}
+    checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}
+    report={**worker.report,
+            'verifiedProductIds':len({p['id'] for t in checked.values() for p in t['result']['products']}),
+            'verifiedProductCompanies':len(checked),
+            'reservedFixed':len(protected(state)),**getattr(fetcher,'reads',{}),'inventory':len(inventory),
+            'inventoryCoverage':value['inventoryCoverage'],'ruleVersion':version,
+            'durationSeconds':round(time.monotonic()-start,2),'verifyOnly':verify}
+    w.atomic_json(output/'company-classifications.json',value)
+    w.atomic_json(output/'report.json',report)
+    print('Product verification',json.dumps(report,ensure_ascii=False),flush=True)
+
+
+def after_source(repo, run, get, now):
+    if repo!='EthanShang777/guanshi-pilot' or not run.isdigit():
+        return False
+    base='repos/'+repo
+    source=get(base+'/actions/runs/'+run)
+    if (source['head_branch']!='main' or source['conclusion']!='success' or
+            source['path']!='.github/workflows/history-source-worker.yml' or
+            source['event'] not in ('schedule','workflow_dispatch') or
+            source['head_repository']['full_name']!=repo):
+        return False
+    latest=get(base+'/commits/codex/company-classification-state')
+    if w.date_value(latest['commit']['committer']['date']) > now-timedelta(minutes=55):
+        return False
+    recent=get(base+'/actions/workflows/company-classification.yml/runs?branch=main&per_page=50')
+    return not any(r['conclusion']=='failure' and w.date_value(r['created_at'])>now-timedelta(minutes=55)
+                   for r in recent['workflow_runs'])
+
+
+if __name__=='__main__':
+    if sys.argv[1:]==['check-source']:
+        from release_order import get
+        eligible=after_source(os.environ['GITHUB_REPOSITORY'],os.environ['SOURCE_RUN'],get,datetime.now(w.UTC))
+        with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+            print('eligible='+str(eligible).lower(),file=f)
+        print('Source follow-up due:',eligible)
+        sys.exit(0)
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--state',type=Path,required=True)
+    parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--sources',type=Path,required=True)
+    parser.add_argument('--verify-only',action='store_true')
+    args=parser.parse_args()
+    run(args.sources,args.state,args.output,args.verify_only,8 if args.verify_only else 400)

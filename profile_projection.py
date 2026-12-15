@@ -1,0 +1,132 @@
+"""Apply checked current profile data, never substitute for dated event sectors."""
+from collections import defaultdict
+from pathlib import Path
+import json
+import re
+from company_names import reviewed_names, refresh_snapshot, name_strings
+from profile_evidence import SECTORS, PE, KR, QCC, LISTING, distinctive
+from sector_taxonomy import ROOTS, classify_sector, has_fine_direction
+
+
+def load(path):
+    return json.loads(path.read_bytes())
+
+
+def store(path, value):
+    path.write_text(json.dumps(value,ensure_ascii=False,separators=(',',':')))
+
+
+def validate(key,d):
+    if not re.fullmatch('[0-9a-f]{24}',key) or not d.get('proof'):
+        raise ValueError('Invalid profile decision')
+    if 'name' in d and not distinctive(d['name'],d['legal']):
+        raise ValueError('Invalid public name '+key)
+    if 'root' in d and (d['root'] not in ROOTS or SECTORS.get(d['label'])!=d['root']):
+        raise ValueError('Invalid sector '+key)
+    for item in d['proof']:
+        src,url=item['source'],item['url']
+        if item['provider']=='pedaily' and LISTING.fullmatch(src) and PE.fullmatch(url) and re.fullmatch(r'\d+',item['row']):
+            continue
+        if (item['provider']=='qcc' and QCC.fullmatch(src) and re.fullmatch(r'https://www\.qcc\.com/firm/[0-9a-f]{32}\.html',url)
+                and re.fullmatch(r'\d+\.\d+',item['row'])):
+            continue
+        if item['provider']=='direct' and src==url and (PE.fullmatch(url) or KR.fullmatch(url)) and re.fullmatch('[0-9a-f]{64}',item['row']):
+            continue
+        raise ValueError('Invalid profile source '+key)
+
+
+def apply(records, source=Path('company-classifications.json')):
+    if not source.exists():
+        return
+    decisions=load(source).get('profileDecisions',{})
+    if not decisions:
+        return
+    manual=reviewed_names()
+    by_prefix=defaultdict(list)
+    for key,d in decisions.items():
+        validate(key,d)
+        by_prefix[key[:2]].append(key)
+    labels={}
+    sectors={}
+    for prefix,keys in by_prefix.items():
+        path=records/f'company-{prefix}.json'
+        rows=load(path)
+        changes=False
+        for k in keys:
+            row=rows.get(k)
+            if not row or row.get('redirect'):
+                continue
+            d=decisions[k]
+            if (row.get('registeredName') or row['name'])!=d['legal']:
+                continue
+            applied={}
+            if d.get('name') and k not in manual and row['name'] in (d['legal'],d['name']):
+                urls=[u for item in d['proof'] for u in (item['url'],item['source'])]
+                labels[k]=dict(name=d['name'],registeredName=d['legal'],aliases=row.get('aliases',[]),
+                               formerNames=row.get('formerNames',[]),sources=name_strings(row.get('nameSources',[]),urls))
+                applied['name']=d['name']
+            if d.get('root') and (row.get('primaryId','unknown')=='unknown' or
+                    (row.get('profileEvidence',{}).get('root')==row.get('primaryId')==d['root'])):
+                sector=classify_sector(d['root'],d['label'])
+                sectors[k]=sector
+                row.update(primary=sector.name,primaryId=sector.id,sub=sector.direction,subId=sector.direction_id,
+                           sector=sector.direction or sector.name,hasFineDirection=has_fine_direction(sector.name,sector.direction))
+                applied.update(root=d['root'],label=d['label'])
+            if applied:
+                row['profileEvidence']=dict(applied,proof=d['proof'])
+                changes=True
+        if changes:
+            store(path,rows)
+    if labels:
+        refresh_snapshot(records,labels)
+    if sectors:
+        lookup=load(records/'company-lookup.json')
+        directions=load(records/'company-directions.json')
+        for path in records.glob('company-summary-*.json'):
+            offset=int(path.stem.split('-')[-1])*30
+            rows=load(path)
+            changed=False
+            for i,row in enumerate(rows):
+                sector=sectors.get(row[0])
+                if not sector:
+                    continue
+                row[3]=sector.direction or sector.name
+                entry=lookup[offset+i]
+                if entry[0]!=row[1]:
+                    raise ValueError('Misaligned company indexes')
+                entry[2]=list(dict.fromkeys([sector.name,*[v for v in entry[2] if v!='待归类']]))
+                entry[3]=[[sector.name,sector.direction,list(sector.branches)]]+[
+                    v for v in entry[3] if v[0] not in ('待归类',sector.name)]
+                if sector.direction:
+                    directions[sector.name]=sorted(set(directions.get(sector.name,[]))|{sector.direction})
+                changed=True
+            if changed:
+                store(path,rows)
+        store(records/'company-lookup.json',lookup)
+        store(records/'company-directions.json',directions)
+    return len(labels),len(sectors)
+
+
+def verify_index(decisions, read):
+    """Compare every affected ID in the same indexes used by company and industry search."""
+    directory={r[0]:r for r in read('answer-companies.json')}
+    parts={k:v for prefix in sorted({k[0] for k in decisions})
+           for k,v in read('industry-company-'+prefix+'.json').items()}
+    counts={'liveNames':0,'livePrimary':0,'notConfirmed':[]}
+    for k,d in decisions.items():
+        row=directory.get(k)
+        part=parts.get(k)
+        if not row or not part:
+            counts['notConfirmed'].append(k)
+            continue
+        if d.get('name'):
+            if row[1]==part[2]==d['name'] and d['legal'] in row[2]:
+                counts['liveNames']+=1
+            else:
+                counts['notConfirmed'].append(k)
+        if d.get('root'):
+            if part[0]==d['root']:
+                counts['livePrimary']+=1
+            else:
+                counts['notConfirmed'].append(k)
+    return counts
