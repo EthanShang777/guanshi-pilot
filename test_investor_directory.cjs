@@ -74,7 +74,7 @@ async function verify(browser,width,height){
  const registry=record('investor-directory'),rows=registry.rows;
  const check=async items=>{
   await done();
-  assert.equal(await root.locator('h2 b').textContent(),items.length.toLocaleString('zh-CN')+' 家');
+  assert.equal(await root.locator('h2 b').textContent(),items.length.toLocaleString('zh-CN')+' 个主体');
   assert.equal(await lines.count(),Math.min(items.length,20));
   if(items.length){
    assert.equal(await lines.first().locator('.id-name>a').textContent(),items[0][0]);
@@ -86,7 +86,39 @@ async function verify(browser,width,height){
  await button('下一页').click();await done();
  assert.equal(await lines.first().locator('.id-name>a').textContent(),rows[20][0]);
  await button('双币').click();const dual=rows.filter(r=>r[6].includes('rmb')&&r[6].includes('usd'));
- await check(dual);
+ const bothUnits=(column,stage=0,strict=false,sector='')=>{
+  const matches=rows.map(r=>{
+   const units=Array.from(r[column]).filter((u,i)=>(u==='r'||u==='u'||!strict&&u==='y')&&
+     (!stage||r[7][i]%4===stage)&&(!sector||registry.paths[r[7][i]>>2][0]===sector));
+   return {r,units};
+  }).filter(m=>m.units.includes('u')&&m.units.some(u=>u!=='u'));
+  return matches.sort((a,b)=>b.units.length-a.units.length).map(m=>m.r);
+ };
+ const mixed=bothUnits(8);await check(mixed);
+ assert(mixed.length>dual.length);
+ assert.equal(new URL(p.url()).searchParams.get('basis'),'case');
+ await snap('cases');
+ const checkProof=async paid=>{
+  await lines.first().locator('summary').click();
+  const deals=lines.first().locator('.id-proof a.id-deal');
+  await deals.nth(1).waitFor();
+  assert(['r','y'].includes(await deals.first().getAttribute('data-unit')));
+  assert.equal(await deals.nth(1).getAttribute('data-unit'),'u');
+  if(paid)assert((await lines.first().locator('.id-proof a[href^="https"]').filter({hasText:'出资原件'}).count())>=2);
+  await snap(paid?'receipts':'case-proof');
+ };
+ await checkProof(false);
+ const explicit=role(p,'checkbox','仅明示币种');
+ await explicit.check();await check(bothUnits(8,0,true));
+ await p.reload();await check(bothUnits(8,0,true));assert(await explicit.isChecked());
+ await button('早期').click();await check(bothUnits(8,1,true));
+ await role(p,'combobox','投资赛道').selectOption({label:'机器人与自动化'});
+ await check(bothUnits(8,1,true,'机器人与自动化'));
+ await button('清除筛选').click();await button('单家出资').click();await button('双币').click();
+ await check(bothUnits(9));await checkProof(true);
+ await button('基金披露').click();await check(dual);
+ await go('institutions.html?currency=dual');await check(dual);
+ assert.equal(await button('基金披露').getAttribute('aria-pressed'),'true');
  const count=(r,i)=>r[7].filter(n=>n%4===i).length;
  await button('早期').click();await check(dual.filter(r=>count(r,1)).sort((a,b)=>count(b,1)-count(a,1)));
  await snap('dual');await lines.first().locator('summary').click();await lines.first().locator('.id-proof a[href*="deal.html"]').first().waitFor();await snap('evidence');
@@ -107,7 +139,7 @@ async function verify(browser,width,height){
  await check(rows.filter(r=>r[6].includes('industrial')&&count(r,3)).sort((a,b)=>count(b,3)-count(a,3)));
  await evidence.check();
  await check(rows.filter(r=>registry.verified[r[1]]?.includes('industrial')&&count(r,3)).sort((a,b)=>count(b,3)-count(a,3)));
- await button('清除筛选').click();await button('美元').click();await check(rows.filter(r=>r[6].includes('usd')));
+ await button('清除筛选').click();await button('基金披露').click();await button('美元').click();await check(rows.filter(r=>r[6].includes('usd')));
  await button('人民币').click();await check(rows.filter(r=>r[6].includes('rmb')));
  await button('清除筛选').click();
  const box=role(p,'searchbox','搜索机构惯用名、全称或别名');await box.fill('华盖资本');await box.press('Enter');await done();
@@ -116,6 +148,12 @@ async function verify(browser,width,height){
  await p.goBack();await done();assert.equal(await box.inputValue(),'华盖资本');
  await box.fill('不匹配的筛选00z');await box.press('Enter');await check([]);
  await snap('nomatch');
+ await go('institution.html?id='+mixed[0][1]);
+ const signal=p.locator('.iw-currency');await signal.locator('summary').click();
+ await snap('currency-profile');
+ await signal.getByText('核对参投案例',{exact:true}).click();await done();
+ await lines.first().locator('.id-proof .id-deal').first().waitFor();
+ assert.equal(await lines.first().locator('.id-name>a').textContent(),mixed[0][0]);
  assert.deepEqual(errors,[]);
  console.log('PASS',width,live?'live':'fixture',stats.count,dual.length,both.length);
  }catch(e){console.log('FAILED',width,p.url(),errors);throw e}finally{await p.close()}

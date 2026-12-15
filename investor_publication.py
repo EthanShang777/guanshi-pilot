@@ -100,8 +100,6 @@ def publish_workspace(out, page):
     publish_capital(out)
     publish_answers(out)
     publish_today(out)
-    from investor_directory import publish as publish_directory
-    publish_directory(out)
     # Match the existing two-character company shards without shipping profile payloads.
     records = out / 'records'
     for profile in records.glob('company-??.json'):
@@ -112,6 +110,8 @@ def publish_workspace(out, page):
     publish_shell(out, page)
     from ledger_amounts import publish_amounts
     publish_amounts(out / "records")
+    from investor_directory import publish as publish_directory
+    publish_directory(out)
     publish_company_entry(out)
 
 

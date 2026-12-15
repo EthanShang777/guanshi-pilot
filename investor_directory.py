@@ -7,6 +7,7 @@ import re
 import unicodedata
 
 from institution_views import EXCLUDED_STAGES
+from investment_currency import deal_index, fund_evidence, signals, UNNAMED
 
 
 def phase(label):
@@ -37,14 +38,16 @@ def labels(name,category,entry,disclosures):
     tags=set()
     evidence=[]
     for code, caption, url in entry:
-        if code not in {'rmb','usd','dual','state','industrial'} or not url.startswith('https://'):
+        if code not in {'rmb','usd','dual','state','industrial','vc'} or not url.startswith('https://'):
             raise ValueError('Check institution source for '+name)
         tags.update(('rmb','usd') if code=='dual' else (code,))
+        if code=='vc' and any(link==url for _,link in evidence):
+            continue
         evidence.append([caption,url])
     for tag,(role,title,url) in disclosures.items():
         tags.add(tag)
         evidence.append([role+' · '+('人民币' if tag=='rmb' else '美元')+' · '+title,url])
-    if re.search('某|未具名|匿名|未披露|^(?:头部|知名|一家|多家|若干|数家|多名|国内领先|行业领先)',name):
+    if UNNAMED.search(name) or '某' in name:
         return sorted(tags),evidence
     if re.search(r'^.{2,}美元(?:[一二三四五六七八九十0-9]+期)?基金', name) and 'usd' not in tags:
         tags.add('usd')
@@ -79,6 +82,18 @@ def pulse(rows,end):
             'latest': [e[:5] for e in recent[:3]]}
 
 
+def catalogue(rows):
+    # Exact ID plus exact name. A renamed, split or newly merged entity needs rechecking.
+    result=defaultdict(list)
+    for tag,label,url,members in json.loads(Path('institution-catalogue.json').read_bytes()):
+        if tag not in ('state','industrial','vc') or not url.startswith('https://www.chinaventure.com.cn/rank/'):
+            raise ValueError('Invalid institution list '+label)
+        for key,name in members.items():
+            if key in rows and rows[key][0]==name:
+                result[key].append((tag,label,url))
+    return result
+
+
 def publish(out):
     data=out/'records'
     def load(key):
@@ -101,12 +116,18 @@ def publish(out):
     curated=json.loads(Path('institution-sources.json').read_bytes())
     meta=load('institution-directory')
     by_id={r[1]:r for r in meta['rows']}
-    funds=currencies(load('capital-index'))
+    lists=catalogue(by_id)
+    index=load('capital-index')
+    funds=currencies(index)
+    fund_evidence(data,index,funds)
+    units,allocations=deal_index(data)
+    verified={}
     out_rows=[]
     sources={}
     paths=meta['scopePaths']
     codes={(r,s,tuple(ids)):i for i,(r,s,ids) in enumerate(paths)}
     for part in sorted(data.glob('institution-??.json')):
+        facts={}
         for key,row in json.loads(part.read_bytes()).items():
             if key not in by_id:
                 continue
@@ -114,7 +135,30 @@ def publish(out):
             if row['name']!=name or row.get('redirect') or row.get('evidenceOnly'):
                 raise ValueError('Inconsistent institution directory '+key)
             entries=cases(row['events'])
-            flags,notes=labels(name,kind,curated.get(name,()),funds.get(key,{}))
+            records=[*curated.get(name,()),*lists.get(key,())]
+            flags,notes=labels(name,kind,records,funds.get(key,{}))
+            attested=sorted({tag for tag,_,_ in records if tag in ('state','industrial','vc')})
+            if attested:
+                verified[key]=attested
+            if kind==4 and 'vc' in flags:
+                kind=0
+            if kind==4 and not UNNAMED.search(name):
+                # A recognizable legal form alone says nothing about control or mandate.
+                if re.search(r'引导基金|政府母基金',name):
+                    kind=2
+                    notes.append(['名称含引导基金或政府母基金标识，未穿透出资人',''])
+                elif re.search(r'(?:银行|证券|信托|财产保险|人寿保险|基金管理)(?:股份有限|有限责任|有限)公司$',name):
+                    kind=3
+                    notes.append(['名称含金融业务标识，未核验牌照',''])
+                elif re.search(r'(?:[A-Za-z]Ventures|[A-Za-z]VentureCapital|PrivateEquity)(?:LLC|Ltd|LP)?$'
+                               r'|风投$|股权投资(?:股份有限|有限责任|有限)公司$',name):
+                    kind=0
+                    notes.append(['名称含创业投资或私募股权标识',''])
+            rounds,checks,receipts=signals(entries,key,name,units,allocations)
+            if flags or rounds or receipts or notes:
+                facts[key]=dict(tags=flags,sources=notes,kind=kind,
+                                counts=[rounds.count('r'),rounds.count('y'),rounds.count('u')],
+                                payments=receipts)
             if notes:
                 sources[key]=notes
             # Each number represents one distinct participation. Keep both dimensions
@@ -126,16 +170,16 @@ def publish(out):
                     codes[scope_key]=len(paths)
                     paths.append(scope_key)
                 packed.append(4*codes[scope_key]+phase(e[3]))
-            out_rows.append([name,key,kind,initial,aliases,sectors,flags,packed])
+            out_rows.append([name,key,kind,initial,aliases,sectors,flags,packed,rounds,checks])
+        write('investor-facts-'+part.stem[-2:],facts)
     if len(out_rows)!=len(by_id):
         raise ValueError('Missing institution records')
     out_rows.sort(key=lambda r:(-len(r[7]),r[0],r[1]))
     document=dict(types=meta['types'],directions=meta['directions'],paths=paths,through=today.isoformat(),
-                  rows=out_rows,sources=sources,
-                  verified={k:[tag for tag,_,_ in curated[by_id[k][0]] if tag in ('industrial','state')]
-                            for k in sources if by_id[k][0] in curated})
+                  rows=out_rows,sources=sources,verified=verified)
     write('investor-directory',document)
     # First page never waits on the full search index.
     first=out_rows[:20]
     write('investor-start',dict(document,rows=first,paths=[],directions=dict.fromkeys(meta['directions'],[]),count=len(out_rows),
-          sources={r[1]:sources[r[1]] for r in first if r[1] in sources}))
+          sources={r[1]:sources[r[1]] for r in first if r[1] in sources},
+          verified={r[1]:verified[r[1]] for r in first if r[1] in verified}))

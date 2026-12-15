@@ -107,7 +107,8 @@ const institutionWork = (() => {
     const layoutPage=params.get('mode')==='company'||params.has('selected')||['layout','disclosed-investments','disclosed-holdings','disclosed-portfolio'].includes(legacyTarget);
     const page=capitalPage?'capital':layoutPage?'company':'event';
     params.set('mode',page==='company'?'company':'event');
-    const [archiveRead,rolesRead]=await Promise.allSettled([load('institution-'+id.slice(0,2)),load('institution-roles-'+id.slice(0,2))]);
+    const [archiveRead,rolesRead,signalsRead]=await Promise.allSettled([
+      load('institution-'+id.slice(0,2)),load('institution-roles-'+id.slice(0,2)),load('investor-facts-'+id.slice(0,2))]);
     const missing=[];
     if(archiveRead.status==='rejected')missing.push('投资记录');
     if(rolesRead.status==='rejected')missing.push('基金关系');
@@ -141,8 +142,34 @@ const institutionWork = (() => {
     const title=node('header','','iw-identity object-heading'),identity=node('div'),actions=node('div','','iw-actions');
     const roleLabels=[];
     if(managed.length)roleLabels.push('基金管理');if(deposits.length)roleLabels.push('基金出资');if(affiliated.length&&!managed.length)roleLabels.push('关联基金');if(ownedFund)roleLabels.push('具体基金');
-    if(!roleLabels.length&&row?.directoryType)roleLabels.push(row.directoryType);
+    const facts=signalsRead.value?.[id],tags=facts?.tags||[];
+    if(tags.includes('state'))roleLabels.push('国资');
+    if(tags.includes('industrial'))roleLabels.push('产投');
+    if(tags.includes('vc')&&!roleLabels.length)roleLabels.push('创投与股权投资机构');
+    if(!roleLabels.length){
+      const type=({0:'创投与股权投资机构',2:'政策平台',3:'金融机构及投资平台'})[facts?.kind]||row?.directoryType;
+      if(type&&type!=='待识别主体')roleLabels.push(type);
+    }
+    if(facts?.sources.some(([label,url])=>!url&&label.includes('标识')))roleLabels.push('含名称线索');
+    if(tags.includes('rmb'))roleLabels.push(tags.includes('usd')?'双币基金':'人民币基金');
+    else if(tags.includes('usd'))roleLabels.push('美元基金');
     identity.append(node('h1',name),node('p',[...roleLabels,events.length?'最近投资披露 '+events[0].date:''].filter(Boolean).join('　·　')));
+    if(facts){
+      const [r,y,u]=facts.counts;
+      const summary=[r+y?'人民币 '+(r+y)+' 笔':'',u?'美元 '+u+' 笔':''].filter(Boolean);
+      const paymentCount=Object.keys(facts.payments).length;
+      const info=node('details','','iw-sources iw-currency');
+      info.append(node('summary',summary.length?'参投案例　'+summary.join('　'):'分类依据'));
+      if(y)info.append(node('p','其中 '+y+' 笔按境内披露的「元」推定为人民币。'));
+      if(summary.length)info.append(node('p','案例币种按整轮融资金额统计，不能据此推断该机构的出资或基金币种。'));
+      for(const [caption,url] of facts.sources){
+        const item=node('div');item.append(url?anchor(caption+' ↗',url):node('span',caption));info.append(item);
+      }
+      const query=encodeURIComponent(name);
+      if(summary.length)info.append(anchor('核对参投案例','institutions.html?basis=case&q='+query+'&proof='+id));
+      if(paymentCount)info.append(anchor('　单家出资 '+paymentCount+' 笔','institutions.html?basis=paid&q='+query+'&proof='+id));
+      identity.append(info);
+    }
     title.append(identity,actions);main.append(title);
     if(missing.length){const note=node('p',missing.join('、')+'暂时无法读取。 ','iw-muted');note.append(button('重试',()=>location.reload()));main.append(note);}
     const watchId=!events.length&&!managed.length&&lpKeys.length?lpKeys[0]:id;

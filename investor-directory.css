@@ -9,6 +9,7 @@ body:has(#investor-directory) main>.hero h1{font:700 30px/1.35 var(--serif)}
 .id-set{display:flex;align-items:baseline;gap:10px}
 .id-set>strong{flex:0 0 5.2em;font-weight:500;color:var(--quiet);font-size:14px}
 .id-set>div{display:flex;flex-wrap:wrap;gap:2px 8px}
+@media(min-width:901px){#id-facets{display:grid;grid-template-columns:minmax(445px,1fr) minmax(395px,1fr)}.id-set:nth-child(n+3){grid-column:1/-1}}
 #investor-directory .id-set button{font:500 15px/1.4 var(--desk-font);padding:6px 13px;border:0;min-height:34px;background:transparent;margin:2px 0}
 #investor-directory button:hover{background:#f2f5fd;border-color:#b4c3e1;color:var(--blue)}
 #investor-directory .id-set button[aria-pressed=true]{background:#eaf0ff;color:#1636c3;font-weight:650}
@@ -21,7 +22,9 @@ body:has(#investor-directory) main>.hero h1{font:700 30px/1.35 var(--serif)}
 #investor-directory .id-fields button{font-size:14px;border:0;color:var(--blue)}
 .id-result-bar{display:flex;align-items:baseline;justify-content:space-between;gap:8px 22px;position:relative;padding:20px 0 12px}
 #investor-directory h2{display:flex;align-items:baseline;gap:6px 18px;margin:0;font:500 16px/1.55 var(--desk-font);scroll-margin-top:55px}
-.id-result-bar h2 b{font-size:21px}
+.id-result-bar h2 b{font-size:21px;white-space:nowrap}
+#investor-directory .id-result-bar h2>span>span{display:inline-block;max-width:100%}
+#investor-directory .id-result-bar h2>span>span+span::before{content:"·";padding-inline:5px}
 .id-result-bar h2 span,.id-key{color:var(--quiet);font-size:14px}
 #investor-directory .id-key{margin:0;padding:0;border:0;background:white;flex:none}
 #investor-directory summary{cursor:pointer;color:#435987;line-height:1.7;font-size:14px;font-weight:500;overflow-wrap:anywhere}
@@ -30,9 +33,17 @@ body:has(#investor-directory) main>.hero h1{font:700 30px/1.35 var(--serif)}
 .id-key[open] summary{padding-top:9px}
 #investor-directory .id-key p{margin:7px 0;font:14px/1.75 var(--desk-font);max-width:880px}
 #id-results[aria-busy=true]{opacity:.55;pointer-events:none}
-#investor-directory .id-line{position:relative;display:grid;grid-template-columns:minmax(0,2.25fr) minmax(0,1.6fr) repeat(3,minmax(0,.57fr)) minmax(68px,.54fr) minmax(48px,.55fr);gap:20px;align-items:center;min-width:0;padding:14px 14px 14px 0;margin:0;border:0;border-bottom:1px solid var(--rule);border-radius:0}
+#investor-directory .id-line{position:relative;display:grid;grid-template-columns:minmax(0,2.25fr) minmax(0,1.38fr) minmax(105px,.92fr) repeat(3,minmax(0,.46fr)) minmax(62px,.58fr) minmax(44px,.5fr);gap:17px;align-items:center;min-width:0;padding:14px 14px 14px 0;margin:0;border:0;border-bottom:1px solid var(--rule);border-radius:0}
 #investor-directory .id-cols{padding-block:10px;border-top:1px solid #98a6bc;font-size:14px;color:var(--quiet);font-weight:550}
-.id-cols span:nth-child(n+3),.id-num{text-align:right}
+.id-cols span:nth-child(n+4),.id-num{text-align:right}
+#investor-directory .id-explicit:not([hidden]){display:flex;align-items:center;gap:6px;padding-left:12px;font-size:14px;color:var(--quiet);cursor:pointer}
+#investor-directory .id-explicit input{height:15px;width:15px;accent-color:var(--blue);padding:0}
+.id-money{font-variant-numeric:tabular-nums;display:grid;gap:2px;font-size:15px}
+.id-money>small{display:none}
+.id-money>span{display:flex;align-items:baseline;gap:7px;justify-content:space-between;width:87px}
+.id-money small{font-size:13px;color:var(--quiet)}
+.id-money b{font-weight:550}
+.id-money .chosen small{color:inherit}
 .id-name{min-width:0;overflow-wrap:anywhere}
 #investor-directory .id-name>a{font-size:17px;font-weight:630;line-height:1.6}
 #investor-directory .id-details{padding:0;margin:2px 0 0;border:0;background:transparent}
@@ -54,7 +65,7 @@ body:has(#investor-directory) main>.hero h1{font:700 30px/1.35 var(--serif)}
 #id-pages{display:flex;justify-content:center;align-items:center;gap:20px;margin:22px 0}
 @media(max-width:900px){
  .id-set>div{gap:2px}.id-fields{grid-template-columns:1fr 1fr 1fr 100px auto;gap:6px}
- #investor-directory .id-line{gap:12px}
+ #investor-directory .id-line{gap:11px;grid-template-columns:minmax(0,2fr) minmax(0,1.05fr) 86px repeat(3,minmax(0,.5fr)) 56px 40px}
  #investor-directory .id-set button{padding-inline:9px}
 }
 @media(max-width:720px){
@@ -83,6 +94,12 @@ body:has(#investor-directory) main>.hero h1{font:700 30px/1.35 var(--serif)}
  #investor-directory .id-cols{display:none}
  #investor-directory .id-details{margin-top:4px}
  .id-field{display:none}
+ .id-money{display:flex;align-items:baseline;gap:17px;grid-column:1/-1;grid-row:2}
+ .id-money>small{display:inline;color:var(--ink);font-weight:550}
+ .id-money>span{width:auto}
+ #investor-directory .id-explicit:not([hidden]){font-size:13px;padding-left:6px}
+ #investor-directory .id-set:first-child>div{gap:0 2px}
+ #investor-directory .id-set:first-child>div button{padding-inline:6px}
  .id-num,.id-cols span:nth-child(n+3){text-align:left}
  .id-num{font-size:15px;display:flex;align-items:baseline;gap:5px}
  .id-num small{display:inline;font-size:12px;color:var(--quiet)}
