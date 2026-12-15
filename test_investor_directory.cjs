@@ -80,11 +80,39 @@ async function verify(browser,width,height){
    assert.equal(await lines.first().locator('.id-name>a').textContent(),items[0][0]);
   }
  };
- await check(rows);
+ const moreFilters=async()=>{
+  const toggle=p.locator('#id-expand');
+  if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+ };
+ const mask=r=>registry.placements[r[1]]||'0'.repeat(r[7].length);
+ const n=(r,s)=>mask(r).split(s).length-1;
+ const regular=rows.filter(r=>!r[7].length||n(r,'0')).sort((a,b)=>n(b,'0')-n(a,'0'));
+ const placements=rows.filter(r=>n(r,'1')).sort((a,b)=>n(b,'1')-n(a,'1'));
+ await check(regular);
+ assert(!rows.some(r=>['员工','在册员工','核心员工','不公开的投资者'].includes(r[0])));
  assert(!(await p.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('/investor-directory.json')))));
  await snap('directory');
  await button('下一页').click();await done();
- assert.equal(await lines.first().locator('.id-name>a').textContent(),rows[20][0]);
+ assert.equal(await lines.first().locator('.id-name>a').textContent(),regular[20][0]);
+ await button('只看定增').click();await check(placements);
+ await lines.first().locator('summary').click();
+ await lines.first().locator('.id-deal').first().waitFor();
+ for(const text of await lines.first().locator('.id-deal span').allTextContents())assert.match(text,/定向增发|定向发行|定增/);
+ await snap('placements');await p.reload();await check(placements);
+ await button('全部交易').click();await check(rows);
+ await button('政府与引导基金').click();await check(rows.filter(r=>registry.policies[r[1]]));
+ await role(p,'checkbox','仅产业引导基金').check();
+ const guided=rows.filter(r=>registry.policies[r[1]]==='产业引导基金');
+ await check(guided);await p.reload();await check(guided);await snap('guide');
+ await button('清除筛选').click();await check(regular);await button('全部交易').click();
+ const vehicles=rows.filter(r=>r[2]===5);
+ await moreFilters();await role(p,'combobox','主体范围').selectOption('vehicle');await check(vehicles);
+ const vehicle=vehicles.slice(0,20).findIndex(r=>registry.sources[r[1]].some(([name])=>name.startsWith('管理人 · ')));
+ assert(vehicle>=0);
+ await lines.nth(vehicle).locator('summary').click();
+ await lines.nth(vehicle).locator('.id-proof a').filter({hasText:'管理人 · '}).first().waitFor();
+ await snap('vehicle');await role(p,'combobox','主体范围').selectOption('');
+ await check(rows);
  await button('双币').click();const dual=rows.filter(r=>r[6].includes('rmb')&&r[6].includes('usd'));
  const bothUnits=(column,stage=0,strict=false,sector='')=>{
   const matches=rows.map(r=>{
@@ -112,9 +140,9 @@ async function verify(browser,width,height){
  await explicit.check();await check(bothUnits(8,0,true));
  await p.reload();await check(bothUnits(8,0,true));assert(await explicit.isChecked());
  await button('早期').click();await check(bothUnits(8,1,true));
- await role(p,'combobox','投资赛道').selectOption({label:'机器人与自动化'});
+ await moreFilters();await role(p,'combobox','投资赛道').selectOption({label:'机器人与自动化'});
  await check(bothUnits(8,1,true,'机器人与自动化'));
- await button('清除筛选').click();await button('单家出资').click();await button('双币').click();
+ await button('清除筛选').click();await button('全部交易').click();await button('单家出资').click();await button('双币').click();
  await check(bothUnits(9));await checkProof(true);
  await button('基金披露').click();await check(dual);
  await go('institutions.html?currency=dual');await check(dual);
@@ -122,10 +150,10 @@ async function verify(browser,width,height){
  const count=(r,i)=>r[7].filter(n=>n%4===i).length;
  await button('早期').click();await check(dual.filter(r=>count(r,1)).sort((a,b)=>count(b,1)-count(a,1)));
  await snap('dual');await lines.first().locator('summary').click();await lines.first().locator('.id-proof a[href*="deal.html"]').first().waitFor();await snap('evidence');
- await button('清除筛选').click();await check(rows);
+ await button('清除筛选').click();await button('全部交易').click();await check(rows);
  await button('国资').click();await button('中期').click();
  const state=rows.filter(r=>r[6].includes('state')&&count(r,2)).sort((a,b)=>count(b,2)-count(a,2));await check(state);
- await role(p,'combobox','投资赛道').selectOption({label:'机器人与自动化'});
+ await moreFilters();await role(p,'combobox','投资赛道').selectOption({label:'机器人与自动化'});
  const cross=r=>r[7].filter(n=>n%4===2&&registry.paths[n>>2][0]==='机器人与自动化').length;
  const both=state.filter(cross).sort((a,b)=>cross(b)-cross(a)||b[7].length-a[7].length);
  await check(both);await snap('state');
@@ -134,14 +162,14 @@ async function verify(browser,width,height){
  await evidence.check();await check(both.filter(r=>registry.verified[r[1]]?.includes('state')));
  await p.reload();await done();assert(await evidence.isChecked());
  await evidence.uncheck();await check(both);
- await button('清除筛选').click();
+ await button('清除筛选').click();await button('全部交易').click();
  await button('产投').click();await button('后期').click();
  await check(rows.filter(r=>r[6].includes('industrial')&&count(r,3)).sort((a,b)=>count(b,3)-count(a,3)));
  await evidence.check();
  await check(rows.filter(r=>registry.verified[r[1]]?.includes('industrial')&&count(r,3)).sort((a,b)=>count(b,3)-count(a,3)));
- await button('清除筛选').click();await button('基金披露').click();await button('美元').click();await check(rows.filter(r=>r[6].includes('usd')));
+ await button('清除筛选').click();await button('全部交易').click();await button('基金披露').click();await button('美元').click();await check(rows.filter(r=>r[6].includes('usd')));
  await button('人民币').click();await check(rows.filter(r=>r[6].includes('rmb')));
- await button('清除筛选').click();
+ await button('清除筛选').click();await button('全部交易').click();
  const box=role(p,'searchbox','搜索机构惯用名、全称或别名');await box.fill('华盖资本');await box.press('Enter');await done();
  await lines.first().locator('.id-name>a').click();await p.locator('.iw-section-links').waitFor();
  assert.equal(new URL(p.url()).searchParams.get('id'),key);
@@ -154,6 +182,21 @@ async function verify(browser,width,height){
  await signal.getByText('核对参投案例',{exact:true}).click();await done();
  await lines.first().locator('.id-proof .id-deal').first().waitFor();
  assert.equal(await lines.first().locator('.id-name>a').textContent(),mixed[0][0]);
+ await go('deal.html?id=093f5c674ee78fb77a351a60');
+ await p.locator('.counterparties').getByText('员工（披露称谓）',{exact:true}).waitFor();
+ assert.equal(await p.locator('.counterparties a[href*="0fb293e70baf068301c1052f"]').count(),0);
+ await go('institution.html?id=0fb293e70baf068301c1052f');
+ await p.getByText('查看含此称谓的融资披露').waitFor();
+ assert.equal(await p.locator('.iw-metrics').count(),0);
+ if(!live){
+  await go('search.html?stage=定增');
+  await p.locator('#matches tr').first().waitFor();
+  const placements=record('manifest').years.flatMap(y=>record('search-'+y)).filter(r=>/定向增发|定向发行|定增/.test(r[5]));
+  assert((await p.locator('#match-count').textContent()).replace(/,/g,'').startsWith(String(placements.length)));
+  await go('search.html?view=institutions&investor=员工');
+  await p.locator('#match-count').filter({hasText:/机构/}).waitFor();
+  assert(!(await p.locator('#matches th a').allTextContents()).some(n=>['员工','在册员工','核心员工'].includes(n)));
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS',width,live?'live':'fixture',stats.count,dual.length,both.length);
  }catch(e){console.log('FAILED',width,p.url(),errors);throw e}finally{await p.close()}

@@ -7,6 +7,7 @@ import re
 import unicodedata
 
 from institution_views import EXCLUDED_STAGES
+from investor_scope import policy_tag, event_group, role_only, FUND_OPERATOR
 from investment_currency import deal_index, fund_evidence, signals, UNNAMED
 
 
@@ -38,7 +39,7 @@ def labels(name,category,entry,disclosures):
     tags=set()
     evidence=[]
     for code, caption, url in entry:
-        if code not in {'rmb','usd','dual','state','industrial','vc'} or not url.startswith('https://'):
+        if code not in {'rmb','usd','dual','state','industrial','vc','financial'} or not url.startswith('https://'):
             raise ValueError('Check institution source for '+name)
         tags.update(('rmb','usd') if code=='dual' else (code,))
         if code=='vc' and any(link==url for _,link in evidence):
@@ -115,11 +116,16 @@ def publish(out):
     write('watch-pulse',dict(through=today.isoformat(),scope=scope))
     curated=json.loads(Path('institution-sources.json').read_bytes())
     meta=load('institution-directory')
-    by_id={r[1]:r for r in meta['rows']}
+    # Preserve the original index and IDs for audit/replay. Roles cannot join unrelated companies.
+    by_id={r[1]:r for r in meta['rows'] if not role_only(r[0])}
     lists=catalogue(by_id)
     index=load('capital-index')
     funds=currencies(index)
     fund_evidence(data,index,funds)
+    fund_index={f['id']:f for f in index if f['kind']=='fund'}
+    vehicles={}
+    policies={}
+    placements={}
     units,allocations=deal_index(data)
     verified={}
     out_rows=[]
@@ -137,9 +143,11 @@ def publish(out):
             entries=cases(row['events'])
             records=[*curated.get(name,()),*lists.get(key,())]
             flags,notes=labels(name,kind,records,funds.get(key,{}))
-            attested=sorted({tag for tag,_,_ in records if tag in ('state','industrial','vc')})
+            attested=sorted({tag for tag,_,_ in records if tag in ('state','industrial','vc','financial')})
             if attested:
                 verified[key]=attested
+            if 'financial' in flags:
+                kind=3
             if kind==4 and 'vc' in flags:
                 kind=0
             if kind==4 and not UNNAMED.search(name):
@@ -154,9 +162,32 @@ def publish(out):
                                r'|风投$|股权投资(?:股份有限|有限责任|有限)公司$',name):
                     kind=0
                     notes.append(['名称含创业投资或私募股权标识',''])
+            if FUND_OPERATOR.search(name) and kind in (0,2) and 'vc' not in flags:
+                # A management company's name alone does not identify a government fund or its mandate.
+                kind=4
+            policy=policy_tag(name,kind)
+            if policy:
+                policies[key]=policy
+                notes.append(['名称标识 · '+policy+'，不据此推断最终控制权',''])
+            if kind==5:
+                fund=fund_index.get(key)
+                if fund:
+                    manager=fund.get('managerId')
+                    vehicles[key]='基金主体'
+                    if not any(url==fund['href'] for _,url in notes):
+                        notes.append(['基金披露资料',fund['href']])
+                    if manager in by_id and manager!=key and by_id[manager][0]==fund.get('managerName'):
+                        notes.insert(0,['管理人 · '+fund['managerName'],'institution.html?id='+manager])
+                else:
+                    vehicles[key]='投资合伙企业'
+                    notes.append(['全称含投资合伙企业标识，未据此认定已备案或归属某管理人',''])
+            mask=''.join(event_group(e[3]) for e in entries)
+            if mask.strip('0'):
+                placements[key]=mask
             rounds,checks,receipts=signals(entries,key,name,units,allocations)
-            if flags or rounds or receipts or notes:
-                facts[key]=dict(tags=flags,sources=notes,kind=kind,
+            if flags or rounds or receipts or notes or "1" in mask or FUND_OPERATOR.search(name):
+                facts[key]=dict(tags=flags,sources=notes,kind=kind,policy=policy,vehicle=vehicles.get(key,''),
+                                placements=mask.count('1'),
                                 counts=[rounds.count('r'),rounds.count('y'),rounds.count('u')],
                                 payments=receipts)
             if notes:
@@ -176,10 +207,15 @@ def publish(out):
         raise ValueError('Missing institution records')
     out_rows.sort(key=lambda r:(-len(r[7]),r[0],r[1]))
     document=dict(types=meta['types'],directions=meta['directions'],paths=paths,through=today.isoformat(),
-                  rows=out_rows,sources=sources,verified=verified)
+                  rows=out_rows,sources=sources,verified=verified,
+                  placements=placements,policies=policies,vehicles=vehicles)
     write('investor-directory',document)
     # First page never waits on the full search index.
-    first=out_rows[:20]
-    write('investor-start',dict(document,rows=first,paths=[],directions=dict.fromkeys(meta['directions'],[]),count=len(out_rows),
-          sources={r[1]:sources[r[1]] for r in first if r[1] in sources},
-          verified={r[1]:verified[r[1]] for r in first if r[1] in verified}))
+    def regular_count(r):
+        return placements[r[1]].count('0') if r[1] in placements else len(r[7])
+    regular=[r for r in out_rows if not r[7] or regular_count(r)]
+    first=sorted(regular,key=lambda r:-regular_count(r))[:20]
+    small={k:{r[1]:document[k][r[1]] for r in first if r[1] in document[k]}
+           for k in ['sources','verified','policies','vehicles','placements']}
+    write('investor-start',dict(document,rows=first,paths=[],directions=dict.fromkeys(meta['directions'],[]),
+                                count=len(regular),**small))

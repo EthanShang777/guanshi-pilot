@@ -5,6 +5,7 @@ import shutil
 from html import escape
 from collections import defaultdict
 from update import link
+from investor_scope import role_only
 
 
 def publish(out, deals):
@@ -18,7 +19,7 @@ def publish(out, deals):
             cases = row['events']
             case = cases[0] if cases else ('', '', '', '', '', '', '')
             lookup[key] = [row['name'], len(cases), case[1], case[6] or case[5], case[0], case[2]]
-    (records/'institution-names.json').write_text(json.dumps([[v[0], k] for k,v in lookup.items()],ensure_ascii=False))
+    (records/'institution-names.json').write_text(json.dumps([[v[0], k] for k,v in lookup.items() if not role_only(v[0])],ensure_ascii=False))
     for asset in ('atlas.js','company-browser.js','master-search.js','directory-search.js'):
         shutil.copyfile(asset,out/asset)
     def write(path, text):
@@ -30,6 +31,8 @@ def publish(out, deals):
             d=events[m[1]]
             def party(pair):
                 name,url=pair
+                if role_only(name):
+                    return escape(name)
                 from urllib.parse import urlencode
                 params=urlencode({k:v for k,v in [('sector',d['sector']),('sub',d['sub'])] if v})
                 return link(url+('&'+params if params else ''),name)

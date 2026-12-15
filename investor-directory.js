@@ -21,21 +21,28 @@
   const groups=[
     ['basis','币种依据',[['case','参投案例'],['paid','单家出资'],['fund','基金披露']]],
     ['currency','币种',[['','全部'],['dual','双币'],['usd','美元'],['rmb','人民币']]],
-    ['role','机构类型',[['','全部'],['state','国资'],['industrial','产投'],['0','创投与股权'],['3','金融机构'],['2','政策平台'],['5','具体基金'],['4','类型待核']]],
-    ['phase','投资阶段',[['','全部'],['early','早期'],['middle','中期'],['late','后期']]]
+    ['role','机构类型',[['','全部'],['state','国资'],['industrial','产投'],['0','创投与股权'],['3','金融机构'],['2','政府与引导基金']]],
+    ['phase','投资阶段',[['','全部'],['early','早期'],['middle','中期'],['late','后期']]],
+    ['sample','交易范围',[['regular','不含定增'],['placed','只看定增'],['all','全部交易']]]
   ];
   const filters={};
   const captions={state:'国资',industrial:'产投',rmb:'人民币',usd:'美元'};
-  const short=['创投与股权','企业投资方','政策平台','金融机构','类型待核','具体基金'];
+  const short=['创投与股权','企业投资方','政府与引导基金','金融机构','参投记录','基金主体'];
   const stageLabel=['全部阶段','种子至 A 轮','B、C 轮','D 至 H 轮及 Pre-IPO'];
   let data,full,version=0,page=Math.max(1,parseInt(params.get('page'))||1),typing;
   const pageSize=20;
   f.q.value=params.get('q')||'';
   f.verified.checked=params.get('verified')==='1';
   const old=params.get('type')||'';
+  const oldRole=params.get('role')||old;
+  const legacyScope=['currency','basis','role','type','q','proof','phase','sector','sub','page','letter'].some(k=>params.has(k));
+  const originalSample=params.get('sample')||(legacyScope?'all':'regular');
+  const who=params.get('entity')||({'4':'other','5':'vehicle'})[oldRole]||'';
+  if([...f.entity.options].some(o=>o.value===who))f.entity.value=who;
+  f.industry.checked=params.get('industry')==='1';
   for(const [key,title,values] of groups){
     // A saved currency filter predating case coverage always meant disclosed funds.
-    const value=params.get(key)||(key==='basis'?(params.get('currency')?'fund':'case'):'')||(key==='role'&&/^[0-5]$/.test(old)?old:'');
+    const value=(key==='sample'?originalSample:params.get(key))||(key==='basis'?(params.get('currency')?'fund':'case'):'')||(key==='role'&&/^[0-5]$/.test(old)?old:'');
     if(value==='1'&&key==='role')values.push(['1','原企业投资方']);
     filters[key]=values.some(([v])=>v===value)?value:values[0][0];
     const group=el('div',null,'id-set');group.setAttribute('role','group');group.setAttribute('aria-label',title);
@@ -46,6 +53,7 @@
       b.dataset.key=key;b.value=v;opts.append(b);
     }
     group.append(opts);facets.append(group);
+    if(key==='role')opts.append(f.industry.parentElement,f.verified.parentElement);
     if(key==='basis'){
       const label=el('label',null,'id-explicit'),input=el('input');
       input.type='checkbox';input.name='explicit';input.checked=params.get('explicit')==='1';
@@ -68,7 +76,8 @@
     f.sub.replaceChildren(new Option('全部方向',''),...values.map(n=>new Option(n,n)));
     sectorFilter.setValue(f.sub,initial);f.sub.disabled=!f.sector.value&&!initial;
   }
-  const eligible=()=>['state','industrial','0'].includes(filters.role);
+  const eligible=()=>['state','industrial','0','3'].includes(filters.role);
+  const inSample=(mask,i)=>filters.sample==='all'||(mask?.[i]||'0')===(filters.sample==='placed'?'1':'0');
   const explicit=()=>filters.basis==='case'&&f.explicit.checked;
   const currencyOf=(unit,strict)=>unit==='u'?'usd':unit==='r'||(unit==='y'&&!strict)?'rmb':'';
   const scopeCodes=row=>row[filters.basis==='paid'?9:8]||'';
@@ -78,11 +87,15 @@
     const q=new URLSearchParams();
     f.explicit.parentElement.hidden=filters.basis!=='case';
     if(explicit())q.set('explicit','1');
+    f.industry.parentElement.hidden=filters.role!=='2';
+    if(filters.role!=='2')f.industry.checked=false;
+    if(f.industry.checked)q.set('industry','1');
     f.verified.parentElement.hidden=!eligible();
     if(!eligible())f.verified.checked=false;
     if(eligible()&&f.verified.checked)q.set('verified','1');
-    for(const [key,value] of Object.entries({...filters,q:f.q.value.trim(),sector:f.sector.value,sub:f.sub.value,letter:f.letter.value,page:page>1?page:0}))
+    for(const [key,value] of Object.entries({...filters,entity:f.entity.value,q:f.q.value.trim(),sector:f.sector.value,sub:f.sub.value,letter:f.letter.value,page:page>1?page:0}))
       if(value&&!(key==='basis'&&value==='case'&&!filters.currency))q.set(key,value);
+    if(q.size===1&&q.get('sample')==='regular')q.delete('sample');
     history.replaceState(history.state,'','institutions.html'+(q.size?'?'+q:''));
     for(const b of facets.querySelectorAll('button'))b.setAttribute('aria-pressed',String(filters[b.dataset.key]===b.value));
   }
@@ -98,9 +111,10 @@
     const box=el('div',null,'id-proof');host.append(box);
     const sources=data.sources[id]||[];
     for(const [label,url] of sources)box.append(url?anchor(label+' ↗',url):el('span',label));
+    if(!sources.length&&row[2]===4)box.append(el('span','现有披露可核对参投记录，尚缺机构类型依据。'));
     if(!sources.length&&row[2]!==4)box.append(el('span','原目录 · '+data.types[row[2]]));
     if(!matched.length){
-      if(!sources.length)box.append(el('span','暂无可核对的具名参投或基金披露'));
+      if(!sources.length&&row[2]!==4)box.append(el('span','暂无可核对的具名参投或基金披露'));
       return;
     }
     const label=el('strong','正在核对具名参投…');box.append(label);
@@ -155,16 +169,19 @@
     const nameLink=anchor(name,'institution.html?id='+id);entry.append(nameLink);
     const labels=[];
     for(const t of ['state','industrial'])if(tags.includes(t))labels.push(captions[t]);
-    if((kind!==4||!labels.length&&!fundCode(tags))&&!(kind===1&&tags.includes('industrial')))labels.push(short[kind]);
+    const policy=data.policies[id],vehicle=data.vehicles[id];
+    if(policy)labels.push(policy);
+    if(vehicle&&!(vehicle==='基金主体'&&fundCode(tags)))labels.push(vehicle);
+    else if(!vehicle&&!policy&&(kind!==4||!labels.length&&!fundCode(tags))&&!(kind===1&&tags.includes('industrial')))labels.push(short[kind]);
     const fund=fundLabel(fundCode(tags));
     if(fund)labels.push(fund);
     const details=el('details',null,'id-details');
     const inferred=(data.sources[id]||[]).some(([text,url])=>!url&&text.includes('标识'));
     const why=el('summary',labels.join(' · ')+(inferred?'（名称线索）':''));why.setAttribute('aria-label',name+' 分类依据与参投记录');
     details.append(why);
-    const units=scopeCodes(row),strict=explicit();
+    const units=scopeCodes(row),strict=explicit(),mask=data.placements[id];
     details.ontoggle=()=>proof(details,row,packed.map((n,i)=>
-      (!valid||valid.has(n>>2))&&(!phase||n%4===phase)&&selected(currencyOf(units[i],strict))?i:-1).filter(i=>i>=0));
+      inSample(mask,i)&&(!valid||valid.has(n>>2))&&(!phase||n%4===phase)&&selected(currencyOf(units[i],strict))?i:-1).filter(i=>i>=0));
     entry.append(details);node.append(entry);
     const sectorsCell=el('span',sectors||'—','id-field');
     sectorsCell.title='该机构全部参投公司中最常见的赛道';
@@ -198,7 +215,7 @@
     const valid=req.sector||req.sub?new Set(data.paths.flatMap((path,i)=>sectorFilter.matches(req,...path)?[i]:[])):null;
     const q=clean(f.q.value),letter=f.letter.value,{currency,role}=filters;
     const phase=['','early','middle','late'].indexOf(filters.phase);
-    const exactOnly=explicit(),{basis}=filters;
+    const exactOnly=explicit(),{basis,sample}=filters,entity=f.entity.value;
     const list=[];
     for(const row of data.rows){
       const [name,,type,initial,aliases,,tags,codes]=row;
@@ -207,18 +224,24 @@
         const fund=fundCode(tags);
         if(!fund||currency&&fund!=='dual'&&currency!==fund)continue;
       }
-      if(role){
-        const matches=role==='4'&&!old ? type===4&&!tags.some(t=>['state','industrial','vc'].includes(t)) :
-          /^\d$/.test(role) ? type===Number(role) : tags.includes(role);
-        if(!matches)continue;
+      const id=row[1],policy=data.policies[id],mask=data.placements[id];
+      if(sample==='placed'&&!mask)continue;
+      if(entity){
+        const bucket=type===5?'vehicle':type===4&&!policy&&!tags.some(t=>t==='state'||t==='industrial')?'other':'org';
+        if(bucket!==entity)continue;
       }
-      if(eligible()&&f.verified.checked&&!data.verified[row[1]]?.includes(role==='0'?'vc':role))continue;
+      if(role){
+        if(role==='2'){
+          if(!policy||f.industry.checked&&policy!=='产业引导基金')continue;
+        }else if(/^\d$/.test(role)?type!==Number(role):!tags.includes(role))continue;
+      }
+      if(eligible()&&f.verified.checked&&!data.verified[id]?.includes(({'0':'vc','3':'financial'})[role]||role))continue;
       if(q&&![name,...aliases].some(k=>clean(k).includes(q)))continue;
       const units=scopeCodes(row);
       const counts=[0,0,0,0];let sum=0,rmb=0,usd=0,inferredYuan=0;
       for(let i=0;i<codes.length;i++){
         const code=codes[i],stage=code%4;
-        if(valid&&!valid.has(code>>2))continue;
+        if(!inSample(mask,i)||valid&&!valid.has(code>>2))continue;
         const raw=units[i],unit=currencyOf(raw,exactOnly);
         if(!phase||phase===stage){
           if(unit==='rmb'){rmb++;if(raw==='y')inferredYuan++;}
@@ -226,7 +249,7 @@
         }
         if(selected(unit)){counts[stage]++;sum++;}
       }
-      if(valid&&!sum||phase&&!counts[phase])continue;
+      if(!sum&&(valid||sample==='placed'||sample==='regular'&&codes.length)||phase&&!counts[phase])continue;
       if(basis!=='fund'){
         if(currency==='dual'&&!(rmb&&usd))continue;
         if((currency||basis==='paid')&&!sum)continue;
@@ -234,12 +257,15 @@
       const exact=q&&clean(name)===q;
       list.push({row,counts,rmb,usd,inferredYuan,weight:(exact?1e7:0)+(phase?counts[phase]:sum)});
     }
-    if(phase||valid||q||basis==='paid'||currency&&basis==='case')list.sort((a,b)=>b.weight-a.weight);
+    if(sample!=='all'||phase||valid||q||basis==='paid'||currency&&basis==='case')list.sort((a,b)=>b.weight-a.weight);
     const total=data.count??list.length,max=Math.max(1,Math.ceil(total/pageSize));
     page=Math.min(page,max);sync();
     const criteria=[currency?({dual:'双币',usd:'美元',rmb:'人民币'})[currency]+({case:'案例',paid:'出资',fund:'基金'})[basis]:basis==='paid'?'仅列单家明细':basis==='fund'?'有基金币种披露':'',phase?stageLabel[phase]:'',phase?'按'+phases[phase]+'笔数排序':basis==='paid'||currency&&basis==='case'?'按匹配笔数排序':'按参投笔数排序',[req.sector,req.sub].filter(Boolean).join(' / ')||'截至 '+data.through].filter(Boolean);
     const caption=el('span');
     for(const item of criteria)caption.append(el('span',item));
+    if(sample==='placed'){
+      const deals=el('a','查定增披露 →');deals.href='search.html?stage=定增';caption.append(deals);
+    }
     header.replaceChildren(el('b',fmt(total)+' 个主体'),caption);
     results.replaceChildren();pages.replaceChildren();
     if(list.length){
@@ -253,7 +279,11 @@
         prev.disabled=page===1;next.disabled=page===max;
         pages.append(prev,el('span',page+' / '+max),next);
       }
-    }else results.append(el('p','没有同时满足这些条件的机构。'),button('清除筛选',()=>form.reset()));
+    }else{
+      results.append(el('p','没有同时满足这些条件的记录。'));
+      if(sample!=='all')results.append(button('查全部交易',()=>{filters.sample='all';refresh()}));
+      results.append(button('清除筛选',()=>form.reset()));
+    }
     results.setAttribute('aria-busy','false');
   }
   async function render(scroll=false){
@@ -278,15 +308,24 @@
   async function start(){
     try{
       for(const e of form.elements)e.disabled=true;
-      const filtered=[...params.keys()].some(k=>['basis','explicit','currency','q','role','phase','sector','sub','letter','page','type'].includes(k));
+      const filtered=[...params.keys()].some(k=>['basis','explicit','currency','sample','entity','industry','q','role','phase','sector','sub','letter','page','type'].includes(k));
       data=await load(filtered?'investor-directory':'investor-start');
       for(const e of form.elements)e.disabled=false;
       setup(data);draw();
-      f.verified.onchange=refresh;
+      const expand=app.querySelector('#id-expand');
+      const more=value=>{
+        expand.setAttribute('aria-expanded',String(value));
+        expand.textContent=value?'收起':'更多筛选';
+        expand.parentElement.classList.toggle('id-expanded',value);
+      };
+      more(Boolean(f.sector.value||f.sub.value||f.entity.value||f.letter.value));
+      expand.onclick=()=>more(expand.getAttribute('aria-expanded')!=='true');
+      f.verified.onchange=refresh;f.industry.onchange=refresh;f.entity.onchange=refresh;
       form.onsubmit=e=>{e.preventDefault();refresh();};
       form.onreset=e=>{
-        e.preventDefault();f.verified.checked=false;f.explicit.checked=false;for(const k of Object.keys(filters))filters[k]=k==='basis'?'case':'';
-        for(const k of ['q','sector','sub','letter'])f[k].value='';directions();refresh();
+        e.preventDefault();more(false);f.verified.checked=false;f.explicit.checked=false;f.industry.checked=false;
+        for(const [k,,values] of groups)filters[k]=values[0][0];
+        for(const k of ['q','entity','sector','sub','letter'])f[k].value='';directions();refresh();
       };
       f.sector.onchange=()=>{directions();refresh()};f.sub.onchange=refresh;f.letter.onchange=refresh;
       f.q.oninput=e=>{if(!e.isComposing){clearTimeout(typing);typing=setTimeout(refresh,175);}};

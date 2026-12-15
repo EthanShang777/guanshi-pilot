@@ -585,7 +585,9 @@
       const id=params.get('id');
       if(!id){location.replace(root.dataset.default||'institutions.html');return;}
       if(!/^[0-9a-f]{24}$/.test(id))throw Error();
-      if(root.dataset.mode==='institution' && params.get('detail')!=='archive'){
+      if(params.get('detail')==='archive'&&globalThis.isInvestorRole?.((await load('institution-'+id.slice(0,2)))[id]?.name)){
+        await institutionWork.open(root,id);
+      }else if(root.dataset.mode==='institution' && params.get('detail')!=='archive'){
         await institutionWork.open(root,id);
       }else await profile(id);
     }

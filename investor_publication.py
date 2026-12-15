@@ -117,6 +117,7 @@ def publish_workspace(out, page):
 
 def publish_shell(out, page):
     from investor_brief import home
+    from investor_scope import scope_script
     for asset in (*ASSETS, 'investor-directory.js', 'investor-directory.css', 'watch-reader.js', 'watch-reader.css', 'desk-flow.css', 'investor-brief.js', 'investor-judgments.js', 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
         shutil.copyfile(asset,out / asset)
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
@@ -182,6 +183,8 @@ def publish_shell(out, page):
         assets = shared + route_assets(path.name,html) + script('investor-switch.js') + '<link rel="stylesheet" href="investor-today.css?v=1">'
         if path.name == 'index.html':
             assets += script('watch-work.js')
+        if path.name in ('search.html','workspace.html','answer-work.html','deal.html','institution.html','company.html','projects.html'):
+            assets=scope_script()+assets
         if 'src="answer-work.js' not in html:
             assets += script('answer-work.js')
         if path.name == 'index.html':

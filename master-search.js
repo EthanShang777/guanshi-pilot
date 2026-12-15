@@ -57,6 +57,7 @@
     const family=s=>normalize(s).replace(/^pre/,'').replace(/[+0-9]+$/,'');
     function matchRound(value, query, mode){
       if(!query)return true;
+      if(!mode&&query==='定增'&&globalThis.isPlacement)return globalThis.isPlacement(value);
       if(mode==='exact')return normalize(value)===normalize(query);
       if(mode==='family')return family(value)===family(query);
       return value.toLowerCase().includes(query);
@@ -127,7 +128,7 @@
         if(view)for(const r of found){
           const parties=view==='companies'?[[r[11],r[1]]]:r[7].map(n=>[n,n]);
           for(const [key,name] of parties){
-            if(view==='institutions' && (excluded.has(name) || investorQuery && !matchesInvestor(name,investorQuery)))continue;
+            if(view==='institutions' && (globalThis.isInvestorRole?.(name) || excluded.has(name) || investorQuery && !matchesInvestor(name,investorQuery)))continue;
             if(!grouped.has(key))grouped.set(key,{name,key,rows:[],companies:new Set()});
             const group=grouped.get(key);group.rows.push(r);group.companies.add(r[11]);
           }
@@ -194,7 +195,7 @@
             const parts=tr.cells[5];
             if(r[7].length>2){
               const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
-              top.textContent=r[7].slice(0,2).join('、')+' 等 '+r[7].length+' 家';
+              top.textContent=r[7].slice(0,2).join('、')+' 等 '+r[7].length+(r[7].some(n=>globalThis.isInvestorRole?.(n))?' 项':' 家');
               rest.textContent=r[7].slice(2).join('、');all.append(top,rest);parts.replaceChildren(all);
             }
             if(/^company\.html\?id=[a-f0-9]{24}$/.test(r[11])){const profile=anchor('公司档案',r[11]);profile.className='flow-profile';company.append(profile);}

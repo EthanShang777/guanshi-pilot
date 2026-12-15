@@ -7,6 +7,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from reader import TOPICS
+from investor_scope import role_only
 from industry_disclosures import company_direction, event_direction
 from industry_taxonomy import publish as publish_industry
 from answer_catalog import build_relations
@@ -180,6 +181,8 @@ def publish(out):
     save('profiles', profiles)
     suggestions = defaultdict(list)
     def suggest(name, aliases, kind, identity, context, href):
+        if kind=='institution' and role_only(name):
+            return
         spellings = {unicodedata.normalize('NFKC', v).strip().lower() for v in [name, *aliases] if v}
         for bucket in sorted({ord(v[0]) % 128 for v in spellings if v}):
             suggestions[bucket].append([name, aliases, kind, identity, context, href])

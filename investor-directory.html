@@ -2,21 +2,29 @@
 <section id="investor-directory" aria-label="按机构类型和阶段筛选">
   <form class="id-criteria" role="search" aria-label="筛选机构">
     <div id="id-facets"></div>
+    <label class="id-verified" hidden><input type="checkbox" name="industry"> 仅产业引导基金</label>
     <label class="id-verified" hidden><input type="checkbox" name="verified"> 仅看机构类型有公开来源的结果</label>
     <div class="id-fields">
       <input name="q" type="search" maxlength="160" placeholder="机构名称、全称或别名" aria-label="搜索机构惯用名、全称或别名">
+      <select name="entity" aria-label="主体范围">
+        <option value="">全部主体</option><option value="org">已分类机构</option>
+        <option value="vehicle">基金与投资载体</option><option value="other">其他参与方</option>
+      </select>
       <select name="sector" aria-label="投资赛道"><option value="">全部赛道</option></select>
       <select name="sub" aria-label="细分方向"><option value="">全部方向</option></select>
       <select name="letter" aria-label="首字母"><option value="">首字母</option></select>
+      <button type="button" id="id-expand" aria-expanded="false">更多筛选</button>
       <button type="reset">清除筛选</button>
     </div>
   </form>
   <div class="id-result-bar">
     <h2 role="status">正在读取机构…</h2>
     <details class="id-key"><summary>分类口径</summary>
+      <p>默认剔除定增、定向发行及员工持股增资。「只看定增」包括定向增发和定向发行。员工持股增资保留在「全部交易」中。员工、在册股东等称谓只在各自的交易中显示。仅有定增记录的主体可通过「全部交易」查找。</p>
+      <p>基金与投资载体按各自名称收录。有管理人披露时，展开可查管理机构。仅凭合伙企业名称识别的会标明线索。其他参与方包含尚缺机构属性依据的公司、合伙企业和个人。</p>
       <p>参投案例按整轮融资金额的原币种统计。双币须有两笔不同记录，人民币、美元各至少一笔。境内仅写「元」的按人民币推定，可选择「仅明示币种」排除。等值换算、多币种混列、币种不明的金额不参与筛选。</p>
       <p>单家出资只看原件单列的该主体认购或实际出资。基金披露只看本基金或管理基金的公开资料，包含历史记录。参投和出资币种均不能证明管理何种基金，也不能据此推断当前可投资金。</p>
-      <p>国资、产投和创投可重叠，历史榜单按当年分类。可展开机构名下的标签核对依据。「名称线索」仅按主体名称标记，最终控制权仍待核实。政策平台不自动计为国资。</p>
+      <p>国资、产投和创投可重叠，历史榜单按当年分类。可展开机构名下的标签核对依据。「名称线索」仅按主体名称标记，最终控制权仍待核实。政府与引导基金按名称或档案识别，「仅产业引导基金」只取名称明确带有产业引导方向的记录。</p>
       <p>早期含种子、天使和 A 轮，中期含 B、C 轮，后期含 D 至 H 轮和 Pre-IPO。Pre 和加轮随对应主轮次。阶段按具名参投记录统计，可跨阶段。战略融资等阶段不明的计入「未分阶段」。股权转让等非融资交易不计入。</p>
       <p>赛道按披露时分类。双币案例须在所选阶段和赛道内同时出现。表中保留各阶段笔数，按所选阶段排序。仅计该主体直接具名参与，同一笔只算一次。机构名打开完整档案。</p>
     </details>

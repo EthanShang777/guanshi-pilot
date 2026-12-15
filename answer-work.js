@@ -227,6 +227,7 @@
         const latest=new Map(),rounds=new Set(selectedRounds(c.roundGroup));
         const groups=await Promise.all([...scopes].map(async([id,accept])=>(await record('answer-activity-'+id)).filter(accept)));
         for(const group of groups)for(const e of group){
+          if(globalThis.isInvestorRole?.(e[1]))continue;
           if(rounds.size&&!rounds.has(roundGroup(e[7])))continue;
           if(inWindow(e[2],c.days)&&(!latest.has(e[0])||latest.get(e[0])[2]<e[2]))latest.set(e[0],e);
         }
@@ -301,7 +302,7 @@
       .filter(([,name,aliases])=>match(q,name,...aliases)).map(([id,name,,area,domain])=>row('company',id,name,route('company',id),[domain,area].filter(Boolean).join(' · '),{direction:domain||null,area:area||null}))));
     if(include('institution')&&mode!=='research') jobs.push(source('机构',async()=>{
       const data=await record('institution-directory');
-      return data.rows.filter(([name,,,,aliases])=>match(q,name,...aliases)).map(([name,id,t,,,count,domain])=>
+      return data.rows.filter(([name,,,,aliases])=>!globalThis.isInvestorRole?.(name)&&match(q,name,...aliases)).map(([name,id,t,,,count,domain])=>
         row('institution',id,name,'institution.html?id='+id,[data.types[t],domain].filter(Boolean).join(' · '),{cases:count}));
     }));
     if((include('fund')||include('lp'))&&mode!=='research') jobs.push(source('基金与 LP',async()=>(await record('capital-index'))
@@ -795,7 +796,7 @@
     function historyRows(block,items){
       table(block,['披露日期','轮次 / 类型','披露金额','参与方','来源'],items.map(([href,date,stage,amount,parties,sources])=>{
         const names=make('span'),proof=make('span');
-        for(const [name,url] of parties||[]){if(names.childNodes.length)names.append('、');names.append(anchor(name,url));
+        for(const [name,url] of parties||[]){if(names.childNodes.length)names.append('、');names.append(globalThis.isInvestorRole?.(name)?name:anchor(name,url));
           const roles=row.eventRoles?.[href]?.[name];
           if(roles?.length)names.append(make('small',' '+roles.join(' / ')));}
         for(const [index,url] of (sources||[]).entries()){if(index)proof.append(' · ');proof.append(anchor('原文'+(sources.length>1?' '+(index+1):''),url));}

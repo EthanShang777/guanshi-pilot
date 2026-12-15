@@ -99,6 +99,7 @@ const faMatching = (() => {
       if (comparable) scopedCases++;
 
       for (const name of row[7]) {
+        if(globalThis.isInvestorRole?.(name))continue;
         const entity = identity(name);
         const historical = historicalNames.has(entity.name);
         if ((filters.cohort === 'follow' && !historical) || (filters.cohort !== 'follow' && filters.cohort !== 'all' && historical)) continue;

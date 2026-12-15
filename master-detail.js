@@ -128,7 +128,7 @@
     }else money.append(el('p','档案暂无已收录融资。'));
     const counterparties=new Map();
     financing.forEach(event=>event[4].forEach(([label,href])=>{
-      if(!counterparties.has(href))counterparties.set(href,label);
+      if(!globalThis.isInvestorRole?.(label)&&!counterparties.has(href))counterparties.set(href,label);
     }));
     if(counterparties.size){
       const all=[...counterparties];
@@ -195,10 +195,14 @@
       }
       root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')),link(row.companyHref,'公司档案 →'));
       for(const url of row.sources){const p=el('p','');p.append(link(url,'来源 · '+new URL(url).hostname));root.append(p);}
-      const parties=el('section','');parties.className='counterparties';parties.append(el('h2',row.stage==='股权转让'?'受让方':'参与机构'));
+      const parties=el('section','');parties.className='counterparties';parties.append(el('h2',row.stage==='股权转让'?'受让方':row.parties.some(([name])=>globalThis.isInvestorRole?.(name))?'参与方':'参与机构'));
       const allocations = new Map((row.partyAllocations || []).map(p=>[p.institutionId,p]));
       const observations=row.participation||[];
       for(const [n,url] of row.parties){
+        if(globalThis.isInvestorRole?.(n)){
+          parties.append(el('p',n+'（披露称谓）'));
+          continue;
+        }
         // An institution name opens its full profile. Preserve the source, not a silent filter.
         const refer=new URL(url,location.href);
         refer.searchParams.set('via',row.key);
