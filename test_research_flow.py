@@ -63,3 +63,22 @@ class ResearchFlow(unittest.TestCase):
                 self.assertEqual(daily[0]['objectHref'],deal['companyHref'])
                 self.assertEqual(daily[0]['parties'],deal['parties'])
                 self.assertEqual(week, {'2031-01-10':daily} if size==1 else {})
+
+    def test_rolling_window_crosses_monday_and_preserves_calendar_fallback(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            data = root/'records'
+            data.mkdir()
+            (data/'investor-evidence.json').write_text(json.dumps({'coverage':{'through':'2031-01-06'}}))
+            for size in (1, 810000):
+                deals = {key:dict(day=day, company='甲', companyHref='company.html?id=aa',
+                                  href='deal.html?id='+key, investors=[], parties=[],
+                                  amount='1'*(size if key=='bb2' else 1))
+                         for key, day in [('bb1','2031-01-06'),('bb2','2030-12-31'),('bb3','2030-12-30')]}
+                (data/'deal-bb.json').write_text(json.dumps(deals))
+                publish(root)
+                bundle = json.loads((data/'today.json').read_bytes())['week']
+                self.assertEqual(set(bundle), {'2031-01-06','2030-12-31'} if size==1 else {'2031-01-06'})
+                for day in bundle:
+                    self.assertEqual(bundle[day], json.loads((data/f'today-{day}.json').read_bytes()))
+                self.assertTrue((data/'today-2030-12-31.json').exists())
