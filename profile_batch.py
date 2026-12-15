@@ -271,9 +271,9 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     # The issuer queue shares the same clock budget, but never mutates a running checkpoint.
     isolated={'profileChecks':state['profileChecks'],'subsectorChecks':deepcopy(state.get('subsectorChecks',{}))}
     with ThreadPoolExecutor(max_workers=1) as pool:
-        lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96)
+        lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96 if gate_changed else 288)
         worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'])
-        facts,checks=lookup.result()
+        facts,checks,attempted_ids=lookup.result()
     state['subsectorChecks']=isolated['subsectorChecks']
     value=w.public_output(state,prior['companies'])
     if decisions:
@@ -281,6 +281,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     from company_classification import public_index
     details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
         sources,facts,frozen,state.get('subsectorProgress',{}))
+    applied={k for k,d in details.items() if d.get('url')}
+    checks.update(appliedNew=len(applied & attempted_ids),appliedReused=len(applied-attempted_ids))
     level_report.update(verifyOnly=verify,run=summary['run'],archiveRevision=summary['archiveRevision'],
                         sourceLeads=len(sources),direct=checks)
     if details:

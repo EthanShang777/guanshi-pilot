@@ -243,7 +243,7 @@ class SubsectorTests(unittest.TestCase):
         sources={A:(LEGAL,LINK),B:(LEGAL,LINK.replace('152','135'))}
         state={}
         with patch.object(w.PublicFetcher,'page',side_effect=w.FetchError('source HTTP 429')) as get:
-            result,stats=lookup(inv,{},sources,state,w.PublicFetcher(),NOW,2)
+            result,stats,ids=lookup(inv,{},sources,state,w.PublicFetcher(),NOW,2)
             self.assertEqual((stats['rateLimited'],get.call_count,stats['dueRemaining']),(1,1,1))
             lookup(inv,{}, {A:sources[A]},state,w.PublicFetcher(),NOW,2)
             self.assertEqual(get.call_count,1)
@@ -285,3 +285,28 @@ class SubsectorTests(unittest.TestCase):
             shard.write_text(json.dumps({A:dict(after,name='其他公司')}))
             project(records,source)
             self.assertNotIn('subsector',json.loads(shard.read_text())[A])
+
+    def test_descriptor_is_a_whole_business_phrase_not_a_client_or_related_product(self):
+        from profile_subsectors import headline_path as path
+        self.assertEqual(path('industrial','台式扫描电子显微镜制造商'),('生产装备','扫描电子显微镜'))
+        self.assertEqual(path('health','靶向抗肿瘤新药研发商'),('药品与生物制品','抗肿瘤药物'))
+        self.assertEqual(path('health','眼科专科医疗服务商'),('诊疗与健康服务','眼科医疗'))
+        self.assertEqual(path('health','生物诊断试剂生产商'),('医疗器械与诊断','诊断试剂'))
+        self.assertEqual(path('chips-computing','5G中高频体声波滤波器芯片制造商'),('半导体','体声波滤波器芯片'))
+        self.assertEqual(path('chips-computing','射频芯片制造商'),('半导体','射频芯片'))
+        self.assertEqual(path('chips-computing','射频芯片研发商'),('芯片设计','射频芯片'))
+        for label in ('医疗器械生产销售商','诊断试剂设备生产商','服务于抗肿瘤新药研发商','非诊断试剂',
+                      '血糖仪销售管理软件开发商','基因检测报告解读','诊断试剂和呼吸机供应商','推荐企业 诊断试剂供应商'):
+            self.assertIsNone(path('health',label),label)
+        self.assertIsNone(path('industrial','生物诊断试剂生产商'))
+        self.assertIsNone(path('chips-computing','半导体器件专用设备制造商'))
+        self.assertIsNone(path('chips-computing','芯片产业园运营商'))
+        self.assertIsNone(path('ai','企业智能体平台服务商'))
+
+    def test_header_cannot_replace_a_preexisting_verified_family(self):
+        from profile_subsectors import decide
+        inv={A:dict(rootId='health',originalDirection='医疗器械')}
+        tax={'rows':{'health':{'医疗器械':['医疗健康','医疗器械与诊断','']}}}
+        data={A:dict(headline='靶向抗肿瘤新药研发商',row='a'*64)}
+        d,m,_,_=decide(inv,tax,{}, {},{A:(LEGAL,LINK)},data,set(),{})
+        self.assertEqual((d,m),({},{A:[3,'familyConflict']}))

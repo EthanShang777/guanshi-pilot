@@ -11,7 +11,7 @@ from industry_taxonomy import classify, ROOT_DISPLAY, INDEX, ALIASES
 from profile_evidence import LEGAL, PE, KR, direct_page, normalized_name
 from sector_taxonomy import classify_sector
 
-VERSION = '2026-12-15.1'
+VERSION = '2026-12-15.2'
 # Broad source labels can narrow a primary sector, never imply a product.
 GROUPS = {
     'chips-computing': {'半导体':'芯片半导体 半导体 集成电路 第三代半导体', '芯片设计':'芯片设计 集成电路设计',
@@ -127,6 +127,84 @@ def depth(root, group='', direction=''):
     return 3
 
 
+# Whole noun phrases. Modifiers can qualify an item, never supply its category.
+# Capture only a comparable product, not the publisher's marketing copy.
+NOUN_RULES = {
+    'health': {
+        '医疗器械与诊断': (
+            r'(?:生物|免疫|核酸|分子|体外|临床|病原|肿瘤|快速|医用|精准)?(诊断试剂)',
+            r'(?:POCT|即时)(诊断产品|诊断设备|诊断试剂)',
+            r'(?:循环|心血管|神经|外周血管|冠脉)?(介入医疗器材|介入医疗器械|介入器械)',
+            r'(?:微创|医用|高精度|智能|一次性|便携式)?(给药装置|微创手术器械|医疗内窥镜|手术器械|监护仪|血糖仪|制氧机|呼吸机|心电监测设备|X射线平板探测器|超声诊断设备|生物传感器|心脏瓣膜|骨科植入物|人工关节|眼科医疗器械|口腔医疗器械|助听器|康复训练设备|基因测序仪|质谱仪|隐形眼镜|医学影像设备)'),
+        '生物技术': (r'(?:高通量|微流控|重组|工业用)?(生物芯片|微流控芯片|特种酶|基因编辑工具|基因测序平台|细胞培养基|科研试剂|生物反应器)',),
+        '药品与生物制品': (
+            r'(?:靶向|新型|创新|小分子|长效)?(抗肿瘤|抗病毒|抗感染|降糖|抗癌|降脂|心血管|自身免疫性疾病|罕见病|眼科|神经系统)(?:治疗)?(?:新药|创新药|药物)',
+            r'(?:新型|创新|治疗性|重组|长效)?(单抗药物|双抗药物|蛋白药物|多肽药物|抗体药物|细胞治疗药物|基因治疗药物|核酸药物|人用疫苗|肿瘤疫苗|mRNA疫苗|动物疫苗|生物类似药)'),
+        '诊疗与健康服务': (r'(?:连锁|专业)?(口腔|眼科|肿瘤|儿科|妇产|精神)(?:专科)?(?:医疗|诊疗|医院)',),
+    },
+    'industrial':{
+        '生产装备': (r'(?:台式|工业级|工业|高端|智能|精密|高精度|自动化|全自动|三维|3D)?(扫描电子显微镜|电子显微镜|光电仪器|光谱仪|量子测控仪器|数控系统|数控机床|激光器|半导体检测设备|真空设备|激光加工设备|焊接设备|锂电设备|锂电池生产设备|光伏设备|智能仓储设备|工业相机|机器视觉设备|自动化产线|测量仪器|工业传感器|工业控制器|工业电机|伺服电机|工业泵|压缩机|增材制造设备|3D打印机)',),
+        '零部件与材料加工': (r'(?:高精密|高性能|精密|汽车用|工业用)?(辐射加工|压铸件|电磁线|密封件|紧固件|陶瓷零部件|工业轴承|齿轮箱|轴承|金属粉末|齿轮|滚珠丝杠|液压元件|减速器)',),
+    },
+    'chips-computing':{
+        '设备与材料': (r'(?:高纯|高端|先进|新型|超高纯|高精度)?(半导体光掩模|光掩模|半导体射频电源|半导体检测设备|半导体测试设备|晶圆检测设备|半导体量测设备|半导体清洗设备|半导体封装设备|半导体刻蚀设备|薄膜沉积设备|离子注入机|半导体硅片|硅晶圆|存储产品测试设备|内存存储产品测试设备|光刻胶|电子特气|电子特种气体|碳化硅衬底|碳化硅晶圆|氮化镓外延片|氧化镓半导体材料|半导体抛光材料)',),
+        '制造与封测': (r'(?:半导体|集成电路|芯片)?(晶圆中道加工|晶圆测试|晶圆制造|晶圆代工|封装测试|先进封装)',),
+        '半导体': (r'(?:5G|高性能|高端|车规级|低功耗|超低功耗|高精度|高频|中高频|新一代|国产){0,2}(体声波滤波器芯片|滤波器芯片|射频前端模组|激光雷达芯片|光通信芯片|通信芯片|毫米波芯片|毫米波雷达芯片|电源管理芯片|模拟芯片|数模混合芯片|传感器芯片|存储芯片|计算芯片|AI芯片|AI推理芯片|音频芯片|GPU芯片|功率器件|碳化硅功率器件|氮化镓功率器件|光芯片|处理器芯片|控制器芯片|微控制器|MCU芯片|光电探测器)',),
+    },
+    'materials':{
+        '功能材料': (r'(?:电子级|电子|高纯|高性能|高端|新型|先进|新能源|高分子|高强度|特种)?(电子浆料|导电浆料|光伏银浆|碳纳米材料|碳纳米管|石墨烯材料|碳纤维|碳纤维复合材料|陶瓷基复合材料|吸波材料|导热材料|超导材料|功能薄膜|光学薄膜|半导体硅片|压电材料|永磁材料|稀土永磁材料|钕铁硼永磁材料|闪蒸纺超材料|工程塑料|光刻胶|聚酰亚胺薄膜|固态电解质|锂离子电池正极材料|锂电池正极材料|锂电池负极材料|锂电池隔膜|电池电解液|锂电池电解液|胶粘剂|胶黏剂|生物可降解材料)',),
+        '基础材料与化工': (r'(?:高纯|新型|工业用|高性能)?(稳定化学同位素|精细化学品|煤基合成油|催化剂|有机硅材料|铝合金材料|钛合金粉末|金属粉末|水性涂料|工业涂料|特种气体)',),
+    },
+    'energy-environment':{
+        '储能与电池': (r'(?:新型|高性能|工商业|户用|分布式|汽车)?(动力电池|动力电池储能系统|储能系统|储能变流器|锂电池|锂离子电池|固态电池|钠离子电池|液流电池|氢燃料电池|钠电池|电池管理系统|正极材料|负极材料|锂电池隔膜|电池电解液|全钒液流电池储能介质)',),
+        '发电与能源开发': (r'(?:新型|高效|分布式|海上|户用)?(光伏组件|光伏逆变器|光伏电池|钙钛矿太阳能电池|光伏电站|风力发电机|风电叶片|风力发电|生物质发电|生物质能|太阳能电池)',),
+        '燃料与资源循环': (r'(?:工业|市政|生活|MBBR)?(固废处理|固废处理资源化|污水处理|废水处理|垃圾焚烧发电|餐厨垃圾处理|废气治理|动力电池回收|废旧电池回收|再生资源回收|电解水制氢)',),
+        '供能与公用设施': (r'(?:智能|新能源|电动汽车)?(充电桩|充电设备|充电站|换电站|高压直流配电|水务运营|水务综合运营|配电设备|智能电表)',)
+    },
+    'communications-electronics':{
+        '消费与智能终端': (r'(?:智能|高清|家用|消费级)?(视频监控设备|监控摄像机|智能眼镜|智能手表|智能音箱|无线耳机|AR眼镜|VR头显|AR潜水面罩|智能门锁|智能家居设备|可穿戴设备|运动相机)',),
+        '电子器件': (r'(?:高精度|高端|精密|微型)?(光学镜头|声学器件|光学传感器|图像传感器|温度传感器|压力传感器|光通信模块|连接器|射频器件|电子连接器|印制电路板|柔性电路板|显示面板|激光二极管|光电探测器)',),
+        '通信设备与网络': (r'(?:5G|卫星|无线)?(通信模组|物联网模组|光模块|通信天线|通信温控|光通信设备|射频测试设备|网络交换机)',)
+    },
+    'software-enterprise':{
+        '数据与云服务': (r'(?:智能化|智能|企业级|分布式|云原生|开源)?(云计算平台|大数据挖掘分析软件|数据治理平台|数据分析软件|数据库|容器云|云存储平台|数据仓库|数据管理软件|数据可视化软件)',),
+        '管理与行业软件': (r'(?:企业级|智能|工业|云端|在线)?(维修管理软件|设备管理软件|财务管理软件|客户关系管理软件|供应链管理软件|仿真软件|设计软件|研发管理软件|仓储管理软件|财税软件|人力资源管理软件|电子签名|协同办公软件|生产管理软件|CAD软件|ERP软件|CRM软件)',)
+    },
+    'aerospace':{
+        '航天运营与在轨服务': (r'(卫星在轨服务|在轨服务|卫星测运控|卫星遥感|卫星通信|卫星导航服务|卫星数据服务)',),
+        '动力与航空部件': (r'(?:航天|航空|民用|卫星|火箭)?(液体火箭发动机|火箭发动机|航空发动机|卫星推进系统|卫星通信载荷|航空发动机零部件|机载电子设备|航天激光通信)',)
+    },
+    'auto-mobility':{'整车与零部件':(r'(?:智能|车载|新能源汽车|汽车|车规级)?(电驱系统|汽车座椅|智能座舱|电动两轮车|车载显示屏|激光雷达|毫米波雷达|车载摄像头|车联网终端|汽车芯片|自动驾驶域控制器)',)},
+    'consumer-retail':{'餐饮与食品':(r'(?:特色|休闲|健康|速冻)?(方便食品|烘焙食品|乳制品|咖啡饮品|预制菜|植物蛋白饮料|功能性食品|冷冻食品|连锁餐饮)',)},
+    'property-construction':{'开发与工程':(r'(?:家庭|住宅|商业空间)?(装修装饰|建筑设计|园林工程|消防工程|装配式建筑)',)},
+    'robotics-automation':{'机器人整机':(r'(?:智能|商用|家用|自主|水下)?(清洁泳池机器人|泳池清洁机器人|智能割草机器人|物流搬运机器人|焊接机器人|巡检机器人|配送机器人|手术机器人|清洁机器人|陪伴机器人|康复机器人|农业机器人|采摘机器人|四足机器人|人形机器人)',)},
+}
+NOUNS={root:[(g,re.compile(p)) for g,patterns in families.items() for p in patterns]
+       for root,families in NOUN_RULES.items()}
+ROLE=re.compile(r'(?:(?:研发|设计|研制|生产|制造|销售|产销|研产销|开发){1,3}(?:服务)?|供应|提供|服务提供|服务|运营)商?$')
+
+
+def specialty(root, term):
+    paths=set()
+    for group,pattern in NOUNS.get(root,()):
+        match=pattern.fullmatch(term)
+        if not match:
+            continue
+        word=match[1]
+        if group=='药品与生物制品' and word in ('抗肿瘤','抗病毒','抗感染','降糖','抗癌','降脂','心血管','自身免疫性疾病','罕见病','眼科','神经系统'):
+            word+='药物'
+        if word in ('口腔','眼科','肿瘤','儿科','妇产','精神') and group=='诊疗与健康服务':
+            word+='医疗'
+        if word in ('诊断产品','诊断设备','诊断试剂') and term.startswith(('POCT','即时')):
+            word='即时诊断'
+        if word=='清洁泳池机器人':
+            word='泳池清洁机器人'
+        # Reuse existing terminology when a modifier is removed.
+        paths.add((PRODUCT.get((root,word),INDEX.get(root,{}).get(word,group)),word))
+    if len(paths)==1:
+        return paths.pop()
+
+
 @lru_cache(maxsize=20000)
 def source_path(root, raw):
     base = classify(root, raw)
@@ -136,6 +214,9 @@ def source_path(root, raw):
         return group,direction
     if (root,label) in PRODUCT:
         return PRODUCT[root,label],label
+    path=specialty(root,label)
+    if path and (depth(root,group)<2 or path[0]==group):
+        return path
     if depth(root,group)<2 and (root,label) in FAMILY:
         return FAMILY[root,label],''
     return group,direction
@@ -145,10 +226,12 @@ def headline_path(root, headline):
     # One whole noun phrase only. No search inside descriptions or use of client industries.
     if not headline or len(headline)>48:
         return
-    term = re.sub(r'(?:产品)?(?:研发生产|生产制造|研发制造|研发销售|设计研发|研发|制造|生产|开发|供应|提供|服务|产销)商?$','',headline)
-    for word in (headline,term):
+    term = ROLE.sub('',headline.removeprefix('一家'))
+    for word in (headline,term,term.removesuffix('产品'),term.removesuffix('技术')):
         group,direction = source_path(root,word)
         if depth(root,group,direction)==3:
+            if group=='芯片设计' and '制造商' in headline and '研发' not in headline:
+                return '半导体',direction
             return group,direction
 
 
@@ -239,18 +322,21 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
             usable(check.get('fact'),k,r)
             continue
         queue.append((check.get('next',''),k,r,legal,url,check))
+    budget = 15 if limit<10 else min(375,1.3*limit)
     start=time.monotonic()
     last=0
+    attempted_ids=set()
     paused=set()
     for _,k,r,legal,url,check in sorted(queue):
         host=url.split('/')[2]
-        if (stats['attempted']>=limit or host in paused or time.monotonic()-start>(15 if limit<10 else 125)):
+        if (stats['attempted']>=limit or host in paused or time.monotonic()-start>budget):
             usable(check.get('fact'),k,r)
             continue
         if last:
             time.sleep(max(0,1-(time.monotonic()-last)))
         last=time.monotonic()
         stats['attempted']+=1
+        attempted_ids.add(k)
         try:
             fact=direct_page(legal,url,fetcher.page(url,now))
             if not fact:
@@ -268,7 +354,7 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
         stats['matched']+=int(k in facts and bool(headline_path(r,facts[k]['headline'])))
     stats.update({'dueRemaining':len(queue)-stats['attempted'],'availableHeaders':len(facts),
                   'seconds':round(time.monotonic()-start,2)})
-    return facts,dict(stats)
+    return facts,dict(stats),attempted_ids
 
 
 def decide(inventory, live, profiles, entries, sources, facts, frozen, previous):
