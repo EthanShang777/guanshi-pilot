@@ -64,11 +64,15 @@ def publish(out):
     # Fund and LP disclosures remain in capital/institution projections, not the home edition.
     for day, rows in days.items():
         (records / f'today-{day}.json').write_text(json.dumps(rows,ensure_ascii=False,separators=(',',':')))
-    # Bundle the current week only when small. Keep daily shards for longer windows.
-    monday = (last - timedelta(days=last.weekday())).isoformat()
-    week = {day: rows for day, rows in days.items() if day >= monday}
-    payload = json.dumps(week, ensure_ascii=False, separators=(',', ':')).encode()
-    if len(payload) > 800_000 or len(gzip.compress(payload, compresslevel=4)) > 120_000:
-        week = {}
+    # Match the default seven-day view across Mondays. Keep the calendar
+    # week when the wider window exceeds the existing transfer budget.
+    week = {}
+    for back in dict.fromkeys((6, last.weekday())):
+        start = (last - timedelta(days=back)).isoformat()
+        bundle = {day: rows for day, rows in days.items() if day >= start}
+        payload = json.dumps(bundle, ensure_ascii=False, separators=(',', ':')).encode()
+        if len(payload) <= 800_000 and len(gzip.compress(payload, compresslevel=4)) <= 120_000:
+            week = bundle
+            break
     (records / 'today.json').write_text(json.dumps(dict(week=week, days=sorted(days,reverse=True),
         through=coverage['through'], at=coverage.get('snapshotAt'), first=first),ensure_ascii=False,separators=(',',':')))
