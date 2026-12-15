@@ -11,12 +11,12 @@ from research_cycle import TOPICS, check_daily, check_week, missing, read, valid
 class ResearchCycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.reports=read("research-index.json")
-        cls.issue=read("research-daily.json")
-        cls.day=date.fromisoformat(cls.issue['date'])
+        # Monday inputs arrive independently. Test calendar math on a fixed, complete window.
+        cls.reports={k:r for k,r in read("research-index.json").items() if r["week"]<="2026-12-14"}
+        cls.day=date(2026,12,15)
 
     def test_continuity_as_of_last_editorial_run(self):
-        validate(self.reports,self.issue,self.day)
+        validate(self.reports,self.fixture(),self.day)
         next_week=self.day + timedelta(days=7-self.day.weekday())
         self.assertEqual(missing(self.reports,next_week),{str(next_week):list(TOPICS)})
         self.assertEqual(missing(self.reports,next_week+timedelta(days=2)),missing(self.reports,next_week))
@@ -65,6 +65,22 @@ class ResearchCycle(unittest.TestCase):
             self.assertEqual(actor(),'sector:topic-ai4s')
             row['objectHref']='company.html?id='+ref['company']
             self.assertEqual(actor(),'company:'+ref['company'])
+
+    def test_dots_links_only_a_unique_named_event_from_the_same_public_source(self):
+        issue=self.fixture()
+        issue['dotsComment']=73
+        b=issue['items'][0]
+        b['read']='实验甲公司有了新披露'
+        row=dict(kind='融资',id='a'*24,href='deal.html?id='+'a'*24,title='实验甲公司',
+                 objectHref='company.html?id='+'b'*24,sources=[b['sources'][0]['url']])
+        with tempfile.TemporaryDirectory() as d:
+            def key(*rows):
+                return daily_rows(issue,self.reports,{'2026-12-14':rows},Path(d))[0]['key']
+            self.assertEqual(key(row),'company:'+'b'*24)
+            self.assertEqual(key(row,row|dict(id='c'*24)),'sector:topic-ai4s')
+            self.assertEqual(key(row|dict(sources=['https://example.org/other'])),'sector:topic-ai4s')
+            b['read']='同行资料'
+            self.assertEqual(key(row),'sector:topic-ai4s')
 
     def test_empty_day_needs_explicit_explanation(self):
         with self.assertRaises(ValueError):

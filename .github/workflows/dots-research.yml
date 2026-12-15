@@ -1,0 +1,42 @@
+name: Dots research delivery
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '5 11,14,20 * * *'
+      timezone: Asia/Shanghai
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  accept:
+    if: >-
+      github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.number == 47 && !github.event.issue.pull_request &&
+        github.event.comment.user.id == 110958536))
+    runs-on: ubuntu-latest
+    # A different lock from daily-financing: that workflow runs while this one reads Pages.
+    concurrency:
+      group: dots-research-inbox
+      cancel-in-progress: false
+      queue: max
+    timeout-minutes: 29
+    permissions:
+      issues: read
+      actions: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check weekly and daily ingestion with offline fixtures
+        run: python3 -m unittest test_dots_research test_research_cycle test_investor_brief
+      - name: Accept research and verify actual Pages articles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: python3 -u publish_research.py

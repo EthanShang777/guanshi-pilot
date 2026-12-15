@@ -116,6 +116,7 @@ def verify(read_file, reports, issue):
         e = next(e for e in r['events'] if e['title']==item['evidence'])
         require(escape(item["question"]) in home and event_url(item["report"],e) in home,
                 "missing daily evidence "+item["topic"])
+        require(all(escape(s['url']) in home for s in item['sources']),"missing daily source")
         if deal := item.get('deal'):
             require("deal.html?id="+deal['id'] in home and "company:"+deal['company'] in home,
                     "wrong financing link "+deal['name'])
@@ -125,7 +126,7 @@ def verify(read_file, reports, issue):
         rid,r = pair
         url = 'report-'+rid+'.html'
         require(url in directory,"missing directory item "+rid)
-        if r.get('published')==issue['date'] or r['week']==latest:
+        if r.get('published') in {issue['date'],str(today())} or r['week']==latest:
             html = read_file(url).decode()
             require(escape(r['reading_lead']) in html and all(event_url(rid,e).split('#')[1] in html
                     for e in r['events']),"missing article or anchor "+rid)

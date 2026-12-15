@@ -215,6 +215,17 @@ def daily_rows(issue, reports, days, root):
             earlier.extend(t['type']+':'+t['id'] for t in snapshot['targets'])
         links = [(stamp(r['week'])+' 周报',old)]
         ref = row.get('deal',{})
+        if not ref and issue.get('dotsComment'):
+            # A shared industry or a same-name mention is insufficient. The dated source,
+            # exact public company name and one unambiguous financing event must all agree.
+            references={(s['date'],s['url']) for s in row['sources']}
+            matched=[e for e in deals.values()
+                     if any((e['day'],url) in references for url in e['sources'])]
+            if len(matched)==1:
+                hit=matched[0]
+                identity=ID.fullmatch(hit.get('objectHref',''))
+                if identity and identity[1]=='company' and hit['title'] and hit['title'] in row['read']:
+                    ref=dict(id=hit['id'],name=hit['title'],company=identity[2])
         event = deals.get(ref.get('id'))
         if event and event['href']=='deal.html?id='+ref['id'] and event['title']==ref['name'] and (
                 event['objectHref']=='company.html?id='+ref['company']) and event['day']>r['end']:
