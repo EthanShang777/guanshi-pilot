@@ -71,7 +71,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:
@@ -94,7 +94,15 @@ jobs:
             exit "$remote_status"
           fi
           mkdir -p "$RUNNER_TEMP/company-classification"
+      - name: Check accepted history and verify fixed review 49186550839
+        id: fixed
+        if: github.event_name == 'workflow_run' || github.event_name == 'schedule'
+        env:
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+          GH_TOKEN: ${{ github.token }}
+        run: python3 review16.py verify
       - name: Discover all companies and verify the next due batch
+        if: steps.fixed.outputs.action == '' || steps.fixed.outputs.action == 'normal'
         env:
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
           VERIFY_ONLY: ${{ inputs.verify_only }}
@@ -127,10 +135,22 @@ jobs:
             --roots all --limit "$limit" --max-seconds 900 \
             --calibration-limit 32 --calibration-seconds 180
       - name: Publish classifications through the current Pages snapshot
-        if: inputs.verify_only != true
+        if: inputs.verify_only != true && steps.fixed.outputs.action != 'read'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
+      - name: Read 39 live company pages and 42 product paths in Chrome
+        if: steps.fixed.outputs.action == 'publish' || steps.fixed.outputs.action == 'read'
+        run: |
+          dir="$RUNNER_TEMP/company-classification"
+          npm install --prefix "$RUNNER_TEMP/site-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright/index.mjs"
+          node review16_site.mjs "$dir/expected.json" "$dir/site.json" "$dir/baseline.json"
+      - name: Record one-time fixed review acceptance
+        if: steps.fixed.outputs.action == 'publish' || steps.fixed.outputs.action == 'read'
+        env:
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+        run: python3 review16.py finish
       - name: Retain exact run results
         if: always()
         uses: actions/upload-artifact@v4
