@@ -57,3 +57,12 @@ class DirectoryTests(unittest.TestCase):
             self.assertTrue(all(label and (not url or url.startswith('https://')) for label,url in evidence))
         with self.assertRaises(ValueError):
             labels('误配',4,[['usd','错误','javascript:bad']],{})
+
+    def test_refresh_removes_all_prior_versions_only(self):
+        from institution_views import remove_view_assets
+        keep='<link rel="stylesheet" href="investor-directory.css?v=a3">'
+        html=keep+'<link rel="stylesheet" href="institution-views.css">'
+        html+='<link rel="stylesheet" href="institution-views.css?v=home22">'*6
+        html+='<script defer src="institution-views.js?v=abc"></script><script src="sector-filter.js?v=1"></script>'
+        self.assertEqual(remove_view_assets(html),keep)
+        self.assertEqual(remove_view_assets(keep),keep)

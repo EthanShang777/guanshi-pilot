@@ -34,6 +34,14 @@ def category(name, managers, row):
     return 4
 
 
+def remove_view_assets(html):
+    """Refresh may start from a previously versioned Pages artifact."""
+    return re.sub(
+        r'<link rel="stylesheet" href="institution-views\.css(?:\?[^"]*)?">'
+        r'|<script src="sector-filter\.js(?:\?[^"]*)?"></script>'
+        r'|<script defer src="institution-views\.js(?:\?[^"]*)?"></script>', '', html)
+
+
 def publish(out):
     records = out / 'records'
     managers = json.loads(Path('institution-fund-managers.json').read_text())
@@ -95,6 +103,6 @@ def publish(out):
         body='<main id="inst-app" data-mode="'+mode+'" data-default="'+(default[1] if default else '')+'"><p>正在读取机构资料…</p></main>'
         html=re.sub(r'<main\b.*?</main>',lambda _: body,html,count=1,flags=re.S)
         html=html.replace('<script src="within-page.js"></script>', '')
-        html=re.sub(r'<link rel="stylesheet" href="institution-views.css">|<script src="sector-filter.js[^"]*"></script>|<script defer src="institution-views.js[^"]*"></script>', '', html)
+        html=remove_view_assets(html)
         html=html.replace('</html>','<link rel="stylesheet" href="institution-views.css"><script src="sector-filter.js?v=1"></script><script defer src="institution-views.js?v='+revision+'"></script></html>')
         path.write_text(html)
