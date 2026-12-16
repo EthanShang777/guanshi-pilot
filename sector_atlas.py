@@ -237,12 +237,11 @@ def publish_data(records):
 
 def publish(out,page):
     catalog=publish_data(out/'records')
-    for name in ('sector-map.js','sector-map.css','sector-robot.js','sector-robot.webp','sector-assembly.js','sector-anatomy.bin','sector-exploded.png','three-LICENSE.txt'):
+    for name in ('sector-map.js','sector-map.css','sector-assembly.js','sector-exploded.png'):
         shutil.copyfile(name,out/name)
     def rev(name):
         return name+'?v='+sha256((out/name).read_bytes()).hexdigest()[:12]
-    catalog.update(plate=rev('sector-exploded.png'),model=rev('sector-robot.js'), geometry=rev('sector-anatomy.bin'),
-                   explorer=rev('sector-assembly.js'), preview=rev('sector-robot.webp'))
+    catalog.update(plate=rev('sector-exploded.png'), explorer=rev('sector-assembly.js'))
     data=json.dumps(catalog,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     body=(Path('sector-map.html').read_text().replace('<!--sector-data-->',data)
           .replace('__CSS__',rev('sector-map.css'))
