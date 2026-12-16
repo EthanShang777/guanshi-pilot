@@ -52,6 +52,7 @@ const local=site.startsWith('http://127.0.0.1:');
    assert.match(await p.locator('#sm-history-total').textContent(),new RegExp(' · '+dates.length+' 笔$'));
   };
   await checkTrend(all);
+  const x=await p.locator('#sm-wires g:first-child circle').first().getAttribute('cx');
   await p.locator('#sm-fold').click();assert.equal(await p.locator('#sm-fold').getAttribute('aria-expanded'),'false');
   await p.locator('#sm-fold').click();
   await p.locator('#sm-pose').click();await p.waitForTimeout(460);
@@ -60,8 +61,9 @@ const local=site.startsWith('http://127.0.0.1:');
   await p.locator('#sm-pose').click();await p.waitForTimeout(460);
   await p.locator('#sm-max').click();assert.equal(await p.locator('#sm-max').getAttribute('aria-pressed'),'true');
   await p.keyboard.press('Escape');assert.equal(await p.locator('#sm-max').getAttribute('aria-pressed'),'false');
-  const coords=()=>p.locator('#sm-wires g:first-child circle').first().getAttribute('cx');
-  const x=await coords();
+  // Escape may resolve before the resize observer has projected the small stage.
+  // Compare against the normal view captured before expanding, never the outgoing frame.
+  await p.waitForFunction(x=>document.querySelector('#sm-wires circle').getAttribute('cx')===x,x);
   await p.locator('#sm-right').click();
   await p.waitForFunction(x=>document.querySelector('#sm-wires circle').getAttribute('cx')!==x,x);
   await p.locator('#sm-reset').click();
