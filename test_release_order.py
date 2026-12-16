@@ -10,6 +10,17 @@ class Order(unittest.TestCase):
              'Freeze the scheduled history queue','Precheck frozen history and stage reviewed data',
              'Publish full D1 financing snapshot','Read back frozen history from D1 and Pages',
              'Read back frozen history in Chrome','Acknowledge verified history versions']])
+    def test_current_daily_fetch(self):
+        from pathlib import Path
+        fetch = self.job['steps'][1]
+        fetch['name'] = 'Fetch ChinaVenture and supplemental disclosures'
+        self.assertIn('- name: ' + fetch['name'], (Path(__file__).parent/'.github/workflows/daily.yml').read_text())
+        self.assertTrue(deployment([self.job], True))
+        fetch['conclusion'] = 'skipped'
+        self.assertFalse(deployment([self.job], True))
+        fetch.update(name='other', conclusion='success')
+        self.assertFalse(deployment([self.job], True))
+
     def test_sources(self):
         def get(p):return {'jobs':[self.job]} if '/jobs?' in p else self.meta
         self.assertTrue(gate('repo',1,True,get))

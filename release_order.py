@@ -18,7 +18,11 @@ def deployment(jobs, automatic=False):
         return False
     if not automatic:
         return True
-    if not all(completed(steps,n) for n in ('Fetch ChinaVenture disclosures',
+    fetch = ('Fetch ChinaVenture disclosures', 'Fetch ChinaVenture and supplemental disclosures')
+    present = [n for n in fetch if n in steps]
+    if len(present) != 1 or not completed(steps, present[0]):
+        return False
+    if not all(completed(steps,n) for n in (
             'Sync changed disclosures to financing master','Freeze the scheduled history queue',
             'Precheck frozen history and stage reviewed data','Publish full D1 financing snapshot')):
         return False
