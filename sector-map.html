@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="__CSS__">
+<section id="assembly" hidden>正在载入具身智能图谱…</section>
 <section id="sector-app" aria-label="赛道图谱">
   <script type="application/json" id="sector-data"><!--sector-data--></script>
   <!-- ISC License
@@ -107,36 +108,7 @@ SOFTWARE.
     </div>
     <p id="sm-info" role="status">正在读取公司与融资档案…</p>
     <div class="sm-grid" hidden>
-      <div class="sm-visual"><section id="sm-chart" aria-label="具身智能机器人分组">
-        <div class="sm-toolbar">
-          <button id="sm-changes" title="筛选近 30 天披露的融资"></button>
-          <div class="sm-top-tools">
-            <div class="sm-controls" role="group" aria-label="机器人视角">
-              <button id="sm-left" title="向左转" aria-label="向左转"><svg class="sm-icon" aria-hidden="true"><use href="#gs-RotateCcw"/></svg></button>
-              <button id="sm-out" title="缩小" aria-label="缩小"><svg class="sm-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-              <button id="sm-reset" title="复位视角" aria-label="复位视角"><svg class="sm-icon" aria-hidden="true"><use href="#gs-Scan"/></svg></button>
-              <button id="sm-in" title="放大" aria-label="放大"><svg class="sm-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
-              <button id="sm-right" title="向右转" aria-label="向右转"><svg class="sm-icon" aria-hidden="true"><use href="#gs-RotateCw"/></svg></button>
-            </div>
-            <button id="sm-pose" aria-label="放大查看" aria-pressed="false"><svg class="sm-icon" aria-hidden="true"><use href="#gs-ScanLine"/></svg><span>近景</span></button>
-            <button id="sm-max" aria-label="放大图谱" title="放大图谱" aria-pressed="false"><svg class="sm-icon" aria-hidden="true"><use href="#gs-Maximize2"/></svg></button>
-          </div>
-        </div>
-        <div id="sm-board">
-          <div id="sm-stage">
-            <div id="sm-ground" hidden aria-hidden="true"><i></i><i></i></div>
-            <img src="__ROBOT__" alt="黑白人形机器人的部位与技术方向" fetchpriority="high" draggable="false">
-            <canvas id="sm-model" aria-label="点选部位旋转放大，拖动改变视角，或选择两侧的细分赛道"></canvas>
-          </div>
-          <svg id="sm-wires" aria-hidden="true"></svg>
-          <div id="sm-pins" role="group" aria-label="选择二级方向"></div>
-        </div>
-        <div class="sm-chart-foot">
-          <span id="sm-tip"><svg class="sm-icon" aria-hidden="true"><use href="#gs-MoveHorizontal"/></svg>点选放大 · 拖动旋转</span>
-          <div><button id="sm-service" hidden></button><button id="sm-pending"></button></div>
-        </div>
-      </section>
-      <section id="sm-trend" aria-label="当前选择的融资走势">
+      <div class="sm-visual"><section id="sm-trend" aria-label="当前选择的融资走势">
         <div class="sm-trend-info"><h3 id="sm-history-title">融资走势</h3><p id="sm-history-total" aria-live="polite"></p></div>
         <div id="sm-bars" role="group" aria-label="按披露日统计"></div>
       </section>
@@ -156,7 +128,7 @@ SOFTWARE.
       <details><summary>分类与统计口径</summary>
         <p>具身智能按「赛道 → 功能 → 产品」查看。图上的点表示技术分工，软件标签借用相应功能位置，部署与运营独立列在图下。一个公司可以做多种产品，选择公司名查看档案，展开行末箭头可查归类依据和融资历史。</p>
         <p>按站内公司档案和融资事件编号分别去重。品牌相同但主体未核实的档案保持独立。同一公司参与多个方向，总数只计一次。方向内的融资属于该公司，资金用途以披露原文为准。其他行业沿用站内分类。资料不足的公司列在待细分中。</p>
-        <p>按披露日统计，排除上市、定向增发、股权转让等交易。绿色加号表示近 30 天的披露笔数，各方向之间有重叠，时间和轮次条件同时生效。走势仅统计日期完整的融资，本月截至页面所示日期。金额保留原始币种及披露口径。</p>
+        <p>按披露日统计，排除上市、定向增发、股权转让等交易。各方向之间有重叠，时间和轮次条件同时生效。走势仅统计日期完整的融资，本月截至页面所示日期。金额保留原始币种及披露口径。</p>
       </details>
       <span id="sm-through"></span>
     </footer>
