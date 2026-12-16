@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('profile_business.py', 'profile_sources.py',
+CODE = ('industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
         'profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
         'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 

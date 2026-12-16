@@ -22,6 +22,8 @@ def roles_for(row):
 def publish(out):
     records = out / 'records'
     load = lambda path: json.loads(path.read_text())
+    from industry_v2 import published
+    primary=published(records)
     coverage = load(records / 'investor-evidence.json')['coverage']
     last = date.fromisoformat(coverage['through'])
     first = (last - timedelta(days=36)).isoformat()
@@ -37,6 +39,10 @@ def publish(out):
             brief = briefs.get(cid,{})
             industry = classify(row.get('sectorId') or row.get('sector'), event_direction(key, row.get('sub')))
             params = {'type':'sector','id':row.get('sectorId') or 'unknown','basis':'historical'}
+            if cid in primary:
+                slug,title,g,d,_=primary[cid]
+                industry.update(root=title,group=g,direction=d)
+                params={'type':'sector','id':'v2-'+slug}
             if industry['group']:
                 params['group'] = industry['group']
             if industry['direction']:
@@ -45,12 +51,12 @@ def publish(out):
                                   pending=[p['rawName'] for p in row.get('participation', [])
                                            if p.get('rawName') and p.get('status') in {'未具名','身份待核'}],
                                   roles=roles_for(row), investors=row.get('investors', []), sectorId=row.get('sectorId'),
-                                  business=brief.get('business'), objectHref='company.html?id='+cid, section=row.get('sector'),
+                                  business=brief.get('business'), objectHref='company.html?id='+cid, section=industry['root'],
                                   sub=row.get('sub'), detail=' · '.join(filter(None, [
                                       row.get('stage'), row.get('amount') or '金额未披露',
                                       '、'.join(row.get('investors', []))])), dateKind=row.get('dateKind'),
                                   href=row['href'], sources=list(dict.fromkeys(row.get('sources', []) + ([brief['source']] if brief else []))),
-                                  targets=[row.get('companyHref','').split('=')[-1], row.get('sectorId'),
+                                  targets=[row.get('companyHref','').split('=')[-1], row.get('sectorId'), *(['v2-'+primary[cid][0]] if cid in primary else []),
                                            *[u.split('=')[-1] for _, u in row.get('parties', [])]]))
     for key, report in load(Path('research-index.json')).items():
         if report.get('backfilled'):

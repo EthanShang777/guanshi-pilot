@@ -251,7 +251,8 @@ def publish(records,players,events,details=None):
     conflicts = conflicting_disclosures(records)
     latest = {key: derive_stage(events.values(), conflicts) for key, events in history.items()}
     mapped={root:{raw:pack(classify(root,raw)) for raw in sorted(seen[root]|{''})} for root in ROOTS}
-    data={'version':VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,
+    from industry_v2 import VERSION as CURRENT_VERSION
+    data={'version':VERSION,'primaryVersion':CURRENT_VERSION,'roots':ROOT_DISPLAY,'sourceRoots':ROOTS,'eventDirections':EVENT_DIRECTIONS,
           'legacyGroups':LEGACY_GROUPS,'rows':mapped,
           'companyClassifications':load_public_index(records),**compact(current,details or {})}
     def save(name,value):

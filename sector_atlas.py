@@ -212,9 +212,31 @@ def publish_data(records):
         mapped=embodied_paths(key,raw or '',concept.get(key),entry,event_labels,[d for g,d in groups])
         if mapped:
             companies_by_root[THEME][key]=[key,name,mapped,events,raw or '']
+    from industry_v2 import published,LABELS
+    canonical=published(records)
+    if canonical:
+        if set(canonical)!=set(companies):
+            raise ValueError('Inconsistent primary industry snapshot')
+        topics=companies_by_root[THEME]
+        companies_by_root={k:{} for k in LABELS}
+        all_names={**LABELS,THEME:'具身智能'}
+        for key,(slug,title,group,direction,status) in canonical.items():
+            if LABELS[slug]!=title:raise ValueError('Industry version mismatch')
+            _,raw,name=companies[key][:3]
+            events=sorted(all_events[key].values(),key=lambda e:(e[0] or '',e[3]),reverse=True)
+            row=[key,name,[[group,direction]],events,raw]
+            if slug=='unknown' and labels[companies[key][0]]!='待归类':
+                row.append('原归属 · '+labels[companies[key][0]])
+            companies_by_root[slug][key]=row
+        companies_by_root[THEME]=topics
+        for slug in LABELS:
+            players=read('answer-players-v2-'+slug)
+            index={row[0]:row[7:9] for row in players}
+            if len(players)!=len(index) or index!={k:v[2][0] for k,v in companies_by_root[slug].items()}:
+                raise ValueError('Inconsistent atlas membership '+slug)
     catalog=[]
     for slug,rows in companies_by_root.items():
-        if slug=='unknown':
+        if slug=='unknown' and not canonical:
             continue
         data=list(rows.values())
         # Only add disambiguation text for names shared by distinct company IDs.
@@ -227,12 +249,17 @@ def publish_data(records):
             for row in matches:
                 if len(row)==4:
                     row.append('')
-                row.append(' · '.join(s for s in companies[row[0]][3:5] if s) or '同名档案 · 主体待核')
+                note=' · '.join(s for s in companies[row[0]][3:5] if s) or '同名档案 · 主体待核'
+                if len(row)==6:row[5]+=' · '+note
+                else:row.append(note)
         digest=dump(records/f'sector-view-{slug}.json',data)
         catalog.append([slug,all_names[slug],len(data),digest])
     prior=['embodied','ai','robotics-automation','chips-computing','health','software-enterprise','industrial','auto-mobility','energy-environment']
     catalog.sort(key=lambda x:(prior.index(x[0]) if x[0] in prior else 100,-x[2],x[1]))
-    return {'through':date_limit,'roots':catalog,'parts':PARTS}
+    if canonical:
+        order=[THEME,*LABELS]
+        catalog.sort(key=lambda row:order.index(row[0]))
+    return {'through':date_limit,'roots':catalog,'parts':PARTS,'unified':bool(canonical)}
 
 
 def publish(out,page):

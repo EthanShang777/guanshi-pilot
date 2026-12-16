@@ -1,0 +1,33 @@
+import unittest
+from industry_v2 import LABELS,PATHS,TERMS,SOURCES,resolve,SLUGS
+from sector_atlas import PROOFS
+from primary_review import audit
+
+class Unified(unittest.TestCase):
+    def test_one_parent(self):
+        self.assertEqual((22,86),(len(SLUGS),len(PATHS)-len(SLUGS)))
+        self.assertEqual(len(set(LABELS.values())),23)
+        self.assertTrue(all((s,g,'') in PATHS.values() for s,g,d in TERMS.values()))
+    def test_cross_industry(self):
+        for raw,expected in [('手术机器人','health'),('工业软件','software-enterprise'),
+                ('电池材料','materials'),('电芯','energy-environment'),('智能门锁','devices'),
+                ('机器人关节模组','robotics-automation'),('云计算','cloud-infra'),
+                ('具身智能模型','ai'),('无人机','aerospace'),('招聘服务','professional-services')]:
+            for old in ['ai','health','unknown','industrial']:
+                self.assertEqual(resolve('k','示例',old,raw)[0],expected)
+    def test_roles(self):
+        for label in ('区块链','解决方案','物联网','机器人客户','芯片行业投资','具身智能'):
+            self.assertEqual(resolve('k','人形机器人科技','unknown',label)[0],'unknown')
+        self.assertEqual(resolve('k','示例','ai','',[('机器人整机','人形机器人'),('数据与评测','模型评测')])[-1],'多业务待核')
+    def test_ids(self):
+        for k,(name,code,leaf,url) in SOURCES.items():
+            self.assertEqual(resolve(k,name,'unknown','')[:3],(*PATHS[code][:2],leaf))
+            self.assertEqual(resolve(k,name+'甲','unknown','')[0],'unknown')
+            self.assertTrue(url.startswith('https://'))
+        self.assertEqual(resolve('d2d61d982935e7c0ff19f757','宇树科技','industrial','先进制造',[],PROOFS)[0],'robotics-automation')
+    def test_live_review(self):
+        company=dict(name='甲',rootId='unknown',originalDirection='')
+        rows,s=audit({'k':company},{},{},{})
+        self.assertEqual(rows['k'][3],'needs_evidence')
+        self.assertEqual(audit({'k':company},{},{},{},{'k'})[0]['k'][3],'hold')
+        self.assertEqual(s['total'],1)

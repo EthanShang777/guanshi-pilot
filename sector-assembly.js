@@ -29,7 +29,7 @@ button,select,input{color:inherit;font:inherit;padding:0;background:none;border:
 #rows{overflow:auto;flex:1;margin-top:4px;scrollbar-width:thin;scrollbar-color:#d4dfef transparent}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto 15px;gap:10px;width:100%;text-align:left;padding:12px 0;align-items:center;border-bottom:1px solid var(--line)}
 .row small{display:block;font-size:12.5px;color:#657a96;margin-top:4px}.row strong{font-weight:630;font-size:15.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row b{text-align:right;font-weight:590;font-size:14px;max-width:149px}.row b small{font-weight:400}.row svg{width:16px;color:#7387a1}.row:hover{background:#f6f9ff}.row .fresh{color:var(--green)}.more,#inspect{font-size:13px;color:#365175;line-height:1.7;background:#f4f8ff;padding:11px;border-radius:5px}.more a,#inspect b{color:#1949df}.more .between{padding:4px 0}#inspect{margin-top:12px}
-dialog{border:0;border-radius:13px;width:min(500px,93%);padding:23px;color:inherit}dialog::backdrop{background:#101d3c39}#links{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:19px}#links a{display:flex;justify-content:space-between;background:#f3f7fc;padding:7px 12px;border-radius:6px}
+dialog{border:0;border-radius:13px;width:min(500px,93%);padding:23px;color:inherit}dialog::backdrop{background:#101d3c39}#links strong{grid-column:1/-1;font-size:12px;color:#65778e;margin-top:10px}#links{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:19px}#links a{display:flex;justify-content:space-between;background:#f3f7fc;padding:7px 12px;border-radius:6px}
 .list .work{grid-template-columns:225px 1fr}.list #stage,.list #trend{display:none}.list #info{border-left:1px solid var(--line)}.list #use{min-height:0}.list .stats{max-width:560px}.list #rows{display:grid;grid-template-columns:1fr 1fr;column-gap:40px;align-content:start}
 @media(max-width:1240px){.work{grid-template-columns:178px minmax(0,1fr) 328px}#info{padding-inline:16px}#tree{padding-inline:7px}.entry{padding-inline:6px}.entry>button:first-child{gap:6px;font-size:13px}.pin{padding:5px 7px;gap:5px}.pin em{display:none}.slider input{width:128px}.stats div{padding-left:10px}}
 @media(max-width:865px){header{height:auto;padding:12px 0;flex-wrap:wrap;gap:14px}.nav{width:100%;justify-content:space-between}form{width:64%}.nav .now:after{bottom:-7px}.title{height:67px}.title .flex{gap:8px}.hstat,.asof{display:none}#sect{font-size:21px}.title .toggle button{padding:0 9px;min-width:0;font-size:13px}.title .toggle svg{display:none}.work{display:flex;flex-direction:column;height:auto;overflow:visible;border:0}.scene{border-radius:9px}#stage{height:min(112vw,729px);min-height:486px;border-radius:10px;border:1px solid #d4dfea}.space{inset:52px 0 72px}.toprow{inset:10px 10px auto}.mini button{width:26px;height:27px}.toprow .toggle button{min-width:52px;font-size:12px;gap:5px;padding:0 8px;height:27px}.toprow svg{width:14px;height:14px}.vertical{right:8px;bottom:0}.xyz{width:46px;left:10px;bottom:0}.slider{padding:7px 10px;gap:8px}.bottom{bottom:8px;gap:5px}.tip{font-size:11px}.pin{font-size:11px;padding:4px 5px}.pin em{display:none}#info{margin-top:12px;padding:0 5px;height:840px}#use{min-height:0}.list #rows{display:block}.list #info{border:0}#tree{display:block;padding:0}#tree>.between,.cat,.back,.eye{display:none}#systems{display:flex;overflow:auto;margin:0 0 10px}.entry{flex-shrink:0;height:32px;margin:0;padding:0 9px}.entry svg,.entry span{display:none}.entry.active:before{display:none}.nav{font-size:12.5px;gap:4px}.logo{font-size:21px}.logo i{width:21px}form{height:36px;font-size:12px}form button{padding:4px 9px;font-size:12px}}
@@ -63,7 +63,7 @@ dialog p{margin:10px 0;line-height:1.8;color:#415777}
  .app:not(.list) .hd #up{display:flex}.stats{padding:12px 0}.stats b{font-size:22px}
 }
 </style><div class="app">
-<div class="title"><div class="flex"><button id="sect">具身智能 <i data-i="down"></i></button><span class="hstat"></span></div>
+<div class="title"><div class="flex"><button id="sect">具身智能专题 <i data-i="down"></i></button><span class="hstat"></span></div>
 <div class="flex"><span class="asof">数据</span><div class="toggle"><button id="diagram" class="sel"><i data-i="box"></i>产业图谱</button><button id="list"><i data-i="list"></i>公司列表</button></div></div></div>
 <div class="work">
 <aside id="tree"><div class="between"><h3>技术方向</h3></div>
@@ -86,11 +86,11 @@ dialog p{margin:10px 0;line-height:1.8;color:#415777}
 <div id="sorts"></div><div id="rows"></div><button id="filterLink">筛选时间、轮次及归类依据 ↗</button>
 </section>
 </div>
-</div><dialog id="menu"><div class="between"><h3>选择赛道</h3><button id="dismiss">关闭</button></div><div id="links"></div></dialog>
+</div><dialog id="menu"><div class="between"><h3>行业与专题</h3><button id="dismiss">关闭</button></div><div id="links"></div></dialog>
 
 <div id="footer"><button id="source">分类与统计口径 <i data-i="arrow"></i></button></div>
 <dialog id="sources"><div class="between"><h3>分类与统计口径</h3><button data-close>关闭</button></div>
-<p>图中部位对应产品方向。肩、髋、膝共用关节与执行器分类，机械臂和前臂共用机械臂分类。外壳和连杆对应结构件与底盘。公司档案未必注明具体安装位置或供货关系。</p>
+<p>具身智能是跨行业专题，与主行业有交集。图谱按产品收录，研究专题还可能收录周报关联公司。图中部位对应产品方向。肩、髋、膝共用关节与执行器分类，机械臂和前臂共用机械臂分类。外壳和连杆对应结构件与底盘。公司档案未必注明具体安装位置或供货关系。</p>
 <p>公司和融资事件分别按档案 ID 去重。企业可以涉及多个方向，各方向数量不可直接相加。融资按披露日统计，近 30 天含截止日，仅标注年份的记录不计入月度走势。</p></dialog>`;
 const $=id=>root.getElementById(id),names={...meta.parts,pending:'待细分'},url=location.protocol==='file:'?'https://ethanshang777.github.io/guanshi-pilot/':'';
 const params=new URLSearchParams(location.search);
@@ -261,7 +261,7 @@ function render(){
 $('period').onchange=()=>trend(records(part,leaf));$('query').oninput=render;
 $('find').onclick=()=>{$('query').hidden=!$('query').hidden;$('query').value='';render();if(!$('query').hidden)$('query').focus()};
 $('firms').onclick=()=>{events=false;render()};$('events').onclick=()=>{events=true;render()};
-$('sect').onclick=()=>{$('links').innerHTML=meta.roots.map(([k,v,n])=>'<a href="'+url+'sectors.html?sector='+k+'">'+t(v)+'<small>'+n+'</small></a>').join('');$('menu').showModal()};
+$('sect').onclick=()=>{$('links').innerHTML=meta.roots.map(([k,v,n],i)=>(i===0?'<strong>专题图谱</strong>':i===1?'<strong>主行业</strong>':k==='unknown'?'<strong>待核实</strong>':'')+'<a href="'+url+'sectors.html?sector='+k+'">'+t(v)+'<small>'+n+'</small></a>').join('');$('menu').showModal()};
 $('dismiss').onclick=()=>$('menu').close();
 function list(v){root.querySelector('.app').classList.toggle('list',v);$('diagram').classList.toggle('sel',!v);$('list').classList.toggle('sel',v);diagram()}
 $('diagram').onclick=()=>list(false);$('list').onclick=()=>list(true);

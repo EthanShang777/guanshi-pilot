@@ -16,7 +16,7 @@
   const clean=s=>String(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
   const fmt=n=>n.toLocaleString('zh-CN');
   const params=new URLSearchParams(location.search);
-  const scope=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'');
+  const scope=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'',true);
   const phases=['全部阶段','早期','中期','后期'];
   const groups=[
     ['basis','币种依据',[['case','参投案例'],['paid','单家出资'],['fund','基金披露']]],
@@ -211,7 +211,7 @@
     if(params.get('proof')===id){params.delete('proof');details.open=true;}
   }
   function draw(){
-    const req=sectorFilter.resolve(f.sector.value,f.sub.value);
+    const req=sectorFilter.resolve(f.sector.value,f.sub.value,true);
     const valid=req.sector||req.sub?new Set(data.paths.flatMap((path,i)=>sectorFilter.matches(req,...path)?[i]:[])):null;
     const q=clean(f.q.value),letter=f.letter.value,{currency,role}=filters;
     const phase=['','early','middle','late'].indexOf(filters.phase);

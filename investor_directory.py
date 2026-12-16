@@ -1,5 +1,5 @@
 """Read-only projections. Never infer a manager's funds from the currency of a company's round."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 import json
 from pathlib import Path
@@ -113,9 +113,17 @@ def publish(out):
         scope[key]=pulse(grouped[title],today)
     for path in sorted(data.glob('answer-concept-*.json')):
         scope['topic-'+path.stem.removeprefix('answer-concept-')]=pulse(json.loads(path.read_bytes())['currentEvents'],today)
+    from industry_v2 import published,LABELS
+    primary=published(data)
+    if primary:
+        for slug in LABELS:
+            rows=load('sector-view-'+slug)
+            events=([e[3],row[1],*e[:3],'',[],[],row[0]] for row in rows for e in row[3])
+            scope['v2-'+slug]=pulse(events,today)
     write('watch-pulse',dict(through=today.isoformat(),scope=scope))
     curated=json.loads(Path('institution-sources.json').read_bytes())
     meta=load('institution-directory')
+    if primary:meta['directions']=load('answer-primary')['subs']
     # Preserve the original index and IDs for audit/replay. Roles cannot join unrelated companies.
     by_id={r[1]:r for r in meta['rows'] if not role_only(r[0])}
     lists=catalogue(by_id)
@@ -130,7 +138,7 @@ def publish(out):
     verified={}
     out_rows=[]
     sources={}
-    paths=meta['scopePaths']
+    paths=[] if primary else meta['scopePaths']
     codes={(r,s,tuple(ids)):i for i,(r,s,ids) in enumerate(paths)}
     for part in sorted(data.glob('institution-??.json')):
         facts={}
@@ -195,12 +203,16 @@ def publish(out):
             # Each number represents one distinct participation. Keep both dimensions
             # on the same event so a B in healthcare cannot match a seed in robotics.
             packed=[]
+            majors=Counter()
             for e in entries:
-                scope_key=(e[5],e[6] or '',tuple(e[8]))
+                v=primary.get(e[7].split('?id=')[-1])
+                scope_key=(v[1],v[2] if v[2]!='待细分' else '',()) if v else (e[5],e[6] or '',tuple(e[8]))
+                majors[scope_key[0]]+=1
                 if scope_key not in codes:
                     codes[scope_key]=len(paths)
                     paths.append(scope_key)
                 packed.append(4*codes[scope_key]+phase(e[3]))
+            if primary:sectors='、'.join(s for s,n in majors.most_common(2))
             out_rows.append([name,key,kind,initial,aliases,sectors,flags,packed,rounds,checks])
         write('investor-facts-'+part.stem[-2:],facts)
     if len(out_rows)!=len(by_id):

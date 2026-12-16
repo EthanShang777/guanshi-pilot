@@ -60,8 +60,10 @@ const industryLayout = (() => {
       if(!groups.has(id[0]))groups.set(id[0],[]);groups.get(id[0]).push(id);}
     const output=new Map(),map=await mapping();
     await Promise.all([...groups].map(async ([prefix,keys])=>{
-      const shard=await load('industry-company-'+prefix);
-      for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name,registeredName,location]=tuple;output.set(key,{...companyClassification(map,key,classify(map,root,raw)),name,registeredName,location});}}
+      const [shard,primary]=await Promise.all([load('industry-company-'+prefix),map.primaryVersion?load('primary-'+prefix):{}]);
+      for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name,registeredName,location]=tuple;const old=classify(map,root,raw),v=primary[key];
+        const current=v?{...old,rootId:'v2-'+v[0],root:v[1],group:v[2],direction:v[3],raw:v[2],legacyGroup:''}:companyClassification(map,key,old);
+        output.set(key,{...current,name,registeredName,location});}}
     }));return output;
   }
   const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};

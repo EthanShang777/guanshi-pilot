@@ -158,7 +158,7 @@ def publish_shell(out, page):
         html = html[:anchor]+'<section id="investor-evidence" aria-label="公开证据变动"></section>'+html[anchor:]
         changes.write_text(html)
     # Immutable revisions prevent an old object renderer from running against new markup.
-    revisioned = ('investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+    revisioned = ('sector-filter.js','investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','investor-brief.js','investor-judgments.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
@@ -238,7 +238,7 @@ def publish_company_entry(out):
 
 def _sector_json():
     import json
-    from sector_taxonomy import ROOTS
+    from industry_v2 import LABELS
 
-    return json.dumps([{'id':key,'name':label} for key,label in ROOTS.items() if key != 'unknown'],
+    return json.dumps([{'id':'v2-'+key,'name':label} for key,label in LABELS.items() if key != 'unknown'],
                       ensure_ascii=False,separators=(',',':'))

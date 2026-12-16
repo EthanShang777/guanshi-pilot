@@ -71,6 +71,10 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
         available[k].update(row['url'] for row in rows if PE.fullmatch(row['url']))
     for k, urls in links.items():
         available[k].update(urls)
+    # Discovery links are leads only. They must never count as transaction anchors.
+    for key,(legal,url) in (level_sources or {}).items():
+        if key in targets and inventory[key]['rootId']=='unknown' and legal==targets[key]:
+            available[key].add(url)
     pending = []
     for k, urls in available.items():
         for url in urls:
@@ -146,6 +150,7 @@ def select(state, now, limit, leads):
     current=state['companies']
     order=w.choose_tasks(state,now,len(current))
     buckets=defaultdict(deque)
+    primary_pending=set(state.get("primaryReviewPending",[]))
     for k in order:
         if k in frozen:
             continue
@@ -155,7 +160,7 @@ def select(state, now, limit, leads):
             bucket='lead'
         elif task['status']!='queued':
             bucket='due'
-        elif c['rootId']=='unknown':
+        elif c['rootId']=='unknown' or k in primary_pending:
             bucket='gap'
         elif w.priority_company(c):
             bucket='priority'
@@ -281,6 +286,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     isolated={'profileChecks':state['profileChecks'],'subsectorChecks':deepcopy(state.get('subsectorChecks',{}))}
     isolated['issuerChecks']=deepcopy(state.get('issuerChecks',{}))
     isolated['pressChecks']=deepcopy(state.get('pressChecks',{}))
+    isolated['primaryReviewPending']=state.get('primaryReviewPending',[])
     with ThreadPoolExecutor(max_workers=3) as pool:
         releases=pool.submit(evidence.press_batch,isolated,directory,inventory,roots,fetcher,now,2 if verify else 24)
         issuers=pool.submit(evidence.stocks,isolated,directory['tickers'],legal,roots,fetcher,now,
@@ -330,6 +336,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                         sourceLeads=len(sources),direct=checks)
     if details:
         value['subsectorDecisions']=details
+    from primary_review import audit
+    review,totals=audit(inventory,value,missing,leads_by_id,frozen)
+    state['primaryReviewPending']=sorted(k for k,row in review.items() if row[3]=='needs_evidence')
+    w.atomic_json(output/'primary-review.json',dict(summary=totals,companies=review))
     w.atomic_json(output/'subsector-report.json',level_report)
     w.atomic_json(output/'subsector-decisions.json',details)
     w.atomic_json(output/'subsector-backlog.json',missing)

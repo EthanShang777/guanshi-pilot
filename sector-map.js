@@ -137,9 +137,14 @@ function directory(){
   a.dataset.root=key;
   a.title=title;a.setAttribute('aria-label',title+' · '+count+' 家');
   a.append(symbol(rootIcon[key]||'Layers'),elem('span',title),elem('small',numeral(count)));
-  if(key==='embodied')a.className='sm-emphasis';
+  if(key==='embodied'){
+   a.className='sm-emphasis';a.querySelector('span').textContent='具身智能专题';
+  }
   a.onclick=e=>{if(key==='embodied'||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();openSector(key)};
-  $('roots').append(a);$('select').append(new Option(title,key));
+  if(key==='embodied')$('roots').append(elem('h3','专题图谱'));
+  if(key===meta.roots[1]?.[0])$('roots').append(elem('h3','主行业'));
+  if(key==='unknown')$('roots').append(elem('h3','待核实'));
+  $('roots').append(a);$('select').append(new Option(title+(key==='embodied'?'专题':''),key));
  }
  $('select').onchange=()=>$('select').value==='embodied'?location.assign('sectors.html'):openSector($('select').value);
  $('through').textContent='资料截至 '+meta.through.replaceAll('-','.');
@@ -272,7 +277,7 @@ function paint(){
  {
   const list=$('groups');list.replaceChildren();
   const rank=k=>k===PENDING?2:/待核|待归类/.test(k)?1:0;
-  const header=elem('header');header.append(elem('h2','细分方向'),...(isBot()?[link('返回产业图谱','sectors.html')]:[]),link('产业矩阵 ↗','answer-work.html?type=sector&id='+encodeURIComponent(sector)));list.append(header);
+  const header=elem('header');header.append(elem('h2','细分方向'),...(isBot()?[link('返回产业图谱','sectors.html')]:[]),link('产业矩阵 ↗','answer-work.html?type=sector&id='+encodeURIComponent(isBot()?'topic-embodied-intelligence':(meta.unified?'v2-':'')+sector)));list.append(header);
   for(const [id,members] of [...parts].sort((a,b)=>rank(a[0])-rank(b[0])||b[1].length-a[1].length)){
    const b=btn('',()=>choose(id),'sm-group');pressed(b,part===id);b.dataset.part=id;
    b.append(elem('span',isBot()?label(id):id),elem('b',numeral(members.length)+' 家'),elem('small','近 30 天 '+recent(members)+' 笔'));
@@ -288,12 +293,13 @@ function clearInputs(){
  part='';term='';leaf='';page=1;period=0;stage='';$('search').value='';$('stage-filter').value='';
 }
 async function openSector(key,restore=false){
+ if(!names.has(key))key=({consumer:'consumer-retail','consumer-services':'consumer-retail','consumer-lifestyle':'consumer-retail',transport:'auto-mobility','energy-materials':'energy-environment'})[key]||'unknown';
  if(!names.has(key))key='embodied';
  const v=++request;
  if(!restore){clearInputs();sector=key;serialize()}
  sector=key;
  document.title=names.get(key)+' · 赛道 · 观势';
- $('select').value=key;$('title').textContent=names.get(key);
+ $('select').value=key;$('title').textContent=names.get(key)+(key==='embodied'?'专题':'');
  $('search').value=term;$('stage-filter').value=stage;
  for(const a of $('roots').children){
   if(a.dataset.root===key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');

@@ -60,7 +60,7 @@ const institutionPortfolio = (() => {
     const days=({'90':90,'365':365,'730':730,'近两年':730})[range];
     const invalidPeriod=Boolean(range&&!days);
     const start=validDate(params.get('start'))?params.get('start'):days?daysEarlier(end,days-1):'';
-    const requested=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'');
+    const requested=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'',!historic&&map?.primaryVersion);
     const stage=params.get('stage')||'';
     const roots=new Set(), rows=new Map(), histories=new Map(),scoped=[];
     for(const event of all){

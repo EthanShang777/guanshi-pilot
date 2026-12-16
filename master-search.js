@@ -33,6 +33,12 @@
       for(const key of advanced)extra.append(form.elements[key].closest('label'));
       form.append(extra);extra.open=advanced.some(k=>args.get(k));
     }
+    // Preserve the original archive for explicit legacy filters and FA projects.
+    const primary=browse?await load('answer-primary',window.companySearch?.version):null;
+    const requested=args.get('sector');
+    const useCurrent=primary&&(!requested||Object.hasOwn(primary.subs,requested))&&
+      (!args.get('sub')||primary.subs[requested]?.includes(args.get('sub')));
+    if(useCurrent){meta.sectors=Object.keys(primary.subs);meta.subs=primary.subs;}
     const excluded=work?await work.prepare(meta):new Set();
     const route=work?'workspace.html':'search.html';
     for(const [key,items] of [['year',meta.years],['sector',meta.sectors]])for(const s of items)form.elements[key].add(new Option(s,s));
@@ -42,7 +48,7 @@
       select.replaceChildren(new Option('全部方向',''),...options.map(n=>new Option(n,n)));
     }
     const legacyProject = work && args.get('client') && args.get('sector') === '机器人' && !args.get('sub') && !args.get('adjacent');
-    const initial=sectorFilter.resolve(legacyProject?'机器人与自动化':args.get('sector')||'',args.get('sub')||'');
+    const initial=sectorFilter.resolve(legacyProject?'机器人与自动化':args.get('sector')||'',args.get('sub')||'',useCurrent);
     directions(initial.sector);
     const nameKey=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase();
     const aliases=meta.institutionAliases||{};
@@ -101,7 +107,7 @@
       const companyQuery=nameKey(directory?.headlineCompany(company)||company);
       const days=browse?Number(form.elements.days.value):0;
       const filtering=values.some(Boolean), found=[];
-      const scope=sectorFilter.resolve(form.elements.sector.value,form.elements.sub.value);
+      const scope=sectorFilter.resolve(form.elements.sector.value,form.elements.sub.value,useCurrent);
       const investorQuery=nameKey(investor);
       const adjacent=work?.scope({...scope,view,hasConditions:Boolean(company||investor||scope.sector||scope.sub||year||stage)});
       if(work)table.parentElement.setAttribute('aria-busy','true');
@@ -136,10 +142,23 @@
           }catch{/* Fall back to all annual files if the optional company index is unavailable. */}
           if(seq!==version)return;
         }
+        const preview=useCurrent&&!filtering&&!days&&page===1&&Object.keys(primary.preview||{}).length;
+        let index=useCurrent&&!preview?await cached('primary-index',primary.revision):null;
+        if(seq!==version)return;
         for(const y of subset?[null]:years){
           if(y!==null&&days&&(y<cutoff.slice(0,4)||y>through.slice(0,4)))continue;
           const rows=subset||await cached('search-'+y,directory?.version);if(seq!==version)return;
-          for(const r of rows){
+          for(const source of rows){
+            let r=source;
+            if(preview&&found.length>=24)break;
+            if(useCurrent){
+              const k=source[11].split('?id=')[1];
+              if(!index&&!primary.preview[k])index=await cached('primary-index',primary.revision);
+              const v=index?index.paths[index.lookup[k]]:primary.preview[k];
+              if(!v)throw Error('行业索引需要刷新');
+              if(scope.sector&&v[1]!==scope.sector)continue;
+              r=source.slice();r[4]=v[1];r[9]=v[2]==='待细分'?'':v[2];r[12]=[];
+            }
             if(days&&(!/^\d{4}-\d\d-\d\d$/.test(r[3])||r[3]<cutoff||r[3]>through))continue;
             if(companyQuery && ![r[1],...r[2]].some(n=>nameKey(n).includes(companyQuery)) ||
                investorQuery && !r[7].some(n=>matchesInvestor(n,investorQuery)) ||

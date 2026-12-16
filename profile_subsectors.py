@@ -310,13 +310,14 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     queue=[]
     facts={}
     stats=Counter(attempted=0,fetchErrors=0,unbound=0,matched=0,rateLimited=0)
+    priority=set(state.get('primaryReviewPending',[]))
     def usable(fact,k,r):
         from profile_evidence import SECTORS
         if fact and SECTORS.get(fact.get('label'),r)==r and (fact.get('headline') or fact.get('objects')):
             facts[k]=fact
     for k,(legal,url) in sources.items():
         r,raw=current(inventory[k],profiles.get(k,{}))
-        if r=='unknown' or depth(r,*source_path(r,raw))==3:
+        if r=='unknown' or (depth(r,*source_path(r,raw))==3 and k not in priority):
             continue
         # Reuse an exact profile fetch when the two queues touch the same page.
         check=cache.get(url,{})
@@ -334,7 +335,8 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     last=0
     attempted_ids=set()
     paused=set()
-    for _,k,r,legal,url,check in sorted(queue):
+    # Preserve oldest-first within each source cycle, prioritize unresolved industries on ties.
+    for _,k,r,legal,url,check in sorted(queue,key=lambda row:(row[0],row[1] not in priority,row[1])):
         host=url.split('/')[2]
         if (stats['attempted']>=limit or host in paused or time.monotonic()-start>budget):
             usable(check.get('fact'),k,r)
