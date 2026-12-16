@@ -20,7 +20,7 @@ const site=base+'sectors.html';
  const meta=await q('#sector-data').evaluate(n=>JSON.parse(n.textContent)),rows=await (await data).json();
  const all=rows.flatMap(r=>r[3]);assert.equal(rows.length,meta.roots[0][2]);
  assert.equal(new Set(rows.map(r=>r[0])).size,rows.length);assert.equal(new Set(all.map(e=>e[3])).size,all.length);
- assert.equal(await q('#preview img').evaluate(e=>e.naturalWidth),1254);
+ assert.equal(await q('#preview img').evaluate(async e=>{await e.decode();return e.naturalWidth}),1254);
  assert(!requests.some(u=>u.includes('sector-anatomy.bin')));
  assert.equal(await q('#stats b').first().textContent(),''+rows.length);
  await capture('original');
