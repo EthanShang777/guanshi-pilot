@@ -25,6 +25,8 @@ ASSETS = ('investor-theme.css', 'investor-workbench.js', 'investor-lookup.js', '
 
 
 def area_for(path):
+    if path == 'sectors.html':
+        return 'sectors'
     if path == 'index.html':
         return 'home'
     if path.startswith(('institutions', 'institution')):
@@ -47,7 +49,7 @@ def header(area, search_version=''):
             f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
-            '<a href="institutions.html">机构</a><a href="reports.html">研究周报</a>'
+            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="reports.html">研究周报</a>'
             '<a href="index.html#today-tracking">我的关注</a></nav></header>')
 
 
@@ -127,6 +129,8 @@ def publish_shell(out, page):
         (out / 'discover.html').write_text(timeline)
     (out / 'records' / 'investor-sectors.json').write_text(_sector_json())
     page('index.html','今日研判','工作台',home(out),with_find=False)
+    from sector_atlas import publish as publish_sectors
+    publish_sectors(out,page)
     page('institutions.html','投资机构','机构库',Path('investor-directory.html').read_text(),with_find=False)
     page('lookup.html','查找公司与机构','发现与检索','<section id="investor-lookup" aria-label="搜索结果"></section>',with_find=False)
     page('compare.html','公司比较','研究','<section id="investor-compare" aria-label="公司比较"></section>',with_find=False)
@@ -179,6 +183,8 @@ def publish_shell(out, page):
         html = re.sub(r'src="master-detail\.js(?:\?v=[^"]+)?"', f'src="master-detail.js?v={detail_version}"', html)
         html = re.sub(r'href="palette\.css(?:\?v=[^"]+)?"', 'href="palette.css?v=investor1"', html)
         shared = ''
+        if path.name == 'sectors.html':
+            shared += script('industry-layout.js')
         if path.name in {'institution.html','answer-work.html','index.html'} and 'src="industry-layout.js' not in html:
             shared += script('industry-layout.js') + '<link rel="stylesheet" href="industry-layout.css">'
         assets = shared + route_assets(path.name,html) + script('investor-switch.js') + '<link rel="stylesheet" href="investor-today.css?v=1">'
@@ -206,6 +212,8 @@ def publish_shell(out, page):
         html=re.sub(r'<link rel="stylesheet" href="desk-flow.css[^"]*">','',html)
         if path.name in {'search.html','deal.html','discover.html'} or path.name.startswith('index-'):
             rebuilt=rebuilt.replace('href="search.html">融资','href="search.html" aria-current="page">融资')
+        if area == 'sectors':
+            rebuilt=rebuilt.replace('href="sectors.html">赛道','href="sectors.html" aria-current="page">赛道')
         if area == 'institutions':
             rebuilt=rebuilt.replace('href="institutions.html">机构','href="institutions.html" aria-current="page">机构')
         if 'data-weekly-reader' in html or path.name.startswith(('landscape','changes.','research.')):

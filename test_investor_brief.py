@@ -80,6 +80,7 @@ class Brief(unittest.TestCase):
     def test_nav_and_backup_location(self):
         menu=header('home')
         self.assertIn('href="reports.html">研究周报',menu.split('<details')[0])
+        self.assertIn('href="sectors.html">赛道',menu)
         self.assertNotIn('我的工作',menu)
         self.assertIn('href="institutions.html">机构',menu)
         page=Path('investor-workbench.html').read_text()

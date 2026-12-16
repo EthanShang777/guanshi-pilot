@@ -13,7 +13,7 @@ test('isolated browser query lifecycle, version replay, read state, preserved ju
       const name=new URL(route.request().url()).pathname.split('/').pop();
       if(name.endsWith('.js'))return route.fulfill({path:path.join(__dirname,name),contentType:'text/javascript'});
       if(name==='identity.json')return route.fulfill({json:{version:1,company:redirected?{'baaaa0000000000000000000':'caaaa0000000000000000000'}:{},deal:{},institution:{}}});
-      return route.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><main id="main"></main><script src="fa-store.js"></script><script src="watch-work.js"></script>'});
+      return route.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><main id="main"></main><aside id="manage"></aside><script src="fa-store.js"></script><script src="watch-work.js"></script>'});
     });
     const target={type:'company',id:'baaaa0000000000000000000',name:'隔离测试对象'};
     const spec={mode:'research',question:'隔离问题：客户验证发生什么变化',conditions:{q:'客户验证'},timeRange:'滚动两天',targets:[target],verificationPoints:['交付回执']};
@@ -28,13 +28,14 @@ test('isolated browser query lifecycle, version replay, read state, preserved ju
     await page.getByRole('button',{name:'已保存 · 取消'}).waitFor();
     await page.reload();
     async function evaluate(s){
-      await page.evaluate(async s=>{window.answerWorkEvaluate=async()=>s;await watchWork.panel(document.querySelector('main'));},s);
+      await page.evaluate(async s=>{window.answerWorkEvaluate=async()=>s;await watchWork.panel(document.querySelector('main'),{manage:document.querySelector('#manage'),foldObjects:true});},s);
     }
     await evaluate({...initial,complete:false,rows:[]});
     assert.match(await page.locator('main').innerText(),/保留上次成功基准/);
     const next={version:'fixture-v2',complete:true,rows:[r('A',{客户:'有来源'}),r('E',{},'2026-12-01')],windowStart:'2026-11-30',
       removals:{B:{kind:'withdrawn',reason:'公告撤回'},C:{kind:'reclassified',reason:'分类修订'}}};
     await evaluate(next);
+    assert.doesNotMatch(await page.locator('main').innerText(),/本次窗口起点|已早于/);
     assert.match(await page.locator('main').innerText(),/证据补齐/);
     assert.match(await page.locator('main').innerText(),/复核判断「隔离判断」 · 交付回执/);
     await page.getByRole('button',{name:'标为已读'}).first().click();
@@ -47,12 +48,13 @@ test('isolated browser query lifecycle, version replay, read state, preserved ju
       return {read:w.tracking.changes.filter(c=>c.read).length,count:w.tracking.changes.length,
         original:await watchWork.saved(w.target.id),link:w.target.href,judgment:j.opinion,privateBackup:await faStore.exportBackup(),redacted:await faStore.exportBackup({includePrivate:false})};
     });
-    assert.equal(state.count,5);assert.equal(state.read,1);
+    assert.equal(state.count,4);assert.equal(state.read,1);
     assert.equal(state.original.question,spec.question);assert.equal(state.judgment,'暂缓，等待交付');
     assert.ok(!state.link.includes('客户'));assert.ok(!JSON.stringify(state.redacted).includes('隔离'));assert.equal(state.privateBackup.research.length,2);
     await page.getByText('管理关注 · 1').click();
     await page.getByRole('button',{name:'取消关注',exact:true}).click();
-    await page.getByText('管理关注 · 0').waitFor();
+    await page.locator('#manage details').first().waitFor({state:'detached'});
+    assert.equal(await page.evaluate(async()=>(await faStore.listResearch('watch')).length),0);
     await page.evaluate(target=>faStore.saveResearch('watch',{id:'company:'+target.id,target}),target);
     redirected=true;
     await page.reload();

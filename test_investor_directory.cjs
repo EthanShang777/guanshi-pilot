@@ -30,7 +30,7 @@ async function verify(browser,width,height){
  await go('index.html');
  await p.locator('#flow-latest a').first().waitFor();
  assert.strictEqual(await p.locator('#today-edition,#funding-edition,.work-switch').count(),0);
- assert.equal(await header.locator('nav>a').count(),5);
+ assert.equal(await header.locator('nav>a').count(),6);
  await snap('daily');
  await role(p,'link','我的关注').click();
  const view=p.locator('#watch-reading');

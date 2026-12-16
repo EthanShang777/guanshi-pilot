@@ -1,0 +1,62 @@
+<link rel="stylesheet" href="__CSS__">
+<section id="sector-app" aria-label="赛道图谱">
+  <script type="application/json" id="sector-data"><!--sector-data--></script>
+  <aside class="sm-sidebar">
+    <h2>赛道</h2>
+    <nav id="sm-roots" aria-label="切换赛道"></nav>
+    <label class="sm-picker"><select id="sm-select" aria-label="选择一级赛道"></select></label>
+  </aside>
+  <section class="sm-work">
+    <div class="sm-bar">
+      <div><h1 id="sm-title">具身智能</h1><p id="sm-total" aria-live="polite"></p></div>
+      <div class="sm-range" aria-label="融资披露时间" role="group">
+        <button data-range="0" aria-pressed="true">全部</button>
+        <button data-range="30">近 30 天</button>
+        <button data-range="90">近 90 天</button>
+        <button data-range="365">近一年</button>
+      </div>
+    </div>
+    <p id="sm-info" role="status">正在读取公司与融资档案…</p>
+    <div class="sm-grid" hidden>
+      <section id="sm-chart" aria-label="具身智能机器人分组">
+        <div class="sm-toolbar">
+          <span id="sm-changes"></span>
+          <div class="sm-controls" aria-label="旋转机器人">
+            <button id="sm-left" title="向左转" aria-label="向左转"><svg viewBox="0 0 24 24"><path d="M7 5 3 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg></button>
+            <button id="sm-reset" title="复位视角" aria-label="复位视角"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+            <button id="sm-right" title="向右转" aria-label="向右转"><svg viewBox="0 0 24 24"><path d="m17 5 4 4-4 4m3-4H10a5 5 0 0 0 0 10h3"/></svg></button>
+          </div>
+        </div>
+        <div id="sm-board">
+          <div id="sm-stage">
+            <img src="__ROBOT__" alt="蓝色线刻人形机器人，掌心上方的球体代表世界模型，足下网格代表数据与仿真" fetchpriority="high" draggable="false">
+            <canvas id="sm-model" aria-label="拖动旋转模型，或选择两侧的细分赛道"></canvas>
+          </div>
+          <svg id="sm-wires" aria-hidden="true"></svg>
+          <div id="sm-pins" role="group" aria-label="选择二级方向"></div>
+        </div>
+        <div class="sm-chart-foot"><span id="sm-tip">拖动旋转 · 点选部位查看公司</span><button id="sm-service" hidden></button><button id="sm-pending"></button></div>
+      </section>
+      <section id="sm-groups" hidden aria-label="细分方向"></section>
+      <section class="sm-results" aria-label="公司及融资记录">
+        <div class="sm-result-title"><h2 id="sm-heading">公司融资</h2><span id="sm-count"></span><button id="sm-clear" hidden>查看全部</button></div>
+        <div class="sm-filter">
+          <label><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input id="sm-search" type="search" aria-label="在本赛道找公司" placeholder="搜公司或产品" maxlength="80"></label>
+          <select id="sm-stage-filter" aria-label="融资轮次"><option value="">全部轮次</option><option value="seed">种子 / 天使</option><option value="a">A 轮系列</option><option value="b">B 轮系列</option><option value="c">C 轮以后</option><option value="strategic">战略投资</option><option value="other">其他轮次</option></select>
+        </div>
+        <div id="sm-leaves" role="group" aria-label="选择三级产品"></div>
+        <div id="sm-rows" aria-live="polite"></div>
+        <div id="sm-pages"><button id="sm-prev">上一页</button><span id="sm-page"></span><button id="sm-next">下一页</button></div>
+      </section>
+    </div>
+    <footer class="sm-footer">
+      <details><summary>分类与统计口径</summary>
+        <p>具身智能按「赛道 → 功能 → 产品」查看。模型上的点表示技术分工，世界模型和数据平台属于软件能力，部署与运营独立列在图下。一个公司可以做多种产品，选择公司名查看档案，展开行末箭头可查归类依据和融资历史。</p>
+        <p>按站内公司档案和融资事件编号分别去重。品牌相同但主体未核实的档案保持独立。同一公司参与多个方向，总数只计一次。方向内的融资属于该公司，资金用途以披露原文为准。其他行业沿用站内分类。资料不足的公司列在待细分中。</p>
+        <p>按披露日统计，排除上市、定向增发、股权转让等交易。绿色加号表示近 30 天的披露笔数，各方向之间有重叠，时间和轮次条件同时生效。金额保留原始币种及披露口径。</p>
+      </details>
+      <span id="sm-through"></span>
+    </footer>
+  </section>
+</section>
+<script defer src="__SCRIPT__"></script>

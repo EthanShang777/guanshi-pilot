@@ -62,9 +62,11 @@ const watchWork = (() => {
         if (current.has(id)) continue;
         const reason=snapshot.removals?.[id];
         if (reason && ['expired','withdrawn','reclassified','excluded'].includes(reason.kind) && reason.reason) {
-          emit(old,reason.kind,reason.reason); delete uncertain[id];
+          if (reason.kind!=='expired') emit(old,reason.kind,reason.reason);
+          delete uncertain[id];
         } else if (snapshot.windowStart && /^\d{4}-\d{2}-\d{2}$/.test(old.date||'') && old.date < snapshot.windowStart) {
-          emit(old,'expired','披露日 '+old.date+' 已早于本次窗口起点 '+snapshot.windowStart); delete uncertain[id];
+          // The calendar changed, the investment did not. Only advance the baseline.
+          delete uncertain[id];
         } else if (!Object.hasOwn(uncertain,id)) {
           emit(old,'review','本次完整索引未返回该对象，退出原因待核实');uncertain[id]=old;
         }
@@ -234,6 +236,11 @@ const watchWork = (() => {
   function groupChanges(watches,{excludeCapitalUpdates=false}={}) {
     const groups=new Map();
     for (const w of watches) for(const change of w.tracking?.changes||[]){
+      // Skip existing expiry notices before event grouping and unread counts. Keep
+      // the user's stored changes intact, including explicit withdrawals and corrections.
+      if (change.kind==='expired') continue;
+      const start=w.tracking?.baseline?.windowStart;
+      if (change.kind==='entered' && start && /^\d{4}-\d\d-\d\d$/.test(change.date||'') && change.date<start) continue;
       if (excludeCapitalUpdates && (
         ['fund','lp'].includes(w.target?.type) || w.spec?.mode==='capital' ||
         [change.entityId,change.eventKey].some(id=>/^(fund|lp):/.test(id||'')) ||

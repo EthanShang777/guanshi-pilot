@@ -36,7 +36,7 @@ async function verify(browser,width,height){
  await go('index.html');
  await p.locator('#flow-latest a').first().waitFor();
  await p.locator(width<=760?'.flow-shortcuts a':'#flow-latest a').first().waitFor();
- assert.equal(await header.locator('nav>a').count(),5);
+ assert.equal(await header.locator('nav>a').count(),6);
  assert(await header.locator('nav').evaluate(n=>n.offsetHeight<63),'nav wrapping');
  await snap('home');
  if(width<=760){
