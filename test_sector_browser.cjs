@@ -55,10 +55,50 @@ const local=site.startsWith('http://127.0.0.1:');
   const x=await p.locator('#sm-wires g:first-child circle').first().getAttribute('cx');
   await p.locator('#sm-fold').click();assert.equal(await p.locator('#sm-fold').getAttribute('aria-expanded'),'false');
   await p.locator('#sm-fold').click();
-  await p.locator('#sm-pose').click();await p.waitForTimeout(460);
-  assert.equal(await p.locator('#sm-pose').getAttribute('aria-pressed'),'true');
-  await capture('full-body');
-  await p.locator('#sm-pose').click();await p.waitForTimeout(460);
+  const board=p.locator('#sm-board'),pose=p.locator('#sm-pose');
+  const waitForSite=key=>p.waitForFunction(key=>{
+    const el=document.querySelector('#sm-board');
+    return el.dataset.site===key&&!el.classList.contains('sm-changing')&&(key||+el.dataset.scale>8);
+  },key);
+  const span=async()=>+(await board.getAttribute('data-scale'));
+  const angle=async()=>+(await board.getAttribute('data-angle'));
+  const overview=await span(),startingAngle=await angle();
+  assert(overview>8);
+  await pose.click();await waitForSite('chest');
+  assert.equal(await pose.getAttribute('aria-pressed'),'true');
+  assert(await span()<overview/2);
+  await capture('close-up');
+  await pose.click();await waitForSite('');
+  // Click the model surface itself (no label or dot), including opposite limbs.
+  // Each pair selects one sector but must have two independent orbit centres.
+  const canvas=await p.locator('#sm-model').boundingBox();
+  for(const [u,v,key,name] of [
+    [.325,.45,'nearFore','机械臂'],[.698,.427,'farFore','机械臂'],
+    [.341,.532,'nearHand','灵巧手'],[.682,.523,'farHand','灵巧手'],
+    [.333,.363,'nearElbow','零部件'],[.687,.364,'farElbow','零部件'],
+    [.447,.715,'nearKnee','零部件'],[.56,.712,'farKnee','零部件']
+  ]){
+   await p.mouse.click(canvas.x+canvas.width*u,canvas.y+canvas.height*v);
+   await p.waitForTimeout(30);
+   try{await waitForSite(key)}catch(e){
+    throw Error(key+' got '+await board.getAttribute('data-site')+' / '+await p.locator('#sm-heading').textContent());
+   }
+   assert.equal(await p.locator('#sm-heading').textContent(),name);
+   assert(await span()<overview*.4);
+   assert(Math.abs((await angle())-startingAngle)>.3);
+   if(key==='nearHand'){
+    await capture('hand');
+    const current=await span();
+    await p.locator('#sm-in').click();
+    await p.waitForFunction(s=>+document.querySelector('#sm-board').dataset.scale<s-.01,current);
+    await p.locator('#sm-out').click();
+    await p.waitForFunction(s=>Math.abs(+document.querySelector('#sm-board').dataset.scale-s)<.005&&!document.querySelector('.sm-changing'),current);
+   }
+   if(key==='farKnee')await capture('knee');
+   await pose.click();await waitForSite('');
+   assert.equal(await p.locator('#sm-heading').textContent(),name);
+  }
+  await p.locator('#sm-clear').click();await waitForSite('');
   await p.locator('#sm-max').click();assert.equal(await p.locator('#sm-max').getAttribute('aria-pressed'),'true');
   await p.keyboard.press('Escape');assert.equal(await p.locator('#sm-max').getAttribute('aria-pressed'),'false');
   // Escape may resolve before the resize observer has projected the small stage.
@@ -71,11 +111,15 @@ const local=site.startsWith('http://127.0.0.1:');
   const dot=await p.locator('#sm-wires circle').first().boundingBox();
   await p.mouse.click(dot.x+dot.width/2,dot.y+dot.height/2);
   assert.equal(await p.locator('#sm-heading').textContent(),'大脑');
+  await waitForSite('crown');
+  const zoomedAngle=await angle(),zoomedHeight=await span();
   const rect=await p.locator('#sm-model').boundingBox();
   await p.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
   await p.mouse.down();await p.mouse.move(rect.x+rect.width*.7,rect.y+rect.height/2,{steps:5});await p.mouse.up();
   await p.waitForFunction(x=>document.querySelector('#sm-wires circle').getAttribute('cx')!==x,x);
-  await p.locator('#sm-reset').click();
+  assert(Math.abs(await angle()-zoomedAngle)>.2);
+  assert.equal(await span(),zoomedHeight);
+  await p.locator('#sm-reset').click();await waitForSite('');
   await p.locator('#sm-clear').click();
   for(const [key,title] of Object.entries(meta.parts)){
    const members=rows.filter(r=>r[2].some(g=>g[0]===key));
@@ -88,7 +132,7 @@ const local=site.startsWith('http://127.0.0.1:');
    await pin.click();
    await checkTrend(members.flatMap(r=>r[3]));
    if(key==='arm'){
-    await p.mouse.move(5,5);await p.waitForTimeout(350);await capture('arm-mode');
+    await p.mouse.move(5,5);await waitForSite('nearUpper');await capture('arm-mode');
     for(const days of [30,90,365,0]){
      await p.locator('[data-range="'+days+'"]').click();
      await checkTrend(members.flatMap(r=>r[3]),days);
@@ -144,7 +188,7 @@ const local=site.startsWith('http://127.0.0.1:');
    assert.deepEqual(failed,[],width+' '+failed);
    if(width===390||width===320)await capture('mobile-'+width);
   }
-  await part('brain').click();await p.waitForTimeout(650);
+  await part('brain').click();await waitForSite('crown');
   assert((await p.locator('.sm-name').first().boundingBox()).y<844);
   await capture('mobile-selection');
   await p.locator('#sm-select').selectOption('robotics-automation');
@@ -155,6 +199,6 @@ const local=site.startsWith('http://127.0.0.1:');
   await p.locator('.sm-controls').waitFor({state:'hidden'});
   await part('hand').click();assert.equal(await p.locator('#sm-heading').textContent(),'灵巧手');
   assert.deepEqual(errors,[]);
-  console.log('PASS model, full body, focus, monthly and daily aggregates, parts, evidence, archive, sources, round, days, pagination, mobile, fallback');
+  console.log('PASS model, 8 limb targets, focus, rotation, zoom, return, monthly and daily aggregates, parts, evidence, archive, sources, round, days, pagination, mobile, fallback');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
