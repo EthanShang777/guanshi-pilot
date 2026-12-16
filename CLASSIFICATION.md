@@ -91,3 +91,11 @@ node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test
 通用工件的 profile-report.json 给出版本、自动核准、相对主线差量、相对上次断点的新增、原因及线上缺口。profile-decisions.json 逐 ID 保存依据。report.json 给出产品首次检查量、当前规则已核产品和耗时。只有 publication-report.json 的 published 和 profile-site.json 的逐 ID 回读均通过才能记为上线。若回读缺失，先核对实际站点与相同 sourceHash，不可重放历史写入。验证模式不改分支。修正自动结论须在证据层处理，并用原发布器从无该投影的基线重新构建，保留历史来源。
 
 通用产品新增路径在发布前另做交付对象审查。形容词、新闻标题、内部使用、客户所在行业、报告、愿景和产品等级不能作为核准产品。受影响的未发布原句和证据保存在公司断点的 profileHolds，quality-review.json 记录旧断点中本次拦下的 ID。先检查已有断点，再处理新批次。规则升级的首批最多检查 32 家，后续恢复常规额度。公开原有业务和第 16 批锁定记录独立保留。产品 ID 对应原文披露，同一产品不同语言的描述可能有多个 ID，不能直接作为产品款数。
+
+## 当前主行业与专题
+
+行业入口由 industry-v2.txt 的 22 个行业、86 条产品线和 industry-terms.json 的明确词条共同生成。industry_v2.resolve 是发布与核查共用的决策函数。源记录、历史披露、产品证据及原 ID 保留。保留旧版历史查询和原有关注键，新关注键加 v2- 前缀。具身智能独立列为专题，研究提及不能决定主业。拆分行业无足够证据时进入待归类，同时在档案中保留原行业。未确定主营产品的多业务公司不随机选取一个产品。
+
+profile_batch 每次按 ID 核查可用的主体资料、产品证据和原行业，保存 primary-review.json。各行依次为新行业键、产品线、具体产品、证据状态、缺口原因、来源线索、依据网址。source_supported 指来源支持，archive_only 指暂按档案，needs_evidence 指缺证，hold 指存在冲突或受保护。候选归属仍须由正常发布流程按正式档案重算。保留旧有云端复核时限、检查点和历史队列门槛。
+
+主行业列表和矩阵共用 sector-view 的融资集合，融资检索保留全账轮次。主业索引 primary-index、primary 分片和 answer-players-v2 的主键与档案逐一对应。修改规则后须核对主页、融资、机构、关注、矩阵及公司页，区分当前主业与披露原行业。运行 python3 -m unittest test_industry_v2 检查边界。

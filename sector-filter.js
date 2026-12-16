@@ -4,7 +4,8 @@ const sectorFilter = (() => {
   const rootIds = new Map(Object.entries(roots).map(([id,label])=>[label,id]));
   const branchIds = new Map(Object.entries(branches).map(([id,label])=>[label,id]));
   const get=(items,key)=>Object.hasOwn(items,key)?items[key]:'';
-  function resolve(sector='', sub='') {
+  function resolve(sector='', sub='', current=false) {
+    if(current)return {sector,sub};
     sector=sector.normalize('NFKC').trim();sub=sub.normalize('NFKC').trim();
     const branch=branchIds.get(sector)||(Object.hasOwn(branches,sector)?sector:'');
     const root=branch?parents[branch]:rootIds.get(sector)||

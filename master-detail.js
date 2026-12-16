@@ -50,12 +50,19 @@
       if(row.nameReviewedOn)proof.append(el('small','名称核对　'+row.nameReviewedOn));
       identity.append(proof);
     }
+    if(row.primaryPath){
+      const [slug,title,group,leaf,reason]=row.primaryPath;
+      const p=el('p','');p.className='fa-company-meta';
+      p.append(link('sectors.html?sector='+encodeURIComponent(slug),title),document.createTextNode(' · '+reason));
+      if(slug==='unknown'&&row.primaryId!=='unknown')p.append(' · 原归属 '+row.primary);
+      identity.append(p);
+    }
     if(row.formerNames?.length)identity.append(el('p','曾用工商名称　'+row.formerNames.join('、')));
     if(row.aliases?.length){
       const aliases=el('p','已核名称 '+row.aliases.join('、'));aliases.className='fa-company-meta';identity.append(aliases);
     }
     const path=row.subsector?[row.subsector.group,row.subsector.direction]:[row.sub];
-    const heading=[row.location,row.primaryId==='unknown'?'赛道待归类':row.primary,...path].filter(Boolean).join(' · ');
+    const heading=row.primaryPath?[row.location,...row.primaryPath.slice(2,4)].filter(Boolean).join(' · '):[row.location,row.primaryId==='unknown'?'赛道待归类':row.primary,...path].filter(Boolean).join(' · ');
     if(heading){const meta=el('p',heading);meta.className='fa-company-meta';identity.append(meta);}
     const summaryLine=business?.text;
     const intro=el('p',summaryLine||(
@@ -281,6 +288,8 @@
       for(const rid of row.reports)root.append(link('report-'+rid+'.html','相关研究 →'));
 
     }else if(kind==='company'){
+      const response=await fetch('records/primary-'+id[0]+'.json');
+      if(response.ok)row.primaryPath=(await response.json())[id];
       const lead=companyLead(row,id);
       root.append(lead);
       if(typeof investorCompare!=='undefined')investorCompare.mountTray(lead);

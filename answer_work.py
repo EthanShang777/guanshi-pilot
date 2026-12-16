@@ -195,11 +195,15 @@ def publish(out):
         current_changes[cid].extend(changes)
     (records/'industry-business-changes.json').write_text(json.dumps(current_changes,ensure_ascii=False,separators=(',',':')))
     industry = publish_industry(records, players, event_groups, details)
+    import industry_v2 as v2
+    primary,categories=v2.publish(records,players,save)
     save('companies', companies)
     for root in ROOTS:
         save('events-' + root, sorted(event_groups[root], key=lambda e:(e[2],e[0]), reverse=True))
         save('players-' + root, peer_rows(players[root], event_groups[root]))
-    save('taxonomy', {'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
+    for slug,pairs in categories.items():
+        facets['v2-'+slug]={v:1 for pair in sorted(pairs) for v in pair if v}
+    save('taxonomy', {'primary':{'v2-'+s:n for s,n in v2.LABELS.items()},'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     reports = json.loads(Path('research-index.json').read_bytes())
     build_relations(records, companies, players, event_groups, reports, briefs, save)
     save('research', reports)
@@ -229,33 +233,15 @@ def publish(out):
     if (records/'capital-partner-candidates.json').is_file():
         for item in read('capital-partner-candidates'):
             suggest(item['name'], item['aliases'], 'institution', item['id'], item['context'], item['href'])
-    for key, name in ROOTS.items():
-        suggest(name, [key], 'sector',key,'主赛道','')
     from urllib.parse import urlencode
-    from company_classification import load_public_index
-    verified_paths = defaultdict(set)
-    for classification in load_public_index(records).values():
-        for product in classification.get('products', []):
-            if product.get('pathVerified'):
-                verified_paths[product['rootId']].add((product['group'], product['direction']))
-    for key,(parent,label) in CHILDREN.items():
-        suggest(label, [key], 'sector',parent,ROOTS[parent], 'answer-work.html?' + urlencode({'type':'sector','id':parent,'sub':key,'scope':'branch'}))
-    for root, raw_paths in industry.items():
-        choices = {path:set() for path in verified_paths[root]}
-        for raw, path in raw_paths.items():
-            sector, group, leaf = path[:3]
-            if group == '待细分':
-                continue
-            choices.setdefault((group, ''), set())
-            if leaf:
-                aliases = choices.setdefault((group, leaf), set())
-                if raw != leaf:
-                    aliases.add(raw)
-        for (group, leaf), aliases in sorted(choices.items()):
-            label = leaf or group
-            args = {'type':'sector','id':root,'group':group}
-            if leaf: args['dir'] = leaf
-            suggest(label, sorted(aliases), 'sector',root, ROOTS[root]+' · '+group, 'answer-work.html?'+urlencode(args))
+    for slug,label in v2.LABELS.items():
+        key='v2-'+slug
+        suggest(label, [slug,ROOTS.get(slug,'')], 'sector',key,'主赛道','')
+        paths=categories[slug]|{(g,'') for g,d in categories[slug]}
+        for group,leaf in sorted(paths):
+            params={'type':'sector','id':key,'group':group}
+            if leaf:params['dir']=leaf
+            suggest(leaf or group,[],'sector',key,label+' · '+group,'answer-work.html?'+urlencode(params))
     for key, report in reports.items():
         suggest(report['title'],[], 'research',key,report.get('published') or report.get('week',''),'')
     for doc in profiles:
