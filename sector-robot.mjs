@@ -78,6 +78,14 @@ const surfaceFS=`
    color*=.975+.022*sin(objectPoint.y*17.4+objectPoint.z*3.21+objectPoint.x*.9);
    color+=fresnel*mix(vec3(.1,.17,.23),vec3(.28,.58,.84),smoothstep(-.2,1.,n.x))*(.4+.58*metal);
    color+=vec3(.023,.051,.065)*pow(max(0.,-n.y),2.);
+   if(kind==6.){
+     float strip=.182+.463*pow(max(0.,1.-abs(n.x+.149)*.84),2.);
+     vec3 alloy=vec3(1.,.946,.871);
+     color=alloy*(strip+.165*n.y+.08*n.x+.144*key+.132*fill);
+     color+=vec3(.37,.379,.395)*pow(abs(n.x),3.);
+     color+=alloy*.38*exp(-abs(r.x+.85)*4.6)+highlights*.436;
+     color+=.113*fresnel+.072*horizon+.094*pow(max(0.,n.z),4.);
+   }
    if(kind==1.){
      // Smoked optical glass, with the upper studio aperture reflected across the brow.
      float t=smoothstep(.045,.61,r.y);
@@ -87,10 +95,10 @@ const surfaceFS=`
      color+=vec3(.20,.24,.292)*pow(max(0.,dot(r,normalize(vec3(.54,.824,-.04)))),23.);
    }
    if(kind==2.)color=mix(color,vec3(.035,.155,.56),.73)+.32*highlights;
-   if(kind==3.)color=vec3(.29,.89,1.);
+   if(kind==3.)color=vec3(1.,.958,.882);
    if(kind==4.)color=vec3(.13,.45,1.);
    if(kind==5.)color*=.935+.065*sin((objectPoint.y+objectPoint.x*.26)*510.);
-   if(kind<=2.||kind==5.){
+   if(kind<=2.||kind==5.||kind==6.){
      color+=.022*(hash(gl_FragCoord.xy)-.5);
      color*=mix(1.,.935,dim);
      vec3 treatment=color*vec3(.51,.70,1.)+vec3(.022,.073,.223);
@@ -222,8 +230,10 @@ export function createRobot(canvas,project){
    }
   }
   if(closed){
-   const last=(rows.length-1)*N;
-   for(let i=1;i<N-1;i++)indices.push(0,i+1,i,last,last+i,last+i+1);
+   // Give the flat end faces separate normals so adjoining shells read as one contour.
+   const lo=data.length/3,hi=lo+N;
+   data.push(...data.slice(0,3*N),...data.slice(-3*N));
+   for(let i=1;i<N-1;i++)indices.push(lo,lo+i+1,lo+i,hi,hi+i,hi+i+1);
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setIndex(indices);g.computeVertexNormals();
@@ -268,18 +278,12 @@ export function createRobot(canvas,project){
  }
  // Rest pose: a forward foot with a flexed knee, opposite shoulder forward.
  // The chest and pelvis counter-rotate about a common lumbar pivot.
- pivot([.108,4.366,.011],[0,-4.366,0],rotation(.058,-.124,-.034),()=>{
+ pivot([.108,4.366,.011],[0,-4.366,0],rotation(.033,.115,-.027),()=>{
   locate('collar','control',[0,6.71,0],[-.442,6.594,.266],1.88,.958,.026);
-  surface('seal',[[6.176,.62,.315],[6.37,.842,.396],[6.478,.841,.39],[6.545,.738,.375],[6.612,.534,.34],
+  surface('seal',[[6.176,.8,.315],[6.37,.842,.396],[6.478,.863,.394],[6.545,.726,.379],[6.612,.534,.34],
     [6.711,.33,.274],[6.789,.267,.238],[6.959,.225,.216],[7.144,.209,.219]],.824);
-  cyl('carbon',0,7.064,0,.223,.157);
-  cyl('tungsten',0,7.062,0,.226,.014);
-  for(const s of [-1,1]){
-   wire('black',[[s*.183,7.018,-.133],[s*.224,6.778,-.13],[s*.438,6.619,-.187],[s*.732,6.477,-.213]],.008);
-   wire('carbon',[[s*.218,6.968,.043],[s*.251,6.786,.062],[s*.358,6.677,.118],[s*.639,6.523,.213]],.006);
-  }
   // One continuous dark optical surface and an inset rear housing.
-  frameAt([0,7.405,.126],rotation(.005,.319,.026),()=>{
+  frameAt([0,7.405,.125],rotation(.066,.238,-.019),()=>{
    const head=[[-.463,.094,.112,0,.103],[-.448,.156,.181,0,.085],[-.414,.205,.232,0,.066],[-.32,.238,.278,0,.044],
       [-.187,.281,.326,0,.015],[-.042,.316,.358,0,.006],[.093,.33,.366,0,.008],[.183,.329,.357,0,.002],
       [.281,.306,.325,0,-.009],[.358,.265,.28,0,-.02],[.426,.184,.219,0,-.027],[.463,.092,.113,0,-.029],[.475,.007,.012,0,-.028]].map(([y,w,d,x,z])=>[y,w*1.112,d*1.102,x,z]);
@@ -289,33 +293,37 @@ export function createRobot(canvas,project){
    const front=head.map(([y,w,d,x,z])=>[y,w+.002,d+.004,x,z]);
    surface('glass',front,.856,-1.149,1.149,null,56);
    locate('temple','world',[0,.025,.005],[.292,.145,.236],1.75,-1.116,.117);
-   // The temple seam curves with the shell. No eyes, projecting lenses or visor bars.
-   for(const s of [-1,1]){
-    const edge=t=>1.15+.312*(t+.1)-.112*Math.cos(5*t);
-    const seam=head.slice(2,-1).map(([y,w,d,x,z])=>[s*(w+.004)*Math.sin(edge(y))**.856,y,z+(d+.005)*Math.cos(edge(y))**.856]);
-    wire('nickel',seam,.009);
-    wire('blue',seam.slice(2,-1).map(([x,y,z])=>[x+s*.003,y,z+.007]),.0053);
-   }
+   // The thin perimeter follows the visor down to its rounded chin.
+   const rim=(i,a)=>{
+    const [y,w,d,,z]=head[i];
+    return [Math.sign(a)*(w+.011)*Math.abs(Math.sin(a))**.856,y,z+(d+.011)*Math.cos(a)**.856];
+   };
+   const arc=[rim(9,1.46),rim(8,1.36),rim(7,1.205),rim(6,1.135),rim(5,1.053),rim(4,.981)];
+   const lip=Array.from({length:11},(_,j)=>{
+    const a=.737-j*.1474, k=(Math.abs(a)/.737)**1.8*.411;
+    return rim(3,a).map((v,i)=>v+(rim(4,a)[i]-v)*k);
+   });
+   wire('led',[...arc.map(([x,y,z])=>[-x,y,z]),...lip.reverse(),...arc.reverse()],.008);
    const cover=head.slice(2,-1).map(([y,w,d,x,z])=>[y,w+.008,d+.007,0,z-.003]);
-   surface('tungsten',cover,.865,1.314,TAU-1.314,null,52);
+   surface('black',cover,.865,1.46,TAU-1.46,null,52);
    for(let i=0;i<3;i++)box('inset',0,-.237+.037*i,-.305-i*.013,.219,.012,.021,.006);
   });
   locate('chest','body',[0,5.719,0],[.523,5.862,.364],3.24,-.167,.081);
   // A single chest fairing with a low shoulder seam and a gently tapered waist.
   surface('seal',[[4.66,.467,.343],[4.873,.559,.357],[5.352,.631,.417],[5.88,.749,.462],
-    [6.219,.807,.419],[6.381,.844,.398],[6.468,.812,.379],[6.501,.621,.335]],.701);
+    [6.219,.807,.419],[6.381,.82,.391],[6.468,.814,.374],[6.501,.621,.335]],.701);
   const fairing=[[4.866,.505,.349,0,.021],[4.894,.564,.397,0,.026],[4.951,.587,.422,0,.038],
     [5.284,.63,.437,0,.051],[5.67,.712,.472,0,.068],[5.897,.754,.489,0,.071],[6.131,.761,.471,0,.051],
-    [6.315,.733,.431,0,.031],[6.381,.709,.416,0,.019],[6.411,.671,.388,0,.011]];
-  const cut=([x,y,z],angle)=>[x,y-.181*Math.pow(Math.abs(Math.sin(angle)),3)*Math.max(0,(y-5.39)),z];
+    [6.315,.733,.431,0,.031],[6.358,.704,.426,0,.019],[6.385,.69,.42,0,.017]];
+  const cut=([x,y,z],angle)=>[x,y+.186*Math.sin(angle)**2*Math.max(0,5.8-y)+.031*Math.sin(angle)**2*Math.max(0,y-5.8),z];
   surface('frost',fairing,.691,-1.35,1.35,cut,68);
   const under=fairing.map(([y,w,d,x,z])=>[y,w-.027,d-.024,x,z-.018]);
   surface('silver',under,.702,-1.457,1.457,cut,60);
-  surface('silver',fairing.map(([y,w,d])=>[y,w*.958,d*.923,0,-.092]),.72,1.996,TAU-1.996,cut,48);
+  surface('carbon',fairing.map(([y,w,d])=>[y,w*.958,d*.923,0,-.092+.097*Math.max(0,y-5.856)]),.72,1.996,TAU-1.996,cut,48);
   for(let i=0;i<4;i++)box('carbon',0,6.01-i*.033,-.548,.296,.016,.021,.006);
   for(const s of [-1,1]){
-   for(let i=0;i<6;i++)box('carbon',s*(.585+.013*i),5.226+i*.072,-.037,.024,.033,.204,.01,0,-s*.031,-s*.127);
-   tube('seal',[s*.711,6.314,0],[s*1.013,6.339,0],.225);
+
+   tube('seal',[s*.689,6.224,0],[s*.903,6.207,-.011],.224);
   }
   for(let j=0;j<2;j++)box('blue',0,5.892+j*.066,.562-j*.005,.198,.032,.013,.005,.036,0,.227);
   locate('core','compute',[0,4.93,.005],[.312,4.716,.318],2.61,.887,.045);
@@ -330,67 +338,80 @@ export function createRobot(canvas,project){
   }
   for(const s of [-1,1]){
    const near=s<0,side=near?'near':'far';
-   const shoulder=[s*1.013,6.268,0];
-   const elbow=near?[-1.241,5.034,-.44]:[1.223,5.017,.263];
-   const wrist=near?[-1.326,3.837,-.07]:[.977,4.181,1.161];
-   locate(side+'Shoulder','arm',shoulder,[s*1.181,6.326,.09],2.38,near?1.146:-.96,.102,false);
-   ball('seal',...shoulder,.225,.231,.236);
-   span(elbow,shoulder,[s*.22,.02,1],L=>{
-    locate(side+'Upper','arm',[0,L*.377,0],[s*.067,L*.365,.198],3.512,near ? 1.102:-1.092,.063,near);
-    cyl('black',0,.54*L,0,.17,.858*L,'y',.218);
-    surface('frost',[[.117,.173,.154],[.16,.194,.184],[.297,.202,.204],[.621,.224,.228],
-      [.883,.228,.247],[1.032,.219,.231],[1.065,.21,.221]],.841,-PI,PI,([x,y,z],a)=>[x,y+.101*Math.cos(a)*Math.max(0,1-y/.438),z]);
-    cyl('tungsten',0,1.076,0,.213,.026,'y',.225);
+   // Define the swing and the carrying angle once. The wrist inherits the
+   // forearm's basis, so a change at the elbow cannot leave a bent wrist behind.
+   const shoulder=near?[-1.004,6.201,-.026]:[.987,6.222,.018];
+   const reach=(p,len,out,fwd)=>A(...p).addScaledVector(A(out,-1,fwd).normalize(),len).toArray();
+   const elbow=reach(shoulder,1.288,near?-.117:.005,near?-.193:-.177);
+   const wrist=reach(elbow,1.128,near?-.035:.163,near ? .201:.475);
+   locate(side+'Shoulder','arm',shoulder,[s*1.157,6.288,.11],2.38,near?1.146:-.96,.102,false);
+   ball('seal',...shoulder,.239,.247,.248);
+   span(elbow,shoulder,[s*.18,0,1],L=>{
+    locate(side+'Upper','arm',[0,L*.388,0],[s*.08,L*.397,.172],3.398,near?1.102:-1.092,.063,near);
+    const end=L-.436;
+    // The exposed flexure belongs to the joint, including the cut-out
+    // between the two shells. The concealed shaft follows the upper arm.
+    zone=side+'Elbow';
+    cyl('seal',0,.18,0,.182,.349,'y',.187);
+    zone=side+'Upper';
+    cyl('seal',0,.598,0,.187,.54,'y',.21);
+    surface('frost',[[-.028,.174,.173],[.013,.19,.181],[.191,.191,.194],[.475,.201,.211],
+      [end-.124,.222,.229],[end,.228,.233]],.938,-PI,PI,
+      ([x,y,z],a)=>[x,y+.299*Math.max(0,Math.cos(a))**1.56*Math.max(0,1-y/.546),z]);
+    cyl('tungsten',0,end,0,.228,.012);
     zone=side+'Shoulder';
-    surface('frost',[[1.084,.215,.222],[1.115,.236,.238],[L-.017,.267,.268],[L+.089,.257,.242],
-      [L+.191,.213,.218],[L+.252,.147,.146],[L+.291,.037,.039]],.866);
-    for(let j=0;j<3;j++)box('nickel',s*.22,.695+j*.046,-.036,.014,.011,.056,.004,0,0,-s*.034);
+    surface('frost',[[end+.008,.228,.234],[end+.196,.246,.257],[L-.053,.254,.271],
+     [L+.076,.252,.263],[L+.177,.222,.228,-s*.017],[L+.247,.16,.17,-s*.047],
+     [L+.281,.076,.083,-s*.077],[L+.289,.018,.021,-s*.08]],.963);
    });
-   locate(side+'Elbow','parts',elbow,[elbow[0]+s*.151,elbow[1],elbow[2]+.09],1.744,near?1.227:-1.143,.024,!near);
-   ball('seal',...elbow,.191,.216,.186);
-   bearing(elbow,[s*.991,0,.133],.172,.277);
-   span(wrist,elbow,[s*.191,.013,1],L=>{
-    locate(side+'Fore','arm',[0,L*.548,0],[0,L*.584,.165],2.709,near?1.05:-.888,.092,false);
-    cyl('seal',0,L*.51,0,.11,.987*L,'y',.157);
-    surface('silver',[[.084,.126,.121],[.132,.135,.137],[.461,.171,.167],[.771,.195,.191],[L-.182,.174,.161]],.904);
-    const profile=[[.127,.15,.14],[.187,.158,.153],[.437,.184,.187],[.776,.221,.215],[L-.225,.222,.214],[L-.148,.199,.187]];
-    surface('frost',profile,.818,-PI,PI,([x,y,z],a)=>[x,y-.122*Math.cos(a)*Math.max(0,(y-.702)/.408),z]);
-    cyl('tungsten',0,.104,0,.149,.041);
-    cyl('nickel',0,.123,0,.151,.021);
-    for(let j=0;j<2;j++)box('carbon',s*.203,.729+j*.04,.037,.025,.012,.089,.005,.072,s*.223);
+   locate(side+'Elbow','parts',elbow,[elbow[0]+s*.162,elbow[1],elbow[2]+.075],1.751,near?1.227:-1.143,.024,false);
+   ball('seal',...elbow,.191,.203,.194);
+   frameAt(elbow,orient([s,.02,.036]),()=>{
+    cyl('tungsten',0,0,.181,.122,.023,'z');
+    cyl('carbon',0,0,.193,.107,.012,'z');
+    cyl('black',0,0,.201,.077,.006,'z');
    });
-   frameAt(wrist,new T.Quaternion().setFromEuler(new T.Euler(near?-.147:-.594,s*1.387,near?-.061:-.244,'ZXY')),()=>{
-    locate(side+'Hand','hand',[0,-.422,.008],[0,-.348,.121],1.654,near?1.295:-.933,-.077,near);
-    ball('black',0,0,0,.142,.162,.131);
-    cyl('seal',0,.028,0,.148,.107);
-    cyl('edge',0,.026,0,.1497,.012);
-    surface('carbon',[[-.459,.166,.103,0,.05],[-.391,.199,.108,0,.054],[-.217,.194,.109,0,.039],[-.128,.155,.095,0,.026],[-.093,.102,.082]],.711);
-    box('frost',0,-.287,.141,.324,.275,.039,.036,-.077);
-    box('nickel',0,-.181,.156,.085,.013,.015,.006);
-    // Thumb opposition and different MCP/PIP/DIP flexions for the four digits.
-    function digit(points,r){
-     for(let j=0;j<points.length-1;j++){
-      const a=points[j],b=points[j+1];
-      ball('seal',...a,r,r*.951,r*.949);
-      span(a,b,[0,0,1],L=>{
-       box('seal',0,L*.5,0,r*1.672,L*.953,r*1.67,r*.52);
-       box(j===2?'tungsten':'silver',0,L*.48,r*.74,r*1.346,L*.641,r*.433,r*.204);
-       cyl('nickel',0,.026,0,r*.422,r*1.857,'x');
-      });
-     }
-     ball('black',...points.at(-1),r*.789);
-    }
-    for(let j=0;j<4;j++){
-     const x=s*(j-1.5)*.102,y=-.432+.012*j,z=.071-.006*j,l=[.982,1.095,1,.829][j],splay=s*(j-1.61)*.014;
-     const points=[[x,y,z]];
-     for(const [i,L] of [.196,.151,.113].entries()){
-       const bend=(near ? .098:.062)+j*.083+i*(near ? .379:.257);
-       const v=points.at(-1);
-       points.push([v[0]+splay,v[1]-L*l*Math.cos(bend),v[2]-L*l*Math.sin(bend)]);
-     }
-     digit(points,.047-.001*j);
-    }
-    digit([[-s*.145,-.198,.008],[-s*.239,-.342,-.063],[-s*.248,-.463,-.163],[-s*.222,-.569,-.219]],.067);
+   span(wrist,elbow,[0,0,1],L=>{
+    locate(side+'Fore','arm',[0,L*.534,0],[0,L*.575,.169],2.616,near?1.05:-.888,.092,false);
+    const seam=L-.339;
+    surface('seal',[[0,.114,.109],[.237,.132,.124],[L-.257,.176,.17],[L-.105,.181,.174],[L+.032,.181,.177]],.938);
+    surface('frost',[[.017,.135,.125],[.077,.143,.131],[.37,.177,.167],
+      [.631,.19,.191],[seam,.194,.196]],.916);
+    cyl('tungsten',0,seam,0,.193,.012);
+    surface('frost',[[seam+.007,.194,.196],[L-.161,.195,.199],[L-.081,.189,.192],[L-.061,.193,.197]],.926,-PI,PI,
+      ([x,y,z],a)=>[x,y-.071*Math.cos(a)*(y-seam)*3.57,z]);
+    // Palm normals point outward. Local -Z is the flexor side on both hands.
+    frameAt([0,0,0],rotation(0,s*(near?1.195:1.107),0),()=>{
+     frameAt([0,0,0],rotation(near ? .089:-.036,0,-s*(near ? .064:.023)),()=>{
+      locate(side+'Hand','hand',[0,-.393,.005],[0,-.304,.097],1.525,near ? .87:-.885,-.066,near);
+      surface('seal',[[-.434,.13,.066,0,.017],[-.392,.17,.092,0,.014],
+       [-.287,.175,.097,0,.009],[-.177,.155,.108],[-.084,.126,.107],[.016,.126,.109],[.039,.122,.106]],.809);
+      for(let i=-1;i<=1;i++)wire('black',[[.042*i,-.154,.108],[.068*i,-.246,.112],[.089*i,-.368,.104]],.0055);
+      function digit(points,r){
+       for(let j=0;j<points.length-1;j++){
+        const a=points[j],b=points[j+1],tip=j===points.length-2,w=r*(1-j*.089);
+        ball('seal',...a,w*.977,w,w*.979);
+        span(a,b,[0,0,1],len=>{
+         surface('carbon',[[-.002,w*.934,w*.94],[len*.29,w,w*1.049],[len*.73,w*.967,w],[len,w*.899,w*.91]],.885,-PI,PI,null,16);
+         if(!tip)box('black',0,len*.48,w*.86,w*1.412,len*.683,w*.317,w*.14);
+        });
+       }
+       ball('carbon',...points.at(-1),r*.748,r*.832,r*.76);
+      }
+      // The index stays open while the outer fingers close progressively.
+      const curls=[[.106,.495,.807],[.164,.675,1.037],[.221,.81,1.299],[.27,.976,1.419]];
+      for(let j=0;j<4;j++){
+       const pts=[[s*(j-1.5)*.088,-.391+[0,-.018,.002,.047][j],.018-.013*j]];
+       for(const [i,len] of [.164,.116,.084].entries()){
+        const bend=curls[j][i]+(near?0:.021);
+        const v=pts.at(-1),d=len*[.97,1.056,1,.844][j];
+        pts.push([v[0]+s*(j-1.35)*.003,v[1]-d*Math.cos(bend),v[2]-d*Math.sin(bend)]);
+       }
+       digit(pts,.046-j*.0013);
+      }
+      digit([[-s*.097,-.168,-.03],[-s*.176,-.277,-.084],[-s*.216,-.393,-.138],[-s*.194,-.518,-.188]],.061);
+     });
+    });
    });
   }
  });
@@ -474,7 +495,7 @@ export function createRobot(canvas,project){
  for(const [k,geos] of packs){
    const [key,m]=k.split('|'),id=sites[key].id;
    const mat=new T.ShaderMaterial({vertexShader:surfaceVS,fragmentShader:surfaceFS,uniforms:{
-    finish:{value:new T.Vector3(...finishes[m])},kind:{value:({glass:1,optic:1,blue:2,led:3,green:4,seal:5})[m]||0},
+    finish:{value:new T.Vector3(...finishes[m])},kind:{value:({frost:6,glass:1,optic:1,blue:2,led:3,green:4,seal:5})[m]||0},
     selected:{value:0},dim:{value:0}
    }});
    const mesh=new T.Mesh(mergeGeometries(geos),mat);

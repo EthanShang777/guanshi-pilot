@@ -73,9 +73,9 @@ const local=site.startsWith('http://127.0.0.1:');
   // Each pair selects one sector but must have two independent orbit centres.
   const canvas=await p.locator('#sm-model').boundingBox();
   for(const [u,v,key,name] of [
-    [.325,.45,'nearFore','机械臂'],[.698,.427,'farFore','机械臂'],
-    [.341,.532,'nearHand','灵巧手'],[.682,.523,'farHand','灵巧手'],
-    [.333,.363,'nearElbow','零部件'],[.687,.364,'farElbow','零部件'],
+    [.359,.45,'nearFore','机械臂'],[.646,.45,'farFore','机械臂'],
+    [.368,.533,'nearHand','灵巧手'],[.684,.526,'farHand','灵巧手'],
+    [.357,.379,'nearElbow','零部件'],[.634,.368,'farElbow','零部件'],
     [.447,.715,'nearKnee','零部件'],[.56,.712,'farKnee','零部件']
   ]){
    await p.mouse.click(canvas.x+canvas.width*u,canvas.y+canvas.height*v);

@@ -43,7 +43,7 @@ const placement=[
  ['brain',0,.083],['sensors',0,.243],['control',0,.403],['arm',0,.563],['hand',0,.723],
  ['world',1,.083],['body',1,.243],['compute',1,.403],['data',1,.563],['parts',1,.723]
 ];
-let coords={"control":[0.47859,0.19211],"brain":[0.5216,0.05565],"sensors":[0.52602,0.11382],"world":[0.59107,0.0792],"body":[0.60706,0.28125],"compute":[0.5696,0.41539],"arm":[0.34594,0.3195],"hand":[0.31165,0.55072],"parts":[0.59966,0.71044],"data":[0.57727,0.45886]},engine=null,booting=null,textureReady=false;
+let coords={"control":[0.48963,0.19141],"brain":[0.52925,0.05287],"sensors":[0.53283,0.11116],"world":[0.59307,0.07891],"body":[0.61054,0.27706],"compute":[0.57538,0.41278],"arm":[0.37104,0.32747],"hand":[0.35929,0.55184],"data":[0.57727,0.45886],"parts":[0.59966,0.71044]},engine=null,booting=null,textureReady=false;
 const initialCoords=coords;
 const wideView={detail:false,key:'',animating:false,feet:[]};
 let view=wideView,site='';
