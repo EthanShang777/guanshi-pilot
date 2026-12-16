@@ -1,123 +1,150 @@
-/* Guanshi / embodied intelligence. Original mechanical figure.
- * Meshes are grouped by functional part for picking and section highlighting.
- * A normal/depth plate drives a second, blue-ink engraving pass. No image textures.
- * Rebuild the static browser module with tools/build-sector-robot.mjs.
+/* Guanshi. Parametric humanoid, model-space callouts, studio reflections and contact shading.
+ * Run node tools/build-sector-robot.mjs to build the self-contained browser module.
  */
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-const PI=Math.PI, TAU=2*PI, VIEW=7.91, ASPECT=.74, rest=.423;
-const A=(x,y,z)=>new T.Vector3(x,y,z);
-const axisZ=A(0,0,1);
-const steel={paper:[0,.33],ceramic:[.065,.24],alloy:[.195,.48],titanium:[.36,.58],
-             cable:[.5,.41],blue:[.69,.12],deep:[.845,.17],lens:[.98,.67],white:[-.5,0],
-             ball:[.36,.44],grid:[.21,0]};
+const PI=Math.PI, TAU=PI*2, ASPECT=.86, rest=-.425;
+const A=(x,y,z)=>new T.Vector3(x,y,z),axisZ=A(0,0,1);
+const finishes={
+  frost:[.812,.426,.588],silver:[.719,.372,.703],nickel:[.45,.295,.825],tungsten:[.245,.32,.89],
+  carbon:[.123,.47,.29],black:[.074,.25,.46],inset:[.034,.55,.11],seal:[.088,.69,.14],
+  glass:[.046,.104,.78],optic:[.095,.155,.89],edge:[.51,.18,.89],white:[.98,.16,.1],
+  blue:[.6,.125,.79],led:[1,.1,.2],green:[1,.04,.31]
+};
 const surfaceVS=`
-  varying vec3 viewNormal;
-  varying vec3 positionVS;
-  void main(){
-    viewNormal=normalize(normalMatrix*normal);
-    positionVS=(modelViewMatrix*vec4(position,1.)).xyz;
-    gl_Position=projectionMatrix*vec4(positionVS,1.);
-  }`;
-const surfaceFS=`
- varying vec3 viewNormal;
- varying vec3 positionVS;
- uniform vec2 finish;
- uniform float focus;
+ varying vec3 vn;
+ varying vec3 objectPoint;
+ varying float height;
  void main(){
-   vec3 n=normalize(viewNormal);
-   vec3 key=normalize(vec3(-.53,.82,.525));
-   float light=dot(n,key);
-   float shade=1.-smoothstep(-.65,.83,light);
-   float rim=1.-max(0.,n.z);
-   float bevel=smoothstep(.62,.94,rim);
-   float band=pow(max(0.,dot(n,normalize(vec3(-.31,.45,.83)))),30.)
-             +.51*pow(max(0.,dot(n,normalize(vec3(.82,-.07,.57)))),22.);
-   float reflectance=pow(max(0.,dot(n,normalize(vec3(.67,.43,.6)))),6.);
-   float ink=finish.x+.61*shade*(1.-finish.x)+.14*rim;
-   ink-=finish.y*(band+.32*reflectance)+.16*bevel;
-   if(finish.x<-.1)ink=.014;
-   ink=mix(clamp(ink,.012,.984),.42+clamp(ink,0.,1.)*.55,focus);
-   // encode the signed view normal, ink density, and relative depth
-   gl_FragColor=vec4(n.xy*.499+.5,ink,clamp(.56+(.0+positionVS.z+21.)*.15,.04,.98));
+   vn=normalize(normalMatrix*normal);
+   objectPoint=position;
+   height=position.y;
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
-const plateVS=`varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-const plateFS=`
- uniform sampler2D plate;
- uniform vec2 resolution;
- uniform vec4 feet;
- varying vec2 vUv;
- float grain(vec2 p){
-   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
-   p3+=dot(p3,p3.yzx+33.33);
-   return fract((p3.x+p3.y)*p3.z);
+const surfaceFS=`
+ uniform vec3 finish;
+ uniform float selected;
+ uniform float kind;
+ uniform float dim;
+ varying vec3 vn;
+ varying vec3 objectPoint;
+ varying float height;
+ float panel(vec3 r,vec3 light,vec3 right,float w,float h,float blur){
+   vec3 nn=normalize(light);
+   float d=dot(r,nn);
+   if(d<.05)return 0.;
+   vec3 u=normalize(cross(nn,right)),v=cross(nn,u);
+   vec2 hit=abs(vec2(dot(r,u),dot(r,v)))/d;
+   vec2 k=1.-smoothstep(vec2(w,h)-blur,vec2(w,h)+blur,hit);
+   return k.x*k.y;
  }
- float stroke(float x,float weight){
-   float t=abs(fract(x)-.5);
-   return 1.-smoothstep(weight*.49-.095,weight*.49+.095,t);
- }
- float crease(vec4 a,vec4 b){
-   float nd=length(a.rg-b.rg);
-   float s=smoothstep(.101,.326,nd)*.91;
-   float stepZ=abs(a.a-b.a);
-   return max(max(s,.83*smoothstep(.0054,.019,stepZ)),.54*smoothstep(.27,.55,abs(a.b-b.b)));
+ float hash(vec2 p){
+   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+   q+=dot(q,q.yzx+33.33);
+   return fract((q.x+q.y)*q.z);
  }
  void main(){
-   vec2 px=1./resolution;
-   vec4 a=texture2D(plate,vUv);
-   if(a.a<.02){
-     // Short horizontal cuts below the feet. Their origin follows the 3D soles.
-     float density=0.;
-     for(int i=0;i<2;i++){
-       vec2 delta=(vUv-(i==0?feet.xy:feet.zw))*vec2(.74,1.);
-       if(abs(delta.y)>.034||abs(delta.x)>.222)continue;
-       float row=delta.y*330.;
-       float fade=grain(vec2(floor(row),.147));
-       vec2 ds=vec2(delta.x*(7.+fade*4.),delta.y*70.);
-       float pen=stroke(row,.12+.37*fade);
-       float strokeStrength=exp(-dot(ds,ds))*pen*(.62+.35*grain(floor(vUv*resolution*.54)));
-       density+=strokeStrength;
-     }
-     if(density<.008)discard;
-     gl_FragColor=vec4(.066,.185,.68,clamp(density,0.,.92));return;
+   vec3 n=normalize(vn);
+   vec3 view=vec3(0.,0.,1.);
+   float facing=clamp(n.z,0.,1.);
+   float fresnel=pow(1.-facing,3.);
+   float key=dot(n,normalize(vec3(-.71,.721,.325)));
+   float fill=dot(n,normalize(vec3(.77,.61,.12)));
+   float back=dot(n,normalize(vec3(.67,.52,-.74)));
+   vec3 r=reflect(-view,n);
+   float g=finish.x, rough=finish.y, metal=finish.z;
+   float h=rough*rough*2.8+.018;
+   vec3 v=vec3(.0,1.,.0);
+   float left=panel(r,vec3(-.73,.54,.5),v,.38,.91,h);
+   float top=panel(r,vec3(.18,.88,-.35),vec3(.1,.05,1.),1.3,.37,h*.74);
+   float side=panel(r,vec3(.87,.18,-.52),v,.21,1.4,h*.82);
+   float glint=panel(r,vec3(-.57,-.03,-.8),v,.092,.94,h*.51);
+   float slit=panel(r,vec3(-.91,.07,.15),v,.061,.83,h*.41);
+   float front=panel(r,vec3(.59,.28,.69),v,.17,.75,h*1.17);
+   float horizon=smoothstep(-.01-rough*.33,.014+rough*.33,r.y);
+   vec3 white=vec3(.96,.977,1.), frost=vec3(.44,.71,.95),cold=vec3(.065,.633,1.);
+   vec3 irradiance=vec3(.116,.152,.211)+white*(.105+.695*smoothstep(-.354,.927,key))+
+     frost*(.31*max(0.,fill)) + cold*.52*pow(max(0.,back),3.);
+   irradiance*=.73+.27*smoothstep(-.73,.3,n.y);
+   vec3 color=g*irradiance;
+   vec3 highlights=white*(left*.457+top*.827+slit*.455)+frost*(front*.225)+
+     vec3(.157,.601,1.)*(side*.814)+vec3(.72,.86,1.)*glint*.55;
+   float shine=mix(.18,.78,metal)+fresnel*.42;
+   color+=highlights*shine;
+   color+=(.041+.096*g)*metal*horizon*white;
+   color+=vec3(.07,.209,.355)*smoothstep(.51,.99,n.x)*(.23+max(0.,n.y)*.3);
+   color+=vec3(.053,.116,.172)*metal*pow(max(0.,dot(r,normalize(vec3(-.77,-.54,.08)))),6.);
+   color*=.975+.022*sin(objectPoint.y*17.4+objectPoint.z*3.21+objectPoint.x*.9);
+   color+=fresnel*mix(vec3(.1,.17,.23),vec3(.28,.58,.84),smoothstep(-.2,1.,n.x))*(.4+.58*metal);
+   color+=vec3(.023,.051,.065)*pow(max(0.,-n.y),2.);
+   if(kind==1.){
+     // Smoked optical glass, with the upper studio aperture reflected across the brow.
+     float t=smoothstep(.045,.61,r.y);
+     color=vec3(.021,.034,.052)+vec3(.068,.137,.208)*t+.016*white*horizon;
+     color+=highlights*(.205+.41*fresnel)+vec3(.168,.374,.58)*fresnel;
+     color+=white*.081*exp(-abs(r.y-.34-r.x*.09)*38.);
+     color+=vec3(.027,.3,.512)*exp(-abs(objectPoint.y-7.187+.031*objectPoint.z)*28.)*smoothstep(.18,.435,objectPoint.z);
    }
-   float scale=clamp(resolution.y/1400.,.75,1.72);
-   vec2 x=vec2(px.x*scale,0.),y=vec2(0.,px.y*scale);
-   vec4 b=texture2D(plate,vUv+x), c=texture2D(plate,vUv-x);
-   vec4 d=texture2D(plate,vUv+y), e=texture2D(plate,vUv-y);
-   float edge=max(max(crease(a,b),crease(a,c)),max(crease(a,d),crease(a,e)));
-   float outline=1.-step(.012,min(min(b.a,c.a),min(d.a,e.a)));
-   vec2 pos=vUv*resolution/scale;
-   float grit=grain(floor(pos*1.4))-.5;
-   float t=clamp(a.b+grit*.044,.0,1.);
-   vec2 norm=a.rg*2.-1.;
-   // Fine, slightly curved parallel cuts, second pass across the darker planes.
-   vec2 p=pos+vec2(norm.x*7.3,norm.y*6.2)+.27*grit;
-   vec2 uv=vec2(dot(p,vec2(.992,.121)),dot(p,vec2(-.184,.983)))/5.09;
-   float h=stroke(uv.y+.21*sin(uv.x*.037),.03+.58*t);
-   float v=stroke(uv.x-.32*sin(uv.y*.044),.04+.41*t);
-   float stipple=(1.-smoothstep(.089,.27,length(fract(uv*1.131)-.5)));
-   float crossed=h*smoothstep(.073,.45,t)+v*(1.-h*.69)*smoothstep(.346,.75,t);
-   crossed+=stipple*smoothstep(.034,.261,t)*(1.-smoothstep(.38,.6,t))*.63;
-   float ink=.84*crossed*(.83-.32*t)+.922*pow(t,1.51);
-   ink=mix(ink,.96,clamp(.91*edge+.76*outline,0.,1.));
-   ink=clamp(ink+grit*.052,0.,1.);
-   vec3 paper=vec3(1.,1.,1.);
-   vec3 pigment=mix(vec3(.133,.303,.82),vec3(.031,.146,.621),smoothstep(.63,1.,ink));
-   gl_FragColor=vec4(mix(paper,pigment,ink),1.);
+   if(kind==2.)color=mix(color,vec3(.009,.289,.46),.73)+.32*highlights;
+   if(kind==3.)color=vec3(.29,.89,1.);
+   if(kind==4.)color=vec3(.107,.74,.99);
+   if(kind==5.)color*=.935+.065*sin((objectPoint.y+objectPoint.x*.26)*510.);
+   if(kind<=2.||kind==5.){
+     color+=.022*(hash(gl_FragCoord.xy)-.5);
+     color*=mix(1.,.764,dim);
+     vec3 blue=vec3(.08,.78,1.);
+     vec3 treatment=mix(color,color*vec3(.36,.815,1.03)+vec3(.021,.088,.145),.91);
+     treatment+=vec3(.034,.55,.93)*(.106+.785*pow(1.-facing,2.5));
+     treatment+=vec3(.011,.125,.22)*metal*(1.-g);
+     color=mix(color,treatment,selected);
+   }
+   gl_FragColor=vec4(clamp(color,.0,1.),1.-selected*.24);
+ }`;
+const postVS=`varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const postFS=`
+ uniform sampler2D source;
+ uniform sampler2D depth;
+ uniform vec2 size;
+ uniform float viewHeight;
+ varying vec2 vUV;
+ void main(){
+   vec4 col=texture2D(source,vUV);
+   if(col.a<.5)discard;
+   float z=texture2D(depth,vUV).x;
+   float sum=0.,edge=0.;
+   vec2 p=vec2(.822,.57);
+   float spread=size.y/viewHeight;
+   vec3 glow=vec3(0.);
+   for(int i=0;i<16;i++){
+     float t=float(i)/16.;
+     float r=.014+.196*t*t;
+     vec2 uv=vUV+(spread*r)*p/size;
+     float dz=(z-texture2D(depth,uv).x)*12.;
+     sum+=smoothstep(.008,r*.9+.013,dz)*(1.-smoothstep(.03,.5,dz))*(1.-t*.41);
+     vec4 other=texture2D(source,uv);
+     if(i<7 && col.a<.91 && (other.a<.45||other.a>.91))edge+=1.;
+     vec3 c=other.rgb;
+     glow+=c*max(0.,min(c.g,c.b)-c.r-.25);
+     p=mat2(-.7374,.67549,-.67549,-.7374)*p;
+   }
+   col.rgb*=max(.47,1.-sum*.088);
+   col.rgb+=glow*.059;
+   col.rgb+=vec3(.04,.485,.7)*smoothstep(.0,5.,edge);
+   col.a=1.;
+   gl_FragColor=col;
  }`;
 export function createRobot(canvas,project){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'low-power'});
- const scene=new T.Scene(),camera=new T.OrthographicCamera(-VIEW*ASPECT/2,VIEW*ASPECT/2,VIEW/2,-VIEW/2,.01,58);
- camera.position.set(0,5.78,21);camera.lookAt(0,3.73,0);camera.updateMatrixWorld();
- const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false});
- const plateScene=new T.Scene(),plateCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
- const etching=new T.ShaderMaterial({uniforms:{plate:{value:target.texture},resolution:{value:new T.Vector2()},feet:{value:new T.Vector4()}},
-    vertexShader:plateVS,fragmentShader:plateFS,depthTest:false,depthWrite:false});
- const screen=new T.Mesh(new T.PlaneGeometry(2,2),etching);
- screen.frustumCulled=false;plateScene.add(screen);
- const model=new T.Group();model.position.x=-.312;scene.add(model);
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-3,3,3,-3,.01,12.01);
+ const target=new T.WebGLRenderTarget(2,2,{depthBuffer:true,stencilBuffer:false,depthTexture:new T.DepthTexture(2,2)});
+ const postScene=new T.Scene(),postCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const post=new T.ShaderMaterial({vertexShader:postVS,fragmentShader:postFS,depthTest:false,depthWrite:false,
+   uniforms:{source:{value:target.texture},depth:{value:target.depthTexture},size:{value:new T.Vector2()},viewHeight:{value:6}}});
+ const screen=new T.Mesh(new T.PlaneGeometry(2,2),post);
+ screen.frustumCulled=false;postScene.add(screen);
+ const model=new T.Group();scene.add(model);
+
  let frame=new T.Matrix4();
  const frameAt=(origin,quaternion,fn)=>{
   const saved=frame;
@@ -126,8 +153,9 @@ export function createRobot(canvas,project){
  };
  const rotation=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'));
  const orient=v=>new T.Quaternion().setFromUnitVectors(axisZ,A(...v).normalize());
- const ankles=[];
+
  const anchors={};
+ let kneeAnchor;
  const pin=(id,p)=>{anchors[id]=A(...p).applyMatrix4(frame)};
 
  const packs=new Map();let part='body';
@@ -140,8 +168,8 @@ export function createRobot(canvas,project){
    if(!packs.has(k))packs.set(k,[]);
    packs.get(k).push(geom);
  };
- const box=(mat,x,y,z,w,h,d,r=.03,rx=0,ry=0,rz=0)=>put(new RoundedBoxGeometry(w,h,d,1,r),mat,x,y,z,rx,ry,rz);
- const cyl=(mat,x,y,z,r,h,axis='y',top=r)=>put(new T.CylinderGeometry(top,r,h,r<.03?8:r<.11?16:36),mat,x,y,z,axis==='z'?PI/2:0,0,axis==='x'?PI/2:0);
+ const box=(mat,x,y,z,w,h,d,r=.03,rx=0,ry=0,rz=0)=>put(new RoundedBoxGeometry(w,h,d,2,r),mat,x,y,z,rx,ry,rz);
+ const cyl=(mat,x,y,z,r,h,axis='y',top=r)=>put(new T.CylinderGeometry(top,r,h,r<.03?8:r<.11?20:48),mat,x,y,z,axis==='z'?PI/2:0,0,axis==='x'?PI/2:0);
  const ball=(mat,x,y,z,a,b=a,c=a)=>put(new T.SphereGeometry(1,a<.06?10:32,a<.06?7:20).scale(a,b,c),mat,x,y,z);
  const tube=(mat,a,b,r,r2=r)=>{
    const start=A(...a),end=A(...b),delta=end.clone().sub(start);
@@ -152,325 +180,401 @@ export function createRobot(canvas,project){
  function wire(mat,points,r){
    put(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(v=>A(...v))),22,r,7,false),mat);
  }
- // Closed superelliptic sections. Each row describes y, transverse and sagittal radii, x and z.
- function shell(mat,rings,p=.75){
-   const pos=[],ix=[],N=40;
-   const pow=a=>Math.sign(a)*Math.pow(Math.abs(a),p);
-   for(let j=0;j<rings.length;j++){
-    const [y,w,d,x=0,z=0]=rings[j];
-    for(let i=0;i<N;i++){
-     const t=TAU*i/N;
-     pos.push(x+w*pow(Math.cos(t)),y,z+d*pow(Math.sin(t)));
-     if(j){let a=(j-1)*N+i,b=(j-1)*N+(i+1)%N;ix.push(a,a+N,b,b,a+N,b+N)}
+ // Smooth longitudinal sections with a superellipse cross-section. Zero radians
+ // looks forward. Angular cuts expose the graphite structure under the panels.
+ function surface(mat,rows,power=.78,start=-PI,stop=PI,shape=null,steps=56){
+  const closed=stop-start>TAU-.001;
+  if(rows.length>=5){
+   const smooth=[];
+   for(let j=0;j<rows.length-1;j++){
+    const a=rows[Math.max(0,j-1)],b=rows[j],c=rows[j+1],d=rows[Math.min(rows.length-1,j+2)];
+    smooth.push(b);
+    for(const t of [1/3,2/3]){
+     const r=[b[0]+t*(c[0]-b[0])];
+     for(let k=1;k<5;k++){
+      const u=b[k]||0,v=c[k]||0,dl=(c[0]-b[0]);
+      const m=(v-(a[k]||0))/(c[0]-a[0])*dl,n=((d[k]||0)-u)/(d[0]-b[0])*dl;
+      r.push(u+(v-u)*t*t*(3-2*t)+m*t*(1-t)*(1-t)-n*t*t*(1-t));
+     }
+     smooth.push(r);
     }
    }
-   const last=(rings.length-1)*N;
-   for(let i=1;i<N-1;i++)ix.push(0,i,i+1,last,last+i+1,last+i);
-   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ix);geo.computeVertexNormals();put(geo,mat);
+   smooth.push(rows.at(-1));rows=smooth;
+  }
+  const data=[],indices=[],powerFn=a=>Math.sign(a)*Math.pow(Math.abs(a),power);
+  const at=(row,angle)=>{
+   const [y,w,d,x=0,z=0]=row;
+   const p=[x+w*powerFn(Math.sin(angle)),y,z+d*powerFn(Math.cos(angle))];
+   return shape?shape(p,angle,row):p;
+  };
+  const N=closed?steps:steps+1;
+  for(let j=0;j<rows.length;j++){
+   for(let i=0;i<N;i++){
+    const a=start+(stop-start)*i/steps;
+    data.push(...at(rows[j],a));
+    if(j&&i<steps){
+     const lo=(j-1)*N+i,hi=(j-1)*N+(i+1)%N;
+     indices.push(lo,hi,lo+N,hi,hi+N,lo+N);
+    }
+   }
+  }
+  if(closed){
+   const last=(rows.length-1)*N;
+   for(let i=1;i<N-1;i++)indices.push(0,i+1,i,last,last+i,last+i+1);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setIndex(indices);g.computeVertexNormals();
+  put(g,mat);
  }
- // All bearing stacks are drilled and fastened on their local Z axis.
- function cap(x,y,z,r){
-  cyl('blue',x,y,z,r,.019,'z');
-  cyl('paper',x,y,z+.011,r*.68,.014,'z');
-  cyl('titanium',x,y,z+.019,r*.35,.009,'z');
+ function hoop(mat,x,y,z,r,w,n=48){put(new T.TorusGeometry(r,w,7,n),mat,x,y,z)}
+ function screw(x,y,z,r=.016){
+  cyl('inset',x,y,z,r,.012,'z');
+  cyl('nickel',x,y,z+.006,r*.735,.008,'z');
+  put(new T.CylinderGeometry(r*.41,r*.41,.008,6),'inset',x,y,z+.009,PI/2);
  }
- function ring(m,x,y,z,r,w,n=40){
-  put(new T.TorusGeometry(r,w,6,n),m,x,y,z);
- }
- function hub(origin,normal,r,width,fasteners=8){
+ function drive(origin,normal,R,depth=.21,lit=false){
   frameAt(origin,orient(normal),()=>{
-   cyl('cable',0,0,0,r,width,'z');
-   const h=width*.5;
-   cyl('ceramic',0,0,h-.018,r*1.025,.057,'z');
-   cyl('titanium',0,0,h+.023,r*.931,.031,'z');
-   cyl('paper',0,0,h+.045,r*.863,.035,'z');
-   ring('alloy',0,0,h+.063,r*.564,r*.034,32);
-   cyl('alloy',0,0,h+.068,r*.423,.04,'z');
-   cyl('blue',0,0,h+.094,r*.345,.034,'z');
-   cyl('paper',0,0,h+.115,r*.215,.018,'z');
-   for(let i=0;i<fasteners;i++){
-    const a=(i+.5)*TAU/fasteners;
-    cap(r*.713*Math.cos(a),r*.713*Math.sin(a),h+.067,r*.077);
+   const disk=(mat,r,z,d)=>cyl(mat,0,0,depth/2+z,R*r,d,'z');
+   cyl('seal',0,0,0,R,depth,'z');
+   disk('black',1.002,-.026,.062);disk('edge',.954,.008,.015);
+   disk('tungsten',.938,.023,.026);disk('black',.859,.043,.018);
+   disk('inset',.802,.052,.016);
+   disk('nickel',.745,.064,.018);
+   disk('carbon',.703,.072,.024);
+   disk('black',.669,.083,.019);
+   if(lit)hoop('green',0,0,depth/2+.086,.732*R,.008,56);
+   disk('tungsten',.39,.091,.013);disk('seal',.333,.097,.01);
+   for(let j=0;j<6;j++){
+    const a=(j+.5)*TAU/6;
+    screw(Math.cos(a)*.558*R,Math.sin(a)*.558*R,depth/2+.095,.058*R);
    }
-   cyl('alloy',0,0,-h,r*.95,.052,'z');
-   cyl('ceramic',0,0,-h-.031,r*.76,.028,'z');
-   cyl('blue',0,0,-h-.051,r*.356,.035,'z');
   });
  }
- function strut(a,b,r){
-  const start=A(...a),v=A(...b).sub(start);
-  tube('titanium',a,b,r*.69);
-  tube('paper',a,start.clone().addScaledVector(v,.58).toArray(),r,r);
-  tube('deep',start.clone().addScaledVector(v,.54).toArray(),start.clone().addScaledVector(v,.586).toArray(),r*1.07);
-  ball('titanium',...a,r*1.18);ball('ceramic',...b,r*.93);
+ function bar(m,a,b,r,style='silver'){
+   const start=A(...a),vec=A(...b).sub(start),p=t=>start.clone().addScaledVector(vec,t).toArray();
+   tube(m,a,b,r*.68);
+   tube(style,p(.03),p(.59),r,r*.97);
+   tube('seal',p(.53),p(.61),r*1.06);
+   tube('black',p(.868),b,r*.826);
  }
- // Skull. The optical bridge and the shell turn together towards the held sphere.
- part='control';
- cyl('cable',0,6.19,.0,.164,.64);
- for(const y of [6.09,6.159,6.228,6.297,6.366,6.435])cyl('alloy',0,y,0,.217,.052);
- for(const s of [-1,1]){
-  tube('paper',[s*.292,6.049,.19],[s*.159,6.533,.147],.048,.033);
-  wire('cable',[[s*.31,6.02,-.141],[s*.228,6.24,-.214],[s*.253,6.49,-.126]],.049);
+ function span(a,b,front,fn){
+  const delta=A(...b).sub(A(...a)),L=delta.length(),y=delta.normalize();
+  const x=y.clone().cross(A(...front)).normalize(),z=x.clone().cross(y);
+  frameAt(a,new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z)),()=>fn(L));
  }
- pin('control',[-.25,6.20,-.1]);
- frameAt([0,6.88,.115],rotation(.238,.417,-.066),()=>{
-  part='brain';
-  shell('alloy',[[-.617,.124,.164,0,.113],[-.559,.243,.322,0,.067],[-.352,.406,.407],[-.049,.476,.464],[.212,.427,.412],[.374,.298,.324]],.78);
-  shell('paper',[[.048,.453,.48,0,-.019],[.118,.472,.503,0,-.02],[.291,.452,.479,0,-.028],[.451,.374,.407,0,-.045],[.533,.226,.283,0,-.054],[.566,.088,.144,0,-.05]],.863);
-  shell('ceramic',[[.112,.463,.5,0,-.027],[.135,.476,.514,0,-.026],[.181,.48,.511,0,-.026]],.77);
-  pin('brain',[-.26,.366,.03]);
-  for(const s of [-1,1]){
-   wire('alloy',[[s*.327,.154,.369],[s*.326,.347,.291],[s*.27,.469,.188],[s*.219,.516,-.167],[s*.308,.384,-.359]],.012);
-   for(let k=0;k<3;k++)box('blue',s*.448,.234+k*.046,-.1,.032,.018,.145,.006,0,0,s*.22);
-   hub([s*.449,-.043,-.083],[s,0,0],.219,.098,6);
-   tube('paper',[s*.432,-.137,-.069],[s*.279,-.461,.228],.068,.044);
-   tube('cable',[s*.4,-.214,-.164],[s*.269,-.45,-.087],.047);
-   cap(s*.257,-.436,.293,.034);
+ const browLine=(angle,y,z,r,m)=>{
+  const points=[];
+  for(let i=0;i<=32;i++){
+   const a=(i/32-.5)*2*angle;
+   const power=t=>Math.sign(t)*Math.pow(Math.abs(t),.78);
+   points.push([(.467+z)*power(Math.sin(a)),y+.02*(1-Math.cos(a)),.087+(.439+z)*power(Math.cos(a))]);
   }
-  shell('ceramic',[[-.559,.147,.102,0,.316],[-.522,.191,.104,0,.338],[-.399,.273,.128,0,.319],[-.263,.377,.133,0,.264],[-.221,.391,.157,0,.243]],.71);
-  for(let i=0;i<4;i++)box('alloy',0,-.491+i*.053,.45,.109+.032*i,.019,.023,.009);
-  part='sensors';
-  shell('deep',[[-.272,.228,.072,0,.35],[-.223,.377,.17,0,.29],[-.102,.441,.206,0,.281],[.082,.452,.223,0,.283],[.113,.376,.181,0,.317]],.63);
-  wire('ceramic',[[-.428,.057,.363],[-.315,.076,.476],[0,.087,.508],[.315,.076,.476],[.428,.057,.363]],.014);
-  for(const s of [-1,1]){
-   const x=.207*s;
-   cyl('alloy',x,-.07,.475,.103,.05,'z');
-   ring('white',x,-.07,.505,.082,.012,24);
-   cyl('lens',x,-.07,.505,.065,.026,'z');
-   ball('paper',x-.014,-.042,.525,.023);
-  }
-  box('titanium',0,-.065,.486,.118,.089,.053,.015);
-  pin('sensors',[.195,-.058,.514]);
- });
- // Pectoral fairings, exposed shoulder bridge, sternum and thoracic spine.
- part='body';
- shell('cable',[[4.722,.331,.253],[5.006,.613,.338],[5.612,.839,.424],[5.93,.716,.341],[6.111,.389,.249]],.74);
- cyl('paper',0,6.07,.0,.344,.106,'y',.288);
- cyl('titanium',0,6.118,.0,.307,.041);
- cyl('alloy',0,5.74,.0,.23,2.09,'x');
- for(const s of [-1,1]){
-  shell('ceramic',[[5.233,.126,.23,s*.19,.21],[5.343,.296,.318,s*.358,.158],[5.699,.382,.361,s*.434,.117],[5.881,.311,.322,s*.428,.092],[6.02,.204,.24,s*.292,.061]],.81);
-  wire('paper',[[.08*s,5.786,.482],[.441*s,5.872,.419],[.785*s,5.825,.286],[.946*s,5.741,.144]],.042);
-  wire('alloy',[[.06*s,5.434,.492],[.269*s,5.401,.477],[.538*s,5.437,.447],[.799*s,5.511,.207]],.015);
-  for(let k=0;k<3;k++)box('alloy',s*(.549+k*.035),5.536+k*.057,.446,.161,.021,.039,.007,0,s*.412,s*.08);
-  cap(.262*s,5.681,.481,.032);
-  for(let i=0;i<3;i++)wire(i===1?'alloy':'ceramic',[[s*.143,5.207-i*.132,.389],[s*.409,5.187-i*.136,.336],[s*(.633-.057*i),5.23-i*.115,.175],[s*(.68-.061*i),5.293-i*.122,-.124]],.047);
-  strut([s*.432,4.083,-.06],[s*.564,4.99,.102],.068);
-  wire('cable',[[.661*s,5.5,-.169],[.641*s,5.051,-.257],[s*.413,4.55,-.233],[s*.468,4.042,-.121]],.046);
- }
- shell('paper',[[5.079,.077,.048,0,.342],[5.481,.121,.093,0,.418],[5.806,.169,.083,0,.434],[5.994,.231,.121,0,.276]],.71);
- for(const y of [5.6,5.706])box('blue',0,y,.52,.224,.051,.026,.006,0,0,.235);
- part='compute';
- cyl('deep',0,4.519,0,.297,.934);
- for(let i=0;i<6;i++){
-  const y=4.121+i*.143,w=.379+.014*Math.abs(i-2);
-  shell(i%2===0?'alloy':'ceramic',[[y,w-.03,.252],[y+.023,w,.304],[y+.091,w+.012,.319],[y+.129,w-.011,.287]],.74);
- }
- box('titanium',0,4.568,.33,.364,.646,.129,.056);
- box('paper',0,4.568,.399,.272,.558,.066,.036);
- for(let i=0;i<6;i++)box('blue',0,4.384+i*.069,.437,.174,.023,.014,.006);
- pin('compute',[.127,4.563,.43]);
- part='body';
- shell('cable',[[3.32,.292,.233],[3.565,.606,.354],[3.893,.661,.379],[4.041,.454,.31]],.8);
- shell('ceramic',[[3.373,.148,.133,0,.156],[3.465,.259,.174,0,.199],[3.807,.59,.251,0,.16],[3.917,.681,.307,0,.064],[4.011,.536,.358],[4.124,.412,.261]],.81);
- shell('titanium',[[3.912,.681,.384,0,.018],[3.964,.671,.387,0,.014]]);
- box('alloy',0,3.912,.421,.368,.177,.081,.04);
- for(let j=0;j<4;j++)box('deep',-.093+j*.062,3.92,.464,.021,.068,.014,.006);
- for(const s of [-1,1])cap(.313*s,3.806,.411,.026);
- pin('body',[-.432,3.92,.249]);
- // Two-piece actuator links. Each local Y axis spans a pair of joint centres.
- function bridge(lower,upper,outward,r,kind,side){
-  const foot=A(...lower),vec=A(...upper).sub(foot),L=vec.length(),y=vec.clone().normalize();
-  const x=y.clone().cross(A(...outward)).normalize(),z=x.clone().cross(y);
-  const basis=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
-  frameAt(lower,basis,()=>{
-   const w=r;
-   const shin=kind==='shin', fore=kind==='forearm', thigh=kind==='thigh';
-   const a=L*(shin ? .12 : .139), b=L*(fore ? .813 : .827);
-   cyl('cable',0,L*.5,0,w*.566,L*.9,'y',w*.763);
-   strut([-.67*w,.075*L,.039],[-.72*w,.93*L,.071],.194*w);
-   strut([.75*w,.122*L,-.02],[.72*w,.918*L,-.039],.232*w);
-   const rows=[
-    [a,w*(shin ? .41 : .49),w*.59],
-    [a+.071,w*.663,w*.758],
-    [L*.58,w*.934,w*.92],
-    [b-.07,w*.94,w*1.03],
-    [b,w*.712,w*.765]
-   ];
-   shell('paper',rows,.745);
-   shell('titanium',[[a-.048,w*.439,w*.48],[a,w*.524,w*.616],[a+.018,w*.506,w*.592]],.79);
-   shell('ceramic',[[a+.109,w*.253,w*.18,0,w*.651],[a+.181,w*.44,w*.235,0,w*.645],[b-.092,w*.684,w*.266,0,w*.823],[b-.021,w*.518,w*.228,0,w*.739]],.72);
-   const mid=L*.481;
-   box('alloy',0,mid,w*.946,w*.142,(b-a)*.522,w*.067,.012,.084);
-   for(const k of [-1,1]){
-    cap(k*.352*w,b-.094,w*1.059,w*.114);
-    if(shin||thigh)cap(k*.211*w,a+.197,w*.875,w*.084);
-    wire('alloy',[[k*w*.471,a+.124,w*.604],[k*w*.641,.518*L,w*.68],[k*w*.714,b-.077,w*.79]],.009);
-   }
-   if(fore||thigh)for(let i=0;i<3;i++)box('alloy',.44*w,L*.55+.061*i,.854*w,w*.346,.018,w*.182,.007,.0,.168,.162);
-   if(!thigh){
-    const s=side;
-    const track=[[s*.32*w,L*.083,-w*.301],[s*1.02*w,a,-.031],[s*1.18*w,L*.452,-.02],[s*1.212*w,L*.812,-.012],[s*.582*w,L*.94,-w*.051]];
-    wire('cable',track,shin ? .022 : .028);
-    if(!shin)wire('alloy',track.map(([u,v,d])=>[u+s*.041,v,d]),.013);
-   }
-   if(kind==='upper'&&side<0)pin('arm',[0,.55*L,w]);
-  });
- }
- function fingers(points,size){
-  const r=size;
-  for(let j=0;j<points.length-1;j++){
-    const a=points[j],b=points[j+1];
-    ball('cable',...a,r);
-    tube(j===0?'alloy':'paper',a,b,r*.843,r*.716);
-    const t=A(...a).lerp(A(...b),.81);
-    tube('titanium',t.toArray(),b,r*.768,r*.804);
-  }
-  ball('alloy',...points.at(-1),r*.76);
- }
- for(const side of [-1,1]){
-  const s=side,raised=s===1;
-  const shoulder=[s*1.007,5.747,0],elbow=raised?[1.37,4.54,.087]:[-1.291,4.556,-.209];
-  const palmOffset=[.231,.067,.036];
-  const wrist=raised?[1.527,5.405,1.087]:[-1.602,3.508,.246];
-  part='arm';
-  ball('alloy',...shoulder,.342,.353,.325);
-  hub([s*1.094,5.739,.091],[s*.862,.103,.702],.337,.303);
-  bridge(elbow,shoulder,[s*.596,0,.823],.248,'upper',s);
-  wire('cable',[[s*.689,5.84,-.241],[s*1.014,6.046,-.248],[s*1.364,5.921,-.227],[s*1.478,5.484,-.192],[s*1.328,5.112,-.202]],.036);
-  part='parts';
-  hub(elbow,[s*.882,.026,.354],.226,.355,6);
-  part='arm';
-  bridge(wrist,elbow,[s*.733,-.01,.647],.239,'forearm',s);
-  part='hand';
-  ball('cable',...wrist,.147);
-  if(!raised){
-   cyl('ceramic',-1.609,3.479,.249,.163,.153);
-   cyl('alloy',-1.609,3.422,.249,.166,.048);
-   box('alloy',-1.621,3.231,.263,.288,.35,.322,.064,.075,.209,-.037);
-   box('ceramic',-1.738,3.237,.274,.13,.303,.269,.043,.098,.121,-.025);
-   for(let i=0;i<4;i++){
-    const px=-1.747+i*.059,py=3.084,pz=.152+i*.079,len=[.105,.135,.146,.127][i];
-    fingers([[px,py,pz],[px-.016,py-len,pz+.023],[px+.036,py-1.83*len,pz+.062],[px+.125,py-2.322*len,pz+.077]],.047);
-   }
-   fingers([[-1.555,3.319,.421],[-1.486,3.198,.493],[-1.443,3.091,.516],[-1.444,3.001,.48]],.061);
-  }else{
-   // An open palm. Four linked fingers and an opposed thumb cup the world model.
-   frameAt(palmOffset,rotation(0,0,0),()=>{
-   tube('paper',[1.296,5.338,1.051],[1.223,5.551,1.361],.14,.164);
-   tube('cable',[1.273,5.399,1.133],[1.249,5.456,1.202],.172);
-   box('alloy',1.214,5.567,1.382,.47,.187,.484,.082,-.209,-.082,.015);
-   box('ceramic',1.233,5.507,1.387,.441,.106,.466,.047,-.182,-.069);
-   for(let i=0;i<4;i++){
-    const x=1.045+.113*i,y=5.621+.008*i,z=1.566-.021*Math.abs(1.4-i),k=(i-1.5)*.059;
-    const L=[.89,1,1.07,.984][i];
-    fingers([[x,y,z],[x+k*.4,y+.019,z+.193*L],[x+k*.924,y+.119*L,z+.358*L],[x+k*1.27,y+.242*L,z+.462*L]],.054);
-   }
-   fingers([[1.42,5.56,1.252],[1.557,5.639,1.32],[1.674,5.79,1.446],[1.689,5.909,1.54]],.073);
-   pin('hand',[1.397,5.656,1.825]);
-   });
-  }
-  const hip=[s*.451,3.613,.013],knee=raised?[.603,1.933,-.074]:[-.698,1.986,.531];
-  const ankle=raised?[.829,.419,-.478]:[-.921,.418,.458];
-  part='parts';
-  hub(hip,[s*.943,.006,.164],.266,.52);
-  part='body';
-  bridge(knee,hip,[s*.329,-.075,.956],.346,'thigh',s);
-  part='parts';
-  hub(knee,[s*.854,-.077,.29],.279,.396);
-  if(!raised)pin('parts',[knee[0]-.197,knee[1],knee[2]+.102]);
-  box('alloy',knee[0],knee[1],knee[2]+.217,.329,.33,.172,.061,.08,s*.05,-s*.053);
-  part='body';
-  bridge(ankle,knee,[s*.172,-.023,1],.277,'shin',s);
-  part='parts';
-  hub(ankle,[s*.916,0,.104],.16,.248,5);
-  part='body';
-  frameAt([ankle[0],0,ankle[2]],rotation(0,s*.245,0),()=>{
-   ankles.push(A(0,.049,.246).applyMatrix4(frame));
-   box('cable',0,.098,.194,.562,.122,1.055,.057);
-   box('paper',0,.184,.183,.552,.103,1.066,.045);
-   box('alloy',0,.29,-.038,.469,.221,.527,.067);
-   box('ceramic',0,.275,.355,.496,.183,.668,.085,.128);
-   for(let i=0;i<4;i++)box('deep',0,.237,.483+.051*i,.524,.024,.019,.005);
-   for(let i=0;i<3;i++)box('titanium',0,.363-.016*i,.221+i*.078,.394,.026,.031,.008,.117);
-  });
- }
-
- // The sphere and the simulation surface live in the same 3D frame as the figure.
- part='world';
- const sphere=[1.398,6.305,1.618];
- ball('ball',...sphere,.454);pin('world',[1.642,6.392,1.792]);
- for(const [r,ax,ay,az] of [[.535,1.32,.04,.46],[.56,-1.208,.203,-.612]]){
-   put(new T.TorusGeometry(r,.0073,5,68), 'blue',...sphere,ax,ay,az);
- }
- ball('blue',1.901,6.47,1.561,.033);
- part='data';
- const surface=(i,j)=>{
-  const x=.16+i*.163,z=.695-j*.171;
-  return [x,.012+.358*Math.exp(-(((x-1.48)**2+(z+.43)**2)/.236))+.116*Math.exp(-(((x-.73)**2+z*z)/.182)),z];
+  wire(m,points,r);
  };
- for(let i=0;i<=12;i++){
-   wire('grid',Array.from({length:11},(_,j)=>surface(i,j)),.006);
+ // Optical enclosure. The dark continuous face wraps within a swept titanium rim.
+ part='control';
+ cyl('black',0,6.491,-.109,.272,.54);
+ surface('tungsten',[[6.019,.39,.329,0,-.01],[6.228,.428,.354,0,-.011],[6.269,.417,.338,0,-.016],[6.34,.348,.329,0,-.012],[6.368,.322,.307,0,-.014]],.89);
+ cyl('nickel',0,6.351,-.022,.325,.016);
+ for(let j=0;j<12;j++)cyl('seal',0,6.325+j*.033,-.092,.259,.022);
+ for(const s of [-1,1]){
+  bar('nickel',[s*.312,6.234,.042],[s*.17,6.737,.183],.064,'tungsten');
+  wire('black',[[s*.292,6.18,-.218],[s*.235,6.429,-.271],[s*.312,6.691,-.14],[s*.292,6.88,.014]],.043);
  }
- for(let j=0;j<=10;j++){
-   wire('grid',Array.from({length:13},(_,i)=>surface(i,j)),.006);
+ pin('control',[-.251,6.441,.048]);
+ frameAt([0,7.171,.059],rotation(.093,-.306,.02),()=>{
+   part='brain';
+   const skull=[[-.575,.095,.13,0,.158],[-.549,.222,.247,0,.095],[-.404,.351,.351,0,.037],[-.26,.425,.436,0,-.003],[-.05,.484,.514,0,-.038],
+    [.146,.499,.535,0,-.052],[.252,.478,.501,0,-.067],[.368,.441,.461,0,-.08],[.456,.38,.41,0,-.08],[.531,.292,.319,0,-.081],[.582,.198,.216,0,-.082],[.605,.104,.12,0,-.08],[.615,.016,.018,0,-.079]];
+   surface('black',skull,.91);
+   const dome=[[.036,.501,.524,0,-.053],[.052,.507,.54,0,-.054],[.119,.509,.545,0,-.051],[.216,.495,.532,0,-.064],[.302,.479,.509,0,-.07],
+    [.382,.447,.485,0,-.073],[.469,.394,.437,0,-.078],[.543,.31,.344,0,-.081],[.594,.219,.245,0,-.08],[.627,.102,.139,0,-.077],[.634,.02,.021,0,-.076]];
+   const sweep=([x,y,z],t)=>[x,y+(.134*Math.cos(t)-.058*Math.sin(t)**2)*Math.max(0,1-y/.6),z];
+   surface('silver',dome,.895,-PI,PI,sweep,84);
+   pin('brain',[-.301,.412,.203]);
+   pin('world',[.482,-.046,-.115]);
+   part='sensors';
+   const visor=[[-.583,.116,.105,0,.25],[-.562,.198,.163,0,.233],[-.502,.269,.188,0,.236],[-.409,.333,.224,0,.219],[-.282,.39,.288,0,.195],[-.106,.442,.375,0,.139],[.02,.468,.438,0,.087],[.119,.471,.479,0,.044],[.173,.463,.475,0,.033],[.19,.446,.45,0,.025]];
+   const inset=([x,y,z],t)=>[x,y+.018*(1-Math.cos(t)),z];
+   surface('glass',visor,.78,-PI,PI,inset,80);
+   // Flush optical slit, tapered ends. The optical carrier has no anthropomorphic eyes.
+   browLine(1.124,.02,.002,.017,'black');
+   browLine(1.031,.02,.016,.011,'green');
+   browLine(.955,.02,.022,.0075,'led');
+   pin('sensors',[-.208,.025,.477]);
+   for(const s of [-1,1]){
+    part='world';
+    const cheek=[[-.566,.146,.063,0,.26],[-.533,.228,.147,0,.171],[-.44,.321,.208,0,.1],[-.323,.387,.268,0,.046],[-.253,.424,.292,0,-.004],[-.188,.439,.298,0,-.039],[-.127,.442,.277,0,-.072]];
+    surface('tungsten',cheek,.78,s<0?-2.66:.711,s<0?-.711:2.66,([x,y,z],t)=>[x,y+.087*(.95-Math.cos(t)),z],28);
+    frameAt([s*.473,-.041,-.087],orient([s,.032,.067]),()=>{
+     cyl('black',0,0,0,.192,.057,'z');cyl('edge',0,0,.032,.177,.015,'z');
+     cyl('tungsten',0,0,.045,.169,.018,'z');cyl('black',0,0,.058,.148,.014,'z');
+     cyl('carbon',0,0,.068,.141,.014,'z');
+     hoop('green',0,0,.078,.113,.0055);
+     cyl('black',0,0,.077,.098,.021,'z');
+     box('silver',0,.012,.091,.048,.009,.006,.002,0,0,-.26);
+     box('silver',0,-.007,.091,.048,.009,.006,.002,0,0,-.26);
+    });
+    part='world';
+    wire('nickel',[[s*.21,-.52,.242],[s*.286,-.428,.224],[s*.361,-.302,.209],[s*.418,-.169,.153],[s*.45,-.075,.103]],.021);
+    wire('black',[[s*.314,-.411,.12],[s*.377,-.29,.146],[s*.424,-.176,.112]],.009);
+    part='brain';
+    const crest=dome.slice(1,9).map(([y,w,d,x,z])=>{
+     const a=1.272-.73*(y-.09);
+     return sweep([s*(w+.001)*Math.sin(a)**.895,y,z+(d+.002)*Math.cos(a)**.895],a);
+    });
+    wire('tungsten',crest,.0049);
+    part='sensors';
+   }
+ });
+ // Structural yoke, shoulder bridges, breastplate with independent skins.
+ part='body';
+ surface('carbon',[[4.81,.42,.327],[5.03,.598,.385],[5.38,.799,.439],[5.76,.931,.473],[5.991,.909,.461],[6.132,.793,.412],[6.237,.514,.327],[6.26,.27,.234]],.735);
+ cyl('seal',0,6.337,-.043,.343,.045);
+ for(const s of [-1,1]){
+  const pa=[[4.977,.319,.315],[5.112,.509,.373],[5.409,.722,.442],[5.615,.842,.494],[5.825,.862,.472],[6.015,.789,.415],[6.148,.594,.382],[6.225,.343,.338]];
+  const angle=(p,t)=>[p[0],p[1]+Math.pow(Math.abs(Math.sin(t)),2)*.198,p[2]+.06];
+  surface('silver',pa,.783,s<0?-1.32:.004,s<0?-.004:1.32,angle,34);
+  surface('tungsten',pa,.783,s<0?-2.71:1.362,s<0?-1.362:2.71,angle,33);
+  surface('frost',[[5.399,.508,.296,0,.168],[5.457,.684,.322,0,.179],[5.659,.818,.354,0,.169],[5.848,.804,.353,0,.152],
+    [5.995,.714,.341,0,.106],[6.107,.49,.288,0,.102],[6.14,.347,.267,0,.091]],.75,s<0?-1.22:.001,s<0?-.001:1.22,([x,y,z],t)=>[x,y+.179*Math.sin(t)**2,z+.067],32);
+  bar('tungsten',[s*.392,6.145,-.046],[s*1.059,5.988,-.021],.164,'silver');
+  tube('black',[s*.667,5.95,0],[s*1.108,5.92,.025],.255);
+
+
+  for(let j=0;j<4;j++){
+   const y=5.16+j*.074;
+   wire('black',[[s*(.334+.058*j),y,.402+j*.017],[s*(.456+.054*j),y+.043,.362+j*.016],[s*(.526+.05*j),y+.112,.289+j*.014]],.019);
+  }
+  wire('edge',[[s*.094,5.453,.567],[s*.369,5.517,.551],[s*.633,5.654,.49],[s*.761,5.755,.395]],.008);
  }
- pin('data',surface(9,6));
+ pin('body',[.59,5.858,.452]);
+ // The two inlaid bars match the Guanshi mark.
+ for(const j of [0,1])box('black',0,5.767+j*.084,.583,.254,.049,.044,.008,0,0,.252);
+ part='compute';
+ surface('seal',[[3.855,.448,.283],[4.246,.447,.334],[4.77,.493,.388],[5.131,.549,.378]],.79);
+ for(const s of [-1,1]){
+   bar('edge',[s*.516,4.04,-.044],[s*.532,5.128,.035],.076,'black');
+   bar('black',[s*.335,4.171,.284],[s*.441,4.959,.234],.047,'tungsten');
+   wire('seal',[[s*.451,4.143,-.083],[s*.467,4.455,-.188],[s*.508,4.92,-.224],[s*.692,5.493,-.123]],.045);
+ }
+ for(let j=0;j<4;j++){
+  const y=4.103+j*.226,w=.459+j*.022;
+  surface('carbon',[[y,w*.834,.297],[y+.038,w,.357],[y+.136,w+.006,.367],[y+.187,w*.972,.353]],.727,-PI,PI,([x,y,z],t)=>[x,y+.087*Math.sin(t)**2,z]);
+  surface('tungsten',[[y+.047,w*.976,.362],[y+.086,w*.983,.369],[y+.119,w*.975,.365]],.75,-1.17,1.17);
+ }
+ box('black',0,4.654,.367,.23,.662,.11,.046);
+ box('nickel',0,4.669,.42,.125,.584,.016,.027);
+ for(let j=0;j<6;j++)box(j===4?'green':'inset',0,4.51+j*.059,.431,.082,.026,.011,.006);
+ pin('compute',[.116,4.78,.388]);
+ part='data';
+ surface('black',[[3.515,.406,.32],[3.754,.696,.375],[3.978,.671,.367],[4.137,.545,.32]],.755);
+ surface('tungsten',[[3.564,.256,.179,0,.159],[3.68,.437,.245,0,.149],[3.878,.662,.36,0,.071],[4.033,.636,.37,0,.035],[4.099,.525,.317,0,.009]],.78);
+ surface('carbon',[[3.679,.336,.314,0,.102],[3.767,.486,.36,0,.086],[3.918,.68,.396,0,.062],[3.951,.676,.393,0,.057]],.84,-1.39,1.39);
+ box('seal',0,3.945,.451,.358,.144,.05,.043);
+ box('green',0,3.963,.481,.157,.014,.013,.005);
+ pin('data',[.354,3.978,.366]);
+ // Each segment has a load-bearing core, a separate cover, recessed seam
+ // and a bevel where the cover meets the flexible coupling.
+ function linkPart(a,b,normal,r,type,s){
+  span(a,b,normal,L=>{
+   const thigh=type==='thigh', shin=type==='shin', fore=type==='fore', arm=type==='upper';
+   const w=r, low=thigh ? .142:.116,high=thigh ? .829:arm ? .817:.836;
+   cyl('seal',0,L*.50,0,w*.645,L*.97,'y',w*.827);
+   cyl('tungsten',0,L*.153,0,w*.699,L*.108);
+   cyl('nickel',0,L*.101,0,w*.641,.021);
+   bar('nickel',[s*w*.63,.122*L,-.017],[s*w*.74,.806*L,.03],w*.195,'black');
+   if(!thigh)bar('tungsten',[-s*w*.544,.125*L,.049],[-s*w*.721,.758*L,.058],.034,'carbon');
+   const lo=L*low,hi=L*high;
+   const profile=[[lo,.507,.532],[lo+.028,.586,.644],[lo+.109,.661,.714],[L*.411,.815,.863],[L*.606,.964,1.045],
+     [hi-.106,.998,1.071],[hi-.047,.93,1.037],[hi,.755,.907]].map(([y,x,z])=>[y,x*w,z*w]);
+   const taper=([x,y,z],t)=>[x,y+Math.min(.111,w*.45)*Math.cos(t)*((y/hi)-.526)*2,z];
+   surface('carbon',profile,.808,-PI,PI,taper,48);
+   const cover=profile.map(([y,x,z])=>[y+.001,x*1.031,z*1.055]);
+   const adjust=([x,y,z],t)=>{
+    const f=Math.max(0,Math.min(1,(y-lo)/(hi-lo)));
+    return [x+s*.021*f,y-.024+Math.sin(t)**2*.054+.074*Math.cos(t)*(2*f-1),z+.022];
+   };
+   surface(thigh?'silver':'frost',cover,.792,-1.379,1.379,adjust,36);
+   surface('tungsten',profile.map(([y,x,z])=>[y,x*.77,z*.42,0,-w*.665]),.88,1.971,TAU-1.971,null,20);
+   const r2=cover.map(([y,x,z])=>[y,x*1.015,z*1.017]);
+   surface('silver',r2,.792,-1.375,-.924,adjust,8);
+   surface('silver',r2,.792,.956,1.375,adjust,8);
+   for(const side of [-1,1]){
+    const a=side*.94;
+    const path=cover.slice(1,-1).map(([y,x,z])=>adjust([x*Math.sign(a)*(Math.abs(Math.sin(a))**.792),y,z*Math.cos(a)**.792],a));
+    wire('tungsten',path,.004);
+   }
+   if(fore||shin){
+    box('tungsten',0,L*.594,w*1.09+.02,w*.131,.378,.036,.012,.114);
+    box(fore?'green':'black',0,L*.678,w*1.163+.023,w*.062,.086,.018,.006,.11);
+   }
+   if(thigh||arm){
+    for(let j=0;j<3;j++)box('tungsten',s*.014,L*.345+j*.041,w*(.907+j*.027),w*.371,.012,.024,.005,.14,.11,s*.09);
+   }
+   if(arm&&s<0)pin('arm',[0,L*.488,w*.927]);
+  });
+ }
+ for(const s of [-1,1]){
+  const shoulder=[s*1.025,5.946,0],elbow=[s*1.378,4.644,s*.127-.146],wrist=[s*1.436,3.594,.273+s*.19];
+  part='arm';
+  ball('carbon',...shoulder,.371,.387,.397);
+  frameAt(shoulder,rotation(0,0,s*.177),()=>{
+   surface('silver',[[-.239,.273,.31],[-.184,.34,.387],[-.085,.386,.417],[.107,.387,.403],[.226,.354,.362],[.321,.286,.299],[.379,.205,.22],[.417,.094,.123],[.418,.023,.048]],.811);
+   surface('frost',[[-.202,.334,.397],[-.064,.394,.426],[.104,.393,.414],[.224,.362,.37],[.297,.312,.325]],.806,s<0?-.837:-.47,s<0 ? .47:.837);
+   drive([s*.284,.036,.061],[s*.899,.02,.513],.264,.172,true);
+   for(let j=0;j<4;j++)box('black',s*.025,-.131+j*.029,.414,.103,.011,.026,.004,.053,0,-s*.147);
+  });
+  linkPart(elbow,shoulder,[s*.287,-.036,.958],.278,'upper',s);
+  part='parts';
+  ball('inset',...elbow,.222,.218,.226);
+  drive(elbow,[s*.892,-.134,.409],.218,.337);
+  if(s>0)pin('parts',[1.563,4.657,.046]);
+  part='arm';
+  linkPart(wrist,elbow,[s*.432,.038,.947],.269,'fore',s);
+  part='hand';
+  frameAt(wrist,rotation(-.123,-s*.646,-s*.041),()=>{
+   cyl('tungsten',0,.042,0,.157,.141);
+   for(const y of [-.039,.004])cyl('black',0,y,0,.167,.022);
+   box('carbon',0,-.212,.028,.408,.363,.252,.066,-.172);
+   box('silver',0,-.211,.149,.356,.279,.079,.035,-.154);
+   box('tungsten',0,-.211,.194,.119,.018,.012,.004,-.147);
+   if(s<0)pin('hand',[0,-.242,.168]);
+   function finger(points,r){
+    for(let i=0;i<points.length-1;i++){
+     const a=points[i],b=points[i+1];
+     ball('seal',...a,r);
+     span(a,b,[.0,.0,1.],L=>{
+      box('carbon',0,L*.5,0,r*1.75,L*.937,r*1.665,r*.41);
+      box(i===2?'tungsten':'silver',0,L*.51,r*.664,r*1.48,L*.701,r*.57,r*.225);
+     });
+    }
+    ball('black',...points.at(-1),r*.859);
+   }
+   for(let j=0;j<4;j++){
+    const x=s*(j-1.5)*.108,y=-.362-Math.sin(j*.8)*.024,z=.068+.033*Math.cos(j*.8);
+    const l=[1.152,1.232,1.165,.921][j];
+    finger([[x,y,z],[x+.005*s,y-.169*l,z+.031],[x-.009*s,y-.292*l,z-.004],[x-.032*s,y-.372*l,z-.111]],.053);
+   }
+   finger([[-s*.145,-.16,-.008],[-s*.299,-.284,-.024],[-s*.341,-.411,-.068],[-s*.314,-.534,-.141]],.065);
+  });
+  part='body';
+  const hip=[s*.408,3.701,.013],knee=[s*.569,2.03,.156+s*.104],ankle=[s*.787,.408,-.086+s*.407];
+  ball('carbon',...hip,.359);
+  part='parts';drive(hip,[s,.031,.17],.259,.473);
+  part='body';linkPart(knee,hip,[s*.373,-.07,.945],.373,'thigh',s);
+  part='parts';
+  if(s>0)kneeAnchor=A(knee[0]+.173,knee[1],knee[2]+.061);
+  drive(knee,[s*.948,-.016,.161],.261,.372);
+  box('carbon',knee[0],knee[1],knee[2]+.171,.368,.401,.215,.103);
+  box('silver',knee[0],knee[1],knee[2]+.267,.302,.323,.088,.041,-.084);
+  part='body';
+  linkPart(ankle,knee,[s*.186,.066,.98],.303,'shin',s);
+  part='parts';drive(ankle,[s,0,.083],.152,.272);
+  part='body';
+  frameAt([ankle[0],0,ankle[2]],rotation(0,s*.184,0),()=>{
+   box('seal',0,.106,.211,.571,.131,1.106,.063);
+   box('tungsten',0,.197,.203,.555,.106,1.077,.05);
+   box('black',0,.281,.002,.451,.238,.536,.096);
+   box('silver',0,.289,.353,.502,.207,.711,.099,.151);
+   for(let i=0;i<3;i++)box('tungsten',0,.396-.013*i,.223+i*.081,.355,.023,.029,.008,.12);
+  });
+ }
  const meshes=[];
  for(const [k,geos] of packs){
-  const [id,key]=k.split('|');
-  const paint=new T.ShaderMaterial({vertexShader:surfaceVS,fragmentShader:surfaceFS,
-   uniforms:{finish:{value:new T.Vector2(...steel[key])},focus:{value:0}}});
-  const mesh=new T.Mesh(mergeGeometries(geos),paint);
-  mesh.userData={id,key};model.add(mesh);meshes.push(mesh);
-  for(const g of geos)g.dispose();
+   const [id,m]=k.split('|');
+   const mat=new T.ShaderMaterial({vertexShader:surfaceVS,fragmentShader:surfaceFS,uniforms:{
+    finish:{value:new T.Vector3(...finishes[m])},kind:{value:({glass:1,optic:1,blue:2,led:3,green:4,seal:5})[m]||0},
+    selected:{value:0},dim:{value:0}
+   }});
+   const mesh=new T.Mesh(mergeGeometries(geos),mat);
+   mesh.userData={id,m};model.add(mesh);meshes.push(mesh);
+   for(const g of geos)g.dispose();
  }
  packs.clear();
- let yaw=rest,active='',tick=0;
+ let yaw=rest,active='',tick=0,full=false,disposed=false;
+ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ let transform=null,zoom=0;
+ const transitions=new Map();
+ function frameView(){
+  const h=5.73+zoom*2.48,center=5.218-zoom*1.272;
+  post.uniforms.viewHeight.value=h;
+  camera.left=-h*ASPECT/2;camera.right=-camera.left;
+  camera.top=h/2;camera.bottom=-camera.top;
+  camera.position.set(0,center+.374,5.98);camera.lookAt(0,center,0);
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ }
  function draw(){
-   tick=0;model.rotation.y=yaw;model.updateMatrixWorld();
-   const feet=ankles.flatMap(a=>{
-     const v=a.clone().applyMatrix4(model.matrixWorld).project(camera);
-     return [(v.x+1)/2,(v.y+1)/2];
-   });
-   etching.uniforms.feet.value.set(...feet);
-   renderer.setRenderTarget(target);
-   renderer.render(scene,camera);
-   renderer.setRenderTarget(null);
-   renderer.render(plateScene,plateCamera);
-   const coords={};
-   for(const [id,v] of Object.entries(anchors)){
-    const p=v.clone().applyMatrix4(model.matrixWorld).project(camera);
-    coords[id]=[(p.x+1)*.5,(1-p.y)*.5];
+  tick=0;
+  if(disposed)return;
+  const now=performance.now();
+  if(transform){
+   const t=Math.min(1,(now-transform.start)/transform.duration),ease=t*t*(3-2*t);
+   yaw=t===1?transform.ry:transform.yaw+ease*(transform.ry-transform.yaw);
+   zoom=t===1?transform.z:transform.zoom+ease*(transform.z-transform.zoom);
+   frameView();
+   if(t===1)transform=null;else queue();
+  }
+  if(transitions.size){
+   for(const [u,{start,from,to}] of transitions){
+    const t=Math.min(1,(now-start)/155);
+    u.value=from+(to-from)*t*(2-t);
+    if(t===1)transitions.delete(u);
    }
-   project(coords);
+   if(transitions.size)queue();
+  }
+  model.rotation.y=yaw;model.updateMatrixWorld();
+  renderer.setRenderTarget(target);renderer.render(scene,camera);
+  renderer.setRenderTarget(null);renderer.render(postScene,postCamera);
+  const coords={};
+  for(const [id,v] of Object.entries(anchors)){
+   const p=v.clone();
+   if(id==='parts')p.lerp(kneeAnchor,zoom);
+   const pt=p.applyMatrix4(model.matrixWorld).project(camera);
+   coords[id]=[(pt.x+1)*.5,(1-pt.y)*.5];
+  }
+  project(coords,yaw,full);
  }
  const queue=()=>{if(!tick)tick=requestAnimationFrame(draw)};
  function setFocus(key){
   if(key===active)return;
   active=key;
-  for(const object of meshes)object.material.uniforms.focus.value=Number(object.userData.id===key);
+  const has=Object.hasOwn(anchors,key);
+  for(const mesh of meshes){
+   const on=mesh.userData.id===key;
+   const {selected,dim}=mesh.material.uniforms;
+   for(const [u,to] of [[selected,Number(on)],[dim,Number(has&&!on)]]){
+    if(reduceMotion.matches){transitions.delete(u);u.value=to;continue}
+    if(transitions.get(u)?.to===to)continue;
+    transitions.delete(u);
+    if(u.value!==to)transitions.set(u,{from:u.value,to,start:performance.now()});
+   }
+  }
   queue();
  }
  function resize(){
-   const h=Math.min(1870,Math.max(842,Math.round(canvas.clientHeight*Math.min(2.5,Math.max(2,devicePixelRatio||1)))));
-   const w=Math.round(h*ASPECT);
-   if(canvas.height===h&&canvas.width===w)return;
-   renderer.setSize(w,h,false);target.setSize(w,h);etching.uniforms.resolution.value.set(w,h);queue();
+  const h=Math.max(744,Math.min(1630,Math.round(canvas.clientHeight*2)));
+  const w=Math.round(h*ASPECT);
+  if(canvas.height===h&&canvas.width===w)return;
+  renderer.setSize(w,h,false);target.setSize(w,h);post.uniforms.size.value.set(w,h);queue();
  }
  const ray=new T.Raycaster();
  function hit(x,y){
-   ray.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera);
-   return ray.intersectObjects(meshes,false)[0]?.object.userData.id;
+  ray.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera);
+  return ray.intersectObjects(meshes,false)[0]?.object.userData.id;
  }
- const move=d=>{yaw=Math.max(-.78,Math.min(1.18,yaw+d));queue()};
- const home=()=>{yaw=rest;queue()};
- resize();
- if(tick)cancelAnimationFrame(tick);
- draw();
- return {setFocus,move,home,hit,resize,dispose(){
-  if(tick)cancelAnimationFrame(tick);
-  for(const m of meshes){m.geometry.dispose();m.material.dispose()}
-  target.dispose();etching.dispose();screen.geometry.dispose();renderer.dispose();
+ function easeTo(ry,z,duration){
+  if(reduceMotion.matches||!duration){transform=null;yaw=ry;zoom=z;frameView()}
+  else transform={yaw,zoom,ry,z,duration,start:performance.now()};
+  queue();
+ }
+ const move=(d,animate=false)=>easeTo(Math.max(-1.21,Math.min(1.21,(animate&&transform?transform.ry:yaw)+d)),Number(full),animate?210:0);
+ const home=(animate=false)=>easeTo(rest,Number(full),animate?240:0);
+ const switchView=value=>{full=value;easeTo(yaw,Number(full),330)};
+ frameView();resize();if(tick)cancelAnimationFrame(tick);draw();
+ return {setFocus,move,home,hit,resize,switchView,dispose(){
+  disposed=true;transitions.clear();if(tick)cancelAnimationFrame(tick);
+  for(const o of meshes){o.geometry.dispose();o.material.dispose()}
+  post.dispose();screen.geometry.dispose();target.dispose();renderer.dispose();
  }};
 }

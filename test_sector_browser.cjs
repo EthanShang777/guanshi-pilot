@@ -36,6 +36,30 @@ const local=site.startsWith('http://127.0.0.1:');
   console.log('source',meta.through,rows.length,all.length,news.length,meta.roots.length,JSON.stringify(metrics));
   assert.equal(metrics.data.filter(i=>i[0].startsWith('sector-view-')&&!i[0].includes('embodied')).length,0);
   await capture('overview');
+  const checkTrend=async(events,days=0)=>{
+   const start=new Date(meta.through+'T00:00:00Z');
+   if(days)start.setUTCDate(start.getUTCDate()-days+1);
+   else {start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-11)}
+   const dates=events.filter(e=>/^\d{4}-\d\d-\d\d$/.test(e[0])&&e[0]>=start.toISOString().slice(0,10)).map(e=>e[0]);
+   const bars=await p.locator('#sm-bars .sm-bar-unit').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
+   assert.equal(bars.reduce((sum,s)=>sum+Number(s.split(' · ')[1].split(' ')[0]),0),dates.length);
+   if(!days||days===365){
+    for(const bar of bars){
+     const [month,n]=bar.split(' · ');
+     assert.equal(n,dates.filter(d=>d.startsWith(month.replace('.','-'))).length+' 笔');
+    }
+   }
+   assert.match(await p.locator('#sm-history-total').textContent(),new RegExp(' · '+dates.length+' 笔$'));
+  };
+  await checkTrend(all);
+  await p.locator('#sm-fold').click();assert.equal(await p.locator('#sm-fold').getAttribute('aria-expanded'),'false');
+  await p.locator('#sm-fold').click();
+  await p.locator('#sm-pose').click();await p.waitForTimeout(460);
+  assert.equal(await p.locator('#sm-pose').getAttribute('aria-pressed'),'true');
+  await capture('full-body');
+  await p.locator('#sm-pose').click();await p.waitForTimeout(460);
+  await p.locator('#sm-max').click();assert.equal(await p.locator('#sm-max').getAttribute('aria-pressed'),'true');
+  await p.keyboard.press('Escape');assert.equal(await p.locator('#sm-max').getAttribute('aria-pressed'),'false');
   const coords=()=>p.locator('#sm-wires g:first-child circle').first().getAttribute('cx');
   const x=await coords();
   await p.locator('#sm-right').click();
@@ -60,6 +84,14 @@ const local=site.startsWith('http://127.0.0.1:');
     assert.equal(await pin.locator('small').textContent(),n?'+'+n+' 笔':'');
    }else if(!members.length)continue;
    await pin.click();
+   await checkTrend(members.flatMap(r=>r[3]));
+   if(key==='arm'){
+    await p.mouse.move(5,5);await p.waitForTimeout(350);await capture('arm-mode');
+    for(const days of [30,90,365,0]){
+     await p.locator('[data-range="'+days+'"]').click();
+     await checkTrend(members.flatMap(r=>r[3]),days);
+    }
+   }
    assert.equal(await p.locator('#sm-heading').textContent(),title);
    assert.equal(await p.locator('#sm-count').innerText(),members.length+' 家 · '+members.flatMap(r=>r[3]).length+' 笔');
   }
@@ -81,6 +113,7 @@ const local=site.startsWith('http://127.0.0.1:');
   await p.goBack();await ready();await p.locator('#sm-clear').click();
   await p.locator('[data-range="30"]').click();
   assert.match(await p.locator('#sm-total').innerText(),new RegExp(news.length+' 笔融资'));
+  await checkTrend(all,30);
   const firstName=await p.locator('.sm-name').first().innerText();
   await p.locator('.sm-deal').first().click();
   await p.locator('#record a[href^=http]').first().waitFor();
@@ -90,6 +123,7 @@ const local=site.startsWith('http://127.0.0.1:');
   await p.locator('#sm-next').click();assert.match(await p.locator('#sm-page').innerText(),/^2 /);
   await p.locator('#sm-stage-filter').selectOption('seed');
   assert.match(await p.locator('.sm-deal').first().innerText(),/天使|种子|Seed|Angel/i);
+  await checkTrend(all.filter(e=>require('./industry-layout').stageColumn(e[1])==='种子/天使'));
   await p.locator('#sm-search').fill('xx-non-existing-robot-xx');
   await p.locator('.sm-empty button').click();await ready();
   await p.locator('[data-root=ai]').click();await p.locator('.sm-group').first().waitFor();
@@ -119,6 +153,6 @@ const local=site.startsWith('http://127.0.0.1:');
   await p.locator('.sm-controls').waitFor({state:'hidden'});
   await part('hand').click();assert.equal(await p.locator('#sm-heading').textContent(),'灵巧手');
   assert.deepEqual(errors,[]);
-  console.log('PASS model, parts, evidence, archive, sources, round, days, pagination, mobile, fallback');
+  console.log('PASS model, full body, focus, monthly and daily aggregates, parts, evidence, archive, sources, round, days, pagination, mobile, fallback');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

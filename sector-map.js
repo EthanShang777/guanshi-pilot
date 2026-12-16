@@ -40,16 +40,16 @@ const perPage=7;
 const loader=new Map(),pins=new Map(),wires=new Map();
 const isBot=()=>sector==='embodied';
 const placement=[
- ['brain',0,.073],['control',0,.242],['arm',0,.416],['body',0,.59],['parts',0,.798],
- ['sensors',1,.073],['world',1,.242],['hand',1,.416],['compute',1,.59],['data',1,.838]
+ ['brain',0,.118],['sensors',0,.266],['control',0,.416],['arm',0,.589],['hand',0,.805],
+ ['world',1,.153],['body',1,.31],['compute',1,.495],['parts',1,.661],['data',1,.819]
 ];
-let coords={"control":[0.40074,0.18935],"brain":[0.44311,0.06221],"sensors":[0.53794,0.13105],"compute":[0.49664,0.39936],"body":[0.39686,0.48106],"arm":[0.25472,0.32136],"parts":[0.35166,0.73104],"hand":[0.83082,0.26187],"world":[0.82817,0.17685],"data":[0.67694,0.91638]},engine=null,booting=null,textureReady=false;
+let coords={"control":[0.44958,0.28633],"brain":[0.41586,0.093],"world":[0.58398,0.16741],"sensors":[0.39896,0.16687],"body":[0.57126,0.39566],"compute":[0.48898,0.58066],"data":[0.53482,0.72121],"arm":[0.2537,0.48969],"hand":[0.23827,0.81751],"parts":[0.78511,0.60519]},engine=null,booting=null,textureReady=false;
 const initialCoords=coords;
 const shot=$('stage').querySelector('img');
 const canvas=$('model');
 const fallback=()=>{
  canvas.style.opacity='0';shot.style.opacity='1';textureReady=false;
- $('tip').textContent='点选部位查看公司';
+ $('tip').textContent='点选标签查看公司';$('pose').hidden=true;
  root.querySelector('.sm-controls').hidden=true;
 };
 function lines(data){
@@ -62,8 +62,9 @@ function lines(data){
   const pin=pins.get(key),[x,y]=coords[key],a=pin.getBoundingClientRect();
   const endX=stageBox.left-board.left+stageBox.width*x,endY=stageBox.top-board.top+stageBox.height*y;
   const x0=(side?a.left:a.right)-board.left+(side?-2:2), y0=a.top-board.top+a.height*.5;
-  const b=x0+(side?-1:1)*Math.max(5,Math.abs(x0-endX)*.31);
-  const bend=endX+(side?1:-1)*Math.min(20,Math.abs(endX-x0)*.27);
+  const length=Math.abs(x0-endX);
+  const b=x0+Math.sign(endX-x0)*Math.max(1,length-Math.min(Math.abs(endY-y0),length*.56)-Math.min(23,length*.17));
+  const bend=endX+Math.sign(x0-endX)*Math.min(23,length*.17);
   const {path,point,ring}=wires.get(key);
   path.setAttribute('d','M'+x0+' '+y0+' H'+b+' L'+bend+' '+endY+' H'+endX);
   for(const c of [point,ring]){c.setAttribute('cx',endX);c.setAttribute('cy',endY)}
@@ -71,6 +72,7 @@ function lines(data){
 }
 function focus(key=''){
  const active=key||part;
+ $('board').classList.toggle('sm-focused',pins.has(active));
  engine?.setFocus(active);
  for(const [id,pin] of pins){
   pin.classList.toggle('is-hot',id===active);
@@ -102,7 +104,7 @@ function initModel(){
   n.onpointerleave=()=>focus();
   n.onfocus=()=>focus(id);n.onblur=()=>focus();
   pins.set(id,n);$('pins').append(n);
-  const group=svg('g'),path=svg('path'),point=svg('circle'),ring=svg('circle');
+  const group=svg('g'),path=svg('path'),point=svg('circle'),ring=svg('circle');group.dataset.partLine=id;
   ring.setAttribute('r',6);point.setAttribute('r',3);ring.setAttribute('class','halo');
   group.append(path,ring,point);$('wires').append(group);wires.set(id,{group,path,point,ring});
  }
@@ -136,9 +138,9 @@ function initModel(){
   engine=null;coords=initialCoords;
   fallback();lines();
  });
- $('left').onclick=async()=>{await boot();engine?.move(-.31)};
- $('right').onclick=async()=>{await boot();engine?.move(.31)};
- $('reset').onclick=async()=>{await boot();engine?.home()};
+ $('left').onclick=async()=>{await boot();engine?.move(-.31,true)};
+ $('right').onclick=async()=>{await boot();engine?.move(.31,true)};
+ $('reset').onclick=async()=>{await boot();engine?.home(true)};
 }
 function serialize(replace=false){
  const u=new URL(location.href);
@@ -147,11 +149,115 @@ function serialize(replace=false){
  }
  if(u.href!==location.href)history[replace?'replaceState':'pushState'](null,'',u);
 }
+// All chart points are dated disclosures for the current set of firms.
+function trend(){
+ const bars=$('bars'),end=meta.through;
+ const days=period===30||period===90;
+ const start=days||period===365?since(period):new Date(Date.UTC(+end.slice(0,4),+end.slice(5,7)-12,1)).toISOString().slice(0,10);
+ const iso=d=>new Date(d).toISOString().slice(0,10),date=d=>d.slice(5).replace('-','.');
+ const buckets=new Map();
+ const stamp=Date.parse(start);
+ for(let i=0;stamp+i*86400000<=Date.parse(end);i++){
+  const key=days?Math.floor(i/(period===30?1:3)):iso(stamp+i*86400000).slice(0,7);
+  if(!buckets.has(key))buckets.set(key,{start:iso(stamp+i*86400000),n:0});
+  buckets.get(key).end=iso(stamp+i*86400000);
+ }
+ let total=0;
+ for(const row of selected){
+  for(const [d] of row.events){
+   if(!valid(d)||d<start||d>end)continue;
+   const key=days?Math.floor((Date.parse(d)-stamp)/86400000/(period===30?1:3)):d.slice(0,7);
+   if(buckets.has(key)){buckets.get(key).n++;total++}
+  }
+ }
+ const points=Array.from(buckets.values()),peak=Math.max(1,...points.map(pt=>pt.n));
+ const display=(period?('近 '+period+' 天'):'近 12 个月')+' · '+total+' 笔';
+ $('history-title').textContent=(part?label(part)+' · ':'')+'融资走势';
+ $('history-total').textContent=display;
+ const read=pt=>{ $('history-total').textContent=pt?pt.text:display };
+ bars.replaceChildren();bars.classList.toggle('by-day',days);
+ for(const [i,pt] of points.entries()){
+  const span=days?date(pt.start)+(pt.end===pt.start?'':'–'+date(pt.end)):pt.start.slice(0,7).replace('-','.');
+  pt.text=span+' · '+pt.n+' 笔';
+  const label=days?((i%7===0)?date(pt.start):''):String(+pt.start.slice(5,7))+'月';
+  const bar=elem('div',null,'sm-bar-unit');
+  bar.setAttribute('aria-label',pt.text);bar.setAttribute('role','img');
+  bar.style.setProperty('--weight',pt.n/peak);bar.classList.toggle('blank',!pt.n);
+  bar.append(elem('i'),elem('span',label));
+  bar.onpointerenter=()=>read(pt);bar.onpointerleave=()=>read(null);
+  bar.onpointerdown=()=>read(pt);bars.append(bar);
+ }
+ let cursor=-1;
+ bars.tabIndex=0;
+ bars.onkeydown=ev=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(ev.key))return;
+  ev.preventDefault();
+  if(cursor>=0)bars.children[cursor].classList.remove('sm-peek');
+  cursor=ev.key==='Home'?0:ev.key==='End'?points.length-1:
+    cursor<0?(ev.key==='ArrowLeft'?points.length-1:0):Math.max(0,Math.min(points.length-1,cursor+(ev.key==='ArrowLeft'?-1:1)));
+  bars.children[cursor].classList.add('sm-peek');read(points[cursor]);
+ };
+ bars.onblur=()=>{if(cursor>=0)bars.children[cursor].classList.remove('sm-peek');read(null)};
+}
+const symbol=id=>{
+ const ns='http://www.w3.org/2000/svg';
+ const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+ svg.setAttribute('class','sm-icon');svg.setAttribute('aria-hidden','true');
+ use.setAttribute('href','#gs-'+id);svg.append(use);return svg;
+};
+const rootIcon={embodied:'Boxes',ai:'BrainCircuit','robotics-automation':'Bot','chips-computing':'Cpu',
+ health:'Activity','software-enterprise':'AppWindow',industrial:'Factory','auto-mobility':'Car',
+ 'energy-environment':'Zap','consumer-retail':'ShoppingBag','materials':'FlaskConical','media':'PlaySquare',
+ finance:'Landmark','communications-electronics':'RadioTower','property-construction':'Building2',
+ 'education-talent':'GraduationCap','agriculture-food':'Sprout',aerospace:'Orbit','internet-it':'Globe',
+ logistics:'Truck','tourism-hospitality':'Plane',other:'Layers',frontier:'Telescope','energy-materials':'BatteryCharging'};
+function setupStudio(){
+ const header=document.querySelector('.top[data-investor-shell]');
+ const search=header?.querySelector('.site-lookup button');
+ if(search){search.setAttribute('aria-label','搜索');search.replaceChildren(symbol('Search'))}
+ $('fold').onclick=()=>{
+  const small=root.classList.toggle('sm-narrow');
+  $('fold').setAttribute('aria-expanded',String(!small));
+  $('fold').title=small?'展开赛道栏':'收起赛道栏';
+  $('fold').setAttribute('aria-label',$('fold').title);
+  $('fold').replaceChildren(symbol(small?'PanelLeftOpen':'PanelLeftClose'));
+ };
+ const maximise=()=>{
+  const wide=root.classList.toggle('sm-expanded');
+  const b=$('max');pressed(b,wide);b.title=wide?'缩小图谱':'放大图谱';
+  b.setAttribute('aria-label',b.title);b.replaceChildren(symbol(wide?'Minimize2':'Maximize2'));
+  document.body.classList.toggle('sm-locked',wide);
+  b.focus({preventScroll:true});
+ };
+ $('max').onclick=maximise;
+ window.addEventListener('keydown',e=>{
+  if(!root.classList.contains('sm-expanded'))return;
+  if(e.key==='Escape'){maximise();return}
+  if(e.key==='Tab'){
+   const focusable=[...$('chart').querySelectorAll('button:not([hidden])')].filter(n=>n.offsetWidth);
+   const first=focusable[0],last=focusable.at(-1);
+   if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){
+    e.preventDefault();(e.shiftKey?last:first).focus();
+   }
+  }
+ });
+ $('pose').onclick=async()=>{
+  await boot();if(!engine)return;
+  const yes=$('pose').getAttribute('aria-pressed')!=='true';
+  pressed($('pose'),yes);engine.switchView(yes);
+  $('pose').querySelector('span').textContent=yes?'近景':'全身';
+  $('pose').setAttribute('aria-label',yes?'切换到近景':'切换到全身视角');
+  $('chart').classList.toggle('sm-full',yes);lines();
+ };
+ $('changes').onclick=()=>{period=period===30?0:30;page=1;paint();serialize()};
+}
+
 function directory(){
  for(const [key,title,count] of meta.roots){
   const a=link('', 'sectors.html?sector='+encodeURIComponent(key));
   a.dataset.root=key;
-  a.append(elem('span',title),elem('small',numeral(count)));
+  a.title=title;a.setAttribute('aria-label',title+' · '+count+' 家');
+  a.append(symbol(rootIcon[key]||'Layers'),elem('span',title),elem('small',numeral(count)));
   if(key==='embodied')a.className='sm-emphasis';
   a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();openSector(key)};
   $('roots').append(a);$('select').append(new Option(title,key));
@@ -161,14 +267,15 @@ function directory(){
 }
 function choose(id){
  part=part===id?'':id;leaf='';page=1;paint();serialize();
+ if(root.classList.contains('sm-expanded'))$('max').click();
  if(part&&matchMedia('(max-width:900px)').matches){
   const heading=$('heading').getBoundingClientRect();
-  if(heading.top>innerHeight*.4||heading.top<0)window.scrollBy({top:heading.top-Math.min(innerHeight*.2,110),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  if(heading.top>innerHeight*.65||heading.top<0)window.scrollBy({top:heading.top-Math.min(innerHeight*.2,110),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  }
 }
 function showPage(n){
  page=n;renderRows();serialize();
- const title=$('heading');if(title.getBoundingClientRect().top<0)title.scrollIntoView({block:'start'});
+ const title=$('heading');root.querySelector('.sm-results').scrollTop=0;if(title.getBoundingClientRect().top<0)title.scrollIntoView({block:'start'});
 }
 function detail(row){
  const d=elem('details',null,'sm-extra'),s=elem('summary');
@@ -239,6 +346,7 @@ function renderRows(){
  $('page').textContent=page+' / '+Math.ceil(total/perPage);
  $('prev').disabled=page===1;$('next').disabled=page*perPage>=total;
  $('heading').textContent=part?label(part):'公司融资';
+ $('chart').classList.toggle('sm-active',Boolean(part));
  $('count').hidden=!part;
  $('clear').textContent=part&&!term&&!stage&&!period?'全部公司':'清除筛选';
  $('count').textContent=numeral(total)+' 家 · '+numeral(countEvents(selected))+' 笔';
@@ -284,21 +392,24 @@ function paint(){
  if(part&&!parts.has(part)&&!rows.some(r=>r.paths.some(p=>p[0]===part)))part='';
  if(leaf&&!rows.some(r=>r.paths.some(p=>p[0]===part&&p[1]===leaf)))leaf='';
  selected=(part?(parts.get(part)||[]):base).filter(r=>!leaf||r.paths.some(p=>p[0]===part&&p[1]===leaf));
- $('total').replaceChildren(elem('span',numeral(base.length)+' 家公司'),elem('span',numeral(countEvents(base))+' 笔融资'));
+ const stat=(n,unit)=>{const tag=elem('span');tag.append(elem('strong',numeral(n)),' '+unit);return tag};
+ $('total').replaceChildren(stat(base.length,'家公司'),stat(countEvents(base),'笔融资'));
  root.querySelectorAll('[data-range]').forEach(b=>pressed(b,+b.dataset.range===period));
  const service=parts.get('service')||[];
  $('service').textContent='部署与运营 '+service.length+' 家';pressed($('service'),part==='service');$('service').hidden=!service.length;
  const dynamic=parts.get('pending')||[];
  $('pending').textContent='待细分 '+dynamic.length+' 家';pressed($('pending'),part==='pending');$('pending').hidden=!dynamic.length;
+ $('changes').textContent='近 30 天披露 '+recent(base)+' 笔';
+ pressed($('changes'),period===30);
  if(isBot()){
-  $('changes').textContent='近 30 天披露 '+recent(base)+' 笔';
   for(const [id,pin] of pins){
    const members=parts.get(id)||[],n=recent(members);
    pin.children[1].textContent=members.length+' 家';
    pin.children[2].textContent=n?'+'+n+' 笔':'';
    pin.children[2].classList.toggle('has-news',!!n);
    pin.classList.toggle('is-empty',!members.length);
-   pin.setAttribute('aria-label',label(id)+'，'+members.length+' 家公司，近 30 天 '+n+' 笔融资');
+   pin.title=label(id)+'，'+members.length+' 家公司，近 30 天 '+n+' 笔融资';
+   pin.setAttribute('aria-label',pin.title);
    pressed(pin,id===part);
   }
   focus();lines();
@@ -313,13 +424,15 @@ function paint(){
   }
   if(!parts.size)list.append(elem('p','暂无匹配方向。'));
  }
- leaves();renderRows();
+ root.querySelector('.sm-results').scrollTop=0;
+ leaves();renderRows();trend();
 }
 function clearInputs(){
  part='';term='';leaf='';page=1;period=0;stage='';$('search').value='';$('stage-filter').value='';
 }
 async function openSector(key,restore=false){
  if(!names.has(key))key='embodied';
+ if(root.classList.contains('sm-expanded'))$('max').click();
  const v=++request;
  if(!restore){clearInputs();sector=key;serialize()}
  sector=key;
@@ -378,5 +491,5 @@ $('stage-filter').onchange=e=>{stage=e.target.value;page=1;paint();serialize()};
 $('prev').onclick=()=>showPage(page-1);$('next').onclick=()=>showPage(page+1);
 root.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{period=+b.dataset.range;page=1;paint();serialize()});
 window.addEventListener('popstate',restore);
-directory();initModel();restore();
+setupStudio();directory();initModel();restore();
 })();
