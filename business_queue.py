@@ -162,7 +162,7 @@ def valid_fact(k,row,entry):
 
 
 def discover(inventory,targets,queue,fetcher,now,stats,limit=16):
-    """Visible next-page links only. A brand match queues a detail check, never a fact."""
+    """Follow the public numbered directory. A name only queues a legal check."""
     names=defaultdict(set)
     for k,c in inventory.items():
         for alias in c['name'].split(' / '):
@@ -171,6 +171,13 @@ def discover(inventory,targets,queue,fetcher,now,stats,limit=16):
     unique={name:next(iter(ids)) for name,ids in names.items() if len(ids)==1}
     leads=queue.setdefault('directory',{})
     seq=queue.setdefault('scan',{})
+    # Earlier scans stopped after the first complete listing when the parser's
+    # navigation limit hid the pager. Resume at the verified second page.
+    old=queue.get('report',{})
+    if (not seq.get('version') and seq.get('page')==1 and seq.get('next')
+            and old.get('stats',{}).get('directoryPages')==1 and not old['stats'].get('directoryErrors')):
+        seq.update(page=2,next='')
+    seq['version']=2
     if seq.get('next','')>w.iso(now):
         return
     page=seq.get('page',1)
@@ -181,6 +188,11 @@ def discover(inventory,targets,queue,fetcher,now,stats,limit=16):
         url=ROOT if page==1 else ROOT+'p'+str(page)
         try:
             data=fetcher.page(url,now)
+        except w.SourceNotFound:
+            if page==1:
+                stats['directoryErrors']+=1
+            seq.update(page=1,next=w.iso(now+timedelta(days=3)),recent=[])
+            break
         except w.FetchError as error:
             stats['directoryErrors']+=1
             seq['next']=w.iso(now+timedelta(hours=24 if re.search('403|429',str(error)) else 3))
@@ -190,7 +202,14 @@ def discover(inventory,targets,queue,fetcher,now,stats,limit=16):
             stats['directoryErrors']+=1
             seq['next']=w.iso(now+timedelta(hours=12))
             break
+        signature=sha256('|'.join(sorted({a['url'] for a in rows})).encode()).hexdigest()
+        if page>1 and signature in seq.get('recent',[]):
+            stats['duplicateListing']+=1
+            seq.update(page=1,next=w.iso(now+timedelta(days=3)),recent=[])
+            break
+        seq['recent']=(seq.get('recent',[])+[signature])[-8:]
         stats['directoryPages']+=1
+        stats['directoryRows']+=len(rows)
         for link in rows:
             title=link['text'].strip()
             matches={unique[title[:i]] for i in range(3,min(48,len(title))+1) if title[:i] in unique}
@@ -199,9 +218,14 @@ def discover(inventory,targets,queue,fetcher,now,stats,limit=16):
                 if key in targets and link['url'] not in leads.get(key,[]) and len(leads.get(key,[]))<4:
                     leads.setdefault(key,[]).append(link['url'])
                     stats['directoryLeads']+=1
-        if not any(a['url'].rstrip('/')==ROOT+'p'+str(page+1) for a in data['links']):
-            seq.update(page=1,next=w.iso(now+timedelta(days=3)))
+        explicit=any(a['url'].split('?')[0].rstrip('/')==ROOT+'p'+str(page+1) for a in data['links'])
+        # /p2, /p3, ... are the public pagination format. Beyond a partial
+        # last page, stop unless the next page is explicitly linked.
+        if not explicit and page>1 and len({a['url'] for a in rows})<10:
+            seq.update(page=1,next=w.iso(now+timedelta(days=3)),recent=[])
             break
+        if not explicit:
+            stats['numberedPages']+=1
         page+=1
         seq.update(page=page,next='')
 
@@ -405,6 +429,10 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
 def bootstrap(state,fetcher,output,now):
     """First sweep of existing public shards, serialized by the ordinary workflow."""
     inventory=w.load_inventory(fetcher.json,w.DEFAULT_BASE,('all',))
+    if state.get('businessQueue',{}).get('report',{}).get('cohort')==DIGEST:
+        # A continuation consumes only new leads and due evidence, not 256 shards again.
+        from profile_batch import protected
+        return run(state,inventory,fetcher,output,now,protected=protected(state),bootstrap=True)
     def read(i):
         return fetcher.json(urljoin(w.DEFAULT_BASE,'records/company-'+format(i,'02x')+'.json'))
     with ThreadPoolExecutor(max_workers=4) as pool:
