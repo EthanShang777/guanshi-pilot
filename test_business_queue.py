@@ -43,6 +43,28 @@ class Queue(TestCase):
                 f.page('https://www.qcc.com/firm/a',NOW)
             self.assertEqual(f.reused,4)
 
+    def test_missing_pager_and_duplicate_stop(self):
+        f=b.SharedFetcher()
+        page=dict(finalUrl=b.ROOT,links=[dict(url=URL,text='星蓝芯片')])
+        q={}
+        with patch.object(f,'page',side_effect=[page,dict(page,finalUrl=b.ROOT+'p2')]) as get:
+            counts=Counter()
+            b.discover(INV,{K},q,f,NOW,counts,6)
+            self.assertEqual(get.call_count,2)
+            self.assertEqual(counts['duplicateListing'],1)
+            self.assertEqual(q['scan']['page'],1)
+            b.discover(INV,{K},q,f,NOW,counts,6)
+            self.assertEqual(get.call_count,2)
+
+    def test_previous_end_marker_without_retrying_limits(self):
+        f=b.SharedFetcher()
+        q={'report':{'stats':{'directoryPages':1}},'scan':{'next':'2027','page':1}}
+        with patch.object(f,'page',side_effect=w.FetchError('source HTTP 429')) as get:
+            b.discover(INV,{K},q,f,NOW,Counter(),6)
+            b.discover(INV,{K},q,f,NOW,Counter(),6)
+            get.assert_called_once_with(b.ROOT+'p2',NOW)
+            self.assertEqual(q['scan']['page'],2)
+
     def test_directory_is_lead_only(self):
         f=b.SharedFetcher()
         listing=dict(finalUrl=b.ROOT,links=[dict(url=URL,text='星蓝芯片 光通信芯片研发商'),
