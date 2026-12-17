@@ -26,7 +26,9 @@
       for(const k of ['company','investor'])form.elements[k].placeholder=k==='company'?'公司名称':'投资机构名称';
       form.querySelector('button[type="reset"]').textContent='清除';
     }
-    const meta=await load('manifest'),args=work?.args||new URLSearchParams(location.search),cache=new Map();
+    const [meta,relations]=await Promise.all([load('manifest'),browse?load('institution-brands',window.companySearch?.version).catch(()=>({})):{}]);
+    const brands=new Map(Object.values(relations).map(([name,brand])=>[name,brand]));
+    const args=work?.args||new URLSearchParams(location.search),cache=new Map();
     if(!work){
       const extra=document.createElement('details'),label=document.createElement('summary');label.textContent='更多条件';extra.append(label);
       const advanced=browse?['year','sub','stage','mode']:['sub','stage','mode'];
@@ -53,6 +55,7 @@
     const nameKey=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase();
     const aliases=meta.institutionAliases||{};
     const matchesInvestor=(name,query)=>nameKey(name).includes(query)||
+      (brands.has(name)&&nameKey(brands.get(name)).includes(query))||
       (Object.hasOwn(aliases,name)&&aliases[name].some(alias=>nameKey(alias).includes(query)));
     form.elements.sector.addEventListener('input',()=>directions(form.elements.sector.value));
     const table=list.closest('table'), headings=table.tHead.rows[0], original=headings.cloneNode(true);
@@ -207,7 +210,11 @@
               href='institution.html?'+new URLSearchParams({id,sector:form.elements.sector.value,sub:form.elements.sub.value});
             }
             const tr=list.insertRow(), nameCell=document.createElement('th');
-            nameCell.scope='row';nameCell.append(anchor(g.name,href));tr.append(nameCell);
+            nameCell.scope='row';
+            if(view==='institutions'&&brands.has(g.name)){
+              nameCell.append(document.createTextNode(brands.get(g.name)+' · '));
+            }
+            nameCell.append(anchor(g.name,href));tr.append(nameCell);
             if(compare && view==='companies')nameCell.append(compare.button(href,g.name));
             if(work && view==='companies')work.evidence(nameCell,href);
             const matches=tr.insertCell();matches.textContent=g.rows.length+' 笔';
@@ -242,7 +249,13 @@
               const ref=anchor('研究进展',items[0].href);
               ref.className='flow-profile';ref.title=items[0].title;company.append(ref);
             });
-            if(r[7].length>2){
+            if(r[7].some(n=>brands.has(n))){
+              const labels=[...new Set(r[7].map(n=>brands.get(n)||n))];
+              const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
+              top.textContent=labels.slice(0,2).join('、')+(labels.length>2?' 等 '+labels.length+' 家':'');
+              rest.textContent=r[7].map(n=>brands.has(n)?brands.get(n)+' · '+n:n).join('、');
+              all.append(top,rest);parts.replaceChildren(all);
+            }else if(r[7].length>2){
               const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
               top.textContent=r[7].slice(0,2).join('、')+' 等 '+r[7].length+(r[7].some(n=>globalThis.isInvestorRole?.(n))?' 项':' 家');
               rest.textContent=r[7].slice(2).join('、');all.append(top,rest);parts.replaceChildren(all);
