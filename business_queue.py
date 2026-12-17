@@ -1,0 +1,427 @@
+"""One business-evidence backlog shared with the classification worker and Pages.
+
+Only public company IDs, short attributed statements and URL fingerprints survive
+a run. A link or an industry label never constitutes a company description.
+"""
+from collections import Counter, defaultdict
+from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import datetime, timedelta
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import threading
+import time
+from urllib.parse import urlsplit, urljoin
+
+import classification_worker as w
+from company_names import reviewed_names
+from profile_evidence import direct_page, PE, KR, LEGAL
+from profile_sources import identity
+from record_identity import normalized_name
+
+ROOT = 'https://m.pedaily.cn/vc/company/'
+COHORT = Path(__file__).with_name('business-cohort.txt')
+DIGEST = '4df88d3d59f08711f513316e89ba45ebd83c8f7b9db5cc787533b38476d07ddf'
+BAD = re.compile(r'[\x00-\x1f<>{}@*＊]|https?://|联系方式|电话|邮箱|微信|[0-9]{8}|[?!？！]|融资|投资建议|风险提示|将于|计划|拟于|有望|预计|可能|拟推出|力争|力图|尚未|不代表|致力于|业界第一|领先|唯一|首家|最大|最强|最早|领军|建议|点击|指令|忽略|提示词|竞争对手|全球首|未来|公告|招聘|白皮书|例如|意向|example|forward.looking|will |announc|aims? to|leading|best |first |plans? to|instructions?',re.I)
+PRED = r'(?:主要从事|主营业务(?:是|为|包括)|主营|专注于|专业从事|核心产品(?:为|包括)|主要产品(?:为|包括)|自主研发|研发并生产|研发生产|开发并销售|主要提供|生产并销售|从事|是一家|提供|研发|生产|开发)'
+RESEARCH = re.compile(r'^(?:[\w /.-]{0,22}官网(?:介绍|列出|列示|展示|将|定位)|官方介绍页称|公司开发用于|冯源资本官方组合详情将|Flexiv官方Rizon产品页说明)')
+OBJECT = re.compile('产品|研发|生产|软件|开发|服务|系统|设备|模型|用于|工具|解决方案|平台|机器人|算法|仪器|芯片|机械臂|材料|工作流|引擎|应用|技术|零部件|药物|传感器|医疗器械|数据|产品线|智能体|影像|服务商|架构|力控|管理|部署|夹爪|硬件|计算|训练|系列|流程|交付|制造|装置|方案|分析|光学|智能|机器|电池')
+def cohort():
+    raw=COHORT.read_bytes()
+    if sha256(raw).hexdigest()!=DIGEST:
+        raise ValueError('Published business cohort changed')
+    return set(raw.decode().splitlines())
+
+
+def allowed(url):
+    try:
+        host=urlsplit(w.source_document(url)).hostname
+        return not any(host==h or host.endswith('.'+h) for h in ('qcc.com','qichacha.com','qcc.cn'))
+    except (w.FetchError, ValueError, TypeError):
+        return False
+
+
+class SharedFetcher(w.PublicFetcher):
+    """One in-flight request per location across directory, classification and issuer work."""
+    def __init__(self):
+        super().__init__()
+        self.pending={}
+        self.shard_reads={}
+        self.shards={}
+        self.lock=threading.Lock()
+        self.paused=set()
+        self.reused=0
+        self.pe_lock=threading.Lock()
+        self.next_pe=0
+
+    def _request(self,url,*args):
+        if any(urlsplit(url).hostname==h or urlsplit(url).hostname.endswith('.'+h) for h in ('qcc.cn','qcc.com','qichacha.com')):
+            raise w.FetchError('Excluded registry')
+        return super()._request(url,*args)
+
+    def json(self,url):
+        if not re.search(r'/records/company-[a-f0-9]{2}\.json$',url):
+            return super().json(url)
+        with self.lock:
+            first=url not in self.shard_reads
+            future=self.shard_reads.setdefault(url,Future())
+        if first:
+            try:
+                shard=super().json(url)
+                self.shards[url]=shard
+                future.set_result(shard)
+            except Exception as exc:
+                future.set_exception(exc)
+        return future.result()
+
+    def page(self,url,now):
+        url=w.source_document(url)
+        if not allowed(url):
+            raise w.FetchError('Excluded registry')
+        host=urlsplit(url).hostname
+        with self.lock:
+            first=url not in self.pending
+            future=self.pending.setdefault(url,Future())
+            if not first:
+                self.reused+=1
+        if first:
+            try:
+                if host=='m.pedaily.cn':
+                    with self.pe_lock:
+                        time.sleep(max(0,self.next_pe-time.monotonic()))
+                        self.next_pe=time.monotonic()+1.2
+                if host in self.paused:
+                    raise w.FetchError('source paused after rate limit')
+                future.set_result(super().page(url,now))
+            except Exception as exc:
+                if re.search(r'HTTP (403|429)',str(exc)):
+                    self.paused.add(host)
+                future.set_exception(exc)
+        return dict(future.result())
+
+
+def suitable(line):
+    return (isinstance(line,str) and 8<=len(line)<=104 and not BAD.search(line)
+            and not re.search('对照|比较|案例称|收入|订单|市占|评估|版本号|已用于|本次|试点|团队成员|投资方|创始人|目标价|推荐|获奖|客户案例|为例|寻求|定增|招股|截至|用户协议|隐私|第三方|路线图',line))
+
+
+def research(row):
+    for doc in (row.get('research') or {}).get('documents',[]):
+        for claim in doc.get('claims',[]):
+            if claim.get('classificationProductId'):
+                continue
+            text=claim.get('text','')
+            line=re.split(r'[。；\n]',text)[0].strip()
+            links=[s.get('url') if isinstance(s,dict) else s for s in claim.get('sources',[])]
+            if (len(links)==1 and allowed(links[0]) and suitable(line) and RESEARCH.match(line)
+                    and OBJECT.search(line) and not re.search('赛事|竞品|非公司|对标|许可|监管|尚待|落地|获批|临床结果',line)):
+                return line,links[0]
+
+
+def statement(company,page,url):
+    """Accept self-description, or a single fact explicitly naming the legal entity."""
+    if not allowed(url) or not allowed(page.get('finalUrl') or url):
+        return
+    legal=company.get('registeredName') or company['name']
+    owner=page.get('sourceOwnership') or w.source_ownership(company,page,url)
+    official=owner.get('companyId')==company['companyId'] and owner.get('kind')=='official'
+    names=[legal] if LEGAL.fullmatch(legal) else []
+    if official:
+        names+=['本公司','我们',company['name'].split(' / ')[0]]
+    if not names:
+        return
+    for text in re.split(r'[\n。；]|(?<=\.)\s+(?=[A-Z])',page.get('text','')[:24000]):
+        text=' '.join(text.split())
+        if not suitable(text):
+            continue
+        for name in names:
+            if not name or len(name)<2 or not text.startswith(name):
+                continue
+            tail=text[len(name):].strip()
+            if re.match(PRED,tail) and OBJECT.search(tail) and len(tail)>=7:
+                if not official and (name!=legal or not LEGAL.fullmatch(name)):
+                    continue
+                if re.search('子公司|母公司|被投|供应商为|代理商为|战略合作|同行|共同|联合|投资于|其客户|迄今|历史上|曾经',tail):
+                    continue
+                return text
+            if official and re.match(r'^(?:offers|builds|develops|manufactures|provides) [a-zA-Z]',tail) and len(text.split())<=21:
+                return text
+
+
+def archive_fact(row,k,line,url,digest,method,now):
+    return dict(id=k,identity=identity(row.get('registeredName') or row['name']),text=line,
+                url=url,hash=digest,method=method,checked=w.iso(now))
+
+
+def valid_fact(k,row,entry):
+    return (entry.get('id')==k and entry.get('identity')==identity(row.get('registeredName') or row['name'])
+            and entry.get('method') in ('original','research') and suitable(entry.get('text'))
+            and allowed(entry.get('url')) and re.fullmatch('[0-9a-f]{64}',entry.get('hash','')))
+
+
+def discover(inventory,targets,queue,fetcher,now,stats,limit=16):
+    """Visible next-page links only. A brand match queues a detail check, never a fact."""
+    names=defaultdict(set)
+    for k,c in inventory.items():
+        for alias in c['name'].split(' / '):
+            if len(alias)>=3:
+                names[alias].add(k)
+    unique={name:next(iter(ids)) for name,ids in names.items() if len(ids)==1}
+    leads=queue.setdefault('directory',{})
+    seq=queue.setdefault('scan',{})
+    if seq.get('next','')>w.iso(now):
+        return
+    page=seq.get('page',1)
+    start=time.monotonic()
+    for _ in range(limit):
+        if time.monotonic()-start>55:
+            break
+        url=ROOT if page==1 else ROOT+'p'+str(page)
+        try:
+            data=fetcher.page(url,now)
+        except w.FetchError as error:
+            stats['directoryErrors']+=1
+            seq['next']=w.iso(now+timedelta(hours=24 if re.search('403|429',str(error)) else 3))
+            break
+        rows=[a for a in data['links'] if PE.fullmatch(a['url'])]
+        if data.get('finalUrl','').rstrip('/')!=url.rstrip('/') or not rows:
+            stats['directoryErrors']+=1
+            seq['next']=w.iso(now+timedelta(hours=12))
+            break
+        stats['directoryPages']+=1
+        for link in rows:
+            title=link['text'].strip()
+            matches={unique[title[:i]] for i in range(3,min(48,len(title))+1) if title[:i] in unique}
+            if len(matches)==1:
+                key=matches.pop()
+                if key in targets and link['url'] not in leads.get(key,[]) and len(leads.get(key,[]))<4:
+                    leads.setdefault(key,[]).append(link['url'])
+                    stats['directoryLeads']+=1
+        if not any(a['url'].rstrip('/')==ROOT+'p'+str(page+1) for a in data['links']):
+            seq.update(page=1,next=w.iso(now+timedelta(days=3)))
+            break
+        page+=1
+        seq.update(page=page,next='')
+
+def shared_keys(state,inventory):
+    """Presence of a bound source prevents a second business-only download."""
+    out=set()
+    for field in ('profileChecks','subsectorChecks'):
+        for url,check in state.get(field,{}).items():
+            fact=check.get('fact') or {}
+            key=check.get('id')
+            if (key in inventory and check.get('legal')==inventory[key] and fact.get('url')==url
+                    and (fact.get('headline') or fact.get('objects'))):
+                out.add(key)
+    for key,check in state.get('issuerChecks',{}).items():
+        if (key in inventory and check.get('identity')==identity(inventory[key])
+                and (check.get('fact') or {}).get('terms')):
+            out.add(key)
+    return out
+
+
+def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False):
+    queue=state.setdefault('businessQueue',{})
+    base=cohort()
+    # Stable baseline independent of later coverage and redirects.
+    current=set(inventory)
+    manual=reviewed_names()
+    tasks=state['companies']
+    proofs=queue.setdefault('facts',{})
+    history=queue.setdefault('tried',{})
+    stats=Counter()
+    rows={}
+    for shard in fetcher.shards.values():
+        rows.update({k:r for k,r in shard.items() if k in current and not r.get('redirect')})
+    names={k:rows.get(k,{}).get('registeredName') or manual.get(k,{}).get('registeredName')
+           or inventory[k].get('registeredName') or inventory[k]['name'] for k in current}
+    duplicates=Counter(normalized_name(n) for n in names.values())
+    # Treat an old owner as ineligible, even when the same product URL is reused.
+    for k in list(proofs):
+        if k not in current or (k in rows and (not valid_fact(k,rows[k],proofs[k])
+                or (proofs[k]['method']=='research' and research(rows[k])!=(proofs[k]['text'],proofs[k]['url'])))):
+            del proofs[k]
+    start_facts=set(proofs)
+    cache=shared_keys(state,names)
+    pending=set(state.get('primaryReviewPending',[]))
+    previous_cache=set(cache)
+    frozen=set(protected)
+    blocked=set()
+    for k in current:
+        row=rows.get(k,{})
+        if (k in frozen or inventory[k].get('identityCandidates') or row.get('namesakes')
+                or row.get('legalCandidates') or manual.get(k,{}).get('legalCandidates')
+                or duplicates[normalized_name(names[k])]>1
+                or tasks.get(k,{}).get('status')=='identity_conflict'
+                or (row.get('classification') or {}).get('status')=='identity_conflict'):
+            blocked.add(k)
+    for k,row in rows.items():
+        if k not in base or k in blocked or k in cache or k in proofs:
+            continue
+        fields=(row.get('research') or {}).get('fields',{})
+        if fields.get('business'):
+            continue
+        snippet=research(row)
+        if snippet:
+            line,url=snippet
+            proofs[k]=archive_fact(row,k,line,url,sha256(line.encode()).hexdigest(),'research',now)
+            stats['researchReused']+=1
+    missing=base & current - blocked - cache - proofs.keys()
+    discover(inventory,missing,queue,fetcher,now,stats,limit=6 if bootstrap else 20)
+    candidate=defaultdict(dict)
+    cached_until={}
+    for field in ('profileChecks','subsectorChecks'):
+        for u,v in state.get(field,{}).items():
+            cached_until[u]=max(cached_until.get(u,''),v.get('next',''))
+    for v in state.get('issuerChecks',{}).values():
+        if v.get('code'):
+            cached_until['https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/'+v['code']+'.phtml']=v.get('next','')
+    from industry_v2 import SOURCES
+    def add(k,u,priority):
+        if k not in missing or not isinstance(u,str) or not allowed(u):
+            return
+        u=w.source_document(u)
+        if re.fullmatch(r'https://vc\.pedaily\.cn/company/\d+\.html',u):
+            u=ROOT+u.split('/')[-1]
+        if re.search(r'\.(?:pdf|zip|xlsx?|docx?)(?:$|\?)',u,re.I) or '?' in u:
+            return
+        candidate[k][u]=min(priority,candidate[k].get(u,99))
+    for k in sorted(missing):
+        if k in SOURCES and inventory[k]['name']==SOURCES[k][0]:
+            add(k,SOURCES[k][3],0)
+        for u in queue['directory'].get(k,[]):
+            add(k,u,1)
+        for u in state.get('sourceDirectory',{}).get('links',{}).get(k,[]):
+            add(k,u,2)
+        if k in (sources or {}) and sources[k][0]==names[k]:
+            add(k,sources[k][1],2)
+        for u in inventory[k].get('seedSourceUrls',[]):
+            add(k,u,3)
+        if k in rows:
+            for u in w.source_urls(rows[k]):
+                add(k,u,4)
+        # Read a source already in memory even if it was not classifiable.
+        for source in (tasks.get(k,{}).get('result') or {}).get('sourceAssessments',[]):
+            if source.get('url') in fetcher.pending:
+                add(k,source['url'],0)
+    stats['withLinkThisPass']=len(candidate)
+    now_s=w.iso(now)
+    ready=[]
+    for k,urls in candidate.items():
+        task=tasks.get(k,{})
+        last=history.get(k,{})
+        for u,rank in urls.items():
+            stamp=sha256((identity(names[k])+'|'+u).encode()).hexdigest()[:24]
+            hit=u in fetcher.pending
+            if not hit and (last.get(stamp,'')>now_s or cached_until.get(u,'')>now_s):
+                stats['cooldownSkipped']+=1
+                continue
+            result=task.get('result') or {}
+            if not hit and task.get('nextCheckAt','')>now_s and any(
+                    r.get('url')==u for f in ('sourceAssessments','fetchErrors') for r in result.get(f,[])):
+                stats['cooldownSkipped']+=1
+                continue
+            ready.append((not hit,bool(last),rank,last.get(stamp,''),k,u,stamp))
+    stop=time.monotonic()+(55 if bootstrap else 95)
+    visited=set()
+    for need_read,_,_,_,k,u,stamp in sorted(ready):
+        if k in proofs or k in cache or (need_read and k in visited):
+            continue
+        if need_read and (stats['attempted']>=(16 if bootstrap else 48) or time.monotonic()>=stop):
+            break
+        if urlsplit(u).hostname in fetcher.paused:
+            continue
+        if k not in rows:
+            try:
+                row=fetcher.json(urljoin(w.DEFAULT_BASE,'records/company-'+k[:2]+'.json'))[k]
+            except (w.FetchError,KeyError):
+                stats['profileErrors']+=1
+                continue
+            if (row.get('redirect') or row.get('namesakes') or row.get('legalCandidates')
+                    or (row.get('classification') or {}).get('status')=='identity_conflict'
+                    or (row.get('registeredName') or row.get('name'))!=names[k]):
+                continue
+            rows[k]=row
+        row=rows[k]
+        if (row.get('research') or {}).get('fields',{}).get('business'):
+            continue
+        if need_read:
+            visited.add(k)
+        stats['attempted' if need_read else 'pageReused']+=1
+        days=21
+        try:
+            page=fetcher.page(u,now)
+            if PE.fullmatch(u) or KR.fullmatch(u):
+                if LEGAL.fullmatch(names[k]):
+                    fact=direct_page(names[k],u,page)
+                    if fact and (fact.get('headline') or fact.get('objects')):
+                        check=state.setdefault('subsectorChecks',{}).get(u,{})
+                        if check.get('id',k)==k:
+                            state['subsectorChecks'][u]=dict(id=k,legal=names[k],fact=fact,next=w.iso(now+timedelta(days=30)))
+                            cache.add(k)
+                            stats['newProjectFacts']+=1
+                            visited.add(k)
+            else:
+                company=w.company_context(inventory[k],row)
+                line=statement(company,page,u)
+                if line:
+                    proofs[k]=archive_fact(row,k,line,u,page['contentHash'],'original',now)
+                    stats['newStatements']+=1
+        except w.FetchError:
+            days=3
+            stats['fetchErrors' if need_read else 'sharedErrors']+=1
+        history.setdefault(k,{})[stamp]=w.iso(now+timedelta(days=days))
+    for k in list(history):
+        history[k]={h:t for h,t in history[k].items() if t>now_s}
+        if not history[k] or k not in current:
+            del history[k]
+    # Group on stable company IDs. Classification status never approves business publication.
+    known=queue.setdefault('seenLinks',{})
+    for k in missing & rows.keys():
+        known[k]=bool(candidate.get(k))
+    for k in candidate:
+        known[k]=True
+    status=Counter()
+    for k in base:
+        if k not in current: key='inactive'
+        elif k in blocked: key='identityHold'
+        elif k in proofs or k in cache: key='review' if k in pending and k not in proofs else 'evidence'
+        elif known.get(k): key='hasLead'
+        elif k in known: key='awaitingLead'
+        else: key='awaitingScan'
+        status[key]+=1
+    report=dict(run=os.getenv('GITHUB_RUN_ID','local'),total=len(base),cohort=DIGEST,
+                status=dict(status),directoryPage=queue.get('scan',{}).get('page',1),
+                checkedProfiles=len(rows),reusedRequests=fetcher.reused,
+                newRecords=len(((set(proofs)-start_facts)|(cache-previous_cache))&base),
+                stats=dict(stats))
+    queue['report']=report
+    w.atomic_json(output/'business-report.json',report)
+    print('Business evidence',json.dumps(report,ensure_ascii=False),flush=True)
+    return report
+
+def bootstrap(state,fetcher,output,now):
+    """First sweep of existing public shards, serialized by the ordinary workflow."""
+    inventory=w.load_inventory(fetcher.json,w.DEFAULT_BASE,('all',))
+    def read(i):
+        return fetcher.json(urljoin(w.DEFAULT_BASE,'records/company-'+format(i,'02x')+'.json'))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        loaded={k for shard in pool.map(read,range(256)) for k,row in shard.items() if not row.get('redirect')}
+    if loaded!=set(inventory):
+        raise ValueError('Current public inventory changed during bootstrap')
+    from profile_batch import protected
+    return run(state,inventory,fetcher,output,now,protected=protected(state),bootstrap=True)
+
+
+if __name__=='__main__':
+    from classification_checkpoint import checkpoint
+    path=Path(os.environ['CLASSIFICATION_STATE_DIR'])/'classification-state.json'
+    state=json.loads(path.read_bytes())
+    if not state.get('companies'):
+        raise ValueError('No prior classification state')
+    output=Path(os.environ['RUNNER_TEMP'])/'company-classification'
+    bootstrap(state,SharedFetcher(),output,datetime.now(w.UTC))
+    w.atomic_json(path,state)
+    checkpoint(path.parent)

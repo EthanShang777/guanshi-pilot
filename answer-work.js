@@ -961,8 +961,8 @@
 
     const summary=info?.topics?.find(t=>t[2]?.startsWith('产品资料已核 · '));
     if(summary&&!business?.text&&!verifiedProducts.length)paragraph(biz.body,summary[2].slice('产品资料已核 · '.length));
-    if(delivery&&!summary)fact(biz.body,'产品与交付',delivery);
-    if(business?.text&&business.text!==delivery&&!verifiedProducts.some(p=>p.description===business.text))paragraph(biz.body,business.text);
+    if(delivery&&!summary&&!(intro?.title&&delivery.includes(intro.title)))fact(biz.body,'产品与交付',delivery);
+    if(business?.text&&(intro?.title||business.text!==delivery)&&!verifiedProducts.some(p=>p.description===business.text))paragraph(biz.body,business.text);
     if(intro?.terms?.length&&!verifiedProducts.length)fact(biz.body,'业务关键词',intro.terms.join('、'));
     for(const product of verifiedProducts){
       fact(biz.body,[product.productName,product.group,product.direction].filter(Boolean).join(' · ')||'已核产品',product.description);
