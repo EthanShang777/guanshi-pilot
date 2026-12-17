@@ -956,13 +956,15 @@
     const g=grid();
     const biz=card(g,'business','业务概览'),fin=card(g,'financing','融资历史'),comp=card(g,'competition','竞争位置'),progress=card(g,'progress','关键进展',false);
     const productPattern=/提供|支持|产品|部署|交付|研发|开发|服务|模型|平台|工具/u;
-    const insight=fields.technology?.find(c=>matchingStatement(c,productPattern))||rawClaims.find(c=>c.text!==business?.text&&matchingStatement(c,productPattern));
+    // A model or platform mentioned in an analyst's question is not a delivery claim.
+    const insight=fields.technology?.find(c=>matchingStatement(c,productPattern))||
+      (!intro&&rawClaims.find(c=>c.text!==business?.text&&matchingStatement(c,productPattern)));
     const delivery=matchingStatement(insight,/部署|交付|集成|交互|销售|服务|采购/u)||matchingStatement(insight,productPattern);
 
     const summary=info?.topics?.find(t=>t[2]?.startsWith('产品资料已核 · '));
     if(summary&&!business?.text&&!verifiedProducts.length)paragraph(biz.body,summary[2].slice('产品资料已核 · '.length));
-    if(delivery&&!summary&&!(intro?.title&&delivery.includes(intro.title)))fact(biz.body,'产品与交付',delivery);
     if(business?.text&&(intro?.title||business.text!==delivery)&&!verifiedProducts.some(p=>p.description===business.text))paragraph(biz.body,business.text);
+    if(delivery&&!summary&&!(intro?.title&&delivery.includes(intro.title)))fact(biz.body,'产品与交付',delivery);
     if(intro?.terms?.length&&!verifiedProducts.length)fact(biz.body,'业务关键词',intro.terms.join('、'));
     for(const product of verifiedProducts){
       fact(biz.body,[product.productName,product.group,product.direction].filter(Boolean).join(' · ')||'已核产品',product.description);
