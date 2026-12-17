@@ -229,6 +229,8 @@ def publish_shell(out, page):
 
 
 def publish_company_entry(out):
+    from company_overview import publish as publish_overviews
+    publish_overviews(out / "records")
     company = out / 'company.html'
     default = re.search(r'data-default="([^"]+)"', company.read_text())
     html = (out / 'answer-work.html').read_text().replace('搜索与研究 · 观势', '公司档案 · 观势')
