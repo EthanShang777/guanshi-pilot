@@ -259,8 +259,27 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     rows={}
     for shard in fetcher.shards.values():
         rows.update({k:r for k,r in shard.items() if k in current and not r.get('redirect')})
-    names={k:rows.get(k,{}).get('registeredName') or manual.get(k,{}).get('registeredName')
-           or inventory[k].get('registeredName') or inventory[k]['name'] for k in current}
+    # Some industry index shards omit legal names. Never drop a public binding
+    # or retry the same URL just because this pass loaded a different shard.
+    bindings=queue.setdefault('bindings',{})
+    for k,row in rows.items():
+        if k in base:
+            legal=row.get('registeredName') or row['name']
+            hold=bool(row.get('namesakes') or row.get('legalCandidates')
+                      or (row.get('classification') or {}).get('status')=='identity_conflict')
+            if hold or legal!=inventory[k]['name'] and not manual.get(k,{}).get('registeredName'):
+                bindings[k]=[inventory[k]['name'],legal,hold]
+            else:
+                bindings.pop(k,None)
+    names={}
+    for k in current:
+        name=inventory[k]['name']
+        saved=bindings.get(k)
+        decision=state.get('profileDecisions',{}).get(k,{})
+        previous=decision.get('legal') if decision.get('name')==name else ''
+        names[k]=((rows[k].get('registeredName') or rows[k]['name']) if k in rows else
+                  (saved[1] if saved and saved[0]==name else
+                   manual.get(k,{}).get('registeredName') or inventory[k].get('registeredName') or previous or name))
     duplicates=Counter(normalized_name(n) for n in names.values())
     # Treat an old owner as ineligible, even when the same product URL is reused.
     for k in list(proofs):
@@ -275,7 +294,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     blocked=set()
     for k in current:
         row=rows.get(k,{})
-        if (k in frozen or inventory[k].get('identityCandidates') or row.get('namesakes')
+        if (k in frozen or (k in bindings and bindings[k][2])
+                or inventory[k].get('identityCandidates') or row.get('namesakes')
                 or row.get('legalCandidates') or manual.get(k,{}).get('legalCandidates')
                 or duplicates[normalized_name(names[k])]>1
                 or tasks.get(k,{}).get('status')=='identity_conflict'
