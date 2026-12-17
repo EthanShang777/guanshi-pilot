@@ -491,5 +491,109 @@
     "kind": "update",
     "dotsComment": 7764272337,
     "discovery": "https://aihot.news/items/jodlw19ijf7gnbksefe77je46"
+  },
+  {
+    "topic": "ai-infra",
+    "report": "2026-12-14-ai-infra",
+    "evidence": "Karman 披露超过 3 GW 的数据中心需求",
+    "question": "Cloudflare 签下 79 亿美元 CPU 长约，客户从哪一刻起付费？",
+    "read": "上期 Karman 披露的 3 GW 是需求线索。Cloudflare 的 8-K 则给出一份已签的分批 CPU 算力合同，约 79 亿美元是可调整的合同总额，未交付且未获接受的部分不开始收费。这个案例把证据从需求推进到具约束的合同，但没有证明任何批次已经计费或回款，也不能据此更新 Karman 的订单状态。",
+    "check": "从首批计划交付后的财报和客户披露核对实际验收比例、开始计费日期及应收变化；如验收推迟或触发交付折扣，分开下调当期计费和现金流预期。",
+    "sources": [
+      {
+        "title": "Cloudflare 披露 CPU 算力合同的 8-K",
+        "date": "2026-12-14",
+        "url": "https://www.sec.gov/Archives/edgar/data/1477333/000147733326000063/cloud-20261210.htm"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "CPU算力",
+          "分批验收"
+        ],
+        "text": "给算力项目估值时，按已验收容量和实际计费时间测收入；合同金额不拿来抵扣提前发生的资本开支。"
+      }
+    ],
+    "edition": "2026-12-16",
+    "kind": "daily"
+  },
+  {
+    "topic": "world-model",
+    "report": "2026-12-14-world-model",
+    "evidence": "开悟 3.2 把请求上层推理的时机交给端侧模型",
+    "question": "镜头转开后，世界模型记住的是物体状态，还是生成了合理画面？",
+    "read": "上期用开悟 3.2 追问机器人能否识别异常并求助。JiT-World 初稿提供了另一种可检查的设计：由引擎更新离开镜头的对象状态，再把投影交给视频模型渲染。在作者对照中，以空间框构建区域平均用 1.52 秒，粗网格为 14.09 秒；这不是端到端延迟，也不代表系统会识别真实接触失败。",
+    "check": "固定同一场景，注入视野外位移与抓取失败，分别记录引擎中的对象位置、回看后的画面和错误判为成功的比例；有画面而无正确状态，就不算恢复成功。",
+    "sources": [
+      {
+        "title": "JiT-World 论文初版：世界状态与视频渲染分离",
+        "date": "2026-12-14",
+        "url": "https://arxiv.org/abs/2612.22951"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "世界状态",
+          "异常回放"
+        ],
+        "text": "评估机器人仿真工具时，先看它能否导出可复核的对象状态，再比较生成效果和响应速度。"
+      }
+    ],
+    "edition": "2026-12-16",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-14-ai-applications",
+    "evidence": "Klaviyo 员工两个月搭建 750 个智能体",
+    "question": "Gemini 把待办放进同一条对话，用户会把第二件事也交给它吗？",
+    "read": "上期 Runlayer 案例留下的问题是，创建智能体后有多少任务能持续运行。Google 开始在澳大利亚等四个市场推出独立 Agent 标签，把跨应用待办、后台进度和重要操作确认放到同一条持续对话。新证据是产品有了可回看、可接手的流程，不是用户已经习惯移交第二次任务。",
+    "check": "经同意招募所在市场的测试者，用模拟邮件和日历比较对话式入口与手动流程；记录四周内第二次移交率、确认耗时及错误写入返工数。",
+    "sources": [
+      {
+        "title": "Google 澳大利亚：新版 Gemini Agent 开始推出",
+        "date": "2026-12-15",
+        "url": "https://blog.google/intl/en-au/products/explore-get-answers/the-new-gemini-agent-australia/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "持续对话",
+          "任务复用"
+        ],
+        "text": "比较个人智能体时，分开看首次发起有多容易，以及用户出错后是否仍愿意移交下一项任务。"
+      }
+    ],
+    "edition": "2026-12-16",
+    "kind": "daily"
+  },
+  {
+    "topic": "rsi",
+    "report": "2026-12-14-rsi",
+    "evidence": "搜索智能体的改进程序出现代际波动",
+    "question": "固定模型换执行框架，编程智能体的改进还能留下多少？",
+    "read": "上期把单题重试收益与跨代改进分开。Sakana 公布同用 Fugu Max v2 的编程框架对照：最高推理档下，Sakana Code 与 Codex 的多基准平均解决率分别为 75.4% 与 72.5%；次高档为 72.1% 与 72.2%。厂商自测给出了框架贡献的检验方法，但并不能证明改进在不同预算或新任务上持续累积。",
+    "check": "冻结同一模型和工具权限，盲测两套框架在未参与开发的仓库任务上每个验收修复的成本、人工返工和首轮通过率；再比较连续两个框架版本。",
+    "sources": [
+      {
+        "title": "Sakana AI：Sakana Code 与 Fugu Max v2 发布及对照",
+        "date": "2026-12-15",
+        "url": "https://sakana.ai/sakana-code-release/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "执行框架",
+          "跨任务验证"
+        ],
+        "text": "采购编程智能体时，不能只看最高档的平均分，要按真实任务预算对比验收成本和人工返工。"
+      }
+    ],
+    "edition": "2026-12-16",
+    "kind": "daily"
   }
 ]
