@@ -98,6 +98,20 @@ class Queue(TestCase):
             self.assertEqual(get.call_count,2)
             self.assertEqual(state['subsectorChecks'][URL]['fact']['headline'],'光通信芯片研发商')
 
+    @patch.object(b,'cohort',return_value={K})
+    @patch.object(b,'reviewed_names',return_value={})
+    def test_binding_survives_shard_rotation(self,*_):
+        inv={K:dict(INV[K],registeredName='')}
+        s={'companies':{},'subsectorChecks':{URL:dict(id=K,legal=LEGAL,fact=dict(url=URL,headline='光通信芯片研发商'))},
+           'businessQueue':{'scan':{'next':'2027'}},'profileDecisions':{K:dict(name='星蓝芯片',legal=LEGAL)}}
+        f=b.SharedFetcher()
+        with TemporaryDirectory() as folder,patch.object(f,'page') as call:
+            for values in ({},{'aa':{K:ROW}},{}):
+                f.shards=values
+                self.assertEqual(b.run(s,inv,f,Path(folder),NOW)['status'],{'evidence':1})
+                s.pop('profileDecisions',None) if values else None
+            call.assert_not_called()
+
     def test_research_approval_does_not_set_sector(self):
         u='https://example.org/products'
         line='官网展示光通信芯片产品和系统平台'
