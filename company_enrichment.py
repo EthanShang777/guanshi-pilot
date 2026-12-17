@@ -49,6 +49,15 @@ def evidence(state, rows):
                 and fact.get('url') == ISSUER.format(code) and HASH.fullmatch(fact.get('hash',''))
                 and d.get('identity') == sha256(normalized_name(names[k]).encode()).hexdigest()):
             pool[k][fact['url']] = (None, fact['terms'], fact['hash'])
+    from business_queue import valid_fact, research
+    statements={}
+    for k,entry in state.get('businessQueue',{}).get('facts',{}).items():
+        if k not in rows or not valid_fact(k,rows[k],entry):
+            continue
+        if entry['method']=='research' and research(rows[k])!=(entry['text'],entry['url']):
+            continue
+        statements[k]=entry
+        pool.setdefault(k,{})
     pending = set(state['primaryReviewPending'])
     for k, sources in pool.items():
         row = rows[k]
@@ -57,6 +66,11 @@ def evidence(state, rows):
                 or task.get('status') == 'identity_conflict' or task.get('active') is False
                 or (row.get('classification') or {}).get('status') == 'identity_conflict'):
             yield k,'identity',None
+            continue
+        # A named issuer's own statement does not approve or depend on a taxonomy path.
+        if k in statements and not sources:
+            fact=statements[k]
+            yield k,'headline',dict(title=fact['text'],url=fact['url'],hash=fact['hash'])
             continue
         if k in pending:
             yield k,'pending',None
@@ -120,6 +134,8 @@ def project(records, state, audit=None):
     briefs = read('answer-briefs')
     candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows)}
     status = Counter()
+    from business_queue import cohort
+    baseline, progress = cohort(), Counter()
     details, seen, funds, multi, events, companies = {}, set(), set(), set(), set(), set()
     for f in sorted(records.glob('company-overview-??.json')):
         data = read(f.stem)
@@ -135,6 +151,8 @@ def project(records, state, audit=None):
             elif obj:
                 info['intro'] = {a:v for a,v in obj.items() if a!='hash' and v}
             status[reason]+=1
+            if k in baseline:
+                progress[reason]+=1
             mapped = {}
             financing = set(info['events'])
             for deal,_,_,_,parties,*_ in row['events']:
@@ -162,6 +180,9 @@ def project(records, state, audit=None):
     summary = dict(companies=len(rows), matched=len(candidates), status=dict(status),
                    introduced=status['headline']+status['terms'], funds=len(funds),
                    brandCompanies=len(companies), events=len(events), ambiguous=len(multi))
+    progress['inactive']=len(baseline-seen)
+    summary['businessQueue']=dict(total=len(baseline),covered=sum(progress[k] for k in ('headline','terms','existing')),
+                                  status=dict(progress),checkpoint=state.get('businessQueue',{}).get('report',{}).get('run'))
     if audit:
         write(audit,dict(summary=summary,items=details))
     write(records/'institution-brands.json',brands)

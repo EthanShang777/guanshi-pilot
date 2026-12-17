@@ -242,7 +242,8 @@ class ParallelReview(w.Worker):
 def run(folder, statefile, output, verify, limit, fetcher=None):
     start=time.monotonic()
     now=datetime.now(w.UTC)
-    fetcher=fetcher or w.PublicFetcher()
+    import business_queue
+    fetcher=fetcher or business_queue.SharedFetcher()
     state=read(statefile) if statefile.exists() else {}
     prior=read(DATA)
     inventory=w.load_inventory(fetcher.json,w.DEFAULT_BASE,('all',))
@@ -345,6 +346,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     w.atomic_json(output/'subsector-backlog.json',missing)
     print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)
     state.update(subsectorProgress=progress,subsectorVersion=levels.VERSION,subsectorReport=level_report)
+    if not verify and isinstance(fetcher,business_queue.SharedFetcher):
+        business_queue.run(state,inventory,fetcher,output,now,sources,frozen)
     save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}
