@@ -172,7 +172,10 @@
   if(!id && root.dataset.default){location.replace(root.dataset.default);return;}
   try{
     if(!/^[a-f0-9]{24}$/.test(id||''))throw Error();
-    const res=await fetch('records/'+kind+'-'+id.slice(0,2)+'.json');
+    const [res,brands]=await Promise.all([
+      fetch('records/'+kind+'-'+id.slice(0,2)+'.json'),
+      kind==='deal'?fetch('records/institution-brands.json').then(r=>r.ok?r.json():{}).catch(()=>({})):{}
+    ]);
     if(!res.ok)throw Error();
     const row=(await res.json())[id];if(!row)throw Error();
     if(row.redirect){
@@ -218,6 +221,8 @@
         const id=new URL(target).searchParams.get('id'), detail=allocations.get(id);
         const roles=[...new Set(observations.filter(item=>item.name===n).flatMap(item=>item.roles))];
         const line=el('p','');
+        const brand=brands[url];
+        if(brand?.[0]===n)line.append(link(brand[2],brand[1]),' · 出资主体 ');
         line.append(link(target,[n,...roles,detail&&(detail.basis+' '+contributionAmount(detail))].filter(Boolean).join(' · ')+' →'));
         if(row.sector && row.sector!=='待归类') {
           const same=link(context(refer.href,row.sector),'只看'+row.sector);

@@ -700,7 +700,7 @@
         title.append(anchor(company,route('company',target)));
         item.append(title,anchor([day,stage].filter(Boolean).join(' · '),deal));
         const who=make('small','共同投资方　');
-        who.append(anchor(name,href));item.append(who);panel.body.append(item);
+        who.append(brandLink(name,href,info));item.append(who);panel.body.append(item);
       }
     }
     if(!info?.peers?.length)return;
@@ -730,7 +730,14 @@
     panel.body.append(links);
   }
 
-  function companyCapital(links,financing){
+  function brandLink(name,href,info){
+    const m=info?.brands?.[href];
+    if(m?.[0]!==name)return anchor(name,href);
+    const a=anchor(m[1],m[2]);
+    a.title='出资主体 · '+name;
+    return a;
+  }
+  function companyCapital(links,financing,info){
     const investors=new Map();
     for(const event of financing){
       for(const [name,href] of event[4]||[]){
@@ -749,7 +756,7 @@
     for(const [index,{name,href,items}] of repeats.entries()){
       const entry=make('div',null,'co-repeat-row');
       const title=make('div',null,'co-pair');
-      title.append(anchor(name,href),make('strong',items.length+' 笔'));
+      title.append(brandLink(name,href,info),make('strong',items.length+' 笔'));
       const trail=make('div',null,'co-rounds');
       for(const [url,date,stage] of items){
         const a=anchor([date||'日期待核',stage].filter(Boolean).join(' '),url);
@@ -768,7 +775,7 @@
     };
     const named=new Set(financing.flatMap(e=>e[4].filter(([n,u])=>u&&!globalThis.isInvestorRole?.(n)).map(p=>p[1])));
     add('融资披露',financing.length+' 笔');
-    if(named.size)add('具名参与方',named.size+' 家');
+    if(named.size)add('具名出资主体',named.size+' 家');
     const dated=financing.filter(e=>e[1]);
     if(dated.length>1)add('最早已知披露',dated.at(-1)[1]);
     const days=[...new Set(dated.map(e=>e[1]))];
@@ -805,7 +812,7 @@
       main.insertBefore(progress.s,main.querySelector('#financing'));
     }
     const links=main.querySelector('#financing');
-    if(links&&financing.length>1)companyCapital(links,financing);
+    if(links&&financing.length>1)companyCapital(links,financing,info);
     if(!main.querySelector('#business'))main.id='business';
     if(!main.childElementCount&&!progress.s.isConnected){
       const summary=card(main,'co-coverage','收录范围');
@@ -908,7 +915,9 @@
     if(row.redirect){if(!objectId.test(row.redirect)||row.redirect===id)throw Error('历史身份待核实');location.replace(route('company',row.redirect)+location.hash);return;}
     const brief=briefs[id],display=row.name,fields=row.research?.fields||{},docs=row.research?.documents||[];
     const rawClaims=docs.flatMap(d=>d.claims||[]).filter(c=>c.sources?.length);
-    const business=fields.business?.[0]||(brief&&{text:brief.business,sources:[brief.source]});
+    const intro=info?.intro;
+    const business=fields.business?.[0]||(brief?.business&&{text:brief.business,sources:[brief.source]})
+      ||(intro?.title&&{text:intro.title,sources:[intro.url]});
     const classification=row.classification,productEvidence=new Map((classification?.evidence||[]).map(e=>[e.id,e]));
     const verifiedProducts=(classification?.products||[]).filter(p=>p.factsVerified&&p.description&&p.evidenceRefs?.some(id=>productEvidence.has(id)));
     const primary=paths[id];
@@ -954,6 +963,7 @@
     if(summary&&!business?.text&&!verifiedProducts.length)paragraph(biz.body,summary[2].slice('产品资料已核 · '.length));
     if(delivery&&!summary)fact(biz.body,'产品与交付',delivery);
     if(business?.text&&business.text!==delivery&&!verifiedProducts.some(p=>p.description===business.text))paragraph(biz.body,business.text);
+    if(intro?.terms?.length&&!verifiedProducts.length)fact(biz.body,'业务关键词',intro.terms.join('、'));
     for(const product of verifiedProducts){
       fact(biz.body,[product.productName,product.group,product.direction].filter(Boolean).join(' · ')||'已核产品',product.description);
       if(!primary&&product.pathVerified)biz.body.append(anchor('查看同类产品',route('sector',product.rootId,{group:product.group,dir:product.direction})));
@@ -975,17 +985,44 @@
     if(!diff.length){comp.s.remove();g.classList.add('sparse-grid');const adjacent=!primary&&row.sub&&row.primaryId?anchor('同方向公司',route('sector',row.primaryId,{sub:row.sub})):null;
       if(adjacent&&row.sub!=='待细分')more.append(adjacent);}
     if(row.sub&&row.primaryId)footer(comp.body,'查看同方向公司',route('sector',row.primaryId,primary?{group:primary[2],dir:primary[3]}:{sub:row.sub})+'#players');
-    refs(biz.h,[summary?.[3],...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[]),
+    refs(biz.h,[intro?.url,summary?.[3],...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[]),
       ...verifiedProducts.flatMap(p=>(p.evidenceRefs||[]).map(id=>productEvidence.get(id)?.url).filter(Boolean))]);
     refs(comp.h,diff.flatMap(c=>c.sources||[]));if(!biz.body.childElementCount)biz.s.remove();
     g.classList.add('company-profile');
+    function participants(parties,href){
+      const names=make('div'),groups=new Map(),originals=[];
+      for(const [name,url] of parties||[]){
+        const role=row.eventRoles?.[href]?.[name]?.filter(r=>r!=='投资方').join(' / ')||'';
+        const mapping=info?.brands?.[url];
+        const branded=mapping?.[0]===name;
+        const [label,target]=branded?mapping.slice(1):[name,url];
+        // Distinct roles, direct investments and related vehicles must not be conflated.
+        const key=JSON.stringify([target,label,role,branded]);
+        if(!groups.has(key))groups.set(key,{label,target,role,count:0});
+        groups.get(key).count++;
+        if(branded)originals.push({name,url,label,role});
+      }
+      for(const {label,target,role,count} of groups.values()){
+        if(names.childNodes.length)names.append('、');
+        names.append(globalThis.isInvestorRole?.(label)?label:anchor(label,target));
+        if(count>1)names.append(make('small','（'+count+' 个主体）'));
+        if(role)names.append(make('small',' '+role));
+      }
+      if(originals.length){
+        const panel=details('查看出资主体（'+originals.length+'）');
+        panel.className='co-vehicles';
+        for(const {name,url,label,role} of originals){
+          const line=make('div');
+          line.append(make('small',[label,role].filter(Boolean).join(' · ')+'　'),anchor(name,url));
+          panel.append(line);
+        }
+        names.append(panel);
+      }
+      return names;
+    }
     function historyRows(block,items){
       table(block,['披露日期','轮次 / 类型','披露金额','参与方','来源'],items.map(([href,date,stage,amount,parties,sources])=>{
-        const names=make('span'),proof=make('span');
-        for(const [name,url] of parties||[]){if(names.childNodes.length)names.append('、');names.append(globalThis.isInvestorRole?.(name)?name:anchor(name,url));
-          const roles=row.eventRoles?.[href]?.[name]?.filter(role=>role!=='投资方');
-          if(roles?.length)names.append(make('small',' '+roles.join(' / ')));
-        }
+        const names=participants(parties,href),proof=make('span');
         for(const [index,url] of (sources||[]).entries()){
           const source=anchor('原文'+(sources.length>1?' '+(index+1):''),url);
           if(index)proof.append(' ');

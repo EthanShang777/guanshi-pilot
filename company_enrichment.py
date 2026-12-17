@@ -1,0 +1,177 @@
+"""Project existing evidence onto company pages. No collection, identity or ledger writes."""
+from collections import Counter, defaultdict
+from hashlib import sha256
+from pathlib import Path
+import json
+import os
+import re
+import sys
+
+from record_identity import normalized_name
+
+ID = re.compile(r'institution\.html\?id=[0-9a-f]{24}')
+PROFILE = re.compile(r'https://(?:m\.pedaily\.cn/vc/company/\d+\.html|pitchhub\.36kr\.com/project/\d+)')
+ISSUER = 'https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/{}.phtml'
+HASH = re.compile('[0-9a-f]{64}')
+NOISE = re.compile(r'[\x00-\x1f<>{}@]|https?:|[*＊]|电话|联系|微信|邮箱|[0-9]{8}|领先|首家|唯一|最大|第一|顶尖|一流|最早|最佳|知名|领军')
+GENERIC = set('控制 制造商 研发生产 租赁 批发 零售 品牌 组装 集成 研发设计 销售业务 研发制造 研发销售 技术开发 研发服务 工程 服务业务 配套 安装调试 检测 研究 技术 设计 生产 研发 制造 加工 运营 经营 销售 开发 研制 服务 咨询 管理 提供 投资 建设 生产销售 贸易 配件 设备 产品 制品 业务 相关产品 相关服务 解决方案 其他 相关业务 技术服务 进出口 发行 安装 维护 维修 原料 原材料 零部件 服务商 供应商 生产商 制造商 研发商'.split())
+
+
+def clean(value, headline=False):
+    if not isinstance(value, str):
+        return False
+    if not (2 <= len(value) <= (48 if headline else 18)) or NOISE.search(value):
+        return False
+    if value in GENERIC or not re.search(r'[\u4e00-\u9fffA-Za-z]{2}', value):
+        return False
+    if headline:
+        return len(value) >= 5 and not re.search(r'有限公司|未披露|暂无|成立于|致力于$', value)
+    return not re.search(r'^(?:推动|推进|构建|搭建|创新的|打造|促进|致力|引领|实现|助力|之|相关|符合|利用|销售|等|其|以|并|或|为|从事|通过|主要|专业|包括|拥有|提供|生产的|销售的|的|是|一家|公司|在|对|由|着|各类)|[，。；、,;:：“”「」]|基础上|一体化发展|规模生产|打造|为客户|公司|开展|提供|具有|为代表|为基础|为核心|为双主业|一体|主要|涉及|属于|应用于|专注|致力|围绕|企业|领域|范围|为主|以及|(?:的|类|与|和|及|为|等|及其|相关|提供|包括|进行|中的|从事|主要)$', value)
+
+
+def evidence(state, rows):
+    # Compare a source binding with today's company, not with an old display alias.
+    names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
+    repeated = Counter(normalized_name(n) for n in names.values())
+    pool = defaultdict(dict)
+    for field in ('subsectorChecks','profileChecks'):
+        for url,d in state[field].items():
+            k, fact = d.get('id'), d.get('fact') or {}
+            if (k not in names or names[k] != d.get('legal') or url != fact.get('url')
+                    or not PROFILE.fullmatch(url) or not HASH.fullmatch(fact.get('row',''))):
+                continue
+            if fact.get('headline') or fact.get('objects'):
+                pool[k][url] = (fact.get('headline'), fact.get('objects',[]), fact['row'])
+    for k,d in state['issuerChecks'].items():
+        fact = d.get('fact') or {}
+        code = str(d.get('code',''))
+        if (k in names and fact.get('terms') and re.fullmatch('[036][0-9]{5}',code)
+                and fact.get('url') == ISSUER.format(code) and HASH.fullmatch(fact.get('hash',''))
+                and d.get('identity') == sha256(normalized_name(names[k]).encode()).hexdigest()):
+            pool[k][fact['url']] = (None, fact['terms'], fact['hash'])
+    pending = set(state['primaryReviewPending'])
+    for k, sources in pool.items():
+        row = rows[k]
+        task = state['companies'].get(k,{})
+        if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
+                or task.get('status') == 'identity_conflict' or task.get('active') is False
+                or (row.get('classification') or {}).get('status') == 'identity_conflict'):
+            yield k,'identity',None
+            continue
+        if k in pending:
+            yield k,'pending',None
+            continue
+        headlines = {h for h,_,_ in sources.values() if clean(h, True)}
+        if len(headlines) > 1:
+            yield k,'conflict',None
+            continue
+        options = []
+        for url,(h,terms,digest) in sources.items():
+            title = h if h in headlines else ''
+            terms = list(dict.fromkeys(t for t in terms if clean(t) and t not in title
+                                       and (not title or (4 <= len(t) <= 14 and '的' not in t))))[:5]
+            if title or terms:
+                options.append((bool(title),len(terms),url,title,terms,digest))
+        if not options:
+            yield k,'fragment',None
+            continue
+        _,_,url,title,terms,digest = max(options)
+        yield k,'headline' if title else 'terms',dict(title=title,terms=terms,url=url,hash=digest)
+
+
+def relations(institutions):
+    result, ambiguous = {}, set()
+    for href, row in institutions.items():
+        edges = [e for e in row.get('relatedInstitutions',[]) if e[3]=='管理或品牌关系']
+        if not edges:
+            continue
+        if len(edges)!=1:
+            ambiguous.add(href)
+            continue
+        name, target, source, _ = edges[0]
+        other = institutions.get(target) or {}
+        if (name and source and ID.fullmatch(target) and name==other.get('name') and href!=target
+                and [row['name'],href,source,'关联投资主体'] in other.get('relatedInstitutions',[])):
+            result[href] = [row['name'], name, target]
+        else:
+            ambiguous.add(href)
+    return result, ambiguous
+
+
+def write(path, data):
+    path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
+
+
+def project(records, state, audit=None):
+    def read(name):
+        return json.loads((records/(name+'.json')).read_bytes())
+    def gather(kind):
+        for f in sorted(records.glob(kind+'-??.json')):
+            for k,r in read(f.stem).items():
+                if not r.get('redirect'):
+                    yield k,r
+    rows = dict(gather('company'))
+    inst = {'institution.html?id='+k:{f:r[f] for f in ('name','relatedInstitutions') if f in r}
+            for k,r in gather('institution')}
+    brands, uncertain = relations(inst)
+    by_name = {n:b for n,b,t in brands.values()}
+    if len(rows)!=read('manifest')['companies'] or not brands:
+        raise ValueError('Incomplete release')
+    briefs = read('answer-briefs')
+    candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows)}
+    status = Counter()
+    details, seen, funds, multi, events, companies = {}, set(), set(), set(), set(), set()
+    for f in sorted(records.glob('company-overview-??.json')):
+        data = read(f.stem)
+        for k,info in data.items():
+            row = rows[k]
+            seen.add(k)
+            info.pop('intro',None)
+            info.pop('brands',None)
+            reason,obj = candidates.get(k,('missing',None))
+            fields = (row.get('research') or {}).get('fields',{})
+            if fields.get('business') or (briefs.get(k) or {}).get('business'):
+                reason = 'existing'
+            elif obj:
+                info['intro'] = {a:v for a,v in obj.items() if a!='hash' and v}
+            status[reason]+=1
+            mapped = {}
+            financing = set(info['events'])
+            for deal,_,_,_,parties,*_ in row['events']:
+                for name,href in parties:
+                    included = deal.partition('=')[2] in financing
+                    if href in uncertain and included:
+                        multi.add(href)
+                    if href not in brands or name!=brands[href][0]:
+                        continue
+                    mapped[href] = brands[href]
+                    if included:
+                        funds.add(href)
+                        companies.add(k)
+                        events.add(deal)
+            if mapped:
+                info['brands'] = mapped
+            for p in info.get('peers',[]):
+                for field in ('common','investors'):
+                    p[field] = list(dict.fromkeys(by_name.get(n,n) for n in p[field]))
+            if audit:
+                details[k] = dict(name=row['name'],status=reason,source=obj,brands=mapped)
+        write(f,data)
+    if set(rows)!=seen:
+        raise ValueError('Missing company projections')
+    summary = dict(companies=len(rows), matched=len(candidates), status=dict(status),
+                   introduced=status['headline']+status['terms'], funds=len(funds),
+                   brandCompanies=len(companies), events=len(events), ambiguous=len(multi))
+    if audit:
+        write(audit,dict(summary=summary,items=details))
+    write(records/'institution-brands.json',brands)
+    write(records/'company-coverage.json',dict(summary,run=os.getenv('GITHUB_RUN_ID','local')))
+    return summary
+
+
+if __name__=='__main__':
+    base = Path('public/records')
+    result = project(base,json.loads(Path(sys.argv[1]).read_bytes()),Path(sys.argv[2]) if len(sys.argv)>2 else None)
+    print(json.dumps(result,ensure_ascii=False))
+    if not result['introduced'] or not result['funds']:
+        raise SystemExit('Missing business or fund evidence')
