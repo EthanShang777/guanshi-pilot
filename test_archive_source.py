@@ -10,6 +10,8 @@ class ArchiveSourceTest(unittest.TestCase):
   r=dict(event_id='cv:flash:90335',company_id='x',date='2026-12-07',date_key='2026-12-07',round='PRE-A轮',amount='',sources_json=json.dumps([pair['otherSource']]),investors_json='[]',company_name='开物纪')
   p=dict(r,event_id='primary',date='2026-07-09',round='Pre-A轮',amount='约1亿美元')
   g=dict(group,canonical=stable_id('company','x'),matchingRecords=[dict(pair,primary=stable_id('event','primary'))])
-  for diff in [dict(sources_json='[]'),dict(amount='近1亿美元'),dict(round='B轮'),dict(date='2026-12-08')]:
+  for diff in [dict(sources_json='[]'),dict(amount='约2亿美元'),dict(round='B轮'),dict(date='2026-12-08')]:
    with self.assertRaises(ValueError):reconcile_disclosures({'primary':p,r['event_id']:r|diff},[g])
   self.assertTrue(reconcile_disclosures({'primary':p,r['event_id']:r},[g]))
+  self.assertTrue(reconcile_disclosures({'primary':p,r['event_id']:r|dict(amount='近1亿美元')},[g]))
+  with self.assertRaises(ValueError):reconcile_disclosures({'primary':p,r['event_id']:r|dict(amount='近1亿美元',sources_json='[]')},[g])

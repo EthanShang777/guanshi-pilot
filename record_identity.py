@@ -245,9 +245,16 @@ def reconcile_disclosures(active, groups, *, review=None):
             expected = pair.get('otherSignature', signature) if index else signature
             if index >= 2:
                 expected = extras[index - 2]["signature"]
-            return bool(expected and len(expected) == 3
-                        and (expected[1] or (expected[0] and expected[2]))
-                        and [row[field] or '' for field in ('date', 'round', 'amount')] == expected)
+            actual = [row[field] or '' for field in ('date', 'round', 'amount')]
+            if not expected or len(expected) != 3 or not (expected[1] or (expected[0] and expected[2])):
+                return False
+            if actual == expected:
+                return True
+            # An originally blank amount can be filled from the same pinned
+            # report. Only explicitly reviewed amounts are accepted.
+            return (index == 1 and bool(pair.get('otherSource'))
+                    and actual[:2] == expected[:2] and not expected[2]
+                    and actual[2] in pair.get('otherAmounts', []))
 
         start = len(conflicts)
         signature_only = True
