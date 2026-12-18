@@ -29,6 +29,19 @@ class Projection(unittest.TestCase):
         self.row['classification']={'status':'identity_conflict'}
         self.assertEqual(self.result()[0][1: ],('identity',None))
 
+    def test_product_source_gap_preserves_independent_legal_evidence(self):
+        task=dict(status='identity_conflict', active=True,
+                  company=dict(name=self.row['name'], registeredName=''),
+                  result=dict(reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
+                              diagnostics=dict(counts=dict(ambiguousMatches=0)), products=[]))
+        self.state['companies']['k']=task
+        self.assertEqual(self.result()[0][1], 'headline')
+        task['company']['identityCandidates']=['other']
+        self.assertEqual(self.result()[0][1], 'identity')
+        task['company'].pop('identityCandidates')
+        task['result']['reason']='证据不足以区分同名主体并核准产品。'
+        self.assertEqual(self.result()[0][1], 'identity')
+
     def test_fragments(self):
         for term in ['销售','制造','销售业务的中国公司','销售服务等于一体的专业通用飞机制造业务','联系电话13000000000','打造*影响力的读书自媒体平台']:
             self.assertFalse(clean(term))

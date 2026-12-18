@@ -29,6 +29,27 @@ def clean(value, headline=False):
     return not re.search(r'^(?:推动|推进|构建|搭建|创新的|打造|促进|致力|引领|实现|助力|之|相关|符合|利用|销售|等|其|以|并|或|为|从事|通过|主要|专业|包括|拥有|提供|生产的|销售的|的|是|一家|公司|在|对|由|着|各类)|[，。；、,;:：“”「」]|基础上|一体化发展|规模生产|打造|为客户|公司|开展|提供|具有|为代表|为基础|为核心|为双主业|一体|主要|涉及|属于|应用于|专注|致力|围绕|企业|领域|范围|为主|以及|(?:的|类|与|和|及|为|等|及其|相关|提供|包括|进行|中的|从事|主要)$', value)
 
 
+def product_source_gap(task, row):
+    # Product verification requires first-party evidence. A third-party source
+    # may still establish the business of an independently bound legal entity.
+    result = task.get('result') or {}
+    diagnostics = result.get('diagnostics') or {}
+    counts = diagnostics.get('counts') or {}
+    company = task.get('company') or {}
+    return (
+        result.get('reason') in {
+            '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
+            '当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。',
+        }
+        and bool(row.get('registeredName'))
+        and not company.get('namesakes') and not company.get('identityCandidates')
+        and not counts.get('ambiguousMatches')
+        and not result.get('products')
+        and company.get('registeredName') in (None, '', row['registeredName'])
+        and company.get('name') == row.get('name')
+    )
+
+
 def evidence(state, rows):
     # Compare a source binding with today's company, not with an old display alias.
     names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
@@ -63,7 +84,8 @@ def evidence(state, rows):
         row = rows[k]
         task = state['companies'].get(k,{})
         if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
-                or task.get('status') == 'identity_conflict' or task.get('active') is False
+                or (task.get('status') == 'identity_conflict' and not product_source_gap(task, row))
+                or task.get('active') is False
                 or (row.get('classification') or {}).get('status') == 'identity_conflict'):
             yield k,'identity',None
             continue
