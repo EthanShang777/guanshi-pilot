@@ -1,0 +1,68 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from datetime import date
+from unittest import TestCase
+from recent_company import project, statement, write, read, allowed
+
+A='a'*24; D='b'*24; I='c'*24
+URL='https://m.pedaily.cn/first/123.shtml'
+BODY='甲乙科技有限公司近日完成融资。该公司专注于机器人控制系统研发，为工业客户提供自动化设备。'
+
+class RecentCompany(TestCase):
+    def fixture(self,root,identity=False,amount='1亿元',index_amount='1亿元'):
+        row=[D,'甲乙科技',[], '2026-12-17','待归类','A轮',index_amount,['真格基金'],'','','','company.html?id='+A]
+        parties=[['真格基金','institution.html?id='+I]]
+        event=['deal.html?id='+D,row[3],row[5],amount,parties,[URL],'待归类','']
+        write(root,'search-2026',[row])
+        write(root,'company-aa',{A:dict(name='甲乙科技',events=[event],classification={'status':'identity_conflict'} if identity else {})})
+        write(root,'company-overview-aa',{A:dict(events=[D])})
+        write(root,'primary-a',{A:['unknown','待归类','待细分','','待核']})
+        write(root,'deal-bb',{D:dict(companyHref=row[11],day=row[3],stage=row[5],amount=amount,parties=parties,sources=[URL])})
+        write(root,'institution-cc',{I:dict(events=[[event[0],row[1],row[3],row[5],amount,'待归类','',row[11],[]]])})
+        write(root,'answer-briefs',{})
+    def test_canonical_links_and_event_scope(self):
+        for identity in [False,True]:
+            with TemporaryDirectory() as t:
+                root=Path(t);self.fixture(root,identity)
+                summary=project(root,date(2026,12,18),fetch=lambda _:(BODY,'a'*64))
+                self.assertEqual(summary['status'],{'event-only' if identity else 'verified':1})
+                self.assertEqual(summary['institutionBacklinks'],1)
+                e=read(root,'company-overview-aa')[A]['recentBusiness'];self.assertEqual(e['eventOnly'],identity)
+                self.assertEqual(e['eventId'],D)
+                self.assertEqual(e['declaredName'],'甲乙科技有限公司')
+                prior=read(root,'recent-company-evidence')
+                def nofetch(_):self.fail('reuse required')
+                again=project(root,date(2026,12,19),fetch=nofetch,prior=prior)
+                self.assertEqual(again['sourceRequests'],0)
+                # No loss when an already verified financing leaves the rolling window.
+                project(root,date(2026,12,31),fetch=nofetch,prior=prior)
+                self.assertIn('recentBusiness',read(root,'company-overview-aa')[A])
+                project(root,date(2026,12,31),fetch=nofetch,prior=prior)
+    def test_amount_scope_and_broken_backlink(self):
+        with TemporaryDirectory() as t:
+            root=Path(t);self.fixture(root,amount='数亿元（两轮合计）',index_amount='')
+            self.assertEqual(project(root,date(2026,12,18),limit=0)['scopeNotes'],[[D,'combined amount']])
+            write(root,'institution-cc',{I:dict(events=[])})
+            with self.assertRaisesRegex(ValueError,'institution backlink'):
+                project(root,date(2026,12,18),limit=0)
+    def test_no_other_company_and_source_guard(self):
+        self.assertFalse(allowed('https://www.qcc.com/firm/123.html'))
+        self.assertFalse(allowed('http://m.pedaily.cn/first/123.shtml'))
+        self.assertIsNone(statement('甲乙科技','','另一家公司研发工业机器人。'))
+        self.assertIsNone(statement('甲乙科技','','甲乙科技完成融资。某资本宣布投资。该公司研发机器人。'))
+
+    def test_source_quality_regressions(self):
+        self.assertIsNone(statement('HearWell','','HearWell创始人王先生拥有多年智能音频产品研发经验。'))
+        self.assertIsNone(statement('甲乙科技','','甲乙科技曾从事智能机器人研究。'))
+        fact=statement('明思医疗','','中国神经介入腔内影像企业深圳明思医疗科技有限公司（简称：明思医疗）完成融资。')
+        self.assertEqual(fact['declaredName'],'深圳明思医疗科技有限公司')
+        fact=statement('柘飞航空','','12 月 7 日，航空核心机载系统厂商柘飞航空宣布完成融资。')
+        self.assertEqual(fact['text'],'航空核心机载系统厂商')
+
+    def test_html_body_scope(self):
+        from recent_company import Article
+        p=Article()
+        p.feed('<div class><p>noise</p></div><article><script>irrelevant</script><p>甲乙科技研发机器人。</p></article>')
+        self.assertIn('甲乙科技', ''.join(p.parts))
+        self.assertNotIn('irrelevant',''.join(p.parts))

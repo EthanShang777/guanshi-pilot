@@ -51,6 +51,25 @@ async function verify(browser, width) {
     await page.getByText('芯能创投',{exact:true}).first().waitFor();
     for(const ref of [co,deal])assert(await page.locator('a[href*="'+ref+'"]').count());
   }
+  const recentResponse=await page.request.get(base+'records/recent-financing-company-audit.json');
+  assert(recentResponse.ok(),'recent financing receipt');
+  const recent=await recentResponse.json();
+  assert.equal(recent.linkageErrors,0);
+  const candidates=Object.entries(recent.items).filter(([,x])=>x.status==='verified'||x.status==='event-only');
+  const latest=candidates.sort((a,b)=>b[1].latest.localeCompare(a[1].latest)).slice(0,1);
+  for(const [cid,entry] of latest){
+    const response=await page.request.get(base+'records/company-overview-'+cid.slice(0,2)+'.json');
+    assert(response.ok());
+    const fact=(await response.json())[cid].recentBusiness;
+    assert(fact?.text&&fact.eventId===entry.evidenceEvent);
+    await visit('deal.html?id='+fact.eventId,'.deal-company-context');
+    assert((await page.locator('.deal-company-context').innerText()).includes(fact.text));
+    assert(await page.locator('.deal-company-context a[href*="'+cid+'"]').count());
+    await visit('company.html?id='+cid,'#financing tbody tr');
+    assert((await page.locator('body').innerText()).includes(fact.text));
+    assert(await page.locator('#financing a[href*="'+fact.eventId+'"]').count());
+  }
+  await visit('institutions.html','#id-results article');
   const search=page.locator('#site-query');
   await search.fill('石药国方');
   const start=Date.now();

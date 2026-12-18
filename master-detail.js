@@ -1,6 +1,8 @@
 (async()=>{
   const root=document.querySelector('#record'), kind=root.dataset.kind;
   const id=new URLSearchParams(location.search).get('id');
+  const releaseVersion=document.querySelector('meta[name="guanshi-release"]')?.content;
+  const recordUrl=key=>'records/'+key+'.json'+(releaseVersion?'?v='+encodeURIComponent(releaseVersion):'');
   const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
   let activeProject;
   const link=(url,text)=>{const a=el('a',text);a.href=activeProject?faNavigation.contextHref(url,activeProject):url;return a;};
@@ -173,8 +175,8 @@
   try{
     if(!/^[a-f0-9]{24}$/.test(id||''))throw Error();
     const [res,brands]=await Promise.all([
-      fetch('records/'+kind+'-'+id.slice(0,2)+'.json'),
-      kind==='deal'?fetch('records/institution-brands.json').then(r=>r.ok?r.json():{}).catch(()=>({})):{}
+      fetch(recordUrl(kind+'-'+id.slice(0,2))),
+      kind==='deal'?fetch(recordUrl('institution-brands')).then(r=>r.ok?r.json():{}).catch(()=>({})):{}
     ]);
     if(!res.ok)throw Error();
     const row=(await res.json())[id];if(!row)throw Error();
@@ -205,6 +207,27 @@
       }
       root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')),link(row.companyHref,'公司档案 →'));
       globalThis.researchUpdates?.show(root.lastElementChild,'deal',row.key);
+      const cid=/^company\.html\?id=([a-f0-9]{24})$/.exec(row.companyHref||'')?.[1];
+      if(cid){
+        const get=async key=>{const response=await fetch(recordUrl(key));return response.ok?(await response.json())[cid]:null;};
+        const [company,overview,primary,brief]=await Promise.all([
+          get('company-'+cid.slice(0,2)),get('company-overview-'+cid.slice(0,2)),get('primary-'+cid[0]),get('answer-briefs')
+        ]).catch(()=>[]);
+        const recent=overview?.recentBusiness, intro=overview?.intro;
+        const business=company?.research?.fields?.business?.[0] || (brief?.business&&{text:brief.business,sources:[brief.source]})
+          || (intro?.title&&{text:intro.title,sources:[intro.url]}) || (recent?.text&&{text:recent.text,sources:[recent.url]});
+        const detail=el('section','');detail.className='counterparties deal-company-context';
+        detail.append(el('h2','公司概览'));
+        if(company?.registeredName||(!recent?.eventOnly&&recent?.declaredName)||recent?.eventId===row.key&&recent?.declaredName)detail.append(el('p',company?.registeredName||recent.declaredName));
+        if(primary&&primary[0]!=='unknown')detail.append(el('p',primary.slice(1,4).filter(x=>x&&x!=='待细分').join(' · ')));
+        if(business?.text){if(recent?.eventOnly&&business.text===recent.text)detail.append(el('small','本轮融资报道中的业务说明'));detail.append(el('p',business.text));}
+        else if(intro?.terms?.length)detail.append(el('p',intro.terms.join('、')));
+        else detail.append(el('p','主营业务资料待核'));
+        const sources=[...new Set([...(business?.sources||[]),intro?.url].map(x=>typeof x==='string'?x:x?.url).filter(x=>x&&/^https?:\/\//.test(x)))];
+        for(const source of sources)detail.append(link(source,'业务来源 ↗'));
+        detail.append(link(row.companyHref,'查看完整公司档案 →'));
+        root.append(detail);
+      }
       for(const url of row.sources){const p=el('p','');p.append(link(url,'来源 · '+new URL(url).hostname));root.append(p);}
       const parties=el('section','');parties.className='counterparties';parties.append(el('h2',row.stage==='股权转让'?'受让方':row.parties.some(([name])=>globalThis.isInvestorRole?.(name))?'参与方':'参与机构'));
       const allocations = new Map((row.partyAllocations || []).map(p=>[p.institutionId,p]));

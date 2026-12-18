@@ -251,6 +251,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     base=cohort()
     # Stable baseline independent of later coverage and redirects.
     current=set(inventory)
+    recent=set(state.get('recentFinancing',[])) & current
+    target_ids=base|recent
     manual=reviewed_names()
     tasks=state['companies']
     proofs=queue.setdefault('facts',{})
@@ -263,7 +265,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     # or retry the same URL just because this pass loaded a different shard.
     bindings=queue.setdefault('bindings',{})
     for k,row in rows.items():
-        if k in base:
+        if k in target_ids:
             legal=row.get('registeredName') or row['name']
             hold=bool(row.get('namesakes') or row.get('legalCandidates')
                       or (row.get('classification') or {}).get('status')=='identity_conflict')
@@ -302,7 +304,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 or (row.get('classification') or {}).get('status')=='identity_conflict'):
             blocked.add(k)
     for k,row in rows.items():
-        if k not in base or k in blocked or k in cache or k in proofs:
+        if k not in target_ids or k in blocked or k in cache or k in proofs:
             continue
         fields=(row.get('research') or {}).get('fields',{})
         if fields.get('business'):
@@ -312,7 +314,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             line,url=snippet
             proofs[k]=archive_fact(row,k,line,url,sha256(line.encode()).hexdigest(),'research',now)
             stats['researchReused']+=1
-    missing=base & current - blocked - cache - proofs.keys()
+    missing=target_ids & current - blocked - cache - proofs.keys()
     discover(inventory,missing,queue,fetcher,now,stats,limit=6 if bootstrap else 20)
     candidate=defaultdict(dict)
     cached_until={}
@@ -370,7 +372,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             ready.append((not hit,bool(last),rank,last.get(stamp,''),k,u,stamp))
     stop=time.monotonic()+(55 if bootstrap else 95)
     visited=set()
-    for need_read,_,_,_,k,u,stamp in sorted(ready):
+    for need_read,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,*x)):
         if k in proofs or k in cache or (need_read and k in visited):
             continue
         if need_read and (stats['attempted']>=(16 if bootstrap else 48) or time.monotonic()>=stop):
@@ -440,7 +442,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 status=dict(status),directoryPage=queue.get('scan',{}).get('page',1),
                 checkedProfiles=len(rows),reusedRequests=fetcher.reused,
                 newRecords=len(((set(proofs)-start_facts)|(cache-previous_cache))&base),
-                stats=dict(stats))
+                stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     queue['report']=report
     w.atomic_json(output/'business-report.json',report)
     print('Business evidence',json.dumps(report,ensure_ascii=False),flush=True)

@@ -330,6 +330,11 @@ jobs:
           git rev-parse FETCH_HEAD
           git show FETCH_HEAD:classification-state.json > "$RUNNER_TEMP/company-input.json"
           python company_enrichment.py "$RUNNER_TEMP/company-input.json"
+      - name: Verify and enrich recent financing company links
+        if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
+        run: |
+          python3 -m unittest test_recent_company
+          TZ=Asia/Shanghai python3 recent_company.py
       - uses: actions/upload-pages-artifact@v3
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
         with:
@@ -413,6 +418,17 @@ jobs:
             if curl -fsSL --max-time 20 "https://ethanshang777.github.io/guanshi-pilot/records/company-coverage.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/coverage.json" &&
               cmp public/records/company-coverage.json "$RUNNER_TEMP/coverage.json"; then
               cat "$RUNNER_TEMP/coverage.json"
+              exit 0
+            fi
+            sleep 12
+          done
+          exit 1
+      - name: Verify recent company financing receipt on Pages
+        if: success() && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
+        run: |
+          for attempt in 1 2 3 4; do
+            if curl -fsSL --max-time 20 "https://ethanshang777.github.io/guanshi-pilot/records/recent-financing-company-audit.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/recent-financing.json" &&
+              cmp public/records/recent-financing-company-audit.json "$RUNNER_TEMP/recent-financing.json"; then
               exit 0
             fi
             sleep 12

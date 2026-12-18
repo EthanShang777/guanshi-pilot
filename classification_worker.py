@@ -658,22 +658,25 @@ def choose_tasks(state, now, limit):
     due = [key for key, item in tasks.items()
            if item.get('active') and date_value(item.get('nextCheckAt')) <= now]
     cursor = state.get('cursor', '')
+    recent=set(state.get('recentFinancing',[]))
+    def prioritized(key):
+        return key in recent or priority_company(tasks[key].get('company', {}))
     def order(key):
         task = tasks[key]
         has_fine = any(product.get('direction') and product.get('pathVerified', True)
                        for product in task.get('lastVerified', {}).get('products', []))
         has_lead = bool(task.get('company', {}).get('seedSourceUrls'))
-        return (not priority_company(task.get('company', {})), not bool(task.get('requeueReason')),
+        return (key not in recent, not prioritized(key), not bool(task.get('requeueReason')),
                 has_fine, not has_lead, key <= cursor, key)
     # Interleave from the very first company: a time-limited batch must not
     # spend its whole budget on a contiguous reservation of background work.
     buckets = {
         'priority': deque(sorted((key for key in due if tasks[key]['status'] == 'queued'
-                                  and priority_company(tasks[key].get('company', {}))), key=order)),
+                                  and prioritized(key)), key=order)),
         'recheck': deque(sorted((key for key in due if tasks[key]['status'] != 'queued'),
                                key=lambda key: (date_value(tasks[key].get('nextCheckAt')), order(key)))),
         'background': deque(sorted((key for key in due if tasks[key]['status'] == 'queued'
-                                    and not priority_company(tasks[key].get('company', {}))), key=order)),
+                                    and not prioritized(key)), key=order)),
     }
     # 13 priority / 5 overdue / 2 background per 20, with early representation
     # of each group and immediate borrowing whenever a bucket is empty.

@@ -88,7 +88,7 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
     # Limit contact with a single publisher. A failed page cannot replace a decision.
     start=time.monotonic()
     attempted, failures = 0,0
-    for _,_,_,k,url in sorted(pending)[:limit]:
+    for _,_,_,k,url in sorted(pending,key=lambda x:(x[3] not in state.get('recentFinancing',[]),*x))[:limit]:
         if time.monotonic()-start > (25 if limit<10 else 100):
             break
         attempted+=1
@@ -247,6 +247,45 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     state=read(statefile) if statefile.exists() else {}
     prior=read(DATA)
     inventory=w.load_inventory(fetcher.json,w.DEFAULT_BASE,('all',))
+    # The latest successful financing publication supplies priority only. A public
+    # report cannot approve classification or force a retry before its due time.
+    try:
+        recent=fetcher.json(urljoin(w.DEFAULT_BASE,'records/recent-financing-company-audit.json'))
+        if recent.get('linkageErrors')!=0 or recent['companies']!=len(recent['items']):
+            raise ValueError('Recent financing receipt is inconsistent')
+        cutoff=(now.date()-timedelta(days=30)).isoformat()
+        state['recentFinancing']=sorted(k for k,v in recent['items'].items()
+                                        if k in inventory and v.get('latest','')>=cutoff)
+        # Keep event-source leads after their financing falls outside the recent
+        # priority window, so a rolling report cannot requeue an unchanged input.
+        published=fetcher.json(urljoin(w.DEFAULT_BASE,'records/recent-company-evidence.json'))
+        saved_leads=state.setdefault('recentFinancingLeads',{})
+        for key in state['recentFinancing']:
+            fact=published.get('facts',{}).get(key,{})
+            entry=recent['items'][key]
+            if entry.get('name')!=inventory[key]['name']:continue
+            links=list(entry.get('sourceLeads',[]))
+            if (entry.get('evidenceEvent')==fact.get('eventId') and fact.get('name')==inventory[key]['name']
+                    and fact.get('url') and fact.get('hash')):
+                links.insert(0,fact.get('evidenceUrl') or fact['url'])
+            old=saved_leads.get(key,{})
+            if old.get('name')==inventory[key]['name']:links.extend(old.get('links',[]))
+            valid=[]
+            for url in links:
+                try:
+                    value=w.source_document(url)
+                    from recent_company import safe_lead
+                    if safe_lead(value) and value not in valid:valid.append(value)
+                except (w.FetchError,ValueError,TypeError):continue
+            saved_leads[key]=dict(name=inventory[key]['name'],links=valid[:6])
+    except (w.FetchError,ValueError,KeyError,TypeError):
+        state.setdefault('recentFinancing',[])
+        print('Recent financing priority receipt unavailable',flush=True)
+    for key,value in list(state.get('recentFinancingLeads',{}).items()):
+        if key not in inventory or value.get('name')!=inventory[key]['name']:
+            del state['recentFinancingLeads'][key]
+            continue
+        inventory[key]['seedSourceUrls']=sorted(set(inventory[key].get('seedSourceUrls',[])+value.get('links',[])))
     aliases=fetcher.json(urljoin(w.DEFAULT_BASE,'records/answer-companies.json'))
     version=w.rule_version(classification_catalog())
     w.reconcile_inventory(state,inventory,version,now)
