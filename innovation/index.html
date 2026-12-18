@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>全球创新发现 · 观势</title>
+<link rel="stylesheet" href="investor-desk.css"><link rel="stylesheet" href="innovation.css">
+<script defer src="innovation.js"></script></head>
+<body><!--header-->
+<main data-url="innovation.json">
+<section class="hero"><h1>全球创新发现</h1><button id="coverage">来源与更新 ↗</button></section>
+<div class="tools"><input id="query" type="search" placeholder="搜索产品、公司或技术方向" aria-label="搜索发现库">
+<select id="source" aria-label="来源"><option value="">全部来源</option></select>
+<select id="award" aria-label="CES 奖项"><option value="">全部奖项</option><option value="Best of Innovation">最佳创新奖</option><option value="Honoree">创新奖 Honoree</option></select>
+<select id="archive" aria-label="融资关联"><option value="">全部档案</option><option value="linked">有关联档案</option><option value="funded">有融资记录</option><option value="unknown">未匹配档案</option></select>
+<button id="saved" aria-pressed="false">我的收藏</button></div>
+<div id="tracks" aria-label="筛选方向"></div>
+<div class="bar"><span role="status" id="status">正在读取产品…</span><button id="clear" hidden>清空筛选</button></div>
+<div id="cards"></div><button id="more" hidden>查看更多</button>
+</main><dialog aria-labelledby="heading"><button class="close" aria-label="关闭">×</button><div id="detail"></div></dialog>
+</body></html>
