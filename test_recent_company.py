@@ -66,3 +66,15 @@ class RecentCompany(TestCase):
         p.feed('<div class><p>noise</p></div><article><script>irrelevant</script><p>甲乙科技研发机器人。</p></article>')
         self.assertIn('甲乙科技', ''.join(p.parts))
         self.assertNotIn('irrelevant',''.join(p.parts))
+
+    def test_implicit_head_cache_tag(self):
+        with TemporaryDirectory() as t:
+            root=Path(t)/'records';root.mkdir()
+            self.fixture(root)
+            page=root.parent/'deal.html'
+            page.write_text('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>详情</title><header>内容</header>')
+            project(root,date(2026,12,18),limit=0)
+            first=page.read_text()
+            self.assertIn('<meta charset="utf-8"><meta name="guanshi-release"',first)
+            project(root,date(2026,12,18),limit=0)
+            self.assertEqual(page.read_text().count('name="guanshi-release"'),1)

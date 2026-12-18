@@ -405,8 +405,15 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         if not page.exists():continue
         content=page.read_text()
         content=re.sub(r'<meta name="guanshi-release" content="[^"]+">','',content)
-        if '</head>' not in content:raise ValueError('Missing page metadata '+name)
-        page.write_text(content.replace('</head>','<meta name="guanshi-release" content="'+revision+'"></head>',1))
+        tag='<meta name="guanshi-release" content="'+revision+'">'
+        if '</head>' in content:
+            content=content.replace('</head>',tag+'</head>',1)
+        else:
+            # Older static pages use HTML's implicit head. Insert immediately
+            # after their existing charset declaration, before the body starts.
+            content,n=re.subn(r'(<meta\s+charset=[^>]+>)',lambda m:m[1]+tag,content,count=1,flags=re.I)
+            if n!=1:raise ValueError('Missing page metadata '+name)
+        page.write_text(content)
     return summary
 
 
