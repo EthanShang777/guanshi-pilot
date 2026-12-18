@@ -3,6 +3,7 @@ import json
 from collections import defaultdict
 from datetime import date
 from record_identity import normalized_name, source_urls, stable_id
+from financing_scope import can_project_amount
 
 
 def reconcile_history(rows, events):
@@ -19,18 +20,20 @@ def reconcile_history(rows, events):
     redirects = {}
     for i, row in enumerate(rows):
         event = reports.get(row['event_id'])
-        if not event or not event['round'] or event['round'] != row['round']:
+        if not event or (event['round'] or '') != (row['round'] or ''):
             continue
         urls = source_urls(row)
         if (event['company'] != row['company_name'] or event['day'] != row['date_key']
                 or not set(urls).intersection(event['sources'])):
             continue
         item = rows[i] = dict(row)
+        if row['amount'] in ('', None, '未披露') and can_project_amount(event,row['round']):
+            item['amount'] = event['amount_display']
+        if not event['round']:
+            continue
         if not json.loads(row['investors_json'] or '[]') and event.get('investors'):
             item['investors_json'] = json.dumps([dict(name=n,role=None,amount=None)
                 for n in dict.fromkeys(event['investors'])],ensure_ascii=False)
-        if row['amount'] in ('', None, '未披露') and event.get('amount_display'):
-            item['amount'] = event['amount_display']
         legal = normalized_name(event.get('registered_name') or event['company'])
         keys = owners.get(legal, set())
         if not legal.endswith(('有限公司','股份公司')) or len(keys)!=1:

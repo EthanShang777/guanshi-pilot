@@ -52,3 +52,20 @@ class HistoryTests(unittest.TestCase):
         with patch('update.fetch',side_effect=[listing,article]):
             apply(self.state,scan(self.state))
         self.assertEqual(self.e['investors'],['和谐资本','长青基金'])
+
+    def test_amount_with_undisclosed_round_and_multi_report(self):
+        self.e['round'] = ''
+        self.new['round'] = ''
+        self.e['title'] = '青山智造完成数千万元融资'
+        result, redirects = reconcile_history([self.new], [self.e])
+        self.assertEqual(result[0]['amount'], self.e['amount_display'])
+        self.assertEqual(result[0]['round'], '')
+        self.assertEqual(result[0]['investors_json'], self.new['investors_json'])
+        self.assertFalse(redirects)
+        self.e['title'] = '青山智造连续完成两轮融资'
+        self.e['amount_display'] = '数千万元（两轮合计）'
+        self.assertEqual(reconcile_history([self.new],[self.e])[0][0]['amount'],'')
+        self.e['title'] = '青山智造完成数千万元融资'
+        self.e['amount_display'] = '数千万元'
+        self.e['first_close'] = True
+        self.assertEqual(reconcile_history([self.new],[self.e])[0][0]['amount'],'')
