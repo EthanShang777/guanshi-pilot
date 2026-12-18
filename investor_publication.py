@@ -49,7 +49,7 @@ def header(area, search_version=''):
             f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
-            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="reports.html">研究周报</a>'
+            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a><a href="reports.html">研究周报</a>'
             '<a href="index.html#today-tracking">我的关注</a></nav></header>')
 
 

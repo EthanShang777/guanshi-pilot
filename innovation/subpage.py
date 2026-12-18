@@ -8,7 +8,10 @@ MARK='<!-- guanshi-innovation-v1 -->'
 def build(out):
     home=(out/'index.html').read_text()
     shell=re.search(r'<header class="top" data-investor-shell="1".*?</header>',home,re.S)[0]
-    shell=shell.replace(' aria-current="page"','').replace('<a href="reports.html"', '<a href="innovation.html" aria-current="page">发现</a><a href="reports.html"',1)
+    shell=shell.replace(' aria-current="page"','')
+    if 'href="innovation.html"' not in shell:
+        shell=shell.replace('<a href="reports.html"', '<a href="innovation.html">发现</a><a href="reports.html"',1)
+    shell=shell.replace('href="innovation.html"', 'href="innovation.html" aria-current="page"',1)
     if 'href="innovation.html"' not in shell:raise ValueError('Missing discovery tab')
     data=json.loads((ROOT/'catalog.json').read_bytes())
     link(data,out/'records')
