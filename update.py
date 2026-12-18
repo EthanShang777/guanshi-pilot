@@ -57,7 +57,7 @@ def investors(body):
     body = re.split(r'(?:此前|早前|过往|历史上|上一轮融资)', body, maxsplit=1)[0]
     body = re.sub(r'等(?:知名)?(?:投资机构|产业资本|机构)?(?=与产业资本|等|联合投资|投资|[，。])', '', body)
     names = []
-    groups = re.findall(r'(?:投资方为|新增投资方包括)([^，。；]+)',body)
+    groups = re.findall(r'(?:投资方为|(?:新增)?投资方包括[：:]?)([^，。；]+)',body)
     pattern = r'(?:由|，)([^，。；]{1,100}?)(?:独家直投|独家投资|联合领投|联合投资|共同投资|领投|跟投|投资)(?=[，。；\s]|$)'
     groups.extend(re.findall(pattern,body))
     for group in groups:
@@ -95,7 +95,7 @@ def article_body(raw):
 MONEY = r'(?:人民币)?(?:超过|突破|近|约|超|逾)?(?:[\d,]+(?:\.\d+)?|数千|数百|数十|数|千|百)?(?:亿|万)(?:美元|港元|欧元|元人民币|元)'
 STAGE = r'(?:(?:Pre-?)?[A-H][0-9+＋]*轮|种子[+＋]*轮|天使[+＋]*轮|战略|新一轮)'
 AMOUNT_PATTERNS = [
-    rf'(?:完成了?|获得|再获|获)(?:总金额)?(?:{STAGE})?(?P<amount>{MONEY})(?:的)?(?:{STAGE})?(?:融资|投资)',
+    rf'(?:完成了?|获得|再获|获)(?:总金额)?(?:{STAGE}的?)?(?P<amount>{MONEY})(?:的)?(?:{STAGE})?(?:融资|投资)',
     rf'(?:本轮融资(?:金额|规模)?|融资金额|融资规模|本次交割)(?:约为|为|达)?(?P<amount>{MONEY})',
     rf'(?:完成了?){STAGE}融资(?P<amount>{MONEY})资金交割',
 ]
@@ -143,6 +143,8 @@ def apply(state, rows):
         match = ROUND.search(title) or ROUND.search(body)
         stage = match[0].replace(' ','').upper() if match else ''
         parties = investors(body)
+        if not parties and re.search(r'投资方(?:为|包括)', body):
+            print(f'::warning::Investor extraction empty: {url}')
         existing = next((e for e in events if url in e["sources"]),None)
         if not existing:
             candidates = [e for e in events if e["company"]==company and

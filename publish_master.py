@@ -191,6 +191,38 @@ def link_namesakes(parts):
             row['namesakes'] = [item for item in options if item[0] != key]
 
 
+def reviewed_financing_history(rows):
+    """Link only the reviewed flash to the registered entity. Keep raw D1 intact."""
+    rows = list(rows)
+    seed = next((r for r in rows if r['event_id']=='public:historical-disclosure:4250735123768f2e2afaca8'
+                 and r['company_id']=='co:cn_uscc:203c9185b777bdcd403147670811f400'
+                 and r['round']=='种子轮'), None)
+    redirects = {}
+    for i, row in enumerate(rows):
+        if (row['event_id'] != 'cv:flash:90373' or row['company_name'] != '潜界科技'
+                or row['round'] != '天使轮' or row['date_key'] != '2026-12-17'
+                or 'https://www.chinaventure.com.cn/flash/20261217-90373.html' not in source_urls(row)):
+            continue
+        item = rows[i] = dict(row)
+        if not json.loads(row['investors_json'] or '[]'):
+            item['investors_json'] = json.dumps([dict(name=n, role=None, amount=None)
+                for n in ('祥峰投资', '线性资本', '源码律动')], ensure_ascii=False)
+        if row['amount'] in ('', None, '未披露'):
+            item['amount'] = '数亿元人民币'
+        if seed and row['company_id'] in ('', None, seed['company_id']):
+            item.update(company_id=seed['company_id'], primary_sector=seed['primary_sector'],
+                        secondary_sector=seed['secondary_sector'])
+            redirects[stable_id('company', row['event_id'])] = stable_id('company', seed['company_id'])
+            # QCC timeline (2026-09-23), later reported by ChinaVenture on Dec 17.
+            if not any(r['company_id']==seed['company_id'] and r['round']=='天使轮'
+                       and r['date_key']=='2026-09-23' for r in rows):
+                item.update(date='2026-09-23', date_key='2026-09-23',
+                            date_kind='企查查融资历程（投中网报道日 2026-12-17）')
+                item['sources_json'] = json.dumps(list(dict.fromkeys(source_urls(row) +
+                    [s for s in source_urls(seed) if s.startswith('https://www.qcc.com/firm/')])))
+    return rows, redirects
+
+
 def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     from investor_today import roles_for
     rules = reviewed_rules() if identity_rules is None else identity_rules
@@ -203,7 +235,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             key = evidence['companyKey']
             if sourced_company_keys.setdefault(name, key) != key:
                 raise ValueError(f'Conflicting sourced company keys: {name}')
+    rows, history_redirects = reviewed_financing_history(rows)
     active_rows, company_merges, event_merges = normalize_rows(rows, rules, sourced_company_keys=sourced_company_keys)
+    company_merges.update(history_redirects)
     funds, reviewed_allocations = snapshot(fund_facts)
     OUT.mkdir(exist_ok=True)
     data=OUT/'records';data.mkdir(exist_ok=True)

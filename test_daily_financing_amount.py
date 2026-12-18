@@ -5,6 +5,13 @@ from update import apply, financing_amount, scan
 
 
 class FinancingAmountTest(unittest.TestCase):
+    def test_named_investors_and_stage_particle(self):
+        from update import investors
+        title = '潜界科技完成天使轮的数亿元人民币融资'
+        body = title + '，投资方包括祥峰投资、线性资本、源码律动等一线机构。此前种子轮投资方包括清流资本。'
+        self.assertEqual(investors(body), ['祥峰投资','线性资本','源码律动'])
+        self.assertEqual(financing_amount(title, body), '数亿元人民币')
+
     def test_body_and_replay(self):
         article = '<div class="fastinfo_slice_pc clearfix">公司完成9.9亿元B轮融资。此前A轮增资8亿元。</div>'
         listing = '<h1><a href="/flash/20261201-99.html">样本公司完成B轮融资</a></h1><p>概要未列金额<span'
