@@ -5,6 +5,10 @@ on:
       source_run:
         type: string
         required: true
+      pages_run:
+        description: Later successful Pages deployment to verify against the original frozen scope
+        type: string
+        required: false
 permissions:
   actions: read
   contents: read
@@ -19,6 +23,7 @@ jobs:
     timeout-minutes: 45
     env:
       SOURCE_RUN: ${{ inputs.source_run }}
+      PAGES_RUN: ${{ inputs.pages_run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,13 +39,24 @@ jobs:
           jq -e '.path==".github/workflows/daily.yml" and .head_branch=="main" and .status=="completed" and .run_attempt==1' source.json
           gh api "$base/jobs" | jq -e '[.jobs[]|select(.name=="update")|.steps[]|select(.conclusion=="success")|.name] | (index("Deploy published pages") or index("Retry Pages deployment")) and index("Precheck frozen history and stage reviewed data")'
           gh run download "$SOURCE_RUN" -n history-daily-receipt-1 -D receipt
-          gh run download "$SOURCE_RUN" -n github-pages -D pages
+          pages_run="${PAGES_RUN:-$SOURCE_RUN}"
+          [[ "$pages_run" =~ ^[0-9]+$ ]]
+          if [ "$pages_run" = "$SOURCE_RUN" ]; then
+            cp source.json pages-source.json
+          else
+            pages_base="repos/$GITHUB_REPOSITORY/actions/runs/$pages_run"
+            gh api "$pages_base" > pages-source.json
+            jq -e --slurpfile original source.json '.path==".github/workflows/daily.yml" and .head_branch=="main" and .status=="completed" and .conclusion=="success" and .run_attempt==1 and .created_at >= $original[0].created_at' pages-source.json
+            gh api "$pages_base/jobs" | jq -e '[.jobs[]|select(.name=="update")|.steps[]|select(.conclusion=="success")|.name] | (index("Deploy published pages") or index("Retry Pages deployment")) and index("Verify the deployed website at three widths")'
+          fi
+          gh run download "$pages_run" -n github-pages -D pages
           mkdir public
           tar xf pages/artifact.tar -C public ./records
-          git fetch --depth=1 origin "$(jq -r .head_sha source.json)"
+          git fetch --depth=1 origin "$(jq -r .head_sha pages-source.json)"
           git restore --source=FETCH_HEAD -- company-classifications.json
           rm -f receipt/{verification,browser,acknowledgment,projection-deltas}.json
           python history_recheck.py
+          jq -n --arg run "$pages_run" --arg sha "$(jq -r .head_sha pages-source.json)" '{pagesRun:$run, pagesHead:$sha}' > receipt/pages-origin.json
       - name: Check D1 with fixed SELECT queries and read live Pages
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
