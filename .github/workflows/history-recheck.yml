@@ -1,5 +1,9 @@
 name: Read-only historical verification
 on:
+  workflow_run:
+    workflows: ['Daily financing update']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       source_run:
@@ -9,6 +13,10 @@ on:
         description: Later successful Pages deployment to verify against the original frozen scope
         type: string
         required: false
+      acknowledge:
+        description: Archive and acknowledge only after all independent checks pass
+        type: boolean
+        default: false
 permissions:
   actions: read
   contents: read
@@ -18,57 +26,86 @@ concurrency:
   queue: max
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      needed: ${{ steps.gate.outputs.needed }}
     env:
-      SOURCE_RUN: ${{ inputs.source_run }}
+      SOURCE_RUN: ${{ github.event.workflow_run.id || inputs.source_run }}
       PAGES_RUN: ${{ inputs.pages_run }}
+      AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Require original main deployment and successful history preparation
+      - name: Select eligible original failure and current Pages artifact
+        id: gate
         env:
           GH_TOKEN: ${{ github.token }}
+        run: python history_recovery.py gate
+      - name: Require original main deployment and successful history preparation
+        if: steps.gate.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ID: ${{ steps.gate.outputs.pages }}
+          PAGES_HEAD: ${{ steps.gate.outputs.head }}
         run: |
-          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
-          base="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
-          gh api "$base" > source.json
-          jq -e '.path==".github/workflows/daily.yml" and .head_branch=="main" and .status=="completed" and .run_attempt==1' source.json
-          gh api "$base/jobs" | jq -e '[.jobs[]|select(.name=="update")|.steps[]|select(.conclusion=="success")|.name] | (index("Deploy published pages") or index("Retry Pages deployment")) and index("Precheck frozen history and stage reviewed data")'
-          gh run download "$SOURCE_RUN" -n history-daily-receipt-1 -D receipt
-          pages_run="${PAGES_RUN:-$SOURCE_RUN}"
-          [[ "$pages_run" =~ ^[0-9]+$ ]]
-          if [ "$pages_run" = "$SOURCE_RUN" ]; then
-            cp source.json pages-source.json
-          else
-            pages_base="repos/$GITHUB_REPOSITORY/actions/runs/$pages_run"
-            gh api "$pages_base" > pages-source.json
-            jq -e --slurpfile original source.json '.path==".github/workflows/daily.yml" and .head_branch=="main" and .status=="completed" and .conclusion=="success" and .run_attempt==1 and .created_at >= $original[0].created_at' pages-source.json
-            gh api "$pages_base/jobs" | jq -e '[.jobs[]|select(.name=="update")|.steps[]|select(.conclusion=="success")|.name] | (index("Deploy published pages") or index("Retry Pages deployment")) and index("Verify the deployed website at three widths")'
-          fi
-          gh run download "$pages_run" -n github-pages -D pages
+          gh run download "$PAGES_ID" -n github-pages -D pages
           mkdir public
           tar xf pages/artifact.tar -C public ./records
-          git fetch --depth=1 origin "$(jq -r .head_sha pages-source.json)"
+          git fetch --depth=1 origin "$PAGES_HEAD"
           git restore --source=FETCH_HEAD -- company-classifications.json
           rm -f receipt/{verification,browser,acknowledgment,projection-deltas}.json
           python history_recheck.py
-          jq -n --arg run "$pages_run" --arg sha "$(jq -r .head_sha pages-source.json)" '{pagesRun:$run, pagesHead:$sha}' > receipt/pages-origin.json
+          jq -n --arg run "$PAGES_ID" --arg sha "$PAGES_HEAD" '{pagesRun:$run, pagesHead:$sha}' > receipt/pages-origin.json
       - name: Check D1 with fixed SELECT queries and read live Pages
+        if: steps.gate.outputs.needed == 'true'
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python history_queue.py verify queue receipt
       - name: Check original Chrome scope
+        if: steps.gate.outputs.needed == 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/history-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs"
           node history_queue_browser.mjs receipt/browser-scope.json receipt/browser.json
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.gate.outputs.needed == 'true'
         with:
           name: readonly-history-${{ github.run_attempt }}
           path: receipt/
+  acknowledge:
+    needs: verify
+    if: needs.verify.outputs.needed == 'true' && (github.event_name == 'workflow_run' || inputs.acknowledge)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: readonly-history-${{ github.run_attempt }}
+          path: receipt
+      - name: Archive verified original payload and acknowledge exact versions
+        run: |
+          snapshot="$(jq -r .snapshot receipt/snapshot.json)"
+          [[ "$snapshot" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --depth=1 origin "$snapshot"
+          git worktree add --detach queue "$snapshot"
+          python history_recovery.py finalize
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-recovery-ack-${{ github.run_attempt }}
+          path: receipt/acknowledgment.json
+          if-no-files-found: ignore
