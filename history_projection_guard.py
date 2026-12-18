@@ -89,7 +89,48 @@ def reviewable(web,entries,root=Path('public')):
             source_targets[ref] = (ident, item, old)
     if source_targets:
         result.update(company_source_deltas(source_targets, entries))
+    # The company page uses a brand, but a portfolio link may use its legal name.
+    # Prove both records against the frozen pair, changing exactly one label.
+    for ref, old in web.items():
+        owner = owners.get(ref)
+        if not owner or not old or not ref.startswith('records/institution-') or result[ref] != old:
+            continue
+        replay = owner['replay']
+        if (len(owner['web']) != 2 or replay.get('institutionEvidenceWrites') != 1
+                or any(replay.get(k) for k in ('eventInserts','eventCorrections','fundEvidenceWrites'))):
+            continue
+        name, iid = ref.split(':')
+        item = records(name).get(iid)
+        if not item or digest(item) == old:
+            continue
+        for other, pin in owner['web'].items():
+            if not other.startswith('records/company-') or owners.get(other) is not owner:
+                continue
+            shard, cid = other.split(':')
+            company = records(shard).get(cid)
+            if company and digest(company) == pin and portfolio_label_delta(item, iid, company, cid, old):
+                result[ref] = digest(item)
     return result
+
+
+def portfolio_label_delta(item, iid, company, cid, frozen):
+    if item.get('redirect') or company.get('redirect') or not item.get('name'):
+        return False
+    brand, legal = company.get('name'), company.get('registeredName')
+    if not brand or not legal or brand == legal:
+        return False
+    rows = item.get('portfolioDisclosures', [])
+    for i, row in enumerate(rows):
+        if (row.get('href') != 'company.html?id='+cid or row.get('kind') != 'portfolio'
+                or row.get('name') != legal or not row.get('source')):
+            continue
+        mirror = row | dict(name=item['name'], href='institution.html?id='+iid)
+        if mirror not in company.get('portfolioDisclosures', []):
+            continue
+        proposed = rows[:i]+[row | dict(name=brand)]+rows[i+1:]
+        if digest(item | dict(portfolioDisclosures=proposed)) == frozen:
+            return True
+    return False
 
 
 def company_source_deltas(targets, entries):
