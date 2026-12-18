@@ -50,20 +50,53 @@ def scan(state):
             continue
         body = article_body(fetch(BASE + path)) if COMPANY.search(title) and re.search(r'融资|投资', title) else excerpt
         selected.append((path, day, title, body))
+    # Retry a bounded set of incomplete reports after they leave the list window.
+    seen = {r[0] for r in selected}
+    retry = []
+    for event in state.get('events', []):
+        if (not str(event['id']).isdigit() or event.get('first_close')
+                or (event.get('investors') and event.get('amount_display'))
+                or not 0 < (date.fromisoformat(cutoff)-date.fromisoformat(event['day'])).days <= 14):
+            continue
+        path = "/flash/" + event["day"].replace("-","") + "-" + str(event["id"]) + ".html"
+        if path not in seen and BASE+path in event['sources']:
+            retry.append((path,event['day'],event['title']))
+    if retry:
+        start = date.fromisoformat(cutoff).toordinal()*6 % len(retry)
+        for path, day, title in (retry[start:]+retry[:start])[:6]:
+            try:
+                body = article_body(fetch(BASE+path))
+            except (ValueError, OSError, subprocess.SubprocessError):
+                print(f'::warning::Could not recheck {path}')
+                continue
+            selected.append((path,day,title,body))
     return selected
+
+def registered_name(company, body):
+    # Only accept direct apposition in the financing subject, never an investor.
+    prefix = re.split(r'完成|获得|宣布|融资|投资方|[。；]', body, maxsplit=1)[0]
+    names = re.findall(r'（([\u4e00-\u9fffA-Za-z0-9（）]{3,55}有限公司)）',
+                       prefix.replace('(', '（').replace(')', '）'))
+    if len(names)==1 and company in names[0] and '、' not in prefix:
+        return names[0]
+    return ''
+
 
 def investors(body):
     # Historical rounds and advisers are outside this disclosure's investor list.
-    body = re.split(r'(?:此前|早前|过往|历史上|上一轮融资)', body, maxsplit=1)[0]
+    body = re.split(r'(?:此前|早前|过往|历史上|上一轮融资|上轮投资方|历轮投资方|本轮财务顾问)', body, maxsplit=1)[0]
     body = re.sub(r'等(?:知名)?(?:投资机构|产业资本|机构)?(?=与产业资本|等|联合投资|投资|[，。])', '', body)
     names = []
-    groups = re.findall(r'(?:投资方为|(?:新增)?投资方包括[：:]?)([^，。；]+)',body)
+    groups = re.findall(r'(?:新增)?(?:投资方|投资机构|参投方)(?:包括|包含|为|有)\s*[：:]?\s*([^，。；]+)',body)
     pattern = r'(?:由|，)([^，。；]{1,100}?)(?:独家直投|独家投资|联合领投|联合投资|共同投资|领投|跟投|投资)(?=[，。；\s]|$)'
     groups.extend(re.findall(pattern,body))
     for group in groups:
         group = re.sub(r'^(?:(?:本轮|本次)(?:融资|交割)?)?由','',group).split('等')[0].split('与产业资本')[0]
         group = re.sub(r'（简称[“"].*?[”"]）','',group)
-        for name in re.split(r'、|以及|和(?=[^）]*(?:（|$))',group):
+        for name in re.split(r'、|以及|(?<=资本)和|(?<=基金)和|(?<=投资)和',group):
+            name = name.strip()
+            if re.search(r'财务顾问|未披露|未透露|不便透露|未公布|暂未|^FA$',name):
+                continue
             if name not in {'产业资本','产业投资方','机构投资者','老股东'} and re.fullmatch(r'[\w·（）/－-]{2,30}',name) and not re.search(r'多家|本轮|本次|公司宣布|包括|等|担任|天使轮|分别由',name):
                 names.append(name)
     return list(dict.fromkeys(names))
@@ -142,6 +175,7 @@ def apply(state, rows):
         company = m[1].strip(' ，：“”')
         match = ROUND.search(title) or ROUND.search(body)
         stage = match[0].replace(' ','').upper() if match else ''
+        legal = registered_name(company,body)
         parties = investors(body)
         if not parties and re.search(r'投资方(?:为|包括)', body):
             print(f'::warning::Investor extraction empty: {url}')
@@ -173,6 +207,12 @@ def apply(state, rows):
             events.append(dict(id=path.split('-')[-1][:-5],day=day,company=company,title=title,sector=classify(company,body),
                                round=stage,first_close=('首次交割' in body or '首关' in body),investors=parties,sources=[url]))
             if amount: events[-1]["amount_display"] = amount
+        target = existing or events[-1]
+        if legal and target['company']==company and url in target['sources']:
+            if target.get('registered_name',legal)==legal:
+                target['registered_name'] = legal
+            else:
+                print(f'::warning::Conflicting registered names: {url}')
     state["through"] = max([state.get("through","")]+[r[1] for r in rows])
     print(f"扫描 {len(rows)} 条，新增 {len(events)-before} 笔，已有事件追加 {linked} 个来源，未收录 {skipped} 条")
 
