@@ -1,51 +1,52 @@
 {
-  "date": "2026-12-17",
+  "date": "2026-12-18",
   "items": [
     {
       "topic": "embodied-intelligence",
       "report": "2026-12-14-embodied-intelligence",
       "evidence": "Mecka 新融资的领投方变了",
-      "question": "π₁ 换机器人还能做任务，通用数据会挤掉哪类采购？",
-      "read": "上期从 Mecka 新融资追问机器人数据能否复购。Physical Intelligence 的 π₁ 把动作纳入预训练，团队报告在两种未见过的真实机器人上任务进度超过 90%。这增加了已有数据跨本体复用的证据，但任务进度不等于整任务成功率，也没有证明客户会削减采购，或可以省掉现场失败样本。",
-      "check": "让客户用同一套策略在两种新本体上跑完整班次，分开记首次完成率、复位次数和追加训练样本，再比对下一张采购单买的是通用动作还是失败片段。",
+      "question": "Agility 新签部署点，能证明同一机器人技能可跨站复制吗？",
+      "read": "上期从 Mecka 的融资追问机器人数据能否复购。Agility 披露年内已签八个新增部署点，其中五个在十月初后签约。证据从供应商获融资推进到整机厂签了更多站点，但新站还不能算验收，也没有披露跨站复用能否省掉重新采集和调试。",
+      "check": "选两个已签新站，让同一搬运技能连续跑完整班次，核对新增训练样本、驻场工时、首次完成率和客户签收日期。",
       "sources": [
         {
-          "title": "Physical Intelligence：π₁ 跨本体实测与动作预训练",
+          "title": "Agility：经营进展与八个新增部署点",
           "date": "2026-12-16",
-          "url": "https://www.pi.website/blog/pi1"
+          "url": "https://investors.agilityrobotics.com/news-releases/news-release-details/agility-robotics-highlights-growing-commercial-momentum-and"
         }
       ],
       "lenses": [
         {
           "terms": [
-            "跨本体复用",
-            "失败样本"
+            "跨站部署",
+            "机器人数据复用"
           ],
-          "text": "若跨本体进度提高但故障仍需驻场采样，数据预算可能向难例集中，而不是整体下降。"
+          "text": "若换站仍要重新采集大量失败片段，部署规模扩大并不等于单位交付成本下降。"
         }
       ]
     },
     {
-      "topic": "world-model",
-      "report": "2026-12-14-world-model",
-      "evidence": "开悟 3.2 把请求上层推理的时机交给端侧模型",
-      "question": "行车记录仪能持续跑世界模型，哪些异常还是要升级处理？",
-      "read": "上期用开悟 3.2 追问端侧何时应请求上层介入。BADAS-3-Edge 的作者报告，用 2900 万参数模型在配备 1 GB NPU 的行车记录仪上持续以 8 Hz 输出，一小时运行未超帧周期。它证明的是一项有边界的端侧时延结果，碰撞分析来自重建案例，不能证明真实道路干预有效，也不能替代对异常漏判的核查。",
-      "check": "在同一设备回放包含遮挡、低光和突发运动的留出视频，比较纯端侧与按需升级两组的漏报、预警提前量和 P95 延迟。",
+      "topic": "ai-infra",
+      "report": "2026-12-14-ai-infra",
+      "evidence": "Karman 披露超过 3 GW 的数据中心需求",
+      "question": "美光先租洁净室再建厂，美国 HBM 封装何时能形成供给？",
+      "read": "上期从 Karman 的 3 吉瓦需求线索区分潜在规模和客户签收。美光计划 2028 年借 Wolfspeed 现有洁净室过渡，纽约州新基地目标是 2031 年投产。两个时间点更清楚了，但没有给出客户认证或量产良率，不能把 250 亿美元投资计划当作近期产能。",
+      "check": "分别跟踪过渡线首批合格产品和新基地首个客户认证，核对每月可交付量、良率与实际发货日期。",
       "sources": [
         {
-          "title": "BADAS-3-Edge 论文初版与设备实测",
-          "date": "2026-12-15",
-          "url": "https://arxiv.org/abs/2612.25011"
+          "title": "美光：纽约州高带宽内存先进封装投资计划",
+          "date": "2026-12-17",
+          "url": "https://investors.micron.com/news/press-release/2026/Micron-to-Invest-25-Billion-in-Marcy-New-York-for-its-First-U-S--Advanced-Packaging-Site-for-High-Bandwidth-Memory/default.aspx"
         }
       ],
       "lenses": [
         {
           "terms": [
-            "端侧世界模型",
-            "异常升级"
+            "高带宽内存",
+            "先进封装",
+            "客户认证"
           ],
-          "text": "把持续运行达标与异常决策可靠拆开评估，前者通过不代表可以砍掉人工或高算力兜底。"
+          "text": "过渡线先验证工艺和认证，新基地才承担放量；两者不能合为一条近期供给。"
         }
       ]
     },
@@ -53,61 +54,59 @@
       "topic": "ai-applications",
       "report": "2026-12-14-ai-applications",
       "evidence": "Klaviyo 员工两个月搭建 750 个智能体",
-      "question": "Databricks 给智能体统一业务口径，能减少上线后的返工吗？",
-      "read": "上期从 Klaviyo 员工创建 750 个智能体追问，四周后有多少还在处理真实业务。Databricks 公布 Unity Ontology，其管理器已正式可用，能维护业务定义、查阅使用情况并沿用目录权限。正因定义和权限可集中核对，生产维护才有了可测抓手；新增工具并未证明跨应用留存，也不代表公司披露的收入年化运行率来自该产品。",
-      "check": "选同一部门两批处理同类业务的智能体，一批使用统一定义，一批保留各自定义，四周后比较单位单据人工返工、权限例外和通过验收比例。",
+      "question": "双工语音能减少业务返工，还是只让对话更流畅？",
+      "read": "上期从 Klaviyo 的智能体创建量追问还有多少在处理业务。Google 开放 Gemini Live Duplex 1 供开发者接入，模型在说话时能继续听取用户和观察画面。用户可以更早纠偏，但现有交互评测没有证明生产任务通过率或四周留存提高。",
+      "check": "用同一批带噪声的支持工单，对比双工与轮流说话两组的误插话、首次解决率和人工升级次数。",
       "sources": [
         {
-          "title": "Databricks：Unity Ontology 正式公告",
+          "title": "Google：Gemini Live Duplex 1 开放及评测",
           "date": "2026-12-16",
-          "url": "https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every"
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/"
         },
         {
-          "title": "Databricks 12 月版本记录：Ontology Manager 正式可用",
+          "title": "Google DeepMind：Gemini Live Duplex 1 模型卡",
           "date": "2026-12-16",
-          "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/december"
+          "url": "https://deepmind.google/models/model-cards/gemini-live-duplex-1/"
         }
       ],
       "lenses": [
         {
           "terms": [
-            "业务口径",
-            "智能体生产验收"
+            "全双工语音",
+            "首次解决率"
           ],
-          "text": "若部署更快但业务口径冲突和人工返工不降，价值仍主要在开发提效，不在生产运营。"
+          "text": "纠偏更快却没减少人工升级和重复来电，流畅度改善就还没有变成运营价值。"
         }
-      ]
+      ],
+      "discovery": "https://aihot.news/items/au5oijc16fue2ullwb7olq9b3"
     },
     {
       "topic": "ai4s",
       "report": "2026-12-14-ai4s",
       "evidence": "中珠医疗参与华源智因天使轮并共建实验室",
-      "question": "Arm 扩展实验设备接入，什么时候才能算药企流程验收？",
-      "read": "上期把华源智因的联合实验室与药企项目验收分开。Anthropic 与 Arm 的新公告显示，MHS 研究预览正从单设备扩展到网络中的多设备，生态伙伴在做软硬件集成，标准仍在准备开源。变化是实验室异构设备可以用统一接口协调的验证范围扩大，不是药企已验收实验批次，也不能证明实验吞吐和付款有所改善。",
-      "check": "找一家独立实验室，让同一既有流程换一台不同品牌仪器后重复运行，核对人工接管次数、合格批次比例和是否签收后续部署。",
+      "question": "Claude 公开科学猜想后，什么才算独立验证？",
+      "read": "上期把华源智因共建实验室与药企项目验收分开。Anthropic 这次发布 Claude Conjectures，把可检验主张、已有证据和后续研究建议公开。外部团队可以逐条审查假设，但公开猜想并不等于独立复现，也不是药企里程碑或新收入。",
+      "check": "预先登记要检验的猜想，完整记录独立团队确认、推翻和未完成的数量，以及从登记到结果的时长。",
       "sources": [
         {
-          "title": "Anthropic：与 Arm 推进 Model Hardware Standard",
-          "date": "2026-12-16",
-          "url": "https://www.anthropic.com/news/model-hardware-standard-arm"
-        },
-        {
-          "title": "Arm：设备生态接入与研究预览范围",
-          "date": "2026-12-16",
-          "url": "https://newsroom.arm.com/news/arm-anthropic-model-hardware-standard"
+          "title": "Anthropic：Claude Conjectures 原始发布",
+          "date": "2026-12-17",
+          "url": "https://www.anthropic.com/conjectures"
         }
       ],
       "lenses": [
         {
           "terms": [
-            "实验室自动化",
-            "异构设备接入"
+            "科学猜想",
+            "独立复现",
+            "项目验收"
           ],
-          "text": "接口通用只会减少接线与适配成本，只有有效实验产出和第二次付费才能验证交付价值。"
+          "text": "跟踪独立验证率和验证耗时，能避免把产生的猜想数量误读成科研成果。"
         }
-      ]
+      ],
+      "discovery": "https://aihot.news/items/jdqlqh03jora0d8chn1na926q"
     }
   ],
-  "dotsComment": 7794180452,
-  "dotsFingerprint": "eccac905127004d036810ed63d476e36dc9aec57c43c026d80dca5282c2fdeb6"
+  "dotsComment": 7826846383,
+  "dotsFingerprint": "61951309d6239b69f7a499c5a5011687bf9c30357c49cf59a2c258b47e4b1c10"
 }

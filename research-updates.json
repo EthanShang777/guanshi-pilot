@@ -667,5 +667,119 @@
     "edition": "2026-12-17",
     "kind": "update",
     "dotsComment": 7800227782
+  },
+  {
+    "topic": "embodied-intelligence",
+    "report": "2026-12-14-embodied-intelligence",
+    "evidence": "Mecka 新融资的领投方变了",
+    "question": "π₁ 换机器人还能做任务，通用数据会挤掉哪类采购？",
+    "read": "上期从 Mecka 新融资追问机器人数据能否复购。Physical Intelligence 的 π₁ 把动作纳入预训练，团队报告在两种未见过的真实机器人上任务进度超过 90%。这增加了已有数据跨本体复用的证据，但任务进度不等于整任务成功率，也没有证明客户会削减采购，或可以省掉现场失败样本。",
+    "check": "让客户用同一套策略在两种新本体上跑完整班次，分开记首次完成率、复位次数和追加训练样本，再比对下一张采购单买的是通用动作还是失败片段。",
+    "sources": [
+      {
+        "title": "Physical Intelligence：π₁ 跨本体实测与动作预训练",
+        "date": "2026-12-16",
+        "url": "https://www.pi.website/blog/pi1"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "跨本体复用",
+          "失败样本"
+        ],
+        "text": "若跨本体进度提高但故障仍需驻场采样，数据预算可能向难例集中，而不是整体下降。"
+      }
+    ],
+    "edition": "2026-12-17",
+    "kind": "daily"
+  },
+  {
+    "topic": "world-model",
+    "report": "2026-12-14-world-model",
+    "evidence": "开悟 3.2 把请求上层推理的时机交给端侧模型",
+    "question": "行车记录仪能持续跑世界模型，哪些异常还是要升级处理？",
+    "read": "上期用开悟 3.2 追问端侧何时应请求上层介入。BADAS-3-Edge 的作者报告，用 2900 万参数模型在配备 1 GB NPU 的行车记录仪上持续以 8 Hz 输出，一小时运行未超帧周期。它证明的是一项有边界的端侧时延结果，碰撞分析来自重建案例，不能证明真实道路干预有效，也不能替代对异常漏判的核查。",
+    "check": "在同一设备回放包含遮挡、低光和突发运动的留出视频，比较纯端侧与按需升级两组的漏报、预警提前量和 P95 延迟。",
+    "sources": [
+      {
+        "title": "BADAS-3-Edge 论文初版与设备实测",
+        "date": "2026-12-15",
+        "url": "https://arxiv.org/abs/2612.25011"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "端侧世界模型",
+          "异常升级"
+        ],
+        "text": "把持续运行达标与异常决策可靠拆开评估，前者通过不代表可以砍掉人工或高算力兜底。"
+      }
+    ],
+    "edition": "2026-12-17",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-14-ai-applications",
+    "evidence": "Klaviyo 员工两个月搭建 750 个智能体",
+    "question": "Databricks 给智能体统一业务口径，能减少上线后的返工吗？",
+    "read": "上期从 Klaviyo 员工创建 750 个智能体追问，四周后有多少还在处理真实业务。Databricks 公布 Unity Ontology，其管理器已正式可用，能维护业务定义、查阅使用情况并沿用目录权限。正因定义和权限可集中核对，生产维护才有了可测抓手；新增工具并未证明跨应用留存，也不代表公司披露的收入年化运行率来自该产品。",
+    "check": "选同一部门两批处理同类业务的智能体，一批使用统一定义，一批保留各自定义，四周后比较单位单据人工返工、权限例外和通过验收比例。",
+    "sources": [
+      {
+        "title": "Databricks：Unity Ontology 正式公告",
+        "date": "2026-12-16",
+        "url": "https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every"
+      },
+      {
+        "title": "Databricks 12 月版本记录：Ontology Manager 正式可用",
+        "date": "2026-12-16",
+        "url": "https://docs.databricks.com/aws/en/release-notes/product/2026/december"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "业务口径",
+          "智能体生产验收"
+        ],
+        "text": "若部署更快但业务口径冲突和人工返工不降，价值仍主要在开发提效，不在生产运营。"
+      }
+    ],
+    "edition": "2026-12-17",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai4s",
+    "report": "2026-12-14-ai4s",
+    "evidence": "中珠医疗参与华源智因天使轮并共建实验室",
+    "question": "Arm 扩展实验设备接入，什么时候才能算药企流程验收？",
+    "read": "上期把华源智因的联合实验室与药企项目验收分开。Anthropic 与 Arm 的新公告显示，MHS 研究预览正从单设备扩展到网络中的多设备，生态伙伴在做软硬件集成，标准仍在准备开源。变化是实验室异构设备可以用统一接口协调的验证范围扩大，不是药企已验收实验批次，也不能证明实验吞吐和付款有所改善。",
+    "check": "找一家独立实验室，让同一既有流程换一台不同品牌仪器后重复运行，核对人工接管次数、合格批次比例和是否签收后续部署。",
+    "sources": [
+      {
+        "title": "Anthropic：与 Arm 推进 Model Hardware Standard",
+        "date": "2026-12-16",
+        "url": "https://www.anthropic.com/news/model-hardware-standard-arm"
+      },
+      {
+        "title": "Arm：设备生态接入与研究预览范围",
+        "date": "2026-12-16",
+        "url": "https://newsroom.arm.com/news/arm-anthropic-model-hardware-standard"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "实验室自动化",
+          "异构设备接入"
+        ],
+        "text": "接口通用只会减少接线与适配成本，只有有效实验产出和第二次付费才能验证交付价值。"
+      }
+    ],
+    "edition": "2026-12-17",
+    "kind": "daily"
   }
 ]
