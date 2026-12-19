@@ -233,6 +233,11 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         archive_groups = json.loads(Path('company-archive-groups.json').read_text())
         active_rows, archive_redirects = reconcile_archives(active_rows, archive_groups, reviewed_names)
         company_merges.update(archive_redirects)
+        for group in archive_groups:
+            if group.get('reviewedPairs') and group['canonical'] in reviewed_names:
+                label = reviewed_names[group['canonical']]
+                label['aliases'] = list(dict.fromkeys([*label.get('aliases', []),
+                                                        *group.get('archiveNames', {}).values()]))
         for old, target in archive_redirects.items():
             if old in reviewed_names and target in reviewed_names:
                 label = reviewed_names[target]
@@ -321,12 +326,16 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             d['identityAdjusted'] = True
         if decision:
             supporting = set(decision.get('supportingSources', ()))
+            def observation(original):
+                event = stable_id('event', original['event_id'])
+                if owner := decision.get('archiveOwners', {}).get(event):
+                    # Only public fields belong in a cross-archive disclosure.
+                    fields = ('company_name', 'date', 'date_kind', 'round', 'amount', 'sources_json')
+                    return dict(id=event, companyId=owner, raw={f:original[f] for f in fields})
+                return dict(id=event, raw=original)
             d.update(sources=[url for url in urls if url not in supporting],
                      identityDecision={field: decision[field] for field in ('reason', 'sources', 'sourceGroup') if field in decision},
-                     observations=[{
-                         'id': stable_id('event', original['event_id']),
-                         'raw': original,
-                     } for original in originals])
+                     observations=[observation(original) for original in originals])
         c['events'].append(d);names[d['company']].add(c['href'])
         deal_institutions = {}
         disclosed_allocations = defaultdict(list)

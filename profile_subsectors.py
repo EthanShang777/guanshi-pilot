@@ -510,5 +510,24 @@ def verify_index(decisions,read):
     actual={k:public_path(tax,k,*row[:2]) for k,row in inventory.items()}
     failed=[k for k,d in decisions.items() if k not in actual or inventory[k][:2]!=[d['root'],d['raw']]
             or actual[k]!=(d['root'],d['group'],d['direction'])]
+    retired = set(failed) - actual.keys()
+    if retired:
+        # A reviewed merger can retire a checkpoint ID for one snapshot.
+        # Require the exact old path, one-hop redirect and reviewed live path.
+        rules = json.loads(Path(__file__).with_name('company-archive-groups.json').read_bytes())
+        for group in rules:
+            if not group.get('reviewedPairs'):
+                continue
+            target = group['canonical']
+            for old, pin in group.get('retiredSector', {}).items():
+                if old not in retired or target not in actual or old not in group['archives']:
+                    continue
+                before = [decisions[old][field] for field in ('root','raw','group','direction')]
+                after = [*inventory[target][:2], *actual[target][1:]]
+                if (before == pin['before'] and after == pin['after'] and before[0] == after[0]
+                        and depth(*actual[target]) >= depth(before[0], *before[2:])
+                        and read('identity.json')['company'].get(old) == target
+                        and read('company-'+old[:2]+'.json')[old].get('redirect') == target):
+                    failed.remove(old)
     return dict(inventory=len(inventory),live=coverage(depth(*p) for p in actual.values()),
                 confirmed=len(decisions)-len(failed),notConfirmed=failed)

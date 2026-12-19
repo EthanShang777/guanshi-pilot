@@ -1,6 +1,8 @@
 """Screen nearby reports for review. Only reviewed identities can merge events."""
 from collections import defaultdict
 from datetime import date
+from functools import lru_cache
+import json
 import re
 
 from record_identity import normalized_name, stable_id
@@ -26,6 +28,8 @@ def candidates(rows, ledger=()):
         report = evidence.get(row[0])
         if report and report['day'] == row[3]:
             actors.update(report.get('investors', ()))
+        actors = {''.join(normalized_name(v).split()) for v in actors
+                  if isinstance(v,str) and v.strip() and v.strip() not in ('未披露','未列明','未知')}
         names = {brand_key(v) for v in (row[1], *row[2]) if isinstance(v,str)}
         for name in names:
             if len(name) < 2:
@@ -38,7 +42,10 @@ def candidates(rows, ledger=()):
                 if other[5] and row[5] and other[5] != row[5]:
                     continue
                 common = actors & prior_actors
-                if len(common) >= 2:
+                # A one-investor disclosure is common at seed stage. Exact
+                # day and round qualify it for review only, never a union.
+                same_slot = day == prior and row[5] and row[5] == other[5]
+                if len(common) >= 2 or (common and same_slot):
                     pair = (other[0],row[0])
                     pairs[pair] = dict(events=list(pair), days=day-prior, shared=len(common))
             nearby.append((day,row,actors))
@@ -78,3 +85,71 @@ def check_reviewed(rows, identity, decisions, load, *, window=None):
                 raise ValueError('Reviewed financing redirect missing: '+old)
             checked.append(dict(report=old,deal=key,company=cid))
     return checked
+
+
+def check_archive_links(root, groups):
+    """Read final search, detail and reverse links, including years outside the daily window."""
+    reviewed = [g for g in groups if g.get('reviewedPairs')]
+    if not reviewed:
+        return 0
+
+    @lru_cache(maxsize=12)
+    def shard(stem):
+        return json.loads((root / (stem + '.json')).read_bytes())
+
+    def record(kind, key):
+        return shard(kind + '-' + key[:2]).get(key, {})
+
+    identity = shard('identity')
+    wanted = {p[field] for g in reviewed for p in g['matchingRecords'] for field in ('primary','other')}
+    rows = {}
+    for year in shard('manifest')['years']:
+        for row in json.loads((root / f'search-{year}.json').read_bytes()):
+            if row[0] in wanted:
+                if row[0] in rows or year != row[3][:4]:
+                    raise ValueError('Duplicate or misplaced search result: ' + row[0])
+                rows[row[0]] = row
+    for group in reviewed:
+        cid = group['canonical']
+        company = record('company',cid)
+        for old in group['archives'].keys() - {cid}:
+            if identity['company'].get(old) != cid or record('company',old).get('redirect') != cid:
+                raise ValueError('Missing company redirect: ' + old)
+        for pair in group['matchingRecords']:
+            key, old = pair['primary'], pair['other']
+            row = rows.get(key)
+            deal = record('deal',key)
+            if (not row or old in rows or identity['deal'].get(old) != key
+                    or record('deal',old).get('redirect') != key
+                    or deal.get('href') != 'deal.html?id='+key
+                    or row[11] != deal['companyHref'] or row[11] != 'company.html?id='+cid
+                    or row[1] != deal['company'] or row[1] != company['name']
+                    or [row[3],row[5],row[6] or ''] != pair['signature']
+                    or [deal['day'],deal['stage'],deal['amount'] or ''] != pair['signature']):
+                raise ValueError('Broken archive link: ' + key)
+            reports = deal.get('observations', [])
+            if ([(r['id'],r.get('companyId')) for r in reports] != list(zip([key,old],pair['owners']))
+                    or not set(pair['reviewSources']) <= set(deal['sources'])):
+                raise ValueError('Missing original disclosure: ' + key)
+            for report, signature in zip(reports, [pair['signature'],pair['otherSignature']], strict=True):
+                raw = report['raw']
+                if ([raw.get(f) or '' for f in ('date','round','amount')] != signature
+                        or not {url for url in json.loads(raw.get('sources_json') or '[]')
+                                if isinstance(url,str) and url.startswith(('https://','http://'))} <= set(deal['sources'])):
+                    raise ValueError('Changed original disclosure: ' + report['id'])
+            names = [n for n,_ in deal['parties']]
+            if (len(set(names)) != pair['investorCount'] or len(names) != len(set(names))
+                    or names != row[7] or names != deal['investors']
+                    or set(names).intersection(pair.get('participants',{}))):
+                raise ValueError('Changed investors: ' + key)
+            links = {deal['href'], 'deal.html?id='+old}
+            events = [e for e in company['events'] if e[0] in links]
+            if len(events) != 1 or events[0][:6] != [deal['href'], *pair['signature'], deal['parties'], deal['sources']]:
+                raise ValueError('Company event mismatch: ' + key)
+            for _,href in deal['parties']:
+                inst = record('institution',href.partition('?id=')[2])
+                back = [e for e in inst['events'] if e[0] in links]
+                if (len(back) != 1 or back[0][0] != deal['href'] or back[0][7] != row[11]
+                        or back[0][2:5] != pair['signature']):
+                    raise ValueError('Investor backlink mismatch: ' + key)
+    return len(rows)

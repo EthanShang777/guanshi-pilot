@@ -207,6 +207,22 @@ def reconcile_archives(active, groups, labels=None):
         for key, evidence in group['archives'].items():
             if not any(stable_id('event', e) == evidence for e in found[key]):
                 raise ValueError(f'Recheck archive evidence: {key}')
+        # Check the pre-merge owners. After remapping, even a swapped pair
+        # would appear to belong to the same legal entity.
+        if group.get('reviewedPairs'):
+            originals = {stable_id('event', e): key for key in group['archives'] for e in found[key]}
+            for pair in group['matchingRecords']:
+                ids = [pair['primary'], pair['other']]
+                if (set(pair['owners']) != set(group['archives'])
+                        or pair['owners'] != [originals.get(e) for e in ids]
+                        or not pair.get('reviewSources') or pair.get('additionalReports')
+                        or any(not url.startswith('https://') or url not in group['sources']
+                               for url in pair['reviewSources'])):
+                    raise ValueError('Recheck original owners or evidence: ' + str(ids))
+                for name, role in pair.get('participants', {}).items():
+                    if (role['source'] not in pair['reviewSources'] or role['name'] != name
+                            or role['role'] != '财务顾问'):
+                        raise ValueError('Unverified adviser: ' + name)
         primary = found[target][0]
         company_key = active[primary]['company_id'] or primary
         for key in group['archives']:
@@ -240,6 +256,11 @@ def reconcile_disclosures(active, groups, *, review=None):
             continue
         reserved.update(ids)
         rows = [active[keys[k]] for k in ids]
+        if pair.get('owners'):
+            counts = [len(json.loads(row.get('investors_json') or '[]')) for row in rows]
+            if (counts != pair['participantCounts'] or not pair.get('investorCount')
+                    or pair['signature'][1] != pair['otherSignature'][1]):
+                raise ValueError('Recheck round or participants: ' + str(ids))
         if extras and pair.get('source'):
             raise ValueError('Additional reports require individual signatures')
         if correction := pair.get('reviewedAmount'):
@@ -287,7 +308,7 @@ def reconcile_disclosures(active, groups, *, review=None):
             if issues:
                 signature_only &= issues == ['source or signature']
                 conflicts.append(f'{key} ({", ".join(issues)})')
-        if review is not None and signature_only and len(conflicts) > start:
+        if review is not None and signature_only and not pair.get('owners') and len(conflicts) > start:
             review.append(dict(owner=owner, events=ids, issues=conflicts[start:]))
             del conflicts[start:]
             continue
@@ -295,11 +316,15 @@ def reconcile_disclosures(active, groups, *, review=None):
     if conflicts:
         raise ValueError('Recheck disclosure pairs: ' + '; '.join(conflicts))
     for first, others, pair, rows in checked:
-        sources = [pair['source']] if pair.get('source') else []
+        sources = pair.get('reviewSources') or ([pair['source']] if pair.get('source') else [])
         rule = dict(id=keys[first], members=[keys[k] for k in others], reason=pair['reason'],
                     sources=sources, primarySources=sources,
                     participantAliases=pair.get('participantAliases', {}),
                     participationRoles=pair.get('participationRoles', {}))
+        if pair.get('participants'):
+            rule['participants'] = pair['participants']
+        if pair.get('owners'):
+            rule['archiveOwners'] = dict(zip([first, *others], pair['owners'], strict=True))
         merged, _, links = normalize_rows(rows, {'events':[rule], 'companies':[]})
         if correction := pair.get('reviewedAmount'):
             rule['fields'] = {'amount': correction['value']}

@@ -84,6 +84,8 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
             or not recent['items'].keys() <= rows.keys()):
         raise ValueError('Incomplete company projections')
     if candidate and not assets_only:
+        from disclosure_linkage import check_archive_links
+        print('Verified archive pairs',check_archive_links(root, read(Path('company-archive-groups.json'))))
         source = read(Path('company-classifications.json'))
         def index_file(filename):
             return tax if filename == 'industry-taxonomy.json' else read(root / filename)
