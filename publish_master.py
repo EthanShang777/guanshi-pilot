@@ -345,7 +345,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         supplements = ((item, row) for item in decision.get('additionalParticipants', ()))
         for item, original in chain(disclosures, supplements):
             identity = public_participant(item, protected_names)
-            n, raw = decision.get('participantAliases', {}).get(identity.name, identity.name), identity.raw_name
+            aliases = decision.get('participantAliases', row.get('archiveParticipantAliases', {}))
+            n, raw = aliases.get(identity.name, identity.name), identity.raw_name
             if raw and (n != raw or identity.status == '非投资参与方'):
                 d['identityAdjusted'] = True
             verified_role = decision.get('participationRoles', {}).get(n)

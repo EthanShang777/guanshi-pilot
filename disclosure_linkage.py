@@ -147,6 +147,7 @@ def check_archive_links(root, groups):
             names = [n for n,_ in deal['parties']]
             if (len(set(names)) != pair['investorCount'] or len(names) != len(set(names))
                     or names != row[7] or names != deal['investors']
+                    or ('reviewedInvestors' in pair and sorted(names) != sorted(pair['reviewedInvestors']))
                     or set(names).intersection(pair.get('participants',{}))):
                 raise ValueError('Changed investors: ' + key)
             links = {deal['href'], 'deal.html?id='+old}

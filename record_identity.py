@@ -211,6 +211,24 @@ def reconcile_archives(active, groups, labels=None):
         # would appear to belong to the same legal entity.
         if group.get('reviewedPairs'):
             originals = {stable_id('event', e): key for key in group['archives'] for e in found[key]}
+            # Another round may carry the issuer evidence that links both
+            # archives. Keep that event independent and scope spelling fixes
+            # to its original participants, never to the institution globally.
+            if proof := group.get('issuerEvent'):
+                eid = proof['id']
+                if originals.get(eid) != proof['owner'] or proof['source'] not in group['sources']:
+                    raise ValueError('Recheck issuer event owner: ' + eid)
+                event = next(e for e in found[proof['owner']] if stable_id('event', e) == eid)
+                row = active[event]
+                actors = {p['name'] for p in json.loads(row['investors_json'] or '[]')}
+                aliases = proof['participantAliases']
+                if ([row['date'],row['round']] != proof['signature'] or row.get('identityDecision')
+                        or proof['source'] not in source_urls(row)
+                        or any(a not in actors or b not in actors or
+                               ''.join(normalized_name(a).split()) != ''.join(normalized_name(b).split())
+                               for a,b in aliases.items())):
+                    raise ValueError('Recheck issuer event evidence: ' + eid)
+                resolved[event] = dict(row, archiveParticipantAliases=aliases)
             for pair in group['matchingRecords']:
                 ids = [pair['primary'], pair['other']]
                 # Earlier reviewed identity rules can put two reports under
@@ -237,7 +255,7 @@ def reconcile_archives(active, groups, labels=None):
             if key != target:
                 redirects[key] = target
                 for event in found[key]:
-                    resolved[event] = {**active[event], 'company_id': company_key}
+                    resolved[event] = {**resolved[event], 'company_id': company_key}
     return resolved, redirects
 
 

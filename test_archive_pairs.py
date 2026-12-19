@@ -85,6 +85,36 @@ class ArchivePairs(unittest.TestCase):
         self.assertEqual(reconcile_disclosures(active,[group]),{self.y:self.x})
         self.assertEqual(active['x']['observations'][1]['date'],'')
 
+    def test_issuer_proof_is_a_separate_round_with_local_spelling_review(self):
+        seed = dict(self.rows['y'],event_id='seed',round='种子轮',
+                    sources_json=json.dumps([self.url]),
+                    investors_json=json.dumps([{'name':'FundA'},{'name':'Fund A'}]))
+        rows = dict(self.rows,seed=seed)
+        proof = dict(id=stable_id('event','seed'),owner=self.b,signature=[seed['date'],'种子轮'],
+                     source=self.url,participantAliases={'FundA':'Fund A'})
+        group = dict(self.group,issuerEvent=proof)
+        active,_ = reconcile_archives(rows,[group])
+        reconcile_disclosures(active,[group])
+        self.assertEqual(set(active),{'seed','x'})
+        self.assertEqual(active['seed']['archiveParticipantAliases'],proof['participantAliases'])
+        self.assertNotIn('archiveParticipantAliases',active['x'])
+        self.assertNotIn('archiveParticipantAliases',seed)
+        for change in [dict(owner=self.a),dict(signature=[seed['date'],'B轮']),
+                       dict(participantAliases={'FundA':'Fund B'})]:
+            with self.assertRaises(ValueError):
+                reconcile_archives(rows,[dict(group,issuerEvent=dict(proof,**change))])
+        with self.assertRaises(ValueError):
+            reconcile_archives(dict(rows,seed=dict(seed,sources_json='[]')),[group])
+
+    def test_current_product_does_not_rewrite_dated_activity(self):
+        from industry_disclosures import company_direction, event_direction
+        issuer = '9f8612874c151b96e07f8385'
+        label = '企业工作流 AI'
+        self.assertEqual(company_direction(issuer,label),'大语言模型')
+        self.assertEqual(company_direction(issuer,'新方向'),'新方向')
+        self.assertEqual(company_direction(self.a,label),label)
+        self.assertEqual(event_direction('71ac6779360a11884075aab8',label),label)
+
     def test_final_gate_rejects_lost_backlink_or_duplicate_search_row(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
@@ -108,6 +138,9 @@ class ArchivePairs(unittest.TestCase):
                             dict(id=x,companyId=a,raw=original),dict(id=y,companyId=b,raw=original)]))
             save_record('institution','ab',dict(events=[[href,'甲乙',*self.sig,'','',self.row[11]]]))
             self.assertEqual(check_archive_links(root,[self.group]),1)
+            wrong = dict(self.pair,reviewedInvestors=['乙基金'])
+            with self.assertRaisesRegex(ValueError,'Changed investors'):
+                check_archive_links(root,[dict(self.group,matchingRecords=[wrong])])
             # A review may fill both blank reports from the linked article.
             # Keep the archival values blank and require every view to agree.
             old_signature = [*self.sig[:2],'']
