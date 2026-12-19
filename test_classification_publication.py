@@ -185,3 +185,11 @@ class ScopedPushRetry(unittest.TestCase):
         with patch('classification_publish.command',side_effect=[result(a),result(b),result(code=1),result(c+' refs/heads/main')]) as git:
             with self.assertRaises(RuntimeError):push_result()
             self.assertEqual(git.call_count,4)
+
+class ScopeReadRetry(unittest.TestCase):
+    def test_truncated_read_recovers(self):
+        from http.client import IncompleteRead
+        from classification_scope import live_records
+        with patch('classification_scope.urlopen',side_effect=[IncompleteRead(b'a',2),BytesIO(b'{"a":1}')]) as call,patch('classification_scope.time.sleep'):
+            self.assertEqual(live_records('records/company-aa.json'),{'a':1})
+            self.assertEqual(call.call_count,2)

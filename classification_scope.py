@@ -8,6 +8,9 @@ from pathlib import Path
 import re
 import os
 from urllib.request import urlopen
+from urllib.error import HTTPError
+from http.client import HTTPException
+import time
 
 from history_queue import BRANCH, PUBLIC_PATH, QUEUE_FILE, digest, public_rows, SITE
 
@@ -125,8 +128,20 @@ def snapshots(scope, root):
 
 
 def live_records(path):
-    with urlopen(SITE+path+'?classification-scope='+os.environ.get('GITHUB_RUN_ID','local'),timeout=30) as response:
-        return public_rows(response.read())
+    url=SITE+path+'?classification-scope='+os.environ.get('GITHUB_RUN_ID','local')
+    for attempt in range(3):
+        try:
+            with urlopen(url,timeout=30) as response:
+                return public_rows(response.read())
+        except HTTPError as error:
+            if error.code==404:
+                return {}
+            if error.code not in (429,500,502,503,504) or attempt==2:
+                raise
+        except (OSError,HTTPException,ValueError):
+            if attempt==2:
+                raise
+        time.sleep(2**(attempt+1))
 
 
 def page_guard(mode, fingerprint, root, receipt, repository, get):
