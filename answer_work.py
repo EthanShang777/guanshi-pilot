@@ -119,6 +119,7 @@ def publish(out):
     facets = defaultdict(dict)
     memberships = {}
     event_groups = defaultdict(list)
+    shared_profiles = defaultdict(set)
     for i in range(0, len(lookup), 30):
         for row, lookup_row in zip(read('company-summary-' + str(i // 30)), lookup[i:i+30], strict=True):
             key, name, location, direction, day, stage = row[:6]
@@ -132,6 +133,8 @@ def publish(out):
         for key, row in json.loads(path.read_bytes()).items():
             if row.get('redirect'):
                 continue
+            for event in row.get('sharedEvents', ()):
+                shared_profiles[event].add(key)
             classification_inputs[key] = classification_input_fingerprint(row)
             if row.get('subsector'):
                 details[key]=row['subsector']
@@ -167,6 +170,8 @@ def publish(out):
             company_id = item[11].partition('?id=')[2]
             for spelling in [name, *item[2]]:
                 archive[company_id][spelling].add(path.stem[7:])
+            for profile in shared_profiles.get(key, ()):
+                archive[profile][names[profile]].add(path.stem[7:])
             if stage not in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价'}:
                 sub = event_direction(key,sub)
                 event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])
@@ -194,7 +199,7 @@ def publish(out):
                 raise ValueError('Business update source missing from published research: '+change['href'])
         current_changes[cid].extend(changes)
     (records/'industry-business-changes.json').write_text(json.dumps(current_changes,ensure_ascii=False,separators=(',',':')))
-    industry = publish_industry(records, players, event_groups, details)
+    industry = publish_industry(records, players, event_groups, details, shared_profiles=shared_profiles)
     import industry_v2 as v2
     primary,categories=v2.publish(records,players,save)
     save('companies', companies)

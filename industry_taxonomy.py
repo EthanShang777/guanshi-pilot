@@ -225,7 +225,7 @@ def classify(root,raw):
             'tags':list(dict.fromkeys(tags)),'technology':[v for v in TECH if v in raw], 'scenarios':[v for v in SCENES if v in raw],'basis':basis}
 def pack(path):
     return [path[k] for k in ('root','group','direction','tags','technology','scenarios')]
-def publish(records,players,events,details=None):
+def publish(records,players,events,details=None,*,shared_profiles=None):
     from profile_subsectors import compact
     from industry_disclosures import EVENT_DIRECTIONS
     from company_classification import load_public_index
@@ -246,6 +246,10 @@ def publish(records,players,events,details=None):
             company=current.get(row[8])
             if company:
                 history[row[8]][row[0]] = (row[0], row[2], row[3])
+                # Both profiles retain their stage. Only one event enters the totals.
+                if shared_profiles and row[0] in shared_profiles:
+                    for profile in shared_profiles[row[0]]:
+                        history[profile][row[0]] = history[row[8]][row[0]]
                 current_events[company[0]].append([row[0],company[2],*row[2:7],[],row[8],root])
 
     conflicts = conflicting_disclosures(records)

@@ -259,6 +259,57 @@ def reconcile_archives(active, groups, labels=None):
     return resolved, redirects
 
 
+def shared_reports(active, decisions):
+    """Collapse reviewed reports only in the publication view. Never remap their issuers."""
+    if not decisions:
+        return {}
+    keys = {stable_id('event', key): key for key in active}
+    used, redirects, replacements = set(), {}, {}
+    for pair in decisions:
+        first, other = pair['primary'], pair['other']
+        ids = [first, other]
+        owners = pair['owners']
+        sources = pair['reviewSources']
+        if (first == other or used.intersection(ids) or len(owners) != 2 or owners[0] == owners[1]
+                or not sources or not all(u.startswith('https://') for u in sources)
+                or not pair['reason'] or not pair['brand']):
+            raise ValueError('Invalid shared financing evidence: ' + first)
+        used.update(ids)
+        if not any(k in keys for k in ids):
+            continue
+        if not all(k in keys for k in ids):
+            raise ValueError('Incomplete shared financing: ' + first)
+        reports = [active[keys[k]] for k in ids]
+        signatures = [pair['signature'], pair['otherSignature']]
+        actors = [[item['name'] for item in json.loads(r['investors_json'])] for r in reports]
+        aliases = pair.get('participantAliases', {})
+        parties = {aliases.get(n,n) for names in actors for n in names}
+        if (not all(signatures[0][:2]) or signatures[0][:2] != signatures[1][:2]
+                or (signatures[0][2] != signatures[1][2] and not (
+                    pair.get('aggregateOnly') and not signatures[0][2] and signatures[1][2]))
+                or not set(actors[0]).intersection(actors[1])
+                or list(map(len,actors)) != pair['participantCounts']
+                or any(old not in actors[1] or new not in actors[0] for old,new in aliases.items())
+                or [sorted(a) for a in actors] != [sorted(a) for a in pair['reportedInvestors']]
+                or parties != set(pair['reviewedInvestors']) or len(parties) != pair['investorCount']):
+            raise ValueError('Recheck shared round or investors: ' + first)
+        for row, owner, signature in zip(reports, owners, signatures, strict=True):
+            if (row.get('observations') or row.get('identityDecision')
+                    or stable_id('company', row['company_id'] or row['event_id']) != owner
+                    or [row[k] or '' for k in ('date','round','amount')] != signature):
+                raise ValueError('Shared disclosure changed: ' + first)
+        rule = dict(id=keys[first], members=[keys[other]], reason=pair['reason'],
+                    primarySources=sources, sources=sources, participantAliases=aliases,
+                    archiveOwners=dict(zip(ids,owners)), sharedBrand=pair['brand'])
+        merged, _, links = normalize_rows(reports, {'events':[rule], 'companies':[]})
+        replacements.update(merged)
+        redirects.update(links)
+    for old in redirects:
+        del active[keys[old]]
+    active.update(replacements)
+    return redirects
+
+
 def reconcile_disclosures(active, groups, *, review=None):
     """Combine pinned pairs after rechecking the owner and disclosure or archive fields."""
     pairs = [(g['canonical'], g['sameDisclosure']) for g in groups if g.get('sameDisclosure')]

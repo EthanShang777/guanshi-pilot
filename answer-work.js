@@ -1045,6 +1045,9 @@
         }
         const dateLink=anchor(date||'日期待核',href);
         dateLink.setAttribute('aria-label',(date||'日期待核')+' 事件详情');
+        if(row.sharedEvents?.includes(href.split('id=')[1])){
+          dateLink.append(make('small','跨档案披露，全站计 1 笔','co-value'));
+        }
         const amountCell=make('span',amount||'未披露');
         if(info?.values?.[href])amountCell.append(make('small','估值 '+info.values[href],'co-value'));
         return [dateLink,stage?anchor(stage,href):'—',amountCell,names.childNodes.length?names:'—',proof];

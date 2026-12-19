@@ -76,7 +76,8 @@ def project(rows, paths, eligible, topics, values, changes):
             alternatives = []
             for href, name in parties[key].items():
                 for day, other, deal, stage in portfolios[href]:
-                    if other != key and all(a[2] != other for a in alternatives):
+                    if (other != key and all(e[0] != deal for e in rounds[key])
+                            and all(a[2] != other for a in alternatives)):
                         alternatives.append([href, name, other, rows[other]['name'], day, deal, stage])
                         break
                 if len(alternatives) == 3:
@@ -104,6 +105,9 @@ def publish(records):
             for k,v in json.loads(path.read_bytes()).items() if not v.get('redirect')}
     if set(rows) != set(paths) or set(rows) != set(eligible):
         raise ValueError('Company and sector snapshots do not match')
+    # A shared financing has one sector-index entry and two original profiles.
+    for key,row in rows.items():
+        eligible[key].update(row.get('sharedEvents', ()))
     topics = {r[0]:r[2] for r in read('sector-view-embodied')}
     values = {v['href']:v['valuation'] for path in sorted(records.glob('deal-??.json'))
               for v in json.loads(path.read_bytes()).values() if v.get('valuation') and v.get('href')}

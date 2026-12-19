@@ -192,7 +192,7 @@
       activeProject=await faNavigation.currentProject();
       if(activeProject)root.append(faNavigation.projectBar(activeProject));
     }
-    const name=row.company||row.name;
+    const name=row.sharedBrand||row.company||row.name;
     document.querySelector('h1').textContent=name;document.title=name+' · 观势';
     if(kind==='deal'){
       const summary=el('section','');summary.className='deal-summary';summary.dataset.stage=row.stage||'';
@@ -205,7 +205,18 @@
         
         const cell=el('div','');cell.append(el('small',label),el('strong',value||'未列明'));summary.append(cell);
       }
-      root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')),link(row.companyHref,'公司档案 →'));
+      root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')));
+      if(row.sharedBrand){
+        const profiles=el('section','');
+        profiles.className='counterparties';
+        profiles.append(el('h2','同轮披露，计 1 笔'),el('p',row.identityDecision.reason));
+        for(const entry of row.observations){
+          const line=el('p','');
+          line.append(link('company.html?id='+entry.companyId,entry.raw.company_name+' →'));
+          profiles.append(line);
+        }
+        root.append(profiles);
+      }else root.append(link(row.companyHref,'公司档案 →'));
       globalThis.researchUpdates?.show(root.lastElementChild,'deal',row.key);
       const cid=/^company\.html\?id=([a-f0-9]{24})$/.exec(row.companyHref||'')?.[1];
       if(cid){
@@ -217,8 +228,8 @@
         const business=company?.research?.fields?.business?.[0] || (brief?.business&&{text:brief.business,sources:[brief.source]})
           || (intro?.title&&{text:intro.title,sources:[intro.url]}) || (recent?.text&&{text:recent.text,sources:[recent.url]});
         const detail=el('section','');detail.className='counterparties deal-company-context';
-        detail.append(el('h2','公司概览'));
-        if(company?.registeredName||(!recent?.eventOnly&&recent?.declaredName)||recent?.eventId===row.key&&recent?.declaredName)detail.append(el('p',company?.registeredName||recent.declaredName));
+        detail.append(el('h2',row.sharedBrand?'关联档案 · '+(company?.registeredName||row.company):'公司概览'));
+        if(!row.sharedBrand&&(company?.registeredName||(!recent?.eventOnly&&recent?.declaredName)||recent?.eventId===row.key&&recent?.declaredName))detail.append(el('p',company?.registeredName||recent.declaredName));
         if(primary&&primary[0]!=='unknown')detail.append(el('p',primary.slice(1,4).filter(x=>x&&x!=='待细分').join(' · ')));
         if(business?.text){if(recent?.eventOnly&&business.text===recent.text)detail.append(el('small','本轮融资报道中的业务说明'));detail.append(el('p',business.text));}
         else if(intro?.terms?.length)detail.append(el('p',intro.terms.join('、')));
@@ -298,13 +309,17 @@
         const history=el('details','');
         history.id='disclosures';
         history.open=Boolean(location.hash);
-        history.append(el('summary','原始融资披露 · '+row.observations.length+' 条'),
-          el('p',row.identityDecision.reason));
+        history.append(el('summary','原始融资披露 · '+row.observations.length+' 条'));
+        if(!row.sharedBrand)history.append(el('p',row.identityDecision.reason));
         for (const entry of row.observations) {
           const raw=entry.raw, disclosure=el('article','');
           disclosure.id='disclosure-'+entry.id;
           disclosure.append(el('p',[raw.company_name,raw.round,raw.date,raw.date_kind,raw.amount].filter(Boolean).join(' · ')),
             el('small',entry.id));
+          if(row.sharedBrand){
+            const names=observations.filter(p=>p.observationId===entry.id).map(p=>p.rawName);
+            disclosure.append(el('p','原披露投资方　'+names.join('、')));
+          }
           for (const href of JSON.parse(raw.sources_json || '[]')) {
             if (/^https?:[/][/]/.test(href)) disclosure.append(' ',link(href,'原始来源 ↗'));
           }
@@ -343,6 +358,14 @@
         root.append(panel);
       }
       root.append(el('h2','交易记录 · '+row.events.length+' 笔'));
+      if(row.sharedEvents?.length){
+        const note=el('p','与其他档案共同披露的融资，全站只计一次。');
+        for(const key of row.sharedEvents){
+          const event=row.events.find(e=>e[0]==='deal.html?id='+key);
+          if(event)note.append(' ',link(event[0],event[1]+' '+event[2]));
+        }
+        root.append(note);
+      }
       const find=document.getElementById('local-find');
       if(find){
         const tools=el('details','');tools.className='fa-page-find';

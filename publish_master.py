@@ -250,6 +250,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         review_path = os.environ.get('DISCLOSURE_REVIEW_PATH')
         review = [] if review_path else None
         event_merges.update(reconcile_disclosures(active_rows, archive_groups, review=review))
+        from record_identity import shared_reports
+        event_merges.update(shared_reports(active_rows, rules.get('sharedDisclosures', [])))
         if review:
             Path(review_path).write_text(json.dumps(review, ensure_ascii=False, indent=2))
             print(f'::warning::{len(review)} disclosure groups retained separately for review')
@@ -336,7 +338,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             d.update(sources=[url for url in urls if url not in supporting],
                      identityDecision={field: decision[field] for field in ('reason', 'sources', 'sourceGroup') if field in decision},
                      observations=[observation(original) for original in originals])
-        c['events'].append(d);names[d['company']].add(c['href'])
+        names[d['company']].add(c['href'])
         deal_institutions = {}
         disclosed_allocations = defaultdict(list)
         reviewed_ids = defaultdict(set)
@@ -470,7 +472,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             for alias in map(str.strip, aliases):
                 if alias and alias != d['company'] and alias not in d['aliases']:
                     d['aliases'].append(alias)
-        for original in originals:
+        shared = decision.get('sharedBrand')
+        for original in (originals[:1] if shared else originals):
             old_name = original['company_name']
             if old_name != d['company'] and old_name not in d['aliases']:
                 d['aliases'].append(old_name)
@@ -484,6 +487,37 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             c['name'] = display_name
             for known_name in (display_name, *d['aliases']):
                 names[known_name].add(c['href'])
+        if shared:
+            # Keep each company's own names, geography and category. Only the deal,
+            # its sources and its investor list are shared between the timelines.
+            other = originals[1]
+            other_id = other['company_id'] or other['event_id']
+            other_key = token('company'+other_id)
+            label = reviewed_names.get(other_key, {})
+            other_name = label.get('name') or other['company_name']
+            peer = entity(companies,'company',other_id,other_name)
+            names[other_name].add(peer['href'])
+            category = classify_sector(other['primary_sector'], other['secondary_sector'])
+            aliases = list(dict.fromkeys(n for n in (other['company_name'], label.get('registeredName'),
+                                                     *label.get('aliases', [])) if n and n != other_name))
+            area, city = locations.get(other_id, ('',''))
+            place = other.get('country') or area
+            if place == area == '中国' and city:
+                place = city
+            if place in ('中国香港','中国澳门','中国台湾'):
+                place = place[2:]
+            d['sharedBrand'] = shared
+            for company in (c, peer):
+                company.setdefault('sharedEvents', []).append(key)
+            c['events'].append(d.copy())
+            peer['events'].append(dict(d, company=other_name, companyHref=peer['href'], aliases=aliases,
+                                       location=place, sector=category.name, sub=category.direction,
+                                       sectorId=category.id, subId=category.direction_id,
+                                       sectorBranches=category.branches))
+            d['aliases'] = list(dict.fromkeys(n for n in (*d['aliases'], shared, other_name, *aliases)
+                                               if n != d['company']))
+        else:
+            c['events'].append(d)
         if d['stage'] not in OUT_OF_FINANCING:
             groups[d['sector']].append(d)
             deals.append(d)
@@ -711,6 +745,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 for d in items]}
 
             if kind=='company':
+                if entity_row.get('sharedEvents'):
+                    parts[k[:2]][k]['sharedEvents'] = entity_row['sharedEvents']
                 add_investment_evidence(parts[k[:2]][k], shareholders.get(k, ()))
                 research = research_coverage.get(k)
                 if research:

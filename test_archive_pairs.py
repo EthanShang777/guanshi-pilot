@@ -3,8 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from disclosure_linkage import candidates, check_archive_links
-from record_identity import reconcile_archives, reconcile_disclosures, stable_id
+from disclosure_linkage import candidates, check_archive_links, check_shared_indexes
+from record_identity import reconcile_archives, reconcile_disclosures, shared_reports, stable_id
 
 
 class ArchivePairs(unittest.TestCase):
@@ -23,6 +23,58 @@ class ArchivePairs(unittest.TestCase):
         self.group = dict(canonical=self.a,archives={self.a:self.x,self.b:self.y},
                           name='甲乙',reviewedPairs=True,sources=[self.url],matchingRecords=[self.pair])
         self.row = [self.x,'甲乙',[],self.sig[0],'',*self.sig[1:],['甲基金'],'','','','company.html?id='+self.a]
+
+    def test_one_deal_keeps_independent_company_owners(self):
+        pair = dict(self.pair,brand='甲乙',reportedInvestors=[['甲基金'],['甲基金','乙基金']],
+                    reviewedInvestors=['甲基金','乙基金'],participantCounts=[1,2],investorCount=2)
+        rows = dict(self.rows,y=dict(self.rows['y'],investors_json='[{"name":"甲基金"},{"name":"乙基金"}]'))
+        active = dict(rows)
+        active['z'] = dict(rows['y'], event_id='z')
+        self.assertEqual(shared_reports(active,[pair]),{self.y:self.x})
+        self.assertEqual(set(active),{'x','z'})
+        self.assertEqual(active['z']['company_id'],'b')
+        self.assertEqual(active['x']['observations'],list(rows.values()))
+        reversed_rows = dict(reversed(list(rows.items())))
+        shared_reports(reversed_rows,[pair])
+        self.assertEqual(active['x'],reversed_rows['x'])
+        for change in [dict(company_id='a'),dict(date='2023-01-02'),dict(round='B+轮'),
+                       dict(investors_json='[{"name":"甲基金"},{"name":"丙基金"}]'),dict(amount='一亿元')]:
+            trial = dict(rows,y=dict(rows['y'],**change))
+            with self.assertRaises(ValueError):
+                shared_reports(trial,[pair])
+            self.assertEqual(set(trial),{'x','y'})
+        with self.assertRaises(ValueError):
+            shared_reports(dict(rows),[pair,pair])
+        with self.assertRaises(ValueError):
+            shared_reports({'x':rows['x']},[pair])
+
+    def test_combined_amount_stays_in_original_report_only(self):
+        active = dict(self.rows,x=dict(self.rows['x'],amount=''))
+        pair = dict(self.pair,brand='甲乙',signature=[*self.sig[:2],''],
+                    reportedInvestors=[['甲基金'],['甲基金']],reviewedInvestors=['甲基金'])
+        with self.assertRaises(ValueError):
+            shared_reports(active,[pair])
+        shared_reports(active,[dict(pair,aggregateOnly=True)])
+        self.assertEqual(active['x']['amount'],'')
+        self.assertEqual(active['x']['observations'][1]['amount'],self.sig[2])
+
+    def test_two_company_views_but_one_sector_total(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            row = [self.x,'甲乙',*self.sig,'',[],[],self.a]
+            sector = root/'industry-current-events-ai.json'
+            sector.write_text(json.dumps([row]))
+            for key in [self.a,self.b]:
+                overview = root/f'company-overview-{key[:2]}.json'
+                overview.write_text(json.dumps({key:dict(events=[self.x])}))
+            check_shared_indexes(root,[self.pair])
+            sector.write_text(json.dumps([row, row]))
+            with self.assertRaisesRegex(ValueError,'Duplicate shared'):
+                check_shared_indexes(root,[self.pair])
+            sector.write_text(json.dumps([row]))
+            overview.write_text(json.dumps({self.b:dict(events=[self.y])}))
+            with self.assertRaisesRegex(ValueError,'Missing shared'):
+                check_shared_indexes(root,[self.pair])
 
     def test_same_day_single_investor_requires_stage_and_is_only_a_candidate(self):
         other = list(self.row)
