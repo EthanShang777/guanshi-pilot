@@ -10,9 +10,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
+CODE = ('.github/workflows/daily.yml', 'industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
         'profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
-        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):
@@ -121,12 +121,18 @@ def accepted_snapshot(repository, get=api):
     return snapshot_run(repository,get,recovered=original)
 
 
-def dispatch_payload(run_id):
+def dispatch_payload(run_id, queue_scope=None):
     if not str(run_id).isdigit() or int(run_id) <= 0:
         raise ValueError('A nonempty, existing Pages run is required')
     # No Dots, automatic-day, history-queue or reconciliation inputs are allowed.
     # daily.yml compares this artifact with the live manifest before rebuilding.
-    return {'ref': 'main', 'inputs': {'published_run': str(run_id)}}
+    inputs={'published_run': str(run_id)}
+    if queue_scope is not None:
+        import re
+        if not re.fullmatch('[0-9a-f]{64}',queue_scope):
+            raise ValueError('Invalid classification history scope')
+        inputs['classification_queue']=queue_scope
+    return {'ref':'main','inputs':inputs}
 
 
 def publish(output, repository):
@@ -151,9 +157,25 @@ def publish(output, repository):
         publication_report(output, value, 'published', alreadyPublished=True)
         return
     from release_order import blocked
-    reason = blocked(repository, api)
+    reason = blocked(repository, api, scoped=True)
     if reason:
         publication_report(output, value, 'checkpointed', reason=reason)
+        return
+    from classification_scope import queue_scope, scope_companies, partial_result, live_records
+    scope = queue_scope(repository,api)
+    held = set()
+    candidate_hash = source_hash(value)
+    if scope['versions']:
+        if not old or not already_published(old):
+            publication_report(output,value,'checkpointed',reason='Published classification baseline cannot be confirmed')
+            return
+        protected = scope_companies(scope,live_records,old,value)
+        value, held = partial_result(old,value,protected)
+    path.with_name('publication-value.json').write_text(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')))
+    scope_details=dict(candidateSourceHash=candidate_hash,historyScope=scope['fingerprint'],
+                       protectedVersions=scope['versions'],heldCompanies=sorted(held))
+    if old == value and already_published(value):
+        publication_report(output,value,'published',alreadyPublished=True,**scope_details)
         return
     run_id = accepted_snapshot(repository)
     if old != value:
@@ -161,7 +183,7 @@ def publish(output, repository):
         command('git', 'add', '--', DATA)
         if command('git', 'diff', '--cached', '--name-only').stdout.splitlines() != [DATA]:
             raise ValueError('Classification publication may only change its result file')
-        command('git', 'commit', '-m', 'Update source-checked company classifications')
+        command('git', 'commit', '-m', 'Update source-checked company classifications [skip ci]')
         # Fast-forward only. A concurrent data refresh cannot be overwritten.
         pushed = command('git', 'push', 'origin', 'HEAD:main', check=False)
         if pushed.returncode:
@@ -169,14 +191,14 @@ def publish(output, repository):
             remote = command('git', 'ls-remote', 'origin', 'refs/heads/main').stdout.split()
             if not remote or remote[0] != head:
                 raise RuntimeError('Main changed during classification publication; saved state will retry next run')
-    api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id))
-    publication_report(output, value, 'publication_requested', snapshotRun=run_id)
+    api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id,scope['fingerprint']))
+    publication_report(output, value, 'publication_requested', snapshotRun=run_id,**scope_details)
     try:
         confirmed = wait_for_publication(value)
     except RuntimeError as error:
-        publication_report(output, value, 'saved_not_confirmed', snapshotRun=run_id, reason=str(error))
+        publication_report(output, value, 'saved_not_confirmed', snapshotRun=run_id, reason=str(error),**scope_details)
         raise
-    publication_report(output, value, 'published', snapshotRun=run_id, confirmedSourceHash=confirmed)
+    publication_report(output, value, 'published', snapshotRun=run_id, confirmedSourceHash=confirmed,**scope_details)
 
 
 if __name__ == '__main__':
@@ -185,7 +207,8 @@ if __name__ == '__main__':
     if path.exists():
         receipt = path.with_name('publication-report.json')
         delivered = json.loads(receipt.read_bytes())
-        data = json.loads(path.read_bytes())
+        published_value = path.with_name('publication-value.json')
+        data = json.loads((published_value if published_value.exists() else path).read_bytes())
         if delivered['status'] == 'published':
             from functools import lru_cache
             import profile_projection, profile_subsectors
@@ -204,5 +227,6 @@ if __name__ == '__main__':
                 print(kind+' readback', json.dumps(report)[:400])
                 failed |= bool(report['notConfirmed'])
             if failed:
-                publication_report(path,data,'saved_not_confirmed',reason='Public company indexes did not match')
+                publication_report(path,data,'saved_not_confirmed',reason='Public company indexes did not match',
+                                   **{k:delivered[k] for k in ('candidateSourceHash','historyScope','protectedVersions','heldCompanies') if k in delivered})
                 raise RuntimeError('Some company IDs did not match the public indexes')

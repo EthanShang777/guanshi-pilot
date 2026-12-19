@@ -63,6 +63,8 @@ class ClassificationPublication(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 dispatch_payload(value)
         self.assertEqual(dispatch_payload(123), {'ref': 'main', 'inputs': {'published_run': '123'}})
+        self.assertEqual(dispatch_payload(123,'a'*64),{'ref':'main','inputs':{'published_run':'123','classification_queue':'a'*64}})
+        with self.assertRaises(ValueError):dispatch_payload(123,'unverified')
 
     def test_preflight_and_expired_artifacts_are_not_publication_snapshots(self):
         def get(path):
@@ -132,3 +134,42 @@ class ClassificationPublication(unittest.TestCase):
             wait_for_publication({'companies': {}}, timeout=10, interval=6,
                                  check=lambda value: False, monotonic=lambda: clock[0], pause=pause)
         self.assertEqual(clock[0], 10)
+
+class ClassificationHistoricalScope(unittest.TestCase):
+    def test_scope_freezes_direct_company_and_related_name_changes_only(self):
+        from classification_scope import scope_from_entries, scope_companies, partial_result
+        a,b,c,inst='a'*24,'b'*24,'c'*24,'d'*24
+        scope=scope_from_entries([{'web':{f'records/company-aa.json:{a}':'x',f'records/institution-dd.json:{inst}':'y'}}],[('ready/001709.json','z')])
+        records={'records/company-aa.json':{a:{'name':'old'}},
+                 'records/institution-dd.json':{inst:{'events':[[0,0,0,0,0,0,0,'company.html?id='+b],[0,0,0,0,0,0,0,'company.html?id='+c]]}}}
+        old={'companies':{a:{'status':'queued'},b:{'status':'queued'},c:{'status':'queued'}},
+             'profileDecisions':{b:{'name':'old'},c:{'name':'same'}},'subsectorDecisions':{}}
+        new={'companies':{a:{'status':'fetch_error'},b:{'status':'fetch_error'},c:{'status':'fetch_error'}},
+             'profileDecisions':{b:{'name':'new'},c:{'name':'same'}},'subsectorDecisions':{a:{'x':1},c:{'x':2}}}
+        held=scope_companies(scope,records.__getitem__,old,new)
+        self.assertEqual(held,{a,b})
+        out,changed=partial_result(old,new,held)
+        self.assertEqual(changed,{a,b})
+        self.assertEqual(out['companies'][a],old['companies'][a])
+        self.assertEqual(out['companies'][b],old['companies'][b])
+        self.assertEqual(out['companies'][c],new['companies'][c])
+        self.assertNotIn(a,out['subsectorDecisions'])
+        self.assertEqual(out['subsectorDecisions'][c],new['subsectorDecisions'][c])
+
+    def test_page_guard_rejects_changed_records_and_queue_versions(self):
+        from classification_scope import scope_from_entries, page_guard
+        from unittest.mock import patch
+        key='a'*24
+        entry={'web':{f'records/company-aa.json:{key}':'x'}}
+        scope=scope_from_entries([entry],[('ready/001709.json','z')])
+        with TemporaryDirectory() as directory,patch('classification_scope.queue_scope',return_value=scope) as queue:
+            root=Path(directory); (root/'records').mkdir()
+            path=root/'records/company-aa.json'
+            path.write_text(json.dumps({key:{'name':'A'}}))
+            receipt=root/'proof.json'
+            page_guard('before',scope['fingerprint'],root,receipt,'repo',None)
+            page_guard('after',scope['fingerprint'],root,receipt,'repo',None)
+            path.write_text(json.dumps({key:{'name':'B'}}))
+            with self.assertRaises(ValueError):page_guard('after',scope['fingerprint'],root,receipt,'repo',None)
+            queue.return_value=scope|{'fingerprint':'different'}
+            with self.assertRaises(ValueError):page_guard('after',scope['fingerprint'],root,receipt,'repo',None)

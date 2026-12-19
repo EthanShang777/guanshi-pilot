@@ -45,16 +45,17 @@ def gate(repo, run, automatic, get):
     return deployment(get(path+'/jobs?filter=latest&per_page=100')['jobs'], automatic)
 
 
-def blocked(repo, get):
+def blocked(repo, get, *, scoped=False):
     base = 'repos/'+repo
-    for name in ('daily.yml','history-recheck.yml','history-finance-preflight.yml'):
+    workflows=('daily.yml','history-recheck.yml','history-finance-preflight.yml') + (('history-source-worker.yml',) if scoped else ())
+    for name in workflows:
         runs = get(base+'/actions/workflows/'+name+'/runs?branch=main&per_page=30')['workflow_runs']
         if any(r['status'] != 'completed' for r in runs):
             return name+' is busy'
     root = get(base+'/git/trees/codex/history-daily-queue')
     if root.get('truncated') or not any(r['path']=='receipts' for r in root['tree']):
         raise ValueError('Cannot verify queue root')
-    if any(r['path']=='ready' for r in root['tree']):
+    if not scoped and any(r['path']=='ready' for r in root['tree']):
         return 'Pending history versions require a stable classification snapshot'
     return ''
 

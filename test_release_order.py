@@ -46,6 +46,7 @@ class Order(unittest.TestCase):
         self.assertFalse(blocked('repo',get))
         tree.append(dict(path='ready'))
         self.assertTrue(blocked('repo',get))
+        self.assertFalse(blocked('repo',get,scoped=True))
         tree.clear()
         with self.assertRaises(ValueError):blocked('repo',get)
         runs.append(dict(status='queued'))
