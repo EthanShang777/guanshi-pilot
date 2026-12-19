@@ -52,6 +52,32 @@ class Projection(unittest.TestCase):
             self.assertFalse(clean(term))
         self.assertTrue(clean('线性驱动系统'))
 
+    def test_full_legal_name_without_an_extra_registered_field(self):
+        self.row={'name':self.check['legal']}
+        task=dict(status='identity_conflict',company=dict(name=self.row['name']),
+                  result=dict(reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。'))
+        self.state['companies']['k']=task
+        self.assertEqual(self.result()[0][1],'headline')
+        task['company']['registeredName']='另一主体有限公司'
+        self.assertEqual(self.result()[0][1],'identity')
+        self.row['name']=self.check['legal']='简称'
+        task['company']=dict(name='简称')
+        self.assertEqual(self.result()[0][1],'identity')
+
+    def test_research_still_requires_the_current_document(self):
+        from business_queue import identity
+        title='星蓝官网列示医学影像诊断辅助系统'
+        url='https://www.xinglan.cn/'
+        claim=dict(text=title,sources=[url])
+        self.row=dict(name='星蓝医疗',research=dict(documents=[dict(claims=[claim])]))
+        self.state['profileChecks']={}
+        self.state['businessQueue']=dict(facts={'k':dict(id='k',identity=identity(self.row['name']),method='research',text=title,url=url,hash='a'*64)})
+        self.state['companies']['k']=dict(status='identity_conflict',company=dict(name=self.row['name']),
+            result=dict(reason='当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。'))
+        self.assertEqual(self.result()[0][1],'headline')
+        claim['sources']=[url+'other']
+        self.assertFalse(self.result())
+
     def test_reverse_and_multiple(self):
         a,b=['institution.html?id='+x*24 for x in 'ab']
         data={a:dict(name='主体',relatedInstitutions=[['机构',b,'来源','管理或品牌关系']]),b:dict(name='机构')}
