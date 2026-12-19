@@ -143,7 +143,7 @@ window.watchReader=(()=>{
       const record=rows[id];
       if(!record||record.redirect){latest.append(el('p','档案已有调整，打开原档案核对最新归属。'));return;}
       const company=type==='company';
-      const events=record.events.filter(e=>e[0]&&!['股权转让','介绍上市','拟增资','股改折股','资产作价','多轮汇总'].includes(e[company?2:3]));
+      const events=record.events.filter(e=>e[0]&&!['股权转让','介绍上市','拟增资','股改折股','资产作价','多轮汇总','母公司上市'].includes(e[company?2:3]));
       const dedup=[...new Map(events.map(e=>[e[0],e])).values()].sort((a,b)=>(b[company?1:2]||'').localeCompare(a[company?1:2]||''));
       const example=dedup[0];
       if(company&&example){

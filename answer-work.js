@@ -935,7 +935,7 @@
     const bar=heading('公司',display);
     const events=[...new Map(row.events.map(e=>[e[0],e])).values()];
     const included=new Set(info?.events||[]);
-    const other=new Set(['股权转让','拟增资','介绍上市','股改折股','资产作价','多轮汇总']);
+    const other=new Set(['股权转让','拟增资','介绍上市','股改折股','资产作价','多轮汇总','母公司上市']);
     const financing=events.filter(e=>info?included.has(e[0].split('=')[1]):!other.has(e[2]));
     const fundingIds=new Set(financing.map(e=>e[0]));
     companyHeader(bar,row,primary,info,financing);
@@ -1188,7 +1188,7 @@
       const archive=(await record('company-'+company.id.slice(0,2)))[company.id];
       if(!archive)throw Error('公司档案暂不可用');
       const seen=new Set(),history=(archive.events||[]).filter(e=>{
-        if(!e[0]||seen.has(e[0])||['股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总'].includes(e[2]))return false;
+        if(!e[0]||seen.has(e[0])||['股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总','母公司上市'].includes(e[2]))return false;
         seen.add(e[0]);return true;
       }).sort((a,b)=>(b[1]||'').localeCompare(a[1]||''));
       body.replaceChildren();if(!history.length)body.append(make('p','暂无已收录融资记录。'));

@@ -491,7 +491,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 if alias and alias != d['company'] and alias not in d['aliases']:
                     d['aliases'].append(alias)
         shared = decision.get('sharedBrand')
-        for original in (originals[:1] if shared else originals):
+        # A correction of the reporting party is not a company alias.
+        corrected_owner = decision.get('scopeReviewed') and len(set(decision['archiveOwners'].values())) > 1
+        for original in (originals[:1] if shared or corrected_owner else originals):
             old_name = original['company_name']
             if old_name != d['company'] and old_name not in d['aliases']:
                 d['aliases'].append(old_name)

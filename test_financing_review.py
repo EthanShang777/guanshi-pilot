@@ -53,6 +53,52 @@ class FinancingReviewTests(unittest.TestCase):
         self.assertEqual(candidate['a']['observations'],list(rows.values()))
         self.assertEqual(rows['a']['round'],'B轮')
 
+    def test_correct_misfiled_report_only_for_exact_issuer_pair(self):
+        rows={k:dict(event_id=k,company_id=k,company_name='公司'+k,date='2020-01-01',
+                     round='天使轮',amount='数千万元',investors_json='[{"name":"甲"}]',sources_json='[]')
+              for k in 'ab'}
+        pins=[dict(id=stable_id('event',k),signature=['2020-01-01','天使轮','数千万元'],investors=['甲']) for k in 'ab']
+        pins[1]['misfiledOwner']=stable_id('company','b')
+        rule=dict(owner=stable_id('company','a'),reports=pins,issuers=['公司a','公司b'],fields={},
+                  sources=['https://a.org/report','https://b.org/notice'],reason='融资方与投资方')
+        candidate=dict(rows)
+        self.assertEqual(project_reviews(candidate,[rule]),{pins[1]['id']:pins[0]['id']})
+        self.assertEqual(candidate['a']['identityDecision']['archiveOwners'],
+                         {stable_id('event',k):stable_id('company',k) for k in 'ab'})
+        self.assertNotIn('sharedBrand',candidate['a']['identityDecision'])
+        for bad in [dict(issuers=['公司a','公司c']),dict(issuers=[]),dict(fields=dict(amount='1元')),
+                    dict(sources=['https://a.org/a','https://a.org/b']),dict(reports=pins[::-1]),
+                    dict(reports=[pins[0],dict(pins[1],misfiledOwner=rule['owner'])])]:
+            with self.assertRaises(ValueError):
+                project_reviews(dict(rows),[dict(rule,**bad)])
+        for field,value in [('date','2020-01-03'),('amount','100万元'),('investors_json','[{"name":"乙"}]'),
+                            ('investors_json','[{"name":"甲","amount":"2元"}]')]:
+            changed=dict(rows,b=dict(rows['b'],**{field:value}))
+            pin=dict(pins[1],signature=[changed['b'][k] for k in ('date','round','amount')],
+                     investors=[p['name'] for p in json.loads(changed['b']['investors_json'])])
+            with self.assertRaises(ValueError):
+                project_reviews(changed,[dict(rule,reports=[pins[0],pin])])
+            self.assertEqual(set(changed),set(rows))
+
+    def test_primary_and_secondary_must_reconcile_in_fen_before_redirect(self):
+        rows={k:dict(event_id=k,company_id='c',date='2020-01-01',round='C+轮',
+                     amount='2.8亿元',investors_json='[{"name":"甲"}]',sources_json='[]') for k in 'ab'}
+        pins=[dict(id=stable_id('event',k),signature=['2020-01-01','C+轮','2.8亿元'],investors=['甲']) for k in 'ab']
+        src='https://issuer.org/report'
+        price=dict(amountFen=8666666667,basis='认购金额',source=src)
+        rule=dict(owner=stable_id('company','c'),reports=pins,fields=dict(amount='193,333,333.33元'),
+                  secondaryFen=8666666667,allocations={'甲':price},verifiedInvestors=['甲'],
+                  sources=[src,'https://issuer.org/notice'],reason='含老股')
+        self.assertEqual(project_reviews(dict(rows),[rule]),{pins[1]['id']:pins[0]['id']})
+        for bad in [dict(secondaryFen=8666666666),dict(secondaryFen=0),dict(sources=[src]),
+                    dict(fields=dict(amount='193333333.33美元')),dict(fields=dict(amount='2.8亿元')),
+                    dict(allocations={'甲':dict(price,basis='转让对价')}),
+                    dict(allocations={'甲':dict(price,amountFen=19333333334)})]:
+            candidate=dict(rows)
+            with self.assertRaises(ValueError):
+                project_reviews(candidate,[dict(rule,**bad)])
+            self.assertEqual(candidate,rows)
+
     def test_complete_subscriptions_require_matching_currency_basis_and_total(self):
         src='https://example.org/filing'
         row=dict(event_id='x',company_id='c',date='2022-02-01',round='增资',amount='1万元',
@@ -109,7 +155,7 @@ class FinancingReviewTests(unittest.TestCase):
                    partyAllocations=[dict(basis='转让对价',amountFen=100000000)])
             save('deal-ab',{'ab':d})
             self.assertIn(('transfer_as_funding','ab'),audit(root,{})['errors'])
-            for stage in ('股权转让','多轮汇总','资产作价'):
+            for stage in ('股权转让','多轮汇总','母公司上市','资产作价'):
                 d['stage']=stage
                 save('deal-ab',{'ab':d})
                 self.assertIn(('wrong_scope','ab'),audit(root,{})['errors'])

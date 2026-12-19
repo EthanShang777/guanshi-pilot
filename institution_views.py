@@ -12,7 +12,7 @@ from institution_identity import REVIEWED_ALIASES
 from sector_taxonomy import BRANCHES
 
 TYPES += ['具体基金']
-EXCLUDED_STAGES = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总'}
+EXCLUDED_STAGES = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'}
 
 
 def category(name, managers, row):

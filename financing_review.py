@@ -4,12 +4,13 @@ from datetime import date
 from decimal import Decimal
 import json
 import re
+from urllib.parse import urlsplit
 
 from fund_master import contribution
 from institution_identity import public_participant
 from record_identity import source_urls, stable_id
 
-OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总'}
+OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'}
 
 
 def check_transfer_context(review, prior, names, prices):
@@ -31,6 +32,30 @@ def check_transfer_context(review, prior, names, prices):
                    for p in prices.values())
             or money(review['fields'].get('amount')) != ('CNY',sum(p['amountFen'] for p in prices.values()))):
         raise ValueError('Incomplete archived transfer evidence: '+pin['id'])
+
+
+def check_issuer_correction(review, originals):
+    """Keep the second source's provenance without adding the deal to its issuer."""
+    pins = review['reports']
+    issuers = review.get('issuers')
+    if (len(pins) != 2 or 'misfiledOwner' in pins[0]
+            or not pins[1].get('misfiledOwner') or pins[1]['misfiledOwner'] == review['owner']
+            or issuers != [row.get('company_name') for row in originals]
+            or not all(issuers) or len(set(issuers)) != 2
+            or len({urlsplit(s).hostname for s in review['sources'] if urlsplit(s).hostname}) < 2
+            or set(review['fields']) - {'round'}
+            or any(review.get(k) for k in ('allocations','extendAllocation','add','resolveTransfer','evidenceOnly'))
+            or any(p.get('amount') or p.get('contribution') or p.get('side')
+                   for r in originals for p in json.loads(r['investors_json']))
+            or not set(pins[0]['investors']).intersection(pins[1]['investors'])):
+        raise ValueError('Unverified issuer correction: '+pins[0]['id'])
+    a,b = [p['signature'] for p in pins]
+    aliases = review.get('aliases', {})
+    if (abs((date.fromisoformat(a[0])-date.fromisoformat(b[0])).days) > 1
+            or not a[2] or (b[2] and a[2].replace('人民币','元') != b[2].replace('人民币','元'))
+            or not set(aliases) <= set(pins[1]['investors']) - set(pins[0]['investors'])
+            or any(aliases.get(n,n) not in pins[0]['investors'] for n in pins[1]['investors'])):
+        raise ValueError('Conflicting issuer evidence: '+pins[1]['id'])
 
 
 def project_reviews(active, reviews):
@@ -69,12 +94,14 @@ def project_reviews(active, reviews):
             actors = json.loads(row['investors_json'] or '[]')
             raw_names = [p['name'] for p in actors]
             if (row.get('identityDecision') or row.get('observations')
-                    or stable_id('company',row['company_id'] or row['event_id']) != owner
+                    or stable_id('company',row['company_id'] or row['event_id']) != pin.get('misfiledOwner',owner)
                     or [row[k] or '' for k in ('date','round','amount')] != pin['signature']
                     or sorted(raw_names) != sorted(pin['investors'])):
                 raise ValueError('Financing review input changed: '+pin['id'])
             names.update(raw_names)
             originals.append(row)
+        if 'issuers' in review or any('misfiledOwner' in pin for pin in review['reports']):
+            check_issuer_correction(review, originals)
         excluded = review.get('evidenceOnly', {})
         aliases = review.get('aliases', {})
         if (not set(excluded) <= names or not set(aliases) <= names
@@ -95,6 +122,19 @@ def project_reviews(active, reviews):
             prices[n] = price
         if transfer:
             check_transfer_context(review, prior, names, prices)
+        if 'secondaryFen' in review:
+            # Both reports quote the gross deal. Only the primary tranche raises capital.
+            secondary = review['secondaryFen']
+            primary_price = money(review['fields'].get('amount'))
+            if (type(secondary) is not int or secondary <= 0 or not primary_price
+                    or primary_price[0] != 'CNY' or prior or len(set(sources)) < 2
+                    or any(money(pin['signature'][2]) != ('CNY', primary_price[1] + secondary)
+                           for pin in review['reports'])
+                    or set(prices) - set(review['verifiedInvestors'])
+                    or any('amountFen' not in p or p.get('amountIsApproximate')
+                           or p['basis'] != '认购金额' for p in prices.values())
+                    or sum(p['amountFen'] for p in prices.values()) > primary_price[1]):
+                raise ValueError('Inconsistent primary and secondary consideration: '+first)
         if review.get('fullAllocation'):
             total = review['fields'].get('amount', review['reports'][0]['signature'][2])
             if (prior or not prices or set(prices) != set(added)
@@ -106,7 +146,8 @@ def project_reviews(active, reviews):
                 raise ValueError('Inconsistent full subscription amount: '+first)
         rule = {**prior, 'scopeReviewed':True, 'reason':review['reason'], 'sources':sources,
                 'fields':{**prior.get('fields',{}), **review['fields']},
-                'archiveOwners':dict.fromkeys(ids,owner), 'localAliases':aliases,
+                'archiveOwners':{p['id']:p.get('misfiledOwner',owner) for p in review['reports']},
+                'localAliases':aliases,
                 'allocation':prices, 'contextOnly':excluded}
         if review.get('add'):
             rule['additionalParticipants'] = [dict(name=n,source=sources[0]) for n in review['add']]
@@ -287,10 +328,19 @@ def audit(root, rules):
             old=pin['id']
             raw=rep['raw']
             actors=[p['rawName'] for p in deal.get('participation', []) if p.get('observationId')==old]
-            if (rep.get('companyId')!=owner or rep['id']!=old or sorted(actors)!=sorted(pin['investors'])
+            if (rep.get('companyId')!=pin.get('misfiledOwner',owner) or rep['id']!=old or sorted(actors)!=sorted(pin['investors'])
                     or [raw.get(f) or '' for f in ('date','round','amount')]!=pin['signature']
                     or i and (old in index or identity['deal'].get(old)!=key or record('deal',old).get('redirect')!=key)):
                 problem('original_disclosure',old)
+            if 'issuers' in spec and raw.get('company_name')!=spec['issuers'][i]:
+                problem('original_issuer',old)
+            if other := pin.get('misfiledOwner'):
+                entity=record('company',other)
+                if (not entity.get('events') or entity.get('redirect') or other in identity['company']
+                        or any(e[0] in targets for e in entity['events'])
+                        or entity.get('name') in [deal['company'],*deal.get('aliases',[])]
+                        or spec['issuers'][i] in deal.get('aliases',[])):
+                    problem('misfiled_issuer',old)
         signature=[deal['day'],deal['stage'],deal['amount']]
         if [e[:6] for e in record('company',owner)['events'] if e[0] in targets]!=[
                 [targets[0],*signature,deal['parties'],deal['sources']]]:

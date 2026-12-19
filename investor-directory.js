@@ -130,7 +130,7 @@
       const [profile,facts]=await Promise.all([readShard('institution-'+key,id),paid?readShard('investor-facts-'+key,id):null]);
       const seen=new Set();
       const events=profile.events.filter(e=>{
-        if(!e[0]||!e[7]||seen.has(e[0])||['股权转让','介绍上市','拟增资','股改折股','资产作价','多轮汇总'].includes(e[3]))return false;
+        if(!e[0]||!e[7]||seen.has(e[0])||['股权转让','介绍上市','拟增资','股改折股','资产作价','多轮汇总','母公司上市'].includes(e[3]))return false;
         seen.add(e[0]);return true;
       }).sort((a,b)=>a[2]===b[2]?0:(b[2]||'')>(a[2]||'')?1:-1);
       if(events.length!==packed.length||name!==profile.name)throw Error();

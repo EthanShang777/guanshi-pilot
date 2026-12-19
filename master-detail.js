@@ -15,7 +15,7 @@
     if(sub)target.searchParams.set('sub',sub);
     return activeProject?faNavigation.contextHref(target.href,activeProject):target.href;
   }
-  const nonFinancing = new Set(['股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总']);
+  const nonFinancing = new Set(['股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总','母公司上市']);
   function companyLead(row,id){
     const lead=el('section','');
     lead.className='fa-company-lead';
@@ -202,7 +202,9 @@
           ? [['作价金额',row.amount],['交易类型',row.stage]]
           : row.stage==='多轮汇总'
             ? [['合计金额',row.amount],['披露类型',row.stage]]
-            : [['披露金额',row.amount],['融资轮次',row.stage],['估值',row.valuation]];
+            : row.stage==='母公司上市'
+              ? [['母公司新股募资',row.amount],['披露类型',row.stage]]
+              : [['披露金额',row.amount],['融资轮次',row.stage],['估值',row.valuation]];
       for(const [label,value] of summaryItems){
         
         const cell=el('div','');cell.append(el('small',label),el('strong',value||'未列明'));summary.append(cell);
