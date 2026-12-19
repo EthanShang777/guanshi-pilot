@@ -204,7 +204,9 @@ def publish(output, repository):
     scope_details=dict(candidateSourceHash=candidate_hash,historyScope=scope['fingerprint'],
                        protectedVersions=scope['versions'],heldCompanies=sorted(held),
                        heldDependencies={key:dependencies[key] for key in held})
-    if old and all(old.get(key,{})==value.get(key,{}) for key in MAPS) and already_published(old):
+    if (old and all(old.get(key,{})==value.get(key,{}) for key in MAPS)
+            and set(old.get('publicationScope',{}).get('heldCompanies',[]))==held
+            and already_published(old)):
         path.with_name('publication-value.json').write_text(json.dumps(old,ensure_ascii=False,sort_keys=True,separators=(',',':')))
         publication_report(output,old,'published',alreadyPublished=True,**scope_details)
         return
