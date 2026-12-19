@@ -349,7 +349,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         value['profileDecisions']=decisions
     from company_classification import public_index
     details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
-        sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts)
+        sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts,legal)
     applied={k for k,d in details.items() if d.get('url')}
     direct_ids={k for k in applied if details[k].get('method','header') in ('header','intro')}
     listed_ids={k for k in applied if details[k].get('method')=='listed'}

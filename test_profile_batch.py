@@ -189,6 +189,15 @@ class ProductQualityTests(unittest.TestCase):
         self.assertFalse(self.review(t,t['result'],NOW))
         self.assertEqual(t['status'],'verified')
 
+    def test_battery_roll_press_does_not_supply_batteries(self):
+        t=self.task()
+        product=t['result']['products'][0]
+        product.update(productName='',direction='锂电池',description='自主研发的高精度锂电池辊压机核心技术')
+        self.assertEqual(set(self.review(t,t['result'],NOW)),{'p1'})
+        self.assertNotIn('lastVerified',t)
+        from profile_quality import risk
+        self.assertFalse(risk(dict(product,description='研发生产锂电池和锂电池辊压机')))
+
     def test_website_lead_precedes_rechecking_other_holds(self):
         state=make_state(A,B)
         state['companies'][A]['quarantinedClassifications']=[{}]
@@ -196,6 +205,21 @@ class ProductQualityTests(unittest.TestCase):
 
 
 class SubsectorTests(unittest.TestCase):
+    def test_independent_review_requires_exact_identity_and_path(self):
+        from profile_subsectors import REVIEWED_BUSINESS,decide,validate
+        k,d=next(iter(REVIEWED_BUSINESS.items()))
+        row=dict(rootId=d['root'],originalDirection=d['raw'])
+        tax={'rows':{d['root']:{d['raw']:['工业制造','生产装备','']}}}
+        def proposal(legal,conflicts=()):
+            return decide({k:row},tax,{}, {}, {}, {},set(),{},conflicts=conflicts,legal_names={k:legal})[0]
+        self.assertEqual(proposal(d['legal']),{k:d})
+        self.assertFalse(proposal('另一家公司'))
+        self.assertFalse(proposal(d['legal'],{k}))
+        with self.assertRaises(ValueError):
+            validate(d,'other')
+        with self.assertRaises(ValueError):
+            validate(dict(d,hash='0'*64),k)
+
     def test_parent_required_and_unknown_does_not_count(self):
         from profile_subsectors import depth, source_path
         self.assertEqual(depth('unknown','医疗器械与诊断','基因检测'),0)

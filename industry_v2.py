@@ -2,7 +2,7 @@
 from collections import defaultdict,Counter
 from pathlib import Path
 from hashlib import sha256
-import json,re
+import json,os,re
 HERE=Path(__file__).parent
 VERSION='products-22.1'
 SLUGS='chips-computing cloud-infra communications-electronics devices ai software-enterprise robotics-automation industrial auto-mobility aerospace energy-environment materials health agriculture-food consumer-retail media finance professional-services education-talent property-construction logistics tourism-hospitality'.split()
@@ -132,6 +132,21 @@ def classify_population(companies,tax):
         result[key]=resolve(key,name,root,raw,paths,PROOFS)
     return result
 
+def level_receipt(companies,tax,primary):
+    """Keep both taxonomies in one small audit index, outside the page load."""
+    from profile_subsectors import public_path,depth
+    paths={}
+    lookup={}
+    if companies.keys()!=primary.keys():
+        raise ValueError('Incomplete primary index')
+    for key,row in companies.items():
+        industry=public_path(tax,key,*row[:2])
+        visible=tuple(primary[key][:3])
+        pair=((*industry,depth(*industry)),(*visible,depth(*visible,labels=LABELS)))
+        lookup[key]=paths.setdefault(pair,len(paths))
+    return dict(run=os.getenv('GITHUB_RUN_ID','local'),paths=list(paths),lookup=lookup)
+
+
 def publish(records,players,save):
     """Only build derived indexes. No changes to identity, event or classifier input shards."""
     tax=load(records/'industry-taxonomy.json')
@@ -169,6 +184,8 @@ def publish(records,players,save):
         save('players-v2-'+slug,byroot[slug])
     search={title:sorted({g for g,d in choices[s]}) for s,title in LABELS.items()}
     rev=dump(records/'primary-index.json',dict(paths=paths,lookup=lookup))
+    displayed={k:(paths[i][0],*paths[i][2:4]) for k,i in lookup.items()}
+    dump(records/'classification-levels.json',level_receipt(companies,tax,displayed))
     manifest=records/'manifest.json'
     preview={}
     if manifest.exists():

@@ -19,6 +19,10 @@ def risk(product):
     name=(product.get('productName') or '').strip()
     text=(product.get('description') or '').strip()
     direction=product.get('direction') or ''
+    if direction in ('锂电池','锂离子电池','电池'):
+        mentions = re.findall(re.escape(direction) + r'\s*((?:极片)?(?:辊压机|辊压设备|连轧设备|生产设备|生产线))?', text)
+        if mentions and all(mentions) and (not name or all(term in name for term in mentions)):
+            return 'battery_manufacturing_equipment'
     if name and (GENERIC.fullmatch(name) or re.search(re.escape(name)+r'[”」』"]?\s*(?:难题|痛点|挑战|困境)',text)):
         return 'modifier_or_headline'
     if re.search(r'发布.{0,65}(?:白皮书|研究报告|倡议书)|_媒体报道_|\b(?:white paper|research report)\b',text,re.I):
@@ -46,7 +50,9 @@ def review(task, published, now):
         value=task.get(field)
         if not value or not value.get('products'):
             continue
-        reasons={p['id']:why for p in value['products'] if p['id'] not in served and (why:=risk(p))}
+        # Recheck already served paths only for the explicit equipment correction.
+        reasons={p['id']:why for p in value['products'] if (why:=risk(p))
+                 and (p['id'] not in served or why=='battery_manufacturing_equipment')}
         if not reasons:
             continue
         for product in value['products']:

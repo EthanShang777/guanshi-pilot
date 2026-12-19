@@ -17,7 +17,7 @@ def audit(inventory,data,missing,leads,frozen=()):
         detail=details.get(k,{})
         urls=[]
         if profile:validate_profile(k,profile)
-        if detail:validate_detail(detail)
+        if detail:validate_detail(detail,k)
         r,raw=current(co,profile)
         paths=verified(products.get(k,{}))
         if profile.get('root'):

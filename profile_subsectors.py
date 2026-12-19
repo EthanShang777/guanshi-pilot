@@ -120,12 +120,12 @@ PRODUCT = index(DETAILS)
 PENDING = re.compile('待归类|待细分|待核|待确认|待定位|未知|未分类|^其他$')
 
 
-def depth(root, group='', direction=''):
-    if root not in ROOT_DISPLAY or root == 'unknown':
+def depth(root, group='', direction='', *, labels=ROOT_DISPLAY):
+    if root not in labels or root == 'unknown':
         return 0
-    if not group or group == ROOT_DISPLAY[root] or PENDING.search(group):
+    if not group or group == labels[root] or PENDING.search(group):
         return 1
-    if not direction or direction in (group, ROOT_DISPLAY[root]) or PENDING.search(direction):
+    if not direction or direction in (group, labels[root]) or PENDING.search(direction):
         return 2
     return 3
 
@@ -366,8 +366,19 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     return facts,dict(stats),attempted_ids
 
 
+# A first-party statement stays usable even when a third-party directory
+# starts listing multiple legal names. Never infer equivalence from a suffix.
+REVIEWED_BUSINESS = {
+    '971943e95a43e03b4784b0e9': dict(
+        method='reviewed', legal='深圳公大激光有限公司',
+        url='https://www.gongdalaser.com/company_news/119.html',
+        hash='f7f5564235c7c8ec2113020f164f033c3b66e61f8511524dd94f414c226d53a3',
+        root='industrial', raw='智能装备', group='生产装备', direction='短波长全光纤激光器'),
+}
+
+
 def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
-           supplemental=None, conflicts=()):
+           supplemental=None, conflicts=(), legal_names=None):
     live_counts, projected, decisions, missing = {}, {}, {}, {}
     changes = Counter()
     for key,row in inventory.items():
@@ -406,6 +417,14 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
                         proof=dict(legal=legal,url=url,hash=fact['row'],headline=fact['headline'])
             elif key in sources and reason!='sourceConflict':
                 reason='unmappedHeader' if fact else 'pendingSource'
+            reviewed = REVIEWED_BUSINESS.get(key)
+            if (reviewed and reason == 'needsEvidence' and not proof
+                    and (legal_names or {}).get(key) == reviewed['legal']
+                    and (r,label) == (reviewed['root'],reviewed['raw'])
+                    and depth(r,group,direction) < 3
+                    and (depth(r,group) < 2 or group == reviewed['group'])):
+                group,direction = reviewed['group'],reviewed['direction']
+                proof = {field:reviewed[field] for field in ('method','legal','url','hash')}
             if depth(r,group,direction)>depth(*after):
                 after=(r,group,direction)
                 decisions[key]=dict(root=r,raw=label,group=group,direction=direction,**proof)
@@ -419,6 +438,9 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
     stats=dict(inventory=len(inventory),version=VERSION,live=coverage(live_counts.values()),
                projected=coverage(projected.values()),evidence=dict(changes),
                reasons=dict(Counter(v[1] for v in missing.values())))
+    stats['candidateLosses'] = {
+        k:dict(before=live_counts[k],after=v,reason=missing[k][1])
+        for k,v in levels.items() if v < live_counts[k]}
     for i in (1,2,3):
         stats['L'+str(i)]=dict(newVsLive=sum(live_counts[k]<i<=v for k,v in projected.items()),
                                 lostVsLive=sum(v<i<=live_counts[k] for k,v in projected.items()),
@@ -427,13 +449,16 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
     return decisions,missing,levels,stats
 
 
-def validate(d):
+def validate(d, key=None):
     root,raw=d['root'],d['raw']
     base=classify(root,raw)
     group,direction=d['group'],d['direction']
     if depth(root,group,direction)<=depth(root,base['group'],base['direction']):
         raise ValueError('No additional company detail')
-    if d.get('method'):
+    if d.get('method') == 'reviewed':
+        if d != REVIEWED_BUSINESS.get(key):
+            raise ValueError('Reviewed business evidence does not match this company')
+    elif d.get('method'):
         if not (valid_proof(d) and depth(root,*source_path(root,raw))<3
                 and (depth(root,base['group'])<2 or base['group']==group)):
             raise ValueError('Invalid supplemental business evidence')
@@ -463,7 +488,7 @@ def project(records, source=Path('company-classifications.json')):
                     and not verified(row.get('classification',{}))
                     and ('url' not in d or (row['name'] if d.get('method')=='press' else
                             row.get('registeredName') or row['name'])==d['legal'])):
-                validate(d)
+                validate(d,key)
                 row['subsector']={f:d[f] for f in ('group','direction','url') if f in d}
             changed |= old!=row.get('subsector')
         if changed:
