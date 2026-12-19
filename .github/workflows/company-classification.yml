@@ -93,8 +93,6 @@ jobs:
     permissions:
       contents: write
       actions: write
-    env:
-      CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,6 +103,8 @@ jobs:
           python-version: '3.12'
       - name: Restore the deferred publication checkpoint
         run: |
+          export CLASSIFICATION_STATE_DIR="$RUNNER_TEMP/company-classification-state"
+          echo "CLASSIFICATION_STATE_DIR=$CLASSIFICATION_STATE_DIR" >> "$GITHUB_ENV"
           git config user.name github-actions[bot]
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch --no-tags origin refs/heads/codex/company-classification-state
