@@ -1,13 +1,49 @@
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from financing_review import audit, money, nearby, project_reviews, signals
+from financing_review import OUT_OF_FINANCING, audit, money, nearby, project_reviews, signals
 from record_identity import stable_id
 
 
 class FinancingReviewTests(unittest.TestCase):
+    def test_non_financing_scope_matches_browser_filters(self):
+        from sector_atlas import eligible
+        for stage in OUT_OF_FINANCING:
+            self.assertFalse(eligible(stage), stage)
+        self.assertTrue(eligible('B轮'))
+        # These views also run standalone without the generated page shell.
+        for view in ('answer-work', 'company-research', 'fa-match', 'fa-navigation',
+                     'fa-projects', 'institution-portfolio', 'institution-views',
+                     'investor-compare', 'investor-directory', 'master-detail', 'watch-reader'):
+            code = Path(__file__).with_name(view+'.js').read_text()
+            filters = re.findall(r"\[('[^'\n]+'(?:,\s*'[^'\n]+')+)\]", code)
+            stages = [set(re.findall(r"'([^']+)'", v)) for v in filters if "'股权转让'" in v]
+            self.assertTrue(stages, view)
+            for values in stages:
+                self.assertEqual(values, OUT_OF_FINANCING, view)
+
+    def test_total_requires_all_subscribers_or_all_transferees(self):
+        src = 'https://example.org/report'
+        row = dict(event_id='x', company_id='c', date='2020-01-01', round='B轮',
+                   amount='1万元', investors_json='[{"name":"甲"}]', sources_json='[]')
+        pin = dict(id=stable_id('event','x'), signature=[row['date'],'B轮','1万元'], investors=['甲'])
+        for stage,basis in [('B轮','认购金额'), ('股权转让','转让对价')]:
+            paid = {k:dict(basis=basis, amountFen=500000, source=src) for k in '甲乙'}
+            rule = dict(owner=stable_id('company','c'), reports=[pin], sources=[src], reason='核对',
+                        fields=dict(round=stage), reconciledBasis=basis, verifiedInvestors=['甲','乙'],
+                        allocations=paid, add=['乙'])
+            self.assertEqual(project_reviews({'x':row}, [rule]), {})
+            for bad in [dict(fields=dict(round=stage,amount='10000.01元')),
+                        dict(fields=dict(round='持股披露')), dict(verifiedInvestors=['甲']),
+                        dict(allocations={'甲':dict(paid['甲'], amountFen=1000000)}),
+                        dict(allocations=dict(paid, 乙=dict(paid['乙'],amountIsApproximate=True))),
+                        dict(allocations=dict(paid, 乙=dict(paid['乙'],basis='实际出资')))]:
+                with self.assertRaises(ValueError):
+                    project_reviews({'x':row}, [dict(rule,**bad)])
+
     def test_exact_prices_do_not_mix_units_or_currencies(self):
         self.assertEqual(money('2亿人民币'),money('20,000万元'))
         self.assertEqual(money('1,000万美元'),('USD',1000000000))
@@ -155,7 +191,7 @@ class FinancingReviewTests(unittest.TestCase):
                    partyAllocations=[dict(basis='转让对价',amountFen=100000000)])
             save('deal-ab',{'ab':d})
             self.assertIn(('transfer_as_funding','ab'),audit(root,{})['errors'])
-            for stage in ('股权转让','多轮汇总','母公司上市','资产作价'):
+            for stage in OUT_OF_FINANCING:
                 d['stage']=stage
                 save('deal-ab',{'ab':d})
                 self.assertIn(('wrong_scope','ab'),audit(root,{})['errors'])

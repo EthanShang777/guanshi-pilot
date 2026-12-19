@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from reader import TOPICS, SUBJECTS, event_url
+from investor_scope import OUT_OF_FINANCING
 from sector_taxonomy import ROOTS
 
 
@@ -74,7 +75,7 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
             if row.get('evidenceOnly') or row.get('redirect'):
                 continue
             for e in row.get('events', []):
-                if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', e[2]) or e[3] in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总','母公司上市'}:
+                if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', e[2]) or e[3] in OUT_OF_FINANCING:
                     continue
                 root = root_ids.get(e[5], 'unknown')
                 # Preserve earlier rounds for stage-specific investor searches.

@@ -6,11 +6,10 @@ import json
 import re
 from urllib.parse import urlsplit
 
+from investor_scope import OUT_OF_FINANCING
 from fund_master import contribution
 from institution_identity import public_participant
 from record_identity import source_urls, stable_id
-
-OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'}
 
 
 def check_transfer_context(review, prior, names, prices):
@@ -135,6 +134,21 @@ def project_reviews(active, reviews):
                            or p['basis'] != '认购金额' for p in prices.values())
                     or sum(p['amountFen'] for p in prices.values()) > primary_price[1]):
                 raise ValueError('Inconsistent primary and secondary consideration: '+first)
+        # A complete buyer list can contain both names in the archive and newly
+        # identified parties. Partial disclosures never authorize a round total.
+        if 'reconciledBasis' in review:
+            stage = review['fields'].get('round', review['reports'][0]['signature'][1])
+            total = review['fields'].get('amount', review['reports'][0]['signature'][2])
+            basis = review['reconciledBasis']
+            verified = review['verifiedInvestors']
+            if (prior or not prices or review.get('secondaryFen') or review.get('fullAllocation')
+                    or (stage in OUT_OF_FINANCING and stage != '股权转让')
+                    or basis != ('转让对价' if stage == '股权转让' else '认购金额')
+                    or len(verified) != len(prices) or set(verified) != set(prices)
+                    or any(p['basis'] != basis or p.get('amountIsApproximate') or 'amountFen' not in p
+                           for p in prices.values())
+                    or money(total) != ('CNY', sum(p['amountFen'] for p in prices.values()))):
+                raise ValueError('Unreconciled transaction amount: '+first)
         if review.get('fullAllocation'):
             total = review['fields'].get('amount', review['reports'][0]['signature'][2])
             if (prior or not prices or set(prices) != set(added)

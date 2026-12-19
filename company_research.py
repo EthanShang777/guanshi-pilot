@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import json
 import shutil
 
+from investor_scope import OUT_OF_FINANCING
 from institution_identity import REVIEWED_ALIASES
 
 
@@ -19,7 +20,7 @@ RESEARCH_SECTIONS = {
     '机构类似布局': '机构类似布局',
     '新增潜在机构': '新增潜在机构',
 }
-NON_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'}
+NON_FINANCING = OUT_OF_FINANCING
 
 
 def render_sample(sample):

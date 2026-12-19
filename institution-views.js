@@ -1,6 +1,7 @@
 (async function () {
   const root = document.querySelector('#inst-app');
   const params = new URLSearchParams(location.search);
+  const nonFinancing = new Set(['股权转让','介绍上市','拟增资', '股改折股', '资产作价','多轮汇总','母公司上市','架构调整','持股披露']);
   let activeProject;
   const compare = new Intl.Collator('zh-CN-u-co-pinyin', {numeric:true});
   function el(tag, text, cls) {
@@ -449,13 +450,13 @@
     function render(){
       const scope=sectorFilter.resolve(selected.value,sub.value);
       const filtered=events.filter(e=>(!time.value||(e[2]>=earliest&&e[2]<=today))&&(!stage.value||stage.value===e[3])&&
-        (!scope.sector&&!scope.sub||!['股权转让','介绍上市','拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'].includes(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
+        (!scope.sector&&!scope.sub||!nonFinancing.has(e[3])&&sectorFilter.matches(scope,sector(e),e[6],e[8])));
       const target=new URL(location.href);
       for(const [key,value] of Object.entries({sector:scope.sector,sub:scope.sub,stage:stage.value,time:time.value})){
         if(value)target.searchParams.set(key,value);else target.searchParams.delete(key);
       }
       history.replaceState(history.state,'',target);
-      const investments=filtered.filter(e=>!['股权转让','介绍上市','拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'].includes(e[3]));
+      const investments=filtered.filter(e=>!nonFinancing.has(e[3]));
       layout.replaceChildren(el('h2','历史投资布局'),el('p',(time.value||'全部收录期间')+' · 按事件当时的分类，按公司档案与事件链接分别去重。交叉方向有重叠。','inst-meta'));
       for(const [s,list] of [...groups(investments,sector)].sort((a,b)=>companyCount(b[1])-companyCount(a[1]))){
         const group=el('details',null,'inst-case');
@@ -487,19 +488,21 @@
         layout.append(group);
       }
       const portfolio=[...groups(filtered,e=>e[7]).values()];
-      cases.replaceChildren(el('h2','投资案例 · '+portfolio.length+' 家'));
+      const hasOther=filtered.some(e=>nonFinancing.has(e[3]));
+      cases.replaceChildren(el('h2',(hasOther?'相关披露':'投资案例')+' · '+portfolio.length+' 家'));
       if(!portfolio.length)cases.append(el('p','当前筛选下没有收录案例。'));
       let shown=0;
       function next(){
         for(const list of portfolio.slice(shown,shown+40)){
           const e=list[0], first=list.at(-1), block=el('details',null,'inst-case'), summary=el('summary'), line=el('span',null,'inst-row');
           line.append(el('b',e[1]));
-          for(const [label,value] of [['细分方向',e[6]||e[5]],['范围内首次轮次',first[3]],['范围内最近轮次',e[3]],['最近日期',e[2]]]){
+          for(const [label,value] of [['细分方向',e[6]||e[5]],[hasOther?'范围内首次披露':'范围内首次轮次',first[3]],[hasOther?'范围内最近披露':'范围内最近轮次',e[3]],['最近日期',e[2]]]){
             const cell=el('span');cell.append(el('small',label),value||'未列明');line.append(cell);
           }
           summary.append(line);block.append(summary,link('查看公司档案 →',e[7]));
           for(const event of list){
-            const p=el('p');p.append(link(event[2]||'日期未列明',event[0]),'　'+(event[3]||'轮次未列明')+'　'+(event[3]==='股权转让'?'转让对价':'本轮融资额')+'　'+(event[4]||'未列明'));block.append(p);
+            const label=event[3]==='股权转让'?'转让对价':nonFinancing.has(event[3])?'披露金额':'本轮融资额';
+            const p=el('p');p.append(link(event[2]||'日期未列明',event[0]),'　'+(event[3]||'轮次未列明')+'　'+label+'　'+(event[4]||'未列明'));block.append(p);
           }
           cases.append(block);
         }

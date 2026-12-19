@@ -7,7 +7,7 @@ import json
 import re
 import shutil
 
-from investor_scope import placement
+from investor_scope import OUT_OF_FINANCING, placement
 from profile_subsectors import public_path, verified
 
 THEME='embodied'
@@ -99,7 +99,7 @@ PROOFS={
 CONTEXT_ONLY={'d287d88561ee909e4733701f'}  # PANCKOO medical simulation, https://news.pedaily.cn/202612/573074.shtml
 
 def eligible(stage):
-    return not (placement(stage) or re.search(r'^(?:IPO|上市|挂牌|股权转让|收购|并购|私有化|员工持股|基石投资|二次上市|公开增发|配股)',stage or '',re.I))
+    return stage not in OUT_OF_FINANCING and not (placement(stage) or re.search(r'^(?:IPO|上市|挂牌|股权转让|收购|并购|私有化|员工持股|基石投资|二次上市|公开增发|配股)',stage or '',re.I))
 
 
 def embodied_paths(key,raw,topic,entry,event_labels,details=None):

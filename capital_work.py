@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
+from investor_scope import OUT_OF_FINANCING
 from capital_cash import capital_status, fund_budget
 from fund_master import token, seed_facts, clean_partner_identity
 
@@ -25,7 +26,7 @@ def publish_portfolio_classes(records):
     for file in records.glob('institution-??.json'):
         shard = {}
         for key, institution in json.loads(file.read_bytes()).items():
-            hrefs = {event[7] for event in institution.get('events',[]) if event[3] not in {'股权转让','介绍上市','拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'}}
+            hrefs = {event[7] for event in institution.get('events',[]) if event[3] not in OUT_OF_FINANCING}
             if hrefs:
                 shard[key] = {href:classifications[href] for href in sorted(hrefs) if href in classifications}
         (records/file.name.replace('institution-', 'portfolio-class-')).write_text(encode(shard))

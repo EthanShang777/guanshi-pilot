@@ -3,6 +3,13 @@ import json
 import re
 
 
+# Keep non-funding disclosures on the original timeline and out of investment counts.
+OUT_OF_FINANCING = frozenset({
+    '股权转让', '介绍上市', '拟增资', '股改折股', '资产作价',
+    '多轮汇总', '母公司上市', '架构调整', '持股披露',
+})
+
+
 # The exact same predicates are emitted to search, profiles, company history and the FA tool.
 # A role is only meaningful for one event. Do not create a cross-company investor from it.
 ROLE = re.compile(

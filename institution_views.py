@@ -8,11 +8,12 @@ import subprocess
 
 
 TYPES = ['创投与股权投资机构', '产业资本与企业投资方', '政府引导基金与政策性平台', '金融机构及投资平台', '待识别主体']
+from investor_scope import OUT_OF_FINANCING
 from institution_identity import REVIEWED_ALIASES
 from sector_taxonomy import BRANCHES
 
 TYPES += ['具体基金']
-EXCLUDED_STAGES = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总','母公司上市'}
+EXCLUDED_STAGES = OUT_OF_FINANCING
 
 
 def category(name, managers, row):

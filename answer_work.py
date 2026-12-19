@@ -7,7 +7,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from reader import TOPICS
-from investor_scope import role_only
+from investor_scope import OUT_OF_FINANCING, role_only
 from industry_disclosures import company_direction, event_direction
 from industry_taxonomy import publish as publish_industry
 from answer_catalog import build_relations
@@ -89,7 +89,7 @@ def recent_examples(records, directory_rows):
         shard = json.loads((records / f'institution-{prefix}.json').read_bytes())
         for key in keys:
             cases = [e for e in shard.get(key, {}).get('events', [])
-                     if e[2] and e[3] not in {'股权转让','拟增资','介绍上市','股改折股','资产作价','多轮汇总','母公司上市'}]
+                     if e[2] and e[3] not in OUT_OF_FINANCING]
             if cases:
                 latest = max(cases, key=lambda e:(e[2],e[0]))
                 examples[key] = f'{latest[2]} · {latest[1]}'
@@ -172,7 +172,7 @@ def publish(out):
                 archive[company_id][spelling].add(path.stem[7:])
             for profile in shared_profiles.get(key, ()):
                 archive[profile][names[profile]].add(path.stem[7:])
-            if stage not in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总','母公司上市'}:
+            if stage not in OUT_OF_FINANCING:
                 sub = event_direction(key,sub)
                 event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])
     if archive.keys() - names.keys():
