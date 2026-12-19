@@ -367,13 +367,29 @@ jobs:
           CLASSIFICATION_QUEUE: ${{ inputs.classification_queue }}
           GH_TOKEN: ${{ github.token }}
         run: python classification_scope.py after "$CLASSIFICATION_QUEUE" "$RUNNER_TEMP/classification-scope.json"
-      - uses: actions/upload-pages-artifact@v3
+      - name: Check company and sector coverage before upload
+        id: coverage_gate
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSETS_ONLY: ${{ inputs.institution_assets_only }}
+        run: |
+          python3 -m unittest test_publication_guard
+          python3 publication_guard.py
+      - name: Save coverage comparison
+        if: always() && steps.coverage_gate.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-preflight-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/coverage-preflight.json
+          if-no-files-found: warn
+      - uses: actions/upload-pages-artifact@v3
+        if: success() && steps.coverage_gate.outcome == 'success'
         with:
           path: public
       - name: Deploy published pages
         id: deploy
-        if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
+        if: success() && steps.coverage_gate.outcome == 'success'
         continue-on-error: true
         uses: actions/deploy-pages@v4
       - name: Allow time for artifact indexing
@@ -385,7 +401,7 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Read back frozen history from D1 and Pages
         id: history_readback
-        if: always() && !cancelled() && steps.history_prepare.outputs.ready == 'true' && steps.full_snapshot.outcome == 'success'
+        if: always() && !cancelled() && steps.history_prepare.outputs.ready == 'true' && steps.full_snapshot.outcome == 'success' && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -448,7 +464,9 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             if curl -fsSL --max-time 20 "https://ethanshang777.github.io/guanshi-pilot/records/company-coverage.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/coverage.json" &&
-              cmp public/records/company-coverage.json "$RUNNER_TEMP/coverage.json"; then
+              cmp public/records/company-coverage.json "$RUNNER_TEMP/coverage.json" &&
+              curl -fsSL --max-time 20 "https://ethanshang777.github.io/guanshi-pilot/records/publication-coverage.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live-coverage.json" &&
+              cmp public/records/publication-coverage.json "$RUNNER_TEMP/live-coverage.json"; then
               cat "$RUNNER_TEMP/coverage.json"
               exit 0
             fi
