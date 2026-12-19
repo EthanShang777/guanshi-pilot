@@ -193,3 +193,50 @@ class ScopeReadRetry(unittest.TestCase):
         with patch('classification_scope.urlopen',side_effect=[IncompleteRead(b'a',2),BytesIO(b'{"a":1}')]) as call,patch('classification_scope.time.sleep'):
             self.assertEqual(live_records('records/company-aa.json'),{'a':1})
             self.assertEqual(call.call_count,2)
+
+class DeferredHistoryRelease(unittest.TestCase):
+    def test_receipt_missing_with_ready_disappeared_keeps_company_held(self):
+        from classification_deferred import unresolved,record_deferred,reconstruct
+        from classification_scope import partial_result
+        import base64
+        a,b='a'*24,'b'*24
+        old={'companies':{a:{'status':'queued'},b:{'status':'queued'}},'profileDecisions':{},'subsectorDecisions':{}}
+        new={'companies':{a:{'status':'verified'},b:{'status':'verified'}},'profileDecisions':{},'subsectorDecisions':{}}
+        x={'entry':'001709','version':'1'*64,'batches':[1709]}
+        y={'entry':'001710','version':'2'*64,'batches':[1710]}
+        held={a:[x],b:[x,y]}
+        ledger=record_deferred(old,new,set(held),held)
+        self.assertEqual(reconstruct(old,ledger)['companies'],new['companies'])
+        def get_with(keys):
+            deps={d['entry']+'-'+d['version']:d for d in (x,y)}
+            def get(path):
+                if '/trees/' in path:return {'truncated':False,'tree':[dict(path='receipts/'+k+'.json',sha=k) for k in keys]}
+                dep=deps[path.rsplit('/',1)[-1]]
+                content=dep|{'status':'accepted','run':1,'acceptedAt':'2026-12-20'}
+                return {'content':base64.b64encode(json.dumps(content).encode()).decode()}
+            return get
+        self.assertEqual(set(unresolved(ledger,'repo',get_with([]))),{a,b})
+        waiting=unresolved(ledger,'repo',get_with(['001709-'+'1'*64]))
+        self.assertEqual(waiting,{b:[y]})
+        partial,remaining=partial_result(old,reconstruct(old,ledger),set(waiting))
+        self.assertEqual(remaining,{b})
+        self.assertEqual(partial['companies'][a],new['companies'][a])
+        self.assertEqual(partial['companies'][b],old['companies'][b])
+        self.assertEqual(unresolved(ledger,'repo',get_with(['001709-'+'1'*64,'001710-'+'2'*64])),{})
+
+    def test_recovery_trigger_requires_actual_acknowledgment(self):
+        from classification_deferred import accepted_trigger
+        run={'path':'.github/workflows/history-recheck.yml','head_branch':'main','status':'completed','conclusion':'success'}
+        job={'name':'acknowledge','conclusion':'success','steps':[{'name':'Archive verified original payload and acknowledge exact versions','conclusion':'success'}]}
+        def get(path):return {'jobs':[job]} if '/jobs?' in path else run
+        self.assertTrue(accepted_trigger('repo','123','Read-only historical verification',get))
+        job['conclusion']='skipped'
+        self.assertFalse(accepted_trigger('repo','123','Read-only historical verification',get))
+
+    def test_reconstruct_rejects_changed_published_base(self):
+        from classification_deferred import record_deferred,reconstruct
+        a='a'*24;dep={'entry':'001709','version':'1'*64,'batches':[1709]}
+        old={'companies':{a:{'status':'queued'}}}
+        target={'companies':{a:{'status':'verified'}}}
+        ledger=record_deferred(old,target,{a},{a:[dep]})
+        with self.assertRaises(ValueError):reconstruct({'companies':{a:{'status':'fetch_error'}}},ledger)

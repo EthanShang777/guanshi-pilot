@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 DATA = 'company-classifications.json'
 CODE = ('.github/workflows/daily.yml', 'industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
         'profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
-        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_deferred.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):
@@ -168,7 +168,12 @@ def publish(output, repository):
                            reason='Classification code changed during the batch; next run will revalidate')
         return
     old = json.loads(Path(DATA).read_text()) if Path(DATA).is_file() else None
-    if old == value and already_published(value):
+    from classification_deferred import active_ledger, unresolved, merge_dependencies, record_deferred, save_ledger
+    ledger=active_ledger()
+    if old and set(old.get('publicationScope',{}).get('heldCompanies',[]))-set(ledger):
+        publication_report(output,value,'checkpointed',reason='Durable exact history dependencies are incomplete')
+        return
+    if old == value and not ledger and already_published(value):
         publication_report(output, value, 'published', alreadyPublished=True)
         return
     from release_order import blocked
@@ -176,22 +181,34 @@ def publish(output, repository):
     if reason:
         publication_report(output, value, 'checkpointed', reason=reason)
         return
-    from classification_scope import queue_scope, scope_companies, partial_result, live_records
+    from classification_scope import MAPS, queue_scope, scope_dependencies, partial_result, live_records
     scope = queue_scope(repository,api)
+    candidate=value
     held = set()
     candidate_hash = source_hash(value)
-    if scope['versions']:
+    waiting=unresolved(ledger,repository,api)
+    dependencies={}
+    if scope['versions'] or waiting:
         if not old or not already_published(old):
             publication_report(output,value,'checkpointed',reason='Published classification baseline cannot be confirmed')
             return
-        protected = scope_companies(scope,live_records,old,value)
-        value, held = partial_result(old,value,protected)
-    path.with_name('publication-value.json').write_text(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')))
+        dependencies=merge_dependencies(scope_dependencies(scope,live_records,old,value),waiting)
+        value,held=partial_result(old,value,set(dependencies))
+    next_ledger=record_deferred(value,candidate,held,dependencies)
+    deferred_path=path.with_name('deferred-next.json')
+    deferred_path.write_text(json.dumps(next_ledger,ensure_ascii=False,sort_keys=True,separators=(',',':')))
+    # Preserve any release candidates until the corresponding Pages data is
+    # independently confirmed. A failed upload must not lose a held result.
+    if next_ledger:
+        save_ledger(ledger|next_ledger)
     scope_details=dict(candidateSourceHash=candidate_hash,historyScope=scope['fingerprint'],
-                       protectedVersions=scope['versions'],heldCompanies=sorted(held))
-    if old == value and already_published(value):
-        publication_report(output,value,'published',alreadyPublished=True,**scope_details)
+                       protectedVersions=scope['versions'],heldCompanies=sorted(held),
+                       heldDependencies={key:dependencies[key] for key in held})
+    if old and all(old.get(key,{})==value.get(key,{}) for key in MAPS) and already_published(old):
+        path.with_name('publication-value.json').write_text(json.dumps(old,ensure_ascii=False,sort_keys=True,separators=(',',':')))
+        publication_report(output,old,'published',alreadyPublished=True,**scope_details)
         return
+    path.with_name('publication-value.json').write_text(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')))
     run_id = accepted_snapshot(repository)
     if old != value:
         Path(DATA).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n')
@@ -238,5 +255,9 @@ if __name__ == '__main__':
                 failed |= bool(report['notConfirmed'])
             if failed:
                 publication_report(path,data,'saved_not_confirmed',reason='Public company indexes did not match',
-                                   **{k:delivered[k] for k in ('candidateSourceHash','historyScope','protectedVersions','heldCompanies') if k in delivered})
+                                   **{k:delivered[k] for k in ('candidateSourceHash','historyScope','protectedVersions','heldCompanies','heldDependencies') if k in delivered})
                 raise RuntimeError('Some company IDs did not match the public indexes')
+            deferred=path.with_name('deferred-next.json')
+            if deferred.exists():
+                from classification_deferred import save_ledger
+                save_ledger(json.loads(deferred.read_bytes()))

@@ -13,6 +13,10 @@ on:
     - cron: '25 * * * *'
   workflow_dispatch:
     inputs:
+      deferred_only:
+        description: Check exact historical receipts and release already-saved eligible companies only
+        type: boolean
+        default: false
       business_only:
         description: 'Scan current company sources and save only the business checkpoint'
         type: boolean
@@ -26,7 +30,7 @@ on:
         type: string
         default: ''
   workflow_run:
-    workflows: ['Daily financing update', 'Prepare disclosed historical investments']
+    workflows: ['Daily financing update', 'Prepare disclosed historical investments', 'Read-only historical verification']
     types: [completed]
 permissions:
   contents: read
@@ -43,7 +47,8 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
         (github.event.workflow_run.display_title == 'Guanshi automatic daily' ||
-         github.event.workflow_run.name == 'Prepare disclosed historical investments')))
+         github.event.workflow_run.name == 'Prepare disclosed historical investments' ||
+         github.event.workflow_run.name == 'Read-only historical verification')))
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:
@@ -51,6 +56,7 @@ jobs:
       contents: read
     outputs:
       eligible: ${{ steps.check.outputs.eligible }}
+      deliver: ${{ steps.check.outputs.deliver }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,15 +66,67 @@ jobs:
           SOURCE_RUN: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
           SOURCE_FLOW: ${{ github.event.workflow_run.name }}
+          DEFERRED_ONLY: ${{ inputs.deferred_only }}
+          BUSINESS_ONLY: ${{ inputs.business_only }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+          REVIEW_BATCH: ${{ inputs.review_batch }}
         run: |
-          if [[ "$SOURCE_FLOW" == 'Prepare disclosed historical investments' ]]; then
+          if [[ "$DEFERRED_ONLY" == true ]]; then
+            [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            echo 'deliver=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 classification_deferred.py check-trigger
+          if [[ "$SOURCE_FLOW" == 'Read-only historical verification' ]]; then
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+          elif [[ "$SOURCE_FLOW" == 'Prepare disclosed historical investments' ]]; then
             python3 profile_batch.py check-source
           else
             python3 release_order.py automatic
           fi
-  classify:
+  release_deferred:
     needs: eligibility
-    if: needs.eligibility.outputs.eligible == 'true'
+    if: needs.eligibility.outputs.deliver == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: write
+    env:
+      CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore the deferred publication checkpoint
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags origin refs/heads/codex/company-classification-state
+          git worktree add --detach "$CLASSIFICATION_STATE_DIR" FETCH_HEAD
+      - name: Check exact historical acceptance and prepare released companies
+        id: deferred
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 classification_deferred.py
+      - name: Publish released deferred classifications
+        if: steps.deferred.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.deferred.outputs.eligible == 'true'
+        with:
+          name: classification-deferred-release-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/company-classification/
+  classify:
+    needs: [eligibility, release_deferred]
+    if: always() && !cancelled() && needs.eligibility.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -166,6 +224,7 @@ jobs:
         if: inputs.verify_only != true && steps.fixed.outputs.action != 'read' && !inputs.business_only
         env:
           GH_TOKEN: ${{ github.token }}
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
         run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
       - name: Read 39 live company pages and 42 product paths in Chrome
         if: steps.fixed.outputs.action == 'publish' || steps.fixed.outputs.action == 'read'
