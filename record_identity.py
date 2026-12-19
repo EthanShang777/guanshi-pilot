@@ -277,6 +277,32 @@ def shared_members(pair):
     return list(zip(ids, owners, signatures, pair['reportedInvestors'], strict=True))
 
 
+def shared_context(pair, reports):
+    """Require both reviewed publications and both original issuer names for a role correction."""
+    from datetime import date
+    from urllib.parse import urlsplit
+    from financing_review import money
+    a,b = pair['signature'], pair['otherSignature']
+    proof = pair['roleEvidence']
+    roles = proof['contextOnly']
+    left,right = map(set, pair['reportedInvestors'])
+    links = proof['sources']
+    hosts = {urlsplit(u).hostname for u in links}
+    if (len(reports) != 2 or pair.get('priorReport') or pair.get('participantAliases')
+            or pair.get('investorCorrection') or pair.get('aggregateOnly')
+            or any(pair.get(k) for k in ('roundEvidence','additionalReports'))
+            or not b[1] or a[1] == b[1] or not money(a[2]) or money(a[2]) != money(b[2])
+            or abs((date.fromisoformat(a[0]) - date.fromisoformat(b[0])).days) > 7
+            or [r['company_name'] for r in reports] != proof['issuers']
+            or not all(proof['issuers']) or not left & right or not roles
+            or not set(roles) <= right-left or not all(roles.values())
+            or None in hosts or len(hosts) < 2 or not set(links) <= set(pair['reviewSources'])
+            or any(v.get('amount') or v.get('role') or v.get('contribution') or v.get('side')
+                   for r in reports for v in json.loads(r['investors_json']))):
+        raise ValueError('Recheck shared roles: '+pair['primary'])
+    return roles
+
+
 def shared_reports(active, decisions):
     """Collapse reviewed reports only in the publication view. Never remap their issuers."""
     if not decisions:
@@ -342,9 +368,13 @@ def shared_reports(active, decisions):
                            for r in reports for v in json.loads(r['investors_json']))):
                 raise ValueError('Recheck investor attribution: ' + first)
             parties = {new}
-        # Different labels require one contemporaneous disclosure attached to
-        # both originals. Never infer a shared round from proximity alone.
-        if a[1] != b[1]:
+        # A reviewed role correction has independent evidence for both issuer
+        # names. Other label changes still need a source on both originals.
+        context = {}
+        if 'roleEvidence' in pair:
+            context = shared_context(pair, reports)
+            parties.difference_update(context)
+        elif a[1] != b[1]:
             from financing_review import money
             proof = pair.get('roundEvidence')
             if (len(reports) != 2 or not b[1] or a[0] != b[0]
@@ -371,6 +401,8 @@ def shared_reports(active, decisions):
                                   *(url for row in reports for url in source_urls(row))]))
         rule = dict(reason=pair['reason'], sources=sources, primarySources=sources, participantAliases=aliases,
                     archiveOwners={k:o for k,o,_,_ in members}, sharedBrand=pair['brand'])
+        if context:
+            rule['contextOnly'] = context
         if correction:
             rule['investorCorrection'] = correction
         replacements[keys[first]] = dict(primary, observations=reports, identityDecision=rule,

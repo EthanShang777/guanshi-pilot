@@ -53,6 +53,48 @@ class FinancingReviewTests(unittest.TestCase):
         self.assertEqual(candidate['a']['observations'],list(rows.values()))
         self.assertEqual(rows['a']['round'],'B轮')
 
+    def test_complete_subscriptions_require_matching_currency_basis_and_total(self):
+        src='https://example.org/filing'
+        row=dict(event_id='x',company_id='c',date='2022-02-01',round='增资',amount='1万元',
+                 investors_json='[]',sources_json='[]')
+        pin=dict(id=stable_id('event','x'),signature=[row['date'],row['round'],row['amount']],investors=[])
+        paid={k:dict(basis='实际出资',amountFen=500000,source=src) for k in '甲乙'}
+        rule=dict(owner=stable_id('company','c'),reports=[pin],fields={},sources=[src],reason='验资',
+                  fullAllocation=True,add=list(paid),verifiedInvestors=list(paid),allocations=paid)
+        self.assertEqual(project_reviews({'x':row},[rule]),{})
+        for change in (dict(amountFen=500001),dict(amountIsApproximate=True),dict(basis='认购金额'),
+                       dict(basis='转让对价'),dict(source='https://example.org/unknown')):
+            with self.assertRaises(ValueError):
+                project_reviews({'x':row},[dict(rule,allocations=dict(paid,甲=dict(paid['甲'],**change)))])
+        for amount in ('1万美元','约1万元','2万元'):
+            with self.assertRaises(ValueError):
+                project_reviews({'x':row},[dict(rule,fields=dict(amount=amount))])
+
+    def test_archive_resolution_preserves_earlier_participants_and_requires_exact_buyer_prices(self):
+        src='https://example.org/transfer'
+        old='https://example.org/archive'
+        row=dict(event_id='x',company_id='c',date='2022-01-01',round='D轮',amount='1万元',
+                 investors_json='[{"name":"甲"},{"name":"乙"}]',sources_json=json.dumps([old]))
+        prior=dict(id='x',companyId='c',members=[],sources=[old],sourceGroup='机构投资事件原表股权转让列名',
+                   participants={'甲':dict(name='甲',archiveProfile=True,source=old)},reason='列名')
+        original=dict(row,observations=[row],identityDecision=prior)
+        pin=dict(id=stable_id('event','x'),signature=[row['date'],row['round'],row['amount']],investors=['甲','乙'])
+        rule=dict(owner=stable_id('company','c'),reports=[pin],fields=dict(round='股权转让',amount='1.0001万元'),
+                  sources=[src],reason='公告',resolveTransfer=True,add=['丙'],verifiedInvestors=['丙'],
+                  allocations={'丙':dict(amountFen=1000100,basis='转让对价',source=src)},evidenceOnly={'乙':'历史列名'})
+        rows={'x':original}
+        self.assertEqual(project_reviews(rows,[rule]),{})
+        self.assertEqual(rows['x']['identityDecision']['participants'],prior['participants'])
+        self.assertEqual(rows['x']['observations'],[row])
+        for override in (dict(extendAllocation=True),dict(fields=dict(round='股权转让',amount='1万元')),
+                         dict(evidenceOnly={'甲':'方向未披露'}),dict(add=[]),dict(verifiedInvestors=['乙','丙']),
+                         dict(allocations={'丙':dict(rule['allocations']['丙'],basis='认购金额')})):
+            with self.assertRaises(ValueError):
+                project_reviews({'x':original},[dict(rule,**override)])
+        for bad in ({},dict(prior,members=['y']),dict(prior,id='z'),dict(prior,fields={})):
+            with self.assertRaises(ValueError):
+                project_reviews({'x':dict(original,identityDecision=bad)},[rule])
+
     def test_publication_rejects_old_stock_as_new_funding(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)

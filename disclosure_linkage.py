@@ -236,6 +236,12 @@ def check_archive_links(root, groups, *, shared=(), allocations=(), scope=()):
                     or set(names).intersection(pair.get('participants',{}))):
                 raise ValueError('Changed investors: ' + key)
             links = {'deal.html?id='+k for k,*_ in members}
+            for actor, role in pair.get('roleEvidence', {}).get('contextOnly', {}).items():
+                inst = record('institution',stable_id('institution',actor))
+                if (actor in names or any(e[0] in links for e in inst.get('events', []))
+                        or not any(p.get('rawName') == actor and not p.get('name') and p.get('status') == role
+                                   and p.get('observationId') == old for p in deal['participation'])):
+                    raise ValueError('Incorrect archived participant role: ' + key)
             if correction := pair.get('investorCorrection'):
                 old_id = stable_id('institution',correction['reported'])
                 old_inst = record('institution',old_id)

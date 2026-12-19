@@ -12,6 +12,27 @@ from record_identity import source_urls, stable_id
 OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总'}
 
 
+def check_transfer_context(review, prior, names, prices):
+    """Resolve a directionless archive only when every unit of consideration is accounted for."""
+    pin, = review['reports']
+    archived = prior.get('participants', {})
+    buyers = review.get('add', [])
+    if (set(prior) != {'id','members','companyId','sources','participants','sourceGroup','reason'}
+            or prior['members'] or prior['sourceGroup'] != '机构投资事件原表股权转让列名'
+            or stable_id('event',prior['id']) != pin['id']
+            or stable_id('company',prior['companyId']) != review['owner']
+            or not archived or not prior['sources'] or review.get('aliases')
+            or any(v.get('name') != n or not v.get('archiveProfile')
+                   or v.get('source') not in prior['sources'] for n,v in archived.items())
+            or names - set(review.get('evidenceOnly', {})) != set(archived)
+            or review['fields'].get('round') != '股权转让'
+            or not prices or set(prices) != set(buyers) or buyers != review['verifiedInvestors']
+            or any(p.get('basis') != '转让对价' or 'amountFen' not in p or p.get('amountIsApproximate')
+                   for p in prices.values())
+            or money(review['fields'].get('amount')) != ('CNY',sum(p['amountFen'] for p in prices.values()))):
+        raise ValueError('Incomplete archived transfer evidence: '+pin['id'])
+
+
 def project_reviews(active, reviews):
     """Apply only reviewed IDs. Never equate institutions or issuers across events."""
     if not reviews:
@@ -34,7 +55,11 @@ def project_reviews(active, reviews):
             raise ValueError('Missing financing disclosure: '+first)
         primary = active[lookup[first]]
         prior = primary.get('identityDecision', {})
-        if bool(prior) != bool(review.get('extendAllocation')) or (prior and not prior.get('allocation')):
+        transfer = review.get('resolveTransfer')
+        if transfer:
+            if not prior or len(ids) != 1 or review.get('extendAllocation'):
+                raise ValueError('Missing single transfer archive: '+first)
+        elif bool(prior) != bool(review.get('extendAllocation')) or (prior and not prior.get('allocation')):
             raise ValueError('Overlapping financing decision: '+first)
         originals, names = [], set()
         for pin in review['reports']:
@@ -62,12 +87,23 @@ def project_reviews(active, reviews):
                                    *(u for r in originals for u in source_urls(r))]))
         prices = dict(prior.get('allocation', {}))
         added = review.get('add', [])
-        if set(added) & names or len(set(added)) != len(added) or prior and added:
+        if set(added) & names or len(set(added)) != len(added) or prior and added and not transfer:
             raise ValueError('Duplicate reviewed participant: '+first)
         for n, price in review.get('allocations', {}).items():
             if n not in names.union(added) or n in prices or contribution(price,sources) != price:
                 raise ValueError('Unverified participant amount: '+first)
             prices[n] = price
+        if transfer:
+            check_transfer_context(review, prior, names, prices)
+        if review.get('fullAllocation'):
+            total = review['fields'].get('amount', review['reports'][0]['signature'][2])
+            if (prior or not prices or set(prices) != set(added)
+                    or not set(prices) <= set(review['verifiedInvestors'])
+                    or len({p['basis'] for p in prices.values()}) != 1
+                    or any('amountFen' not in p or p.get('amountIsApproximate')
+                           or p['basis'] not in ('认购金额','实际出资') for p in prices.values())
+                    or money(total) != ('CNY',sum(p['amountFen'] for p in prices.values()))):
+                raise ValueError('Inconsistent full subscription amount: '+first)
         rule = {**prior, 'scopeReviewed':True, 'reason':review['reason'], 'sources':sources,
                 'fields':{**prior.get('fields',{}), **review['fields']},
                 'archiveOwners':dict.fromkeys(ids,owner), 'localAliases':aliases,

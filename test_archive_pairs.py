@@ -24,6 +24,32 @@ class ArchivePairs(unittest.TestCase):
                           name='甲乙',reviewedPairs=True,sources=[self.url],matchingRecords=[self.pair])
         self.row = [self.x,'甲乙',[],self.sig[0],'',*self.sig[1:],['甲基金'],'','','','company.html?id='+self.a]
 
+    def test_separate_issuer_reports_require_reviewed_actors_and_independent_evidence(self):
+        sources=[self.url, 'https://press.example.net/notice']
+        proof=dict(issuers=['甲乙','甲乙科技'],sources=sources,contextOnly={'乙方':'财务顾问'})
+        a=['2023-01-01','战略融资','3000万元']
+        b=['2023-01-05','A轮','3000万元']
+        pair=dict(self.pair,brand='甲乙',signature=a,otherSignature=b,dateEvidence=self.url,
+                  roleEvidence=proof,reviewSources=sources,reportedInvestors=[['甲基金'],['甲基金','乙方']],
+                  reviewedInvestors=['甲基金'],participantCounts=[1,2])
+        rows={'x':dict(self.rows['x'],round=a[1],amount=a[2]),
+              'y':dict(self.rows['y'],round=b[1],amount=b[2],date=b[0],company_name='甲乙科技',
+                       investors_json='[{"name":"甲基金"},{"name":"乙方"}]')}
+        result=dict(rows)
+        self.assertEqual(shared_reports(result,[pair]),{self.y:self.x})
+        self.assertEqual(result['x']['identityDecision']['contextOnly'],proof['contextOnly'])
+        self.assertEqual(result['x']['observations'],list(rows.values()))
+        for override in (dict(issuers=proof['issuers'][::-1]),dict(sources=sources[:1]),
+                         dict(contextOnly={'甲基金':'股东'}),dict(contextOnly={})):
+            with self.assertRaises(ValueError):
+                shared_reports(dict(rows),[dict(pair,roleEvidence=dict(proof,**override))])
+        for d,amt in [('2023-01-09',b[2]),(b[0],'3000万美元'),(b[0],'约3000万元')]:
+            with self.assertRaises(ValueError):
+                shared_reports(dict(rows,y=dict(rows['y'],date=d,amount=amt)),
+                               [dict(pair,otherSignature=[d,b[1],amt],amountEvidence=self.url)])
+        with self.assertRaises(ValueError):
+            shared_reports(dict(rows,y=dict(rows['y'],investors_json='[{"name":"甲基金"},{"name":"乙方","amount":"1万元"}]')),[pair])
+
     def test_different_round_labels_require_common_original_and_exact_transaction(self):
         a = [self.sig[0], '战略投资', '5,000万元']
         b = [a[0], '天使轮', '5000万人民币']
