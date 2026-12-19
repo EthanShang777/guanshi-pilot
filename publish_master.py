@@ -250,8 +250,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         review_path = os.environ.get('DISCLOSURE_REVIEW_PATH')
         review = [] if review_path else None
         event_merges.update(reconcile_disclosures(active_rows, archive_groups, review=review))
-        from record_identity import shared_reports
+        from record_identity import shared_reports, review_allocations
         event_merges.update(shared_reports(active_rows, rules.get('sharedDisclosures', [])))
+        review_allocations(active_rows, rules.get('allocationReviews', []))
         if review:
             Path(review_path).write_text(json.dumps(review, ensure_ascii=False, indent=2))
             print(f'::warning::{len(review)} disclosure groups retained separately for review')
@@ -349,6 +350,11 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             identity = public_participant(item, protected_names)
             aliases = decision.get('participantAliases', row.get('archiveParticipantAliases', {}))
             n, raw = aliases.get(identity.name, identity.name), identity.raw_name
+            correction = decision.get('investorCorrection')
+            if correction:
+                if raw != correction['reported'] or n != raw:
+                    raise ValueError('Unexpected investor identity: ' + key)
+                n = correction['verified']
             if raw and (n != raw or identity.status == '非投资参与方'):
                 d['identityAdjusted'] = True
             verified_role = decision.get('participationRoles', {}).get(n)
@@ -389,6 +395,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             if raw and (decision or n != raw or identity.roles or detail or
                         (isinstance(item, dict) and (item.get('amount') or item.get('source')))):
                 observation = {'rawName': raw, 'name': n, 'roles': identity.roles, 'status': identity.status}
+                if correction:
+                    observation.update(status='原档误列', source=correction['sources'][0])
                 if isinstance(item, dict):
                     for field in ('amount', 'contribution', 'source'):
                         if item.get(field) is not None:
@@ -404,7 +412,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         }
                 if observation_sources:
                     observation['sources'] = observation_sources
-                if decision:
+                if decision.get('allocation') and original is row:
+                    observation['status'] = '公告补充'
+                elif decision:
                     observation['observationId'] = stable_id('event', original['event_id'])
                 if observation not in d.setdefault('participation', []):
                     d['participation'].append(observation)
@@ -418,7 +428,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         archive['events'].append(d)
                 continue
             inst = entity(institutions, 'institution', n, n)
-            if raw != n:
+            if raw != n and not correction:
                 old_key = token('institution' + raw)
                 institution_redirects[old_key] = inst['key']
                 institution_aliases[n].add(raw)
@@ -428,7 +438,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 deal_institutions[inst['key']] = inst
                 d['investors'].append(n)
                 d['parties'].append([n, inst['href']])
-            if value := contribution(detail, urls):
+            if value := contribution(decision.get('allocation', {}).get(n, detail), urls):
                 disclosed_allocations[inst['key']].append(value)
             if fund_manager := fund_managers.get(n):
                 for manager in (fund_manager['brand'], *fund_manager.get('coManagers', ())):

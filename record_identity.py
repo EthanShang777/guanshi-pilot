@@ -331,6 +331,17 @@ def shared_reports(active, decisions):
         actors = pair['reportedInvestors']
         aliases = pair.get('participantAliases', {})
         parties = {aliases.get(n,n) for names in actors for n in names}
+        correction = pair.get('investorCorrection')
+        if correction:
+            # A misattributed round does not make two institutions aliases.
+            old, new = correction['reported'], correction['verified']
+            evidence = set(correction['sources'])
+            if (aliases or not new or old == new or any(names != [old] for names in actors)
+                    or len(evidence) < 2 or not evidence <= set(sources)
+                    or any(v.get('amount') or v.get('role') or v.get('contribution')
+                           for r in reports for v in json.loads(r['investors_json']))):
+                raise ValueError('Recheck investor attribution: ' + first)
+            parties = {new}
         if (not all(a[:2]) or a[1] != b[1]
                 or (a[0] != b[0] and pair.get('dateEvidence') not in sources)
                 or (a[2] != b[2] and not (
@@ -349,6 +360,8 @@ def shared_reports(active, decisions):
                                   *(url for row in reports for url in source_urls(row))]))
         rule = dict(reason=pair['reason'], sources=sources, primarySources=sources, participantAliases=aliases,
                     archiveOwners={k:o for k,o,_,_ in members}, sharedBrand=pair['brand'])
+        if correction:
+            rule['investorCorrection'] = correction
         replacements[keys[first]] = dict(primary, observations=reports, identityDecision=rule,
                                          sources_json=json.dumps(urls, ensure_ascii=False))
         redirects.update({key:first for key in required if key != first})
@@ -356,6 +369,46 @@ def shared_reports(active, decisions):
         del active[keys[old]]
     active.update(replacements)
     return redirects
+
+
+def review_allocations(active, reviews):
+    """Keep single-party prices out of round totals. Only mutate the publication view."""
+    if not reviews:
+        return
+    from fund_master import contribution
+    keys = {stable_id('event', key):key for key in active}
+    replacements = {}
+    for spec in reviews:
+        event, owner, name = spec['event'], spec['owner'], spec['investor']
+        if event not in keys:
+            continue  # subset builds, with full presence verified by the release guard
+        key = keys[event]
+        row = active[key]
+        actors = json.loads(row['investors_json'])
+        reported = [v['name'] for v in actors]
+        value = spec['contribution']
+        sources = [value['source'], spec['corroboration']]
+        if (key in replacements or row.get('identityDecision') or row.get('observations')
+                or stable_id('company', row['company_id'] or key) != owner
+                or [row[f] for f in ('date','round','amount')] != spec['signature']
+                or sorted(reported) != sorted(spec['reportedInvestors'])
+                or any(v.get('amount') or v.get('contribution') or v.get('side') for v in actors)
+                or not name or not spec['reason'] or len(set(sources)) != 2
+                or not all(s.startswith('https://') for s in sources)
+                or value['basis'] not in ('转让对价','认购金额')
+                or contribution(value,sources) != value):
+            raise ValueError('Recheck single-party price: ' + event)
+        fields = {'amount':'未披露'}
+        if value['basis'] == '转让对价':
+            fields['round'] = '股权转让'
+        rule = dict(reason=spec['reason'], sources=sources, archiveOwners={event:owner},
+                    fields=fields, allocation={name:value})
+        if name not in reported:
+            rule['additionalParticipants'] = [dict(name=name,source=value['source'])]
+        urls = list(dict.fromkeys([*sources, *source_urls(row)]))
+        replacements[key] = dict(row, observations=[row], identityDecision=rule,
+                                 sources_json=json.dumps(urls,ensure_ascii=False))
+    active.update(replacements)
 
 
 def reconcile_disclosures(active, groups, *, review=None):

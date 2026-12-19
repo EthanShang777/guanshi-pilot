@@ -86,8 +86,12 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
     if candidate and not assets_only:
         from disclosure_linkage import check_archive_links, check_shared_indexes
         from record_identity import reviewed_rules
-        shared = reviewed_rules().get('sharedDisclosures', [])
-        count = check_archive_links(root, read(Path('company-archive-groups.json')), shared=shared)
+        rules = reviewed_rules()
+        shared = rules.get('sharedDisclosures', [])
+        allocations = rules.get('allocationReviews', [])
+        count = check_archive_links(root, read(Path('company-archive-groups.json')), shared=shared,
+                                    allocations=allocations)
+        print('Verified single-party allocations',len(allocations))
         check_shared_indexes(root, shared)
         print('Verified archive pairs',count-len(shared))
         print('Verified shared financings',len(shared))

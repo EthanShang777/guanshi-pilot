@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from disclosure_linkage import candidates, check_archive_links, check_shared_indexes
-from record_identity import reconcile_archives, reconcile_disclosures, shared_reports, stable_id
+from record_identity import reconcile_archives, reconcile_disclosures, review_allocations, shared_reports, stable_id
 
 
 class ArchivePairs(unittest.TestCase):
@@ -23,6 +23,45 @@ class ArchivePairs(unittest.TestCase):
         self.group = dict(canonical=self.a,archives={self.a:self.x,self.b:self.y},
                           name='甲乙',reviewedPairs=True,sources=[self.url],matchingRecords=[self.pair])
         self.row = [self.x,'甲乙',[],self.sig[0],'',*self.sig[1:],['甲基金'],'','','','company.html?id='+self.a]
+
+    def test_round_scoped_investor_is_not_an_alias(self):
+        urls = [self.url, 'https://press.example.org/news']
+        correction = dict(reported='甲基金', verified='乙基金', sources=urls)
+        pair = dict(self.pair,brand='甲乙',reportedInvestors=[['甲基金'],['甲基金']],
+                    reviewedInvestors=['乙基金'],reviewSources=urls,investorCorrection=correction)
+        rows = dict(self.rows)
+        shared_reports(rows,[pair])
+        decision = rows['x']['identityDecision']
+        self.assertEqual(decision['investorCorrection'],correction)
+        self.assertFalse(decision['participantAliases'])
+        self.assertEqual(rows['x']['observations'],list(self.rows.values()))
+        for edits in (dict(reported='别家'),dict(sources=[self.url]),dict(verified='甲基金')):
+            with self.assertRaises(ValueError):
+                shared_reports(dict(self.rows),[dict(pair,investorCorrection=dict(correction,**edits))])
+
+    def test_single_party_prices_remain_separate_from_round_amounts(self):
+        def spec(event,owner,name,basis,fen):
+            return dict(event=event,owner=owner,signature=self.sig,investor=name,
+                        reportedInvestors=['甲基金'],reason='两项独立协议',
+                        corroboration='https://issuer.example.org/statement',
+                        contribution=dict(amountFen=fen,basis=basis,source=self.url))
+        sale = spec(self.x,self.a,'甲基金','转让对价',1251)
+        issue = spec(self.y,self.b,'乙基金','认购金额',8749)
+        rows = dict(self.rows)
+        review_allocations(rows,[sale,issue])
+        for key,rule in [('x',sale),('y',issue)]:
+            self.assertEqual(rows[key]['observations'],[self.rows[key]])
+            self.assertEqual(rows[key]['identityDecision']['allocation'],{rule['investor']:rule['contribution']})
+        self.assertEqual(rows['x']['identityDecision']['fields'],dict(round='股权转让',amount='未披露'))
+        self.assertNotIn('additionalParticipants',rows['x']['identityDecision'])
+        self.assertEqual(rows['y']['identityDecision']['fields'],dict(amount='未披露'))
+        self.assertEqual(rows['y']['identityDecision']['additionalParticipants'],[dict(name='乙基金',source=self.url)])
+        for edits in (dict(owner=self.a),dict(signature=['','','']),dict(reportedInvestors=['乙基金']),
+                      dict(corroboration=self.url),dict(contribution=dict(issue['contribution'],amountFen=1.2))):
+            rows = dict(self.rows)
+            with self.assertRaises(ValueError):
+                review_allocations(rows,[sale,dict(issue,**edits)])
+            self.assertEqual(rows,self.rows)
 
     def test_one_deal_keeps_independent_company_owners(self):
         pair = dict(self.pair,brand='甲乙',reportedInvestors=[['甲基金'],['甲基金','乙基金']],

@@ -114,12 +114,12 @@ def check_shared_indexes(root, shared):
                 raise ValueError('Missing shared company history: ' + owner)
 
 
-def check_archive_links(root, groups, *, shared=()):
+def check_archive_links(root, groups, *, shared=(), allocations=()):
     """Read final search, detail and reverse links, including years outside the daily window."""
     reviewed = [g for g in groups if g.get('reviewedPairs')]
     reviewed.extend(dict(canonical=p['owners'][0], archives={}, shared=True, matchingRecords=[p])
                     for p in shared)
-    if not reviewed:
+    if not reviewed and not allocations:
         return 0
 
     @lru_cache(maxsize=12)
@@ -133,6 +133,7 @@ def check_archive_links(root, groups, *, shared=()):
     extensions = {p['primary']:p for p in shared if p.get('priorReport')}
     wanted = {p[field] for g in reviewed for p in g['matchingRecords'] for field in ('primary','other')}
     wanted.update(key for p in shared for key,*_ in shared_members(p))
+    wanted.update(p['event'] for p in allocations)
     rows = {}
     for year in shard('manifest')['years']:
         for row in json.loads((root / f'search-{year}.json').read_bytes()):
@@ -140,6 +141,39 @@ def check_archive_links(root, groups, *, shared=()):
                 if row[0] in rows or year != row[3][:4]:
                     raise ValueError('Duplicate or misplaced search result: ' + row[0])
                 rows[row[0]] = row
+    for spec in allocations:
+        key, owner = spec['event'], spec['owner']
+        deal = record('deal', key)
+        price = spec['contribution']
+        transfer = price['basis'] == '转让对价'
+        day, stage, _ = spec['signature']
+        displayed = [day, '股权转让' if transfer else stage, '未披露']
+        href = 'deal.html?id='+key
+        target = 'company.html?id='+owner
+        names = list(dict.fromkeys([*spec['reportedInvestors'], spec['investor']]))
+        parties = [[n,'institution.html?id='+stable_id('institution',n)] for n in names]
+        allocation = dict(price, institutionId=stable_id('institution', spec['investor']))
+        reports = deal.get('observations', [])
+        originals = [p['rawName'] for p in deal.get('participation', []) if p.get('observationId') == key]
+        row = rows.get(key)
+        if (deal.get('href') != href or deal.get('companyHref') != target
+                or [deal['day'], deal['stage'], deal['amount']] != displayed
+                or deal['parties'] != parties or deal['investors'] != names
+                or deal.get('partyAllocations') != [allocation] or deal.get('allocationConflicts')
+                or not {price['source'], spec['corroboration']} <= set(deal['sources'])
+                or len(reports) != 1 or reports[0]['id'] != key or reports[0]['companyId'] != owner
+                or [reports[0]['raw'][f] for f in ('date','round','amount')] != spec['signature']
+                or sorted(originals) != sorted(spec['reportedInvestors'])
+                or (row is None) != transfer
+                or row and (row[11] != target or [row[3],*row[5:7]] != displayed or row[7] != names)):
+            raise ValueError('Single-party allocation mismatch: ' + key)
+        events = [e[:6] for e in record('company',owner)['events'] if e[0] == href]
+        if events != [[href, *displayed, parties, deal['sources']]]:
+            raise ValueError('Allocation timeline mismatch: ' + key)
+        for name in names:
+            events = record('institution',stable_id('institution',name))['events']
+            if [[*e[2:5],e[7]] for e in events if e[0] == href] != [[*displayed,target]]:
+                raise ValueError('Allocation backlink mismatch: ' + key)
     for group in reviewed:
         cid = group['canonical']
         company = record('company',cid)
@@ -196,6 +230,12 @@ def check_archive_links(root, groups, *, shared=()):
                     or set(names).intersection(pair.get('participants',{}))):
                 raise ValueError('Changed investors: ' + key)
             links = {'deal.html?id='+k for k,*_ in members}
+            if correction := pair.get('investorCorrection'):
+                old_id = stable_id('institution',correction['reported'])
+                old_inst = record('institution',old_id)
+                if (old_id in identity['institution'] or old_inst.get('redirect')
+                        or any(e[0] in links for e in old_inst.get('events', []))):
+                    raise ValueError('Investor correction escaped its round: ' + key)
             events = [e for e in company['events'] if e[0] in links]
             if len(events) != 1 or events[0][:6] != [deal['href'], *displayed, deal['parties'], deal['sources']]:
                 raise ValueError('Company event mismatch: ' + key)
