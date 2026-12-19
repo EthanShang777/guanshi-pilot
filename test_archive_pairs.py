@@ -53,6 +53,38 @@ class ArchivePairs(unittest.TestCase):
         self.assertEqual(active['x']['identityDecision']['archiveOwners'],{self.x:self.a,self.y:self.b})
         self.assertEqual(self.rows['y']['company_id'],'b')
 
+    def test_same_archive_requires_exact_owner_date_and_original_source(self):
+        # A previous normalization already resolved both reports to a.
+        other = dict(self.rows['y'],company_id='a',sources_json=json.dumps([self.url]),amount='')
+        rows = dict(self.rows,y=other,z=dict(self.rows['y'],event_id='z'))
+        pair = dict(self.pair,owners=[self.a,self.a],sameArchive=True,otherSource=self.url,
+                    otherSignature=[*self.sig[:2],''])
+        group = dict(self.group,archives={self.a:self.x,self.b:stable_id('event','z')},
+                     matchingRecords=[pair])
+        active,_ = reconcile_archives(rows,[group])
+        self.assertEqual(reconcile_disclosures(active,[group]),{self.y:self.x})
+        self.assertIn('z',active)
+        for change in [dict(sameArchive=False),dict(otherSource=''),
+                       dict(otherSignature=['2023-01-02','B轮',''])]:
+            with self.assertRaises(ValueError):
+                reconcile_archives(rows,[dict(group,matchingRecords=[dict(pair,**change)])])
+        with self.assertRaises(ValueError):
+            reconcile_archives(dict(rows,y=dict(other,company_id='b')),[group])
+        with self.assertRaises(ValueError):
+            reconcile_disclosures(dict(rows,y=dict(other,sources_json='[]')),[group],review=[])
+
+    def test_undated_member_must_keep_the_exact_article(self):
+        pair = dict(self.pair,otherSignature=['',*self.sig[1:]],otherSource=self.url)
+        group = dict(self.group,matchingRecords=[pair])
+        active,_ = reconcile_archives(self.rows,[group])
+        other = dict(active['y'],date='',sources_json=json.dumps([self.url]))
+        for change in [dict(sources_json='[]'),dict(date='2023-02-01'),dict(amount='过亿元')]:
+            with self.assertRaises(ValueError):
+                reconcile_disclosures(dict(active,y=dict(other,**change)),[group],review=[])
+        active['y'] = other
+        self.assertEqual(reconcile_disclosures(active,[group]),{self.y:self.x})
+        self.assertEqual(active['x']['observations'][1]['date'],'')
+
     def test_final_gate_rejects_lost_backlink_or_duplicate_search_row(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
@@ -76,6 +108,26 @@ class ArchivePairs(unittest.TestCase):
                             dict(id=x,companyId=a,raw=original),dict(id=y,companyId=b,raw=original)]))
             save_record('institution','ab',dict(events=[[href,'甲乙',*self.sig,'','',self.row[11]]]))
             self.assertEqual(check_archive_links(root,[self.group]),1)
+            # A review may fill both blank reports from the linked article.
+            # Keep the archival values blank and require every view to agree.
+            old_signature = [*self.sig[:2],'']
+            corrected = dict(self.pair,signature=old_signature,otherSignature=old_signature,
+                             reviewedAmount=dict(value=self.sig[2],source=self.url))
+            group = dict(self.group,matchingRecords=[corrected])
+            with self.assertRaisesRegex(ValueError,'original disclosure'):
+                check_archive_links(root,[group])
+            path = root / ('deal-'+x[:2]+'.json')
+            data = json.loads(path.read_text())
+            for obs in data[x]['observations']:
+                obs['raw']['amount'] = ''
+            path.write_text(json.dumps(data))
+            self.assertEqual(check_archive_links(root,[group]),1)
+            corrected['reviewedAmount']['source'] = 'https://example.org/wrong'
+            with self.assertRaisesRegex(ValueError,'amount source'):
+                check_archive_links(root,[group])
+            for obs in data[x]['observations']:
+                obs['raw']['amount'] = self.sig[2]
+            path.write_text(json.dumps(data))
             save_record('institution','ab',dict(events=[]))
             with self.assertRaisesRegex(ValueError,'backlink'):
                 check_archive_links(root,[self.group])

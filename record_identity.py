@@ -213,7 +213,15 @@ def reconcile_archives(active, groups, labels=None):
             originals = {stable_id('event', e): key for key in group['archives'] for e in found[key]}
             for pair in group['matchingRecords']:
                 ids = [pair['primary'], pair['other']]
-                if (set(pair['owners']) != set(group['archives'])
+                # Earlier reviewed identity rules can put two reports under
+                # the canonical ID before this pair is reconciled.
+                expected_owners = set(group['archives'])
+                if pair.get('sameArchive'):
+                    expected_owners = {target}
+                    if (pair['signature'][:2] != pair['otherSignature'][:2]
+                            or not pair.get('otherSource') or pair['otherSource'] not in pair['reviewSources']):
+                        raise ValueError('Recheck same-archive disclosure: ' + str(ids))
+                if (set(pair['owners']) != expected_owners
                         or pair['owners'] != [originals.get(e) for e in ids]
                         or not pair.get('reviewSources') or pair.get('additionalReports')
                         or any(not url.startswith('https://') or url not in group['sources']
@@ -259,7 +267,9 @@ def reconcile_disclosures(active, groups, *, review=None):
         if pair.get('owners'):
             counts = [len(json.loads(row.get('investors_json') or '[]')) for row in rows]
             if (counts != pair['participantCounts'] or not pair.get('investorCount')
-                    or pair['signature'][1] != pair['otherSignature'][1]):
+                    or pair['signature'][1] != pair['otherSignature'][1]
+                    or (not pair['otherSignature'][0] and
+                        (not pair.get('otherSource') or pair['otherSource'] not in pair['reviewSources']))):
                 raise ValueError('Recheck round or participants: ' + str(ids))
         if extras and pair.get('source'):
             raise ValueError('Additional reports require individual signatures')

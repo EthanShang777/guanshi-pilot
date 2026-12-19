@@ -119,13 +119,20 @@ def check_archive_links(root, groups):
             key, old = pair['primary'], pair['other']
             row = rows.get(key)
             deal = record('deal',key)
+            # The two original signatures stay immutable, even when a
+            # reviewed source supplies an amount for the displayed round.
+            displayed = list(pair['signature'])
+            if correction := pair.get('reviewedAmount'):
+                if correction['source'] not in deal.get('sources', []):
+                    raise ValueError('Missing reviewed amount source: ' + key)
+                displayed[2] = correction['value']
             if (not row or old in rows or identity['deal'].get(old) != key
                     or record('deal',old).get('redirect') != key
                     or deal.get('href') != 'deal.html?id='+key
                     or row[11] != deal['companyHref'] or row[11] != 'company.html?id='+cid
                     or row[1] != deal['company'] or row[1] != company['name']
-                    or [row[3],row[5],row[6] or ''] != pair['signature']
-                    or [deal['day'],deal['stage'],deal['amount'] or ''] != pair['signature']):
+                    or [row[3],row[5],row[6] or ''] != displayed
+                    or [deal['day'],deal['stage'],deal['amount'] or ''] != displayed):
                 raise ValueError('Broken archive link: ' + key)
             reports = deal.get('observations', [])
             if ([(r['id'],r.get('companyId')) for r in reports] != list(zip([key,old],pair['owners']))
@@ -144,12 +151,12 @@ def check_archive_links(root, groups):
                 raise ValueError('Changed investors: ' + key)
             links = {deal['href'], 'deal.html?id='+old}
             events = [e for e in company['events'] if e[0] in links]
-            if len(events) != 1 or events[0][:6] != [deal['href'], *pair['signature'], deal['parties'], deal['sources']]:
+            if len(events) != 1 or events[0][:6] != [deal['href'], *displayed, deal['parties'], deal['sources']]:
                 raise ValueError('Company event mismatch: ' + key)
             for _,href in deal['parties']:
                 inst = record('institution',href.partition('?id=')[2])
                 back = [e for e in inst['events'] if e[0] in links]
                 if (len(back) != 1 or back[0][0] != deal['href'] or back[0][7] != row[11]
-                        or back[0][2:5] != pair['signature']):
+                        or back[0][2:5] != displayed):
                     raise ValueError('Investor backlink mismatch: ' + key)
     return len(rows)
