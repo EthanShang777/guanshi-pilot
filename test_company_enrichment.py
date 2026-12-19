@@ -36,6 +36,11 @@ class Projection(unittest.TestCase):
                               diagnostics=dict(counts=dict(ambiguousMatches=0)), products=[]))
         self.state['companies']['k']=task
         self.assertEqual(self.result()[0][1], 'headline')
+        self.row['classification'] = dict(task['result'], status='identity_conflict')
+        self.assertEqual(self.result()[0][1], 'headline')
+        self.row['classification']['reason'] = '主体确有歧义'
+        self.assertEqual(self.result()[0][1], 'identity')
+        self.row['classification']['reason'] = task['result']['reason']
         task['company']['identityCandidates']=['other']
         self.assertEqual(self.result()[0][1], 'identity')
         task['company'].pop('identityCandidates')

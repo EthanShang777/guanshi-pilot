@@ -86,7 +86,11 @@ def evidence(state, rows):
         if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_source_gap(task, row))
                 or task.get('active') is False
-                or (row.get('classification') or {}).get('status') == 'identity_conflict'):
+                or ((row.get('classification') or {}).get('status') == 'identity_conflict'
+                    and not (product_source_gap(task, row)
+                             and row['classification'].get('reason') == task['result'].get('reason')
+                             and not (row['classification'].get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')
+                             and not row['classification'].get('products')))):
             yield k,'identity',None
             continue
         # A named issuer's own statement does not approve or depend on a taxonomy path.
