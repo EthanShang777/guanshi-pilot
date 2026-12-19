@@ -259,6 +259,24 @@ def reconcile_archives(active, groups, labels=None):
     return resolved, redirects
 
 
+def shared_members(pair):
+    """Order raw disclosures independently of the two surviving profile IDs."""
+    ids = [pair['primary'], pair['other']]
+    owners = list(pair['owners'])
+    signatures = [pair['signature'], pair['otherSignature']]
+    if prior := pair.get('priorReport'):
+        # The first profile already contains a reviewed, redirected archive.
+        owners[0] = prior['originalOwner']
+        ids.append(prior['id'])
+        owners.append(prior['owner'])
+        signatures.append(prior['signature'])
+    for extra in pair.get('additionalReports', []):
+        ids.append(extra['id'])
+        owners.append(extra['owner'])
+        signatures.append(extra['signature'])
+    return list(zip(ids, owners, signatures, pair['reportedInvestors'], strict=True))
+
+
 def shared_reports(active, decisions):
     """Collapse reviewed reports only in the publication view. Never remap their issuers."""
     if not decisions:
@@ -267,43 +285,73 @@ def shared_reports(active, decisions):
     used, redirects, replacements = set(), {}, {}
     for pair in decisions:
         first, other = pair['primary'], pair['other']
-        ids = [first, other]
-        owners = pair['owners']
-        sources = pair['reviewSources']
-        if (first == other or used.intersection(ids) or len(owners) != 2 or owners[0] == owners[1]
+        owners, sources = pair['owners'], pair['reviewSources']
+        members = shared_members(pair)
+        ids = [m[0] for m in members]
+        prior = pair.get('priorReport')
+        required = [key for key in ids if not prior or key != prior['id']]
+        if (len(set(ids)) != len(ids) or used.intersection(ids)
+                or len(owners) != 2 or owners[0] == owners[1]
                 or not sources or not all(u.startswith('https://') for u in sources)
-                or not pair['reason'] or not pair['brand']):
+                or not pair['reason'] or not pair['brand']
+                or any(r['owner'] not in owners for r in pair.get('additionalReports', []))):
             raise ValueError('Invalid shared financing evidence: ' + first)
         used.update(ids)
         if not any(k in keys for k in ids):
             continue
-        if not all(k in keys for k in ids):
+        if not all(k in keys for k in required):
             raise ValueError('Incomplete shared financing: ' + first)
-        reports = [active[keys[k]] for k in ids]
-        signatures = [pair['signature'], pair['otherSignature']]
-        actors = [[item['name'] for item in json.loads(r['investors_json'])] for r in reports]
+        primary = active[keys[first]]
+        earlier = primary.get('identityDecision', {})
+        if prior:
+            expected = {first:prior['originalOwner'], prior['id']:prior['owner']}
+            if (prior['id'] in keys or prior['owner'] != owners[0]
+                    or earlier.get('archiveOwners') != expected
+                    or [stable_id('event', r['event_id']) for r in primary['observations']] != list(expected)
+                    or any(earlier.get(k) for k in ('fields','participantAliases','participants','participationRoles'))):
+                raise ValueError('Prior archive decision changed: ' + first)
+        reports = []
+        for key, owner, sig, investors in members:
+            if prior and key == prior['id']:
+                row = primary['observations'][1]
+            else:
+                row = active[keys[key]]
+                expected_owner = owners[0] if key == first else owner
+                if (stable_id('company', row['company_id'] or row['event_id']) != expected_owner
+                        or ((row.get('observations') or row.get('identityDecision')) and not (prior and key == first))):
+                    raise ValueError('Shared disclosure changed: ' + key)
+                if prior and key == first:
+                    row = primary['observations'][0]
+            actors = [v['name'] for v in json.loads(row['investors_json'])]
+            if ([row[k] or '' for k in ('date','round','amount')] != sig
+                    or sorted(actors) != sorted(investors)):
+                raise ValueError('Recheck shared signature or investors: ' + key)
+            reports.append(row)
+        a,b = pair['signature'], pair['otherSignature']
+        actors = pair['reportedInvestors']
         aliases = pair.get('participantAliases', {})
         parties = {aliases.get(n,n) for names in actors for n in names}
-        if (not all(signatures[0][:2]) or signatures[0][:2] != signatures[1][:2]
-                or (signatures[0][2] != signatures[1][2] and not (
-                    pair.get('aggregateOnly') and not signatures[0][2] and signatures[1][2]))
+        if (not all(a[:2]) or a[1] != b[1]
+                or (a[0] != b[0] and pair.get('dateEvidence') not in sources)
+                or (a[2] != b[2] and not (
+                    (pair.get('aggregateOnly') and not a[2] and b[2])
+                    or (pair.get('amountEvidence') in sources and a[2] and a[2] != '未披露')))
                 or not set(actors[0]).intersection(actors[1])
                 or list(map(len,actors)) != pair['participantCounts']
                 or any(old not in actors[1] or new not in actors[0] for old,new in aliases.items())
-                or [sorted(a) for a in actors] != [sorted(a) for a in pair['reportedInvestors']]
                 or parties != set(pair['reviewedInvestors']) or len(parties) != pair['investorCount']):
             raise ValueError('Recheck shared round or investors: ' + first)
-        for row, owner, signature in zip(reports, owners, signatures, strict=True):
-            if (row.get('observations') or row.get('identityDecision')
-                    or stable_id('company', row['company_id'] or row['event_id']) != owner
-                    or [row[k] or '' for k in ('date','round','amount')] != signature):
-                raise ValueError('Shared disclosure changed: ' + first)
-        rule = dict(id=keys[first], members=[keys[other]], reason=pair['reason'],
-                    primarySources=sources, sources=sources, participantAliases=aliases,
-                    archiveOwners=dict(zip(ids,owners)), sharedBrand=pair['brand'])
-        merged, _, links = normalize_rows(reports, {'events':[rule], 'companies':[]})
-        replacements.update(merged)
-        redirects.update(links)
+        for extra in pair.get('additionalReports', []):
+            if (extra['evidence'] not in sources or not set(actors[0]).intersection(
+                    pair['reportedInvestors'][ids.index(extra['id'])])):
+                raise ValueError('Unverified additional disclosure: ' + extra['id'])
+        urls = list(dict.fromkeys([*sources, *source_urls(primary),
+                                  *(url for row in reports for url in source_urls(row))]))
+        rule = dict(reason=pair['reason'], sources=sources, primarySources=sources, participantAliases=aliases,
+                    archiveOwners={k:o for k,o,_,_ in members}, sharedBrand=pair['brand'])
+        replacements[keys[first]] = dict(primary, observations=reports, identityDecision=rule,
+                                         sources_json=json.dumps(urls, ensure_ascii=False))
+        redirects.update({key:first for key in required if key != first})
     for old in redirects:
         del active[keys[old]]
     active.update(replacements)

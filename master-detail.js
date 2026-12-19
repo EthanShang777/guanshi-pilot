@@ -210,9 +210,9 @@
         const profiles=el('section','');
         profiles.className='counterparties';
         profiles.append(el('h2','同轮披露，计 1 笔'),el('p',row.identityDecision.reason));
-        for(const entry of row.observations){
+        for(const [href,label] of row.sharedProfiles){
           const line=el('p','');
-          line.append(link('company.html?id='+entry.companyId,entry.raw.company_name+' →'));
+          line.append(link(href,label+' →'));
           profiles.append(line);
         }
         root.append(profiles);

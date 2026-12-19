@@ -59,6 +59,7 @@ class ArchivePairs(unittest.TestCase):
         self.assertEqual(active['x']['observations'][1]['amount'],self.sig[2])
 
     def test_two_company_views_but_one_sector_total(self):
+        self.pair['reportedInvestors'] = [['甲基金'],['甲基金']]
         with TemporaryDirectory() as folder:
             root = Path(folder)
             row = [self.x,'甲乙',*self.sig,'',[],[],self.a]
@@ -75,6 +76,53 @@ class ArchivePairs(unittest.TestCase):
             overview.write_text(json.dumps({self.b:dict(events=[self.y])}))
             with self.assertRaisesRegex(ValueError,'Missing shared'):
                 check_shared_indexes(root,[self.pair])
+
+    def test_different_dates_and_amounts_require_pinned_evidence(self):
+        rows = dict(self.rows,y=dict(self.rows['y'],date='2023-01-02',amount='未披露'))
+        pair = dict(self.pair,brand='甲乙',otherSignature=['2023-01-02','B轮','未披露'],
+                    reportedInvestors=[['甲基金'],['甲基金']],reviewedInvestors=['甲基金'],
+                    dateEvidence=self.url,amountEvidence=self.url)
+        for change in (dict(dateEvidence=''),dict(amountEvidence='https://example.org/other')):
+            with self.assertRaises(ValueError):
+                shared_reports(dict(rows),[dict(pair,**change)])
+        self.assertEqual(shared_reports(rows,[pair]),{self.y:self.x})
+        self.assertEqual(rows['x']['amount'],'近亿元')
+        self.assertEqual(rows['x']['observations'][1]['date'],'2023-01-02')
+
+    def test_investor_disclosure_does_not_add_to_round_total(self):
+        row = dict(self.rows['x'],event_id='z',date='2023-02-01',round='战略融资',amount='1000万元')
+        key = stable_id('event','z')
+        extra = dict(id=key,owner=self.a,signature=[row['date'],row['round'],row['amount']],evidence=self.url)
+        pair = dict(self.pair,brand='甲乙',reportedInvestors=[['甲基金']]*3,
+                    reviewedInvestors=['甲基金'],participantCounts=[1,1,1],additionalReports=[extra])
+        rows = dict(self.rows,z=row)
+        for change in [dict(owner=self.b),dict(evidence=''),dict(signature=self.sig)]:
+            with self.assertRaises(ValueError):
+                shared_reports(rows,[dict(pair,additionalReports=[dict(extra,**change)])])
+            self.assertEqual(len(rows),3)
+        self.assertEqual(shared_reports(rows,[pair]),{self.y:self.x,key:self.x})
+        self.assertEqual(rows['x']['amount'],'近亿元')
+        self.assertEqual([r['event_id'] for r in rows['x']['observations']],['x','y','z'])
+
+    def test_extension_keeps_prior_originals_and_rejects_changed_archive(self):
+        active,_ = reconcile_archives(self.rows,[self.group])
+        reconcile_disclosures(active,[self.group])
+        active['z'] = dict(self.rows['x'],event_id='z',company_id='c')
+        z,c = stable_id('event','z'),stable_id('company','c')
+        prior = dict(id=self.y,originalOwner=self.a,owner=self.b,signature=self.sig)
+        pair = dict(self.pair,brand='甲乙',other=z,owners=[self.a,c],reportedInvestors=[['甲基金']]*3,
+                    reviewedInvestors=['甲基金'],participantCounts=[1,1,1],priorReport=prior)
+        # The archived owner of y differs from the live owner of the primary.
+        with self.assertRaises(ValueError):
+            shared_reports(active,[pair])
+        self.assertEqual(len(active),2)
+        # Use the real ownership order for a primary from a retired archive.
+        active,_ = reconcile_archives(self.rows,[dict(self.group,canonical=self.b)])
+        reconcile_disclosures(active,[dict(self.group,canonical=self.b)])
+        active['z'] = dict(self.rows['x'],event_id='z',company_id='c')
+        self.assertEqual(shared_reports(active,[dict(pair,owners=[self.b,c])]),{z:self.x})
+        self.assertEqual(active['x']['company_id'],'b')
+        self.assertEqual([r['event_id'] for r in active['x']['observations']],['x','z','y'])
 
     def test_same_day_single_investor_requires_stage_and_is_only_a_candidate(self):
         other = list(self.row)

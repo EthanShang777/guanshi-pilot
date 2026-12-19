@@ -5,7 +5,7 @@ from functools import lru_cache
 import json
 import re
 
-from record_identity import normalized_name, stable_id
+from record_identity import normalized_name, shared_members, stable_id
 
 
 def brand_key(value):
@@ -92,7 +92,7 @@ def check_shared_indexes(root, shared):
     if not shared:
         return
     expected = {p['primary']:p['owners'][0] for p in shared}
-    wanted = expected.keys() | {p['other'] for p in shared}
+    wanted = {key for p in shared for key, *_ in shared_members(p)}
     seen = {}
     for path in root.glob('industry-current-events-*.json'):
         for event in json.loads(path.read_bytes()):
@@ -102,11 +102,15 @@ def check_shared_indexes(root, shared):
                 seen[event[0]] = event[8]
     if seen != expected:
         raise ValueError('Shared financing totals changed')
+    @lru_cache(maxsize=12)
+    def overview_for(prefix):
+        return json.loads((root/f'company-overview-{prefix}.json').read_bytes())
+
     for pair in shared:
         for owner in pair['owners']:
-            overview = json.loads((root/f'company-overview-{owner[:2]}.json').read_bytes())
+            overview = overview_for(owner[:2])
             links = overview[owner]['events']
-            if links.count(pair['primary']) != 1 or pair['other'] in links:
+            if links.count(pair['primary']) != 1 or any(k in links for k,*_ in shared_members(pair)[1:]):
                 raise ValueError('Missing shared company history: ' + owner)
 
 
@@ -126,7 +130,9 @@ def check_archive_links(root, groups, *, shared=()):
         return shard(kind + '-' + key[:2]).get(key, {})
 
     identity = shard('identity')
+    extensions = {p['primary']:p for p in shared if p.get('priorReport')}
     wanted = {p[field] for g in reviewed for p in g['matchingRecords'] for field in ('primary','other')}
+    wanted.update(key for p in shared for key,*_ in shared_members(p))
     rows = {}
     for year in shard('manifest')['years']:
         for row in json.loads((root / f'search-{year}.json').read_bytes()):
@@ -160,22 +166,36 @@ def check_archive_links(root, groups, *, shared=()):
                     or [deal['day'],deal['stage'],deal['amount'] or ''] != displayed):
                 raise ValueError('Broken archive link: ' + key)
             reports = deal.get('observations', [])
-            if ([(r['id'],r.get('companyId')) for r in reports] != list(zip([key,old],pair['owners']))
+            prior = not group.get('shared') and key in extensions
+            if prior:
+                # Recheck the initial pair before checking the extended round below.
+                if old != extensions[key]['priorReport']['id']:
+                    raise ValueError('Unexpected prior report: ' + old)
+                reports = [r for r in reports if r['id'] in (key,old)]
+            members = (shared_members(pair) if group.get('shared') else
+                       [(key,pair['owners'][0],pair['signature'],[]),
+                        (old,pair['owners'][1],pair['otherSignature'],[])])
+            if ([(r['id'],r.get('companyId')) for r in reports] != [(k,o) for k,o,_,_ in members]
                     or not set(pair['reviewSources']) <= set(deal['sources'])):
                 raise ValueError('Missing original disclosure: ' + key)
-            for report, signature in zip(reports, [pair['signature'],pair['otherSignature']], strict=True):
+            for report, (event, _, signature, _) in zip(reports, members, strict=True):
+                if group.get('shared') and event != key and (event in rows or identity['deal'].get(event) != key
+                        or record('deal',event).get('redirect') != key or not record('deal',event).get('observation')):
+                    raise ValueError('Lost original event link: ' + event)
                 raw = report['raw']
                 if ([raw.get(f) or '' for f in ('date','round','amount')] != signature
                         or not {url for url in json.loads(raw.get('sources_json') or '[]')
                                 if isinstance(url,str) and url.startswith(('https://','http://'))} <= set(deal['sources'])):
                     raise ValueError('Changed original disclosure: ' + report['id'])
             names = [n for n,_ in deal['parties']]
-            if (len(set(names)) != pair['investorCount'] or len(names) != len(set(names))
+            observed = ({r['name'] for r in deal['participation'] if r['observationId'] in (key,old)}
+                        if prior else set(names))
+            if (len(observed) != pair['investorCount'] or not observed <= set(names) or len(names) != len(set(names))
                     or names != row[7] or names != deal['investors']
-                    or ('reviewedInvestors' in pair and sorted(names) != sorted(pair['reviewedInvestors']))
+                    or ('reviewedInvestors' in pair and sorted(observed) != sorted(pair['reviewedInvestors']))
                     or set(names).intersection(pair.get('participants',{}))):
                 raise ValueError('Changed investors: ' + key)
-            links = {deal['href'], 'deal.html?id='+old}
+            links = {'deal.html?id='+k for k,*_ in members}
             events = [e for e in company['events'] if e[0] in links]
             if len(events) != 1 or events[0][:6] != [deal['href'], *displayed, deal['parties'], deal['sources']]:
                 raise ValueError('Company event mismatch: ' + key)
@@ -183,14 +203,19 @@ def check_archive_links(root, groups, *, shared=()):
                 if (deal.get('sharedBrand') != pair['brand'] or not record('deal',old).get('observation')
                         or len(set(pair['owners'])) != 2):
                     raise ValueError('Missing shared disclosure anchor: ' + key)
-                for owner, event, actors in zip(pair['owners'], [key, old], pair['reportedInvestors'], strict=True):
-                    profile = record('company', owner)
-                    visible = [e[:6] for e in profile.get('events', []) if e[0] in links]
+                if [p[0] for p in deal.get('sharedProfiles', [])] != ['company.html?id='+k for k in pair['owners']]:
+                    raise ValueError('Lost shared profile links: ' + key)
+                for event, _, _, actors in members:
                     originals = [r['rawName'] for r in deal.get('participation', [])
                                  if r.get('observationId') == event]
+                    if sorted(originals) != sorted(actors):
+                        raise ValueError('Lost original investors: ' + event)
+                for owner in pair['owners']:
+                    profile = record('company', owner)
+                    visible = [e[:6] for e in profile.get('events', []) if e[0] in links]
                     if (owner in identity['company'] or profile.get('redirect')
                             or profile.get('sharedEvents', []).count(key) != 1
-                            or visible != [events[0][:6]] or sorted(originals) != sorted(actors)):
+                            or visible != [events[0][:6]]):
                         raise ValueError('Lost shared profile or participants: ' + owner)
             for _,href in deal['parties']:
                 inst = record('institution',href.partition('?id=')[2])
@@ -198,4 +223,5 @@ def check_archive_links(root, groups, *, shared=()):
                 if (len(back) != 1 or back[0][0] != deal['href'] or back[0][7] != row[11]
                         or back[0][2:5] != displayed):
                     raise ValueError('Investor backlink mismatch: ' + key)
-    return len(rows)
+    # A prior archive pair and a new cross-profile group can share a primary.
+    return sum(len(g['matchingRecords']) for g in reviewed)

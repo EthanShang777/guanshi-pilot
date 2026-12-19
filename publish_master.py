@@ -507,6 +507,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             if place in ('中国香港','中国澳门','中国台湾'):
                 place = place[2:]
             d['sharedBrand'] = shared
+            d['sharedProfiles'] = [[profile['href'], reviewed_names.get(profile['key'], {}).get('registeredName') or profile['name']]
+                                   for profile in (c, peer)]
             for company in (c, peer):
                 company.setdefault('sharedEvents', []).append(key)
             c['events'].append(d.copy())
