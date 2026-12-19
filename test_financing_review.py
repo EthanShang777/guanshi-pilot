@@ -67,9 +67,10 @@ class FinancingReviewTests(unittest.TestCase):
                    partyAllocations=[dict(basis='转让对价',amountFen=100000000)])
             save('deal-ab',{'ab':d})
             self.assertIn(('transfer_as_funding','ab'),audit(root,{})['errors'])
-            d['stage']='股权转让'
-            save('deal-ab',{'ab':d})
-            self.assertIn(('wrong_scope','ab'),audit(root,{})['errors'])
+            for stage in ('股权转让','多轮汇总','资产作价'):
+                d['stage']=stage
+                save('deal-ab',{'ab':d})
+                self.assertIn(('wrong_scope','ab'),audit(root,{})['errors'])
             save('search-2024',[])
             self.assertFalse(audit(root,{})['errors'])
             self.assertEqual(audit(root,{})['indexed'],0)

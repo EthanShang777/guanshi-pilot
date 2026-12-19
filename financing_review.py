@@ -9,7 +9,7 @@ from fund_master import contribution
 from institution_identity import public_participant
 from record_identity import source_urls, stable_id
 
-OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价'}
+OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价','多轮汇总'}
 
 
 def project_reviews(active, reviews):

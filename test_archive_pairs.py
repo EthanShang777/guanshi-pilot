@@ -24,6 +24,26 @@ class ArchivePairs(unittest.TestCase):
                           name='甲乙',reviewedPairs=True,sources=[self.url],matchingRecords=[self.pair])
         self.row = [self.x,'甲乙',[],self.sig[0],'',*self.sig[1:],['甲基金'],'','','','company.html?id='+self.a]
 
+    def test_different_round_labels_require_common_original_and_exact_transaction(self):
+        a = [self.sig[0], '战略投资', '5,000万元']
+        b = [a[0], '天使轮', '5000万人民币']
+        pair = dict(self.pair,brand='甲乙',signature=a,otherSignature=b,roundEvidence=self.url,
+                    amountEvidence=self.url,reportedInvestors=[['甲基金'],['甲基金']],
+                    reviewedInvestors=['甲基金'])
+        rows = {k:dict(self.rows[k],round=s[1],amount=s[2],sources_json=json.dumps([self.url]))
+                for k,s in zip('xy',(a,b))}
+        self.assertEqual(shared_reports(dict(rows),[pair]),{self.y:self.x})
+        for field,bad in [(0,'2023-01-02'),(2,'5000万美元'),(2,'约5000万元')]:
+            changed = b.copy()
+            changed[field] = bad
+            trial = dict(rows,y=dict(rows['y'],date=changed[0],amount=changed[2]))
+            with self.assertRaises(ValueError):
+                shared_reports(trial,[dict(pair,otherSignature=changed,dateEvidence=self.url)])
+        with self.assertRaises(ValueError):
+            shared_reports(dict(rows,y=dict(rows['y'],sources_json='[]')),[pair])
+        with self.assertRaises(ValueError):
+            shared_reports(dict(rows),[dict(pair,roundEvidence=None)])
+
     def test_round_scoped_investor_is_not_an_alias(self):
         urls = [self.url, 'https://press.example.org/news']
         correction = dict(reported='甲基金', verified='乙基金', sources=urls)

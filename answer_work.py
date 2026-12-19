@@ -89,7 +89,7 @@ def recent_examples(records, directory_rows):
         shard = json.loads((records / f'institution-{prefix}.json').read_bytes())
         for key in keys:
             cases = [e for e in shard.get(key, {}).get('events', [])
-                     if e[2] and e[3] not in {'股权转让','拟增资','介绍上市','股改折股','资产作价'}]
+                     if e[2] and e[3] not in {'股权转让','拟增资','介绍上市','股改折股','资产作价','多轮汇总'}]
             if cases:
                 latest = max(cases, key=lambda e:(e[2],e[0]))
                 examples[key] = f'{latest[2]} · {latest[1]}'
@@ -172,7 +172,7 @@ def publish(out):
                 archive[company_id][spelling].add(path.stem[7:])
             for profile in shared_profiles.get(key, ()):
                 archive[profile][names[profile]].add(path.stem[7:])
-            if stage not in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价'}:
+            if stage not in {'股权转让','拟增资','介绍上市', '股改折股', '资产作价','多轮汇总'}:
                 sub = event_direction(key,sub)
                 event_groups[root_ids.get(sector,'unknown')].append([key,names.get(company_id,name),day,stage,amount,sub,item[12],investors,company_id,root_ids.get(sector,'unknown')])
     if archive.keys() - names.keys():

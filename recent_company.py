@@ -262,7 +262,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         events=[e for e in company['events'] if e[0]=='deal.html?id='+r[0]]
         amount=deal.get('amount') or ''
         combined=bool(not r[6] and re.search(r'合计|累计|首批交割|首次交割|首关',amount))
-        nonfinancing=(r[0] not in info['events'] and (not financing_eligible(r[5]) or r[5] in {'拟增资','介绍上市','股改折股','资产作价'}))
+        nonfinancing=(r[0] not in info['events'] and (not financing_eligible(r[5]) or r[5] in {'拟增资','介绍上市','股改折股','资产作价','多轮汇总'}))
         if (deal.get('companyHref')!=r[11] or len(events)!=1
                 or [p[0] for p in deal.get('parties',[])]!=r[7]
                 or deal.get('investors',r[7])!=r[7]

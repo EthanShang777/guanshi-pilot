@@ -1,6 +1,24 @@
 import unittest
 from history_projection_guard import backlinks,registry_fields
 class ProjectionTests(unittest.TestCase):
+    def test_participant_delta_is_local_to_one_previously_empty_row(self):
+        from history_projection_guard import digest, participant_delta
+        from record_identity import stable_id
+        sig=['2024-01-01','B轮','2亿']
+        proof=['https://example.org/b']
+        spec=dict(reports=[dict(id='x',signature=sig)],sources=proof,
+                  fields={},add=['甲'],verifiedInvestors=['甲'])
+        base=['deal.html?id=x',*sig,[],proof,'行业']
+        other=['deal.html?id=y',*sig,[],proof,'行业']
+        after=base[:4]+[[['甲','institution.html?id='+stable_id('institution','甲')]]]+base[5:]
+        frozen=digest(dict(events=[base,other]))
+        candidate=dict(events=[after,other])
+        self.assertTrue(participant_delta(candidate,spec,frozen))
+        for rows in ([after], [after,after], [after,other+['x']], [after[:-1],other],
+                     [after[:4]+[[['甲','wrong']]]+after[5:],other]):
+            self.assertFalse(participant_delta(dict(events=rows),spec,frozen))
+        self.assertFalse(participant_delta(candidate,spec,digest(candidate)))
+
     def test_backlinks(self):
         links={'deal.html?id=one','deal.html?id=two'}
         a=['deal.html?id=one','公司','2024-01-01','B轮','2亿']

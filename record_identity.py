@@ -342,7 +342,18 @@ def shared_reports(active, decisions):
                            for r in reports for v in json.loads(r['investors_json']))):
                 raise ValueError('Recheck investor attribution: ' + first)
             parties = {new}
-        if (not all(a[:2]) or a[1] != b[1]
+        # Different labels require one contemporaneous disclosure attached to
+        # both originals. Never infer a shared round from proximity alone.
+        if a[1] != b[1]:
+            from financing_review import money
+            proof = pair.get('roundEvidence')
+            if (len(reports) != 2 or not b[1] or a[0] != b[0]
+                    or proof not in sources or not all(proof in source_urls(r) for r in reports)
+                    or not money(a[2]) or money(a[2]) != money(b[2])
+                    or not actors[0] or sorted(actors[0]) != sorted(actors[1])
+                    or correction or aliases):
+                raise ValueError('Recheck shared round evidence: ' + first)
+        if (not all(a[:2])
                 or (a[0] != b[0] and pair.get('dateEvidence') not in sources)
                 or (a[2] != b[2] and not (
                     (pair.get('aggregateOnly') and not a[2] and b[2])

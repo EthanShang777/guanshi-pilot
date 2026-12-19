@@ -110,7 +110,41 @@ def reviewable(web,entries,root=Path('public')):
             company = records(shard).get(cid)
             if company and digest(company) == pin and portfolio_label_delta(item, iid, company, cid, old):
                 result[ref] = digest(item)
+    # Only a specifically pinned empty participant list can be filled. All
+    # other company fields, including the incoming batch, must hash identically.
+    from record_identity import reviewed_rules
+    for spec in reviewed_rules().get('scopeReviews', []):
+        if not (pin := spec.get('frozenCompany')):
+            continue
+        cid = spec['owner']
+        name = 'records/company-' + cid[:2] + '.json'
+        ref = name + ':' + cid
+        if web.get(ref) == result.get(ref) == pin:
+            company = records(name).get(cid)
+            if participant_delta(company, spec, pin):
+                result[ref] = digest(company)
     return result
+
+
+def participant_delta(company, spec, frozen):
+    from record_identity import stable_id
+    if (not company or company.get('redirect') or len(spec['reports']) != 1
+            or spec['fields'] or not spec.get('add') or spec['add'] != spec['verifiedInvestors']):
+        return False
+    report, = spec['reports']
+    href = 'deal.html?id=' + report['id']
+    parties = [[n, 'institution.html?id='+stable_id('institution', n)] for n in spec['add']]
+    events = company['events']
+    matches = [i for i, row in enumerate(events) if row[0] == href]
+    if len(matches) != 1:
+        return False
+    i, = matches
+    row = events[i]
+    if (row[1:4] != report['signature'] or row[4] != parties
+            or not spec['sources'] or not set(spec['sources']) <= set(row[5])):
+        return False
+    original = events[:i]+[row[:4]+[[]]+row[5:]]+events[i+1:]
+    return digest(company | dict(events=original)) == frozen
 
 
 def portfolio_label_delta(item, iid, company, cid, frozen):
