@@ -238,6 +238,8 @@ def recent_rows(root, today):
 
 
 def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
+    from disclosure_linkage import candidates, check_reviewed
+    from record_identity import reviewed_rules
     rows=recent_rows(root,today)
     cache={}
     def load(kind,key,n=2):
@@ -262,6 +264,8 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         combined=bool(not r[6] and re.search(r'合计|累计|首批交割|首次交割|首关',amount))
         nonfinancing=(r[0] not in info['events'] and (not financing_eligible(r[5]) or r[5] in {'拟增资','介绍上市','股改折股','资产作价'}))
         if (deal.get('companyHref')!=r[11] or len(events)!=1
+                or [p[0] for p in deal.get('parties',[])]!=r[7]
+                or deal.get('investors',r[7])!=r[7]
                 or [deal.get('day'),deal.get('stage')]!=[r[3],r[5]]
                 or (amount!=(r[6] or '') and not combined)
                 or events[0][1:4]!=[r[3],r[5],deal.get('amount')]
@@ -287,6 +291,10 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         grouped[company_id].append((r,deal))
     if errors:
         raise ValueError('Recent financing linkage: '+json.dumps(errors[:15],ensure_ascii=False))
+    identity=read(root,'identity') if (root/'identity.json').exists() else {}
+    window=((today-timedelta(days=29)).isoformat(),today.isoformat()) if identity else None
+    links=check_reviewed(rows,identity,reviewed_rules()['events'],load,window=window)
+    duplicates=candidates(rows)
     prior=prior or {}
     attempts=dict(prior.get('attempts',{}))
     prior=prior.get('facts',prior)
@@ -396,7 +404,8 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
     counts=Counter(x['status'] for x in report.values())
     summary=dict(run=os.getenv('GITHUB_RUN_ID','local'),asOf=today.isoformat(),windowDays=30,events=len(rows),financingEvents=sum(map(len,grouped.values())),companies=len(grouped),
                  status=dict(counts),sourceRequests=requests,sourceFailed=failed,unclassified=sum(x['sector']=='unknown' for x in report.values()),
-                 linkageErrors=0,institutionBacklinks=backlinks,scopeNotes=scope_notes,items=report)
+                 linkageErrors=0,institutionBacklinks=backlinks,scopeNotes=scope_notes,items=report,
+                 reviewedLinks=links,duplicateCandidates=duplicates)
     write(root,'recent-financing-company-audit',summary)
     # Company display projections can change independently of the search index.
     revision=os.getenv('GITHUB_RUN_ID') or sha256(json.dumps(summary,sort_keys=True).encode()).hexdigest()[:16]

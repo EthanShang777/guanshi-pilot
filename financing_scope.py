@@ -25,3 +25,15 @@ def single_amount(event):
 def can_project_amount(event, stage):
     # Equality also covers the explicitly undisclosed round on both records.
     return (event.get('round') or '') == (stage or '') and bool(single_amount(event))
+
+
+def single_investors(event):
+    """An unspecified round can still identify the current financing's investors."""
+    title = event.get('title') or ''
+    if event.get('first_close') or MULTI.search(title) or re.search(
+            r'首关|首批|首次交割|分期|拟融资|计划融资|历史投资|轮[与和及、].*轮', title):
+        return []
+    if not re.search(r'(?:完成|获得|获)新一轮(?:融资|投资)', title):
+        return []
+    return [name for name in dict.fromkeys(event.get('investors', ()))
+            if name and not re.search(r'老股东|追加|财务顾问|未披露|未透露|多家|头部机构|知名机构|^某|^产业资本$', name)]

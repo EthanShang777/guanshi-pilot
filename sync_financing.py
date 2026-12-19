@@ -14,7 +14,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from d1 import FIELDS, database, query as d1_query
 from institution_identity import participant
-from record_identity import event_decision, reviewed_company_id, normalized_name, stable_id, source_urls
+from disclosure_linkage import brand_key
+from record_identity import event_decision, reviewed_company_id, normalized_name, stable_id, source_urls, validate_disclosure
 
 GENERIC_ROUNDS = {'', '未知', '未披露', '未公布', '未公开', '融资', '新一轮',
                   '新一轮融资', '股权融资', '首轮融资'}
@@ -46,6 +47,14 @@ def company_relation(incoming, existing):
     if any(min(len(a), len(b)) >= 2 and (a in b or b in a)
            for a in incoming_names for b in existing_names):
         return 'conflict' if left_id and right_id else 'similar'
+    # An English suffix can conceal a brand embedded in the legal name.
+    # Hold a new flash for review, never reuse a company from this hint alone.
+    if not left_id and incoming['event_id'].startswith('cv:flash:'):
+        brand = brand_key(incoming['company_name'])
+        if (len(brand) >= 3 and brand != normalize(incoming['company_name'])
+                and any(brand in name for name in existing_names)
+                and len(investor_names(incoming) & investor_names(existing)) >= 2):
+            return 'similar'
     return 'different'
 
 def round_key(value):
@@ -143,7 +152,12 @@ def append_sources(db, event_id, urls):
 def sync_reviewed_observation(db, row, decision, insert=None):
     """Persist the original report. Publication attaches it to the existing economic event."""
     target = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [decision['id']])
-    if not target or target[0]['round'] != decision.get('disclosure', {}).get('round', row['round']):
+    if not target:
+        return None
+    if decision.get('reportPins'):
+        validate_disclosure(row, decision)
+        validate_disclosure(target[0], decision)
+    elif target[0]['round'] != decision.get('disclosure', {}).get('round', row['round']):
         return None
     if insert is None:
         insert = (f'INSERT INTO financing_events ({",".join(FIELDS)}) VALUES (' +

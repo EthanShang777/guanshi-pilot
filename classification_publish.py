@@ -10,7 +10,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('.github/workflows/daily.yml', 'industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
+CODE = ('.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
+        'record_identity.py', 'disclosure_linkage.py', 'recent_company.py',
+        'industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
         'profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
         'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_deferred.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
@@ -182,6 +184,15 @@ def publish(output, repository):
         publication_report(output, value, 'checkpointed', reason=reason)
         return
     from classification_scope import MAPS, queue_scope, scope_dependencies, partial_result, live_records
+    # A classification-only refresh cannot migrate company or deal IDs.
+    # Leave both the public baseline and deferred ledger intact until the
+    # normal full snapshot has published the reviewed identity version.
+    version = json.loads(code['historical-financing/reviewed-identities.json'])['version']
+    live_version = live_records('records/identity.json').get('version')
+    if live_version != version:
+        publication_report(output, value, 'checkpointed', reason='Waiting for matching public identity version',
+                           requiredIdentity=version, publicIdentity=live_version)
+        return
     scope = queue_scope(repository,api)
     candidate=value
     held = set()

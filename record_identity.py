@@ -46,11 +46,27 @@ def source_urls(row):
     return json.loads(row.get("sources_json") or "[]")
 
 
+def validate_disclosure(row, decision):
+    """A cross-date disclosure may omit the stage. Never infer it for another ID."""
+    pins = decision.get('reportPins')
+    if not pins:
+        return
+    pin = pins[row['event_id']]
+    actors = {p['name'] for p in json.loads(row.get('investors_json') or '[]')}
+    if ((row['company_id'] or '') != pin['companyId'] or row['company_name'] != pin['name']
+            or row['date_key'] != pin['day'] or (row['round'] or '') != pin['round']
+            or row['amount'] not in (None, '', '未披露') or pin['url'] not in source_urls(row)
+            or (actors != set(decision['namedInvestors']) and
+                (actors or row['event_id'] == decision['id']))):
+        raise ValueError('Reviewed disclosure changed: ' + row['event_id'])
+
+
 def event_decision(row, rules=None):
     """Return a reviewed event only for explicit IDs or a reviewed disclosure signature."""
     rules = reviewed_rules() if rules is None else rules
     for decision in rules["events"]:
         if row["event_id"] in (decision["id"], *decision["members"]):
+            validate_disclosure(row, decision)
             return decision
         match = decision.get("disclosure")
         if not match or row["round"] != match["round"] or row["date_kind"] not in match["dateKinds"]:

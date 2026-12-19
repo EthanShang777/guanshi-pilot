@@ -3,7 +3,7 @@ import json
 from collections import defaultdict
 from datetime import date
 from record_identity import normalized_name, source_urls, stable_id
-from financing_scope import can_project_amount
+from financing_scope import can_project_amount, single_investors
 
 
 def reconcile_history(rows, events):
@@ -29,11 +29,12 @@ def reconcile_history(rows, events):
         item = rows[i] = dict(row)
         if row['amount'] in ('', None, '未披露') and can_project_amount(event,row['round']):
             item['amount'] = event['amount_display']
+        actors = event.get('investors') if event['round'] else single_investors(event)
+        if actors and not json.loads(row['investors_json'] or '[]'):
+            item['investors_json'] = json.dumps([dict(name=n,role=None,amount=None)
+                for n in dict.fromkeys(actors)],ensure_ascii=False)
         if not event['round']:
             continue
-        if not json.loads(row['investors_json'] or '[]') and event.get('investors'):
-            item['investors_json'] = json.dumps([dict(name=n,role=None,amount=None)
-                for n in dict.fromkeys(event['investors'])],ensure_ascii=False)
         legal = normalized_name(event.get('registered_name') or event['company'])
         keys = owners.get(legal, set())
         if not legal.endswith(('有限公司','股份公司')) or len(keys)!=1:

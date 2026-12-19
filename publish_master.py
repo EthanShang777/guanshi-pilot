@@ -438,9 +438,10 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             elif values:
                 amount = min(values, key=lambda value: value.get('amountIsApproximate', False))
                 d.setdefault('partyAllocations', []).append({'institutionId': inst_id, **amount})
+        observed_ids = {original['event_id'] for original in originals}
         for u in urls:
             for e in old_by_source[u]:
-                if row['event_id'] != 'cv:flash:'+str(e['id']) and (d['company'] != e['company']
+                if 'cv:flash:'+str(e['id']) not in observed_ids and (d['company'] != e['company']
                         or row['round'] != e['round'] or row['date_key'] != e['day']):
                     continue
                 legacy[event_url(e)] = d['href']
