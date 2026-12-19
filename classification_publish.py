@@ -135,6 +135,21 @@ def dispatch_payload(run_id, queue_scope=None):
     return {'ref':'main','inputs':inputs}
 
 
+def push_result():
+    expected=command('git','rev-parse','HEAD').stdout.strip()
+    previous=command('git','rev-parse','HEAD^').stdout.strip()
+    for prefix in ((),('-c','http.version=HTTP/1.1')):
+        pushed=command('git',*prefix,'push','origin','HEAD:main',check=False)
+        if not pushed.returncode:
+            return
+        remote=command('git','ls-remote','origin','refs/heads/main').stdout.split()
+        if remote and remote[0]==expected:
+            return
+        if not remote or remote[0]!=previous:
+            break
+    raise RuntimeError('Classification main fast-forward could not be confirmed; saved state will retry next run')
+
+
 def publish(output, repository):
     if repository != 'EthanShang777/guanshi-pilot':
         raise ValueError('Unexpected classification publication repository')
@@ -185,12 +200,7 @@ def publish(output, repository):
             raise ValueError('Classification publication may only change its result file')
         command('git', 'commit', '-m', 'Update source-checked company classifications [skip ci]')
         # Fast-forward only. A concurrent data refresh cannot be overwritten.
-        pushed = command('git', 'push', 'origin', 'HEAD:main', check=False)
-        if pushed.returncode:
-            head = command('git', 'rev-parse', 'HEAD').stdout.strip()
-            remote = command('git', 'ls-remote', 'origin', 'refs/heads/main').stdout.split()
-            if not remote or remote[0] != head:
-                raise RuntimeError('Main changed during classification publication; saved state will retry next run')
+        push_result()
     api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id,scope['fingerprint']))
     publication_report(output, value, 'publication_requested', snapshotRun=run_id,**scope_details)
     try:
