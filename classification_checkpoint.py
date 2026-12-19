@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 BRANCH = 'codex/company-classification-state'
 FILENAME = 'classification-state.json'
@@ -11,7 +12,7 @@ FILENAME = 'classification-state.json'
 
 def git(directory, *args, check=True):
     return subprocess.run(['git', '-C', str(directory), *args], check=check,
-                          text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                          text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=90)
 
 
 def push_failure_kind(diagnostics):
@@ -26,6 +27,25 @@ def push_failure_kind(diagnostics):
                       'returned error: 500', 'returned error: 502', 'returned error: 503', 'returned error: 504'),
     }
     return next((kind for kind, patterns in markers.items() if any(p in messages for p in patterns)), 'unknown')
+
+
+def remote_command(directory, *args):
+    try:
+        return git(directory, *args, check=False)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess([], 124, '', 'timed out')
+
+
+def remote_ref(directory, branch):
+    for attempt in range(4):
+        result = remote_command(directory, 'ls-remote', 'origin', branch)
+        if result.returncode == 0:
+            refs = result.stdout.split()
+            return refs[0] if refs else None
+        kind = push_failure_kind(result.stderr)
+        if kind in ('authorization', 'remote_policy') or attempt == 3:
+            raise RuntimeError(f'Classification checkpoint ref unavailable (read={kind})')
+        time.sleep(2 ** (attempt + 1))
 
 
 def checkpoint(directory):
@@ -44,23 +64,23 @@ def checkpoint(directory):
     if paths:
         git(directory, 'commit', '-m', 'Checkpoint automatic company classification')
     expected = git(directory, 'rev-parse', 'HEAD').stdout.strip()
-    actual = git(directory, 'ls-remote', 'origin', 'refs/heads/' + BRANCH).stdout.split()
-    if actual and actual[0] == expected:
+    branch = 'refs/heads/' + BRANCH
+    previous = remote_ref(directory, branch)
+    if previous == expected:
         print('Classification checkpoint confirmed', expected[:12])
         return
-    # A previous attempt may have committed successfully before its push failed.
-    # A clean index is not evidence that the durable remote has the current checkpoint.
-    result = git(directory, 'push', 'origin', 'HEAD:refs/heads/' + BRANCH, check=False)
-    if result.returncode:
-        # An interrupted response may follow a successful push. Read the exact
-        # remote ref once; never force or overwrite another checkpoint.
-        readback = git(directory, 'ls-remote', 'origin', 'refs/heads/' + BRANCH, check=False)
-        actual = readback.stdout.split()
-        if readback.returncode or not actual or actual[0] != expected:
-            push_status = push_failure_kind(result.stderr)
-            ref_status = 'unavailable' if readback.returncode else 'different' if actual else 'missing'
-            raise RuntimeError(f'Classification checkpoint could not be confirmed '
-                               f'(push={push_status}, ref={ref_status})')
+    for attempt in range(4):
+        result = remote_command(directory, 'push', 'origin', 'HEAD:' + branch)
+        if result.returncode == 0:
+            break
+        kind = push_failure_kind(result.stderr)
+        actual = remote_ref(directory, branch)
+        if actual == expected:
+            break
+        if actual != previous or kind in ('non_fast_forward', 'remote_policy', 'authorization') or attempt == 3:
+            status = 'different' if actual else 'missing'
+            raise RuntimeError(f'Classification checkpoint could not be confirmed (push={kind}, ref={status})')
+        time.sleep(2 ** (attempt + 1))
     print('Classification checkpoint saved', expected[:12])
 
 

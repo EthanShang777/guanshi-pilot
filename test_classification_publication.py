@@ -22,7 +22,7 @@ class ClassificationCheckpoint(unittest.TestCase):
             for readback, error in ((response(expected + '\t' + branch), ''),
                                     (response(previous + '\t' + branch), 'push=non_fast_forward, ref=different'),
                                     (response(other + '\t' + branch), 'push=non_fast_forward, ref=different'),
-                                    (response(code=1, error='private diagnostic'), 'push=non_fast_forward, ref=unavailable')):
+                                    (response(code=1, error='authentication failed private diagnostic'), 'ref unavailable (read=authorization)')):
                 with self.subTest(error=error), patch('classification_checkpoint.git', side_effect=[
                         response(directory), response(), response(), response(expected),
                         response(previous + '\t' + branch),
@@ -38,6 +38,23 @@ class ClassificationCheckpoint(unittest.TestCase):
                     self.assertEqual([call.args[1:] for call in git.call_args_list if call.args[1] == 'push'],
                                      [('push', 'origin', 'HEAD:' + branch)])
                     self.assertEqual(sum(call.args[1:] == ('ls-remote', 'origin', branch) for call in git.call_args_list), 2)
+
+    def test_ref_and_push_transient_failures_recover_without_force(self):
+        branch = 'refs/heads/' + BRANCH
+        expected, prior = 'a'*40, 'b'*40
+        def response(output='', error='', code=0):
+            return CompletedProcess([], code, output, error)
+        with TemporaryDirectory() as directory:
+            Path(directory, FILENAME).write_text('{}')
+            with patch('classification_checkpoint.time.sleep'), patch('classification_checkpoint.git', side_effect=[
+                response(directory), response(), response(), response(expected),
+                response(error='connection reset',code=128),response(prior+'\t'+branch),
+                response(error='returned error: 503',code=128),response(error='connection reset',code=128),
+                response(prior+'\t'+branch),response(),]) as git:
+                checkpoint(directory)
+                self.assertEqual([c.args[1:] for c in git.call_args_list if c.args[1]=='push'],
+                                 [('push','origin','HEAD:'+branch)]*2)
+
 
 
 class ClassificationPublication(unittest.TestCase):
