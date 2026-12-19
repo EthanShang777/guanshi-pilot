@@ -90,7 +90,7 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
         shared = rules.get('sharedDisclosures', [])
         allocations = rules.get('allocationReviews', [])
         count = check_archive_links(root, read(Path('company-archive-groups.json')), shared=shared,
-                                    allocations=allocations)
+                                    allocations=allocations, scope=rules.get('scopeReviews', []))
         print('Verified single-party allocations',len(allocations))
         check_shared_indexes(root, shared)
         print('Verified archive pairs',count-len(shared))
@@ -111,9 +111,13 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
         # every path against the actual payload.
         levels['run'] = run
         (root / 'classification-levels.json').write_text(json.dumps(levels,ensure_ascii=False,separators=(',',':')))
-    return dict(run=run, rows=rows, recent=covered, window=sorted(recent['items']),
+    result = dict(run=run, rows=rows, recent=covered, window=sorted(recent['items']),
                 introduced=summary['introduced'] + summary['status'].get('existing',0),
                 cohort=summary['businessQueue']['covered'])
+    if candidate and not assets_only:
+        from financing_review import audit
+        result['financing'] = audit(root,rules)
+    return result
 
 
 def compare(before, after, redirects):
@@ -179,8 +183,15 @@ def main():
         before = baseline(marker, Path(tmp))
     after = snapshot(root,run,candidate=True,assets_only=os.getenv('ASSETS_ONLY') == 'true')
     report = compare(before,after,read(root / 'identity.json')['company'])
+    if 'financing' in after:
+        report['financing'] = after.pop('financing')
     report_path = Path(os.environ['RUNNER_TEMP']) / 'coverage-preflight.json'
     report_path.write_text(json.dumps(report,ensure_ascii=False))
+    if finance := report.get('financing'):
+        print('Financing review',finance['indexed'],'indexed',finance['reviewed'],'verified',
+              finance['candidateEvents'],'flagged events',finance['counts'])
+        if finance['errors']:
+            raise SystemExit('Financing integrity errors: '+str(finance['errors'][:8]))
     print('Coverage preflight',report['baseline'],run,report['checked'],'companies',
           len(report['losses']),'losses',report['losses'][:8],report['reducedTotals'])
     if report['losses'] or report['reducedTotals']:

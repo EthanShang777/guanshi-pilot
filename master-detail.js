@@ -206,7 +206,8 @@
         const cell=el('div','');cell.append(el('small',label),el('strong',value||'未列明'));summary.append(cell);
       }
       root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')));
-      if(!row.sharedBrand && row.partyAllocations?.length && row.identityDecision?.reason)
+      const reviewed=row.partyAllocations?.length||row.identityDecision?.scopeReviewed;
+      if(!row.sharedBrand && reviewed && row.identityDecision?.reason)
         root.append(el('p',row.identityDecision.reason));
       if(row.sharedBrand){
         const profiles=el('section','');
@@ -314,13 +315,13 @@
         history.id='disclosures';
         history.open=Boolean(location.hash);
         history.append(el('summary','原始融资披露 · '+row.observations.length+' 条'));
-        if(!row.sharedBrand&&!row.partyAllocations?.length)history.append(el('p',row.identityDecision.reason));
+        if(!row.sharedBrand&&!reviewed)history.append(el('p',row.identityDecision.reason));
         for (const entry of row.observations) {
           const raw=entry.raw, disclosure=el('article','');
           disclosure.id='disclosure-'+entry.id;
           disclosure.append(el('p',[raw.company_name,raw.round,raw.date,raw.date_kind,raw.amount].filter(Boolean).join(' · ')),
             el('small',entry.id));
-          if(row.sharedBrand||row.partyAllocations?.length){
+          if(row.sharedBrand||reviewed){
             const names=observations.filter(p=>p.observationId===entry.id).map(p=>p.rawName);
             disclosure.append(el('p','原披露投资方　'+names.join('、')));
           }

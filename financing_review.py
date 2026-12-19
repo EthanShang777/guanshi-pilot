@@ -1,0 +1,274 @@
+"""Pinned public projection and read-only screening for transaction scope."""
+from collections import Counter, defaultdict
+from datetime import date
+from decimal import Decimal
+import json
+import re
+
+from fund_master import contribution
+from institution_identity import public_participant
+from record_identity import source_urls, stable_id
+
+OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价'}
+
+
+def project_reviews(active, reviews):
+    """Apply only reviewed IDs. Never equate institutions or issuers across events."""
+    if not reviews:
+        return {}
+    lookup = {stable_id('event',key):key for key in active}
+    used, changes, redirects = set(), {}, {}
+    for review in reviews:
+        ids = [p['id'] for p in review['reports']]
+        first = ids[0]
+        owner = review['owner']
+        sources = review['sources']
+        if (not sources or not all(s.startswith('https://') for s in sources)
+                or not review['reason'] or used.intersection(ids) or len(ids) != len(set(ids))
+                or set(review['fields']) - {'round','amount'}):
+            raise ValueError('Malformed financing review: '+first)
+        used.update(ids)
+        if not any(i in lookup for i in ids):
+            continue
+        if not all(i in lookup for i in ids):
+            raise ValueError('Missing financing disclosure: '+first)
+        primary = active[lookup[first]]
+        prior = primary.get('identityDecision', {})
+        if bool(prior) != bool(review.get('extendAllocation')) or (prior and not prior.get('allocation')):
+            raise ValueError('Overlapping financing decision: '+first)
+        originals, names = [], set()
+        for pin in review['reports']:
+            row = active[lookup[pin['id']]]
+            if row is primary and prior:
+                row, = primary['observations']
+            actors = json.loads(row['investors_json'] or '[]')
+            raw_names = [p['name'] for p in actors]
+            if (row.get('identityDecision') or row.get('observations')
+                    or stable_id('company',row['company_id'] or row['event_id']) != owner
+                    or [row[k] or '' for k in ('date','round','amount')] != pin['signature']
+                    or sorted(raw_names) != sorted(pin['investors'])):
+                raise ValueError('Financing review input changed: '+pin['id'])
+            names.update(raw_names)
+            originals.append(row)
+        excluded = review.get('evidenceOnly', {})
+        aliases = review.get('aliases', {})
+        if (not set(excluded) <= names or not set(aliases) <= names
+                or set(excluded).intersection(aliases)
+                or not set(aliases.values()) <= {public_participant({'name':n}).name for n in names}
+                or any(v['name'] in excluded and v.get('contribution')
+                       for r in originals for v in json.loads(r['investors_json'] or '[]'))):
+            raise ValueError('Unsupported participant decision: '+first)
+        urls = list(dict.fromkeys([*sources, *source_urls(primary),
+                                   *(u for r in originals for u in source_urls(r))]))
+        prices = dict(prior.get('allocation', {}))
+        added = review.get('add', [])
+        if set(added) & names or len(set(added)) != len(added) or prior and added:
+            raise ValueError('Duplicate reviewed participant: '+first)
+        for n, price in review.get('allocations', {}).items():
+            if n not in names.union(added) or n in prices or contribution(price,sources) != price:
+                raise ValueError('Unverified participant amount: '+first)
+            prices[n] = price
+        rule = {**prior, 'scopeReviewed':True, 'reason':review['reason'], 'sources':sources,
+                'fields':{**prior.get('fields',{}), **review['fields']},
+                'archiveOwners':dict.fromkeys(ids,owner), 'localAliases':aliases,
+                'allocation':prices, 'contextOnly':excluded}
+        if review.get('add'):
+            rule['additionalParticipants'] = [dict(name=n,source=sources[0]) for n in review['add']]
+        changes[lookup[first]] = dict(primary,identityDecision=rule,observations=originals,
+                                      sources_json=json.dumps(urls,ensure_ascii=False))
+        redirects.update({k:first for k in ids[1:]})
+    for k in redirects:
+        del active[lookup[k]]
+    active.update(changes)
+    return redirects
+
+
+# Exact amounts only. Do not compare estimates, valuations or currencies by magnitude.
+def money(value):
+    if not isinstance(value,str):
+        return None
+    text = (value or '').replace(',', '').replace('，','').replace(' ','')
+    m = re.fullmatch(r'(人民币|USD|\$|CNY|RMB)?(\d+(?:\.\d+)?)(亿|万)?(元人民币|人民币|元|美元|美金|USD|CNY|RMB)?',text)
+    if not m or not (m[1] or m[4]):
+        return None
+    def currency(unit):
+        return 'USD' if unit in ('USD','$','美元','美金') else 'CNY'
+    if m[1] and m[4] and currency(m[1])!=currency(m[4]):
+        return None
+    cents = Decimal(m[2])*{None:100,'万':10**6,'亿':10**10}[m[3]]
+    if cents > 0 and cents == int(cents):
+        return currency(m[1] or m[4]),int(cents)
+
+
+def signals(deal):
+    """Screen, never merge. Multiple names may identify one manager and fund."""
+    price = money(deal.get('amount'))
+    alloc = deal.get('partyAllocations', [])
+    if deal.get('allocationConflicts'):
+        yield 'conflicting_price'
+    if any(p['basis']=='转让对价' for p in alloc):
+        yield 'transfer_price'
+    label = deal['stage'] or ''
+    note = deal.get('dateKind') or ''
+    if re.search('股份减持|出售股份|老股转让|股份转让|股权转让',label):
+        yield 'secondary_sale'
+    if re.search('老股(?!东)|受让|股权转让|股份转让',note+label) and price:
+        yield 'possible_secondary'
+    if price and re.search('单户|单家|单方|整轮.{0,15}未列|累计|多轮合计',note):
+        yield 'amount_scope'
+    if price and len(deal['investors'])>1:
+        field = 'amountFen' if price[0]=='CNY' else 'amountUsdCents'
+        values = [a[field] for a in alloc if field in a and not a.get('amountIsApproximate')]
+        if price[1] in values or any(money(x.get('amount'))==price for x in deal.get('participation', [])):
+            yield 'single_party_total'
+        if sum(values)>price[1]:
+            yield 'allocations_exceed_total'
+    if any(x.get('name') is None and x.get('rawName') for x in deal.get('participation', [])) and not deal['investors']:
+        yield 'unresolved_participant'
+
+
+def nearby(items):
+    groups = defaultdict(list)
+    for key,company,day,stage,amount,actors,issuer,listed in items:
+        try:
+            ordinal = date.fromisoformat(day).toordinal()
+        except (ValueError,TypeError):
+            continue
+        item = (ordinal,key,stage,amount,set(actors),issuer,listed)
+        groups['id:'+issuer].append(item)
+        if company and len(company)>1:
+            groups['name:'+company.casefold().strip()].append(item)
+    for group in groups.values():
+        group.sort()
+        for end,b in enumerate(group):
+            for i in range(end-1,-1,-1):
+                a = group[i]
+                gap = b[0]-a[0]
+                if gap>90:
+                    break
+                if not (a[6] or b[6]):
+                    continue
+                common = a[4] & b[4]
+                equal = (a[3] and a[3]==b[3] and re.search(r'\d|千万|百万|数亿',a[3]))
+                if not equal and a[3] and b[3]:
+                    equal = money(a[3]) and money(a[3])==money(b[3])
+                if a[5]!=b[5] and not common:
+                    continue
+                if a[6]!=b[6]:
+                    if '股权转让' in (a[2],b[2]) and (equal or gap<=7 and common):
+                        yield 'overlapping_sale',a[1],b[1]
+                elif equal and (common or gap<=7):
+                    yield ('round_conflict' if a[2]!=b[2] else 'repeat_amount'),a[1],b[1]
+                elif gap<=7 and common:
+                    yield ('round_conflict' if a[2]!=b[2] else 'repeat_investor'),a[1],b[1]
+                elif not gap and a[2]==b[2] and a[4] and b[4]:
+                    yield 'investor_conflict',a[1],b[1]
+
+
+def audit(root, rules):
+    """Stream the final Pages shards. Keep ambiguous pairs out of the blocking checks."""
+    from functools import lru_cache
+    def read(name):
+        return json.loads((root/(name+'.json')).read_bytes())
+    @lru_cache(maxsize=12)
+    def shard(name):
+        return read(name)
+    def record(kind,key):
+        return shard(kind+'-'+key[:2]).get(key,{})
+    index, findings, errors, items = {},set(),set(),[]
+    def problem(code,*ids):
+        errors.add((code,*ids))
+    for year in read('manifest')['years']:
+        for r in read('search-'+year):
+            if r[0] in index:
+                problem('duplicate_index',r[0])
+            index[r[0]]=r
+    reviews = rules.get('scopeReviews',[])
+    expected = {r['reports'][0]['id'] for r in reviews}
+    seen, pending, checked = set(),set(),0
+    for path in sorted(root.glob('deal-??.json')):
+        for key,d in json.loads(path.read_bytes()).items():
+            if d.get('redirect'):
+                if key in index:
+                    problem('redirect_indexed',key)
+                continue
+            if d['key']!=key or key[:2]!=path.stem[-2:]:
+                problem('misplaced_deal',key)
+            listed = key in index
+            if listed == (d['stage'] in OUT_OF_FINANCING):
+                problem('wrong_scope',key)
+            items.append((key,d['company'],d['day'],d['stage'],d['amount'],d['investors'],d['companyHref'],listed))
+            if key in expected:
+                seen.add(key)
+            if not listed:
+                continue
+            checked+=1
+            r=index[key]
+            combined = not r[6] and re.search(r'合计|累计|首批交割|首次交割|首关',d['amount'] or '')
+            if ([r[3],r[5],r[7],r[11]]!=[d['day'],d['stage'],d['investors'],d['companyHref']]
+                    or [v[0] for v in d['parties']]!=r[7]
+                    or (r[6] or '')!=(d['amount'] or '') and not combined):
+                problem('index_fields',key)
+            if key not in expected:
+                for code in signals(d):
+                    findings.add((code,key))
+                if d['stage'] in ('股份减持','老股转让','股份转让','出售股份'):
+                    problem('secondary_indexed',key)
+                allocations=d.get('partyAllocations', [])
+                if (allocations and all(p['basis']=='转让对价' and not p.get('amountIsApproximate')
+                                        and 'amountFen' in p for p in allocations)
+                        and money(d['amount'])==('CNY',sum(p['amountFen'] for p in allocations))
+                        and not re.search('混合|新老股|含老股|新股与老股',d['stage'] or '')):
+                    problem('transfer_as_funding',key)
+    if checked!=len(index):
+        problem('incomplete_index')
+    for code,a,b in nearby(items):
+        if not (a in expected and b in expected):
+            findings.add((code,*sorted((a,b))))
+    identity=read('identity')
+    for spec in reviews:
+        key = spec['reports'][0]['id']
+        if key not in seen:
+            problem('review_missing',key)
+            continue
+        deal=record('deal',key)
+        owner=spec['owner']
+        targets=['deal.html?id='+p['id'] for p in spec['reports']]
+        co='company.html?id='+owner
+        expected_fields=list(spec['reports'][0]['signature'])
+        for i,field in [(1,'round'),(2,'amount')]:
+            if field in spec['fields']:
+                expected_fields[i]=spec['fields'][field]
+        names=spec['verifiedInvestors']
+        if ((not spec.get('extendAllocation') and [deal['day'],deal['stage'],deal['amount']]!=expected_fields)
+                or deal['companyHref']!=co or deal['href']!=targets[0] or deal['investors']!=names
+                or deal['parties']!=[[n,'institution.html?id='+stable_id('institution',n)] for n in names]
+                or not set(spec['sources'])<=set(deal['sources'])
+                or len(deal.get('observations',[]))!=len(targets)
+                or deal.get('identityDecision',{}).get('reason')!=spec['reason']):
+            problem('review_fields',key)
+        for i,(rep,pin) in enumerate(zip(deal.get('observations',[]),spec['reports'])):
+            old=pin['id']
+            raw=rep['raw']
+            actors=[p['rawName'] for p in deal.get('participation', []) if p.get('observationId')==old]
+            if (rep.get('companyId')!=owner or rep['id']!=old or sorted(actors)!=sorted(pin['investors'])
+                    or [raw.get(f) or '' for f in ('date','round','amount')]!=pin['signature']
+                    or i and (old in index or identity['deal'].get(old)!=key or record('deal',old).get('redirect')!=key)):
+                problem('original_disclosure',old)
+        signature=[deal['day'],deal['stage'],deal['amount']]
+        if [e[:6] for e in record('company',owner)['events'] if e[0] in targets]!=[
+                [targets[0],*signature,deal['parties'],deal['sources']]]:
+            problem('company_timeline',key)
+        for n in set(names)|set(spec.get('evidenceOnly',{})):
+            inst=stable_id('institution',n)
+            back=[e for e in record('institution',inst).get('events',[]) if e[0] in targets]
+            if ([[e[0],*e[2:5],e[7]] for e in back] != ([[targets[0],*signature,co]] if n in names else [])):
+                problem('institution_timeline',key,inst)
+        if sorted((v['institutionId'],v['basis'],v.get('amountFen')) for v in deal.get('partyAllocations',[]))!=sorted(
+                tuple(v) for v in spec.get('prices',[])):
+            problem('price_assignment',key)
+    for finding in findings:
+        pending.update(finding[1:])
+    return dict(indexed=len(index),deals=len(items),reviewed=len(seen),errors=sorted(errors),
+                candidates=sorted(findings),candidateEvents=len(pending),
+                counts=dict(sorted(Counter(f[0] for f in findings).items())))

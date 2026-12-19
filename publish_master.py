@@ -15,6 +15,7 @@ from fund_master import clean_partner_identity, contribution, coverage_facts, ht
 from institution_evidence import prepare_cloud as prepare_institution_evidence, project as project_institution_evidence
 from reader import build_library
 from institution_identity import REVIEWED_ALIASES, public_participant
+from financing_review import OUT_OF_FINANCING, project_reviews
 from record_identity import flatten, normalize_rows, reconcile_archives, reconcile_disclosures, normalized_name, reviewed_rules, source_urls, stable_id
 from sector_taxonomy import BRANCHES, classify_sector, has_fine_direction, public_filter
 from update import filename, event_url, link
@@ -24,7 +25,6 @@ NAV = [('index.html','融资事件'),('companies.html','公司档案'),('institu
        ('reports.html','研究周报'),('landscape.html','赛道画布'),('changes.html','变化追踪'),
        ('projects.html','我的项目')]
 DECKS = {}
-OUT_OF_FINANCING = {'股权转让', '介绍上市', '拟增资', '股改折股', '资产作价'}
 SECTOR_SCRIPT = '<script src="sector-filter.js?v=1"></script>'
 CSS = Path('site.css').read_text()
 BAR = Path('index.html').read_text().split('<div id="local-find"',1)[1].split('</div>',1)[0]
@@ -253,6 +253,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         from record_identity import shared_reports, review_allocations
         event_merges.update(shared_reports(active_rows, rules.get('sharedDisclosures', [])))
         review_allocations(active_rows, rules.get('allocationReviews', []))
+        event_merges.update(project_reviews(active_rows, rules.get('scopeReviews', [])))
         if review:
             Path(review_path).write_text(json.dumps(review, ensure_ascii=False, indent=2))
             print(f'::warning::{len(review)} disclosure groups retained separately for review')
@@ -337,7 +338,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     return dict(id=event, companyId=owner, raw={f:original[f] for f in fields})
                 return dict(id=event, raw=original)
             d.update(sources=[url for url in urls if url not in supporting],
-                     identityDecision={field: decision[field] for field in ('reason', 'sources', 'sourceGroup') if field in decision},
+                     identityDecision={field: decision[field] for field in ('reason', 'sources', 'sourceGroup', 'scopeReviewed') if field in decision},
                      observations=[observation(original) for original in originals])
         names[d['company']].add(c['href'])
         deal_institutions = {}
@@ -350,6 +351,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
             identity = public_participant(item, protected_names)
             aliases = decision.get('participantAliases', row.get('archiveParticipantAliases', {}))
             n, raw = aliases.get(identity.name, identity.name), identity.raw_name
+            local = decision.get('localAliases', {}).get(raw)
+            if local:
+                n = local
             correction = decision.get('investorCorrection')
             if correction:
                 if raw != correction['reported'] or n != raw:
@@ -362,6 +366,10 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 identity = replace(identity, roles=(verified_role,))
                 item = {**(item if isinstance(item, dict) else {}), 'source': decision['primarySources'][0]}
             attributed = decision.get('participants', {}).get(raw)
+            context = decision.get('contextOnly', {}).get(raw)
+            if context:
+                attributed = dict(name='',role=context,source=decision['sources'][0])
+                entity(institutions, 'institution', raw, raw)
             observation_sources = public_urls(original)
             source = item.get('source', '') if isinstance(item, dict) else ''
             side = item.get('side') if isinstance(item, dict) else None
@@ -412,7 +420,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         }
                 if observation_sources:
                     observation['sources'] = observation_sources
-                if decision.get('allocation') and original is row:
+                if (decision.get('allocation') or decision.get('scopeReviewed')) and original is row:
                     observation['status'] = '公告补充'
                 elif decision:
                     observation['observationId'] = stable_id('event', original['event_id'])
@@ -428,7 +436,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         archive['events'].append(d)
                 continue
             inst = entity(institutions, 'institution', n, n)
-            if raw != n and not correction:
+            if raw != n and not correction and not local:
                 old_key = token('institution' + raw)
                 institution_redirects[old_key] = inst['key']
                 institution_aliases[n].add(raw)

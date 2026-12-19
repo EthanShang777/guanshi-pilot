@@ -114,7 +114,7 @@ def check_shared_indexes(root, shared):
                 raise ValueError('Missing shared company history: ' + owner)
 
 
-def check_archive_links(root, groups, *, shared=(), allocations=()):
+def check_archive_links(root, groups, *, shared=(), allocations=(), scope=()):
     """Read final search, detail and reverse links, including years outside the daily window."""
     reviewed = [g for g in groups if g.get('reviewedPairs')]
     reviewed.extend(dict(canonical=p['owners'][0], archives={}, shared=True, matchingRecords=[p])
@@ -143,6 +143,8 @@ def check_archive_links(root, groups, *, shared=(), allocations=()):
                 rows[row[0]] = row
     for spec in allocations:
         key, owner = spec['event'], spec['owner']
+        extension = next((v for v in scope if v.get('extendAllocation') and v['reports'][0]['id']==key), {})
+        extra = extension.get('reports', [])[1:]
         deal = record('deal', key)
         price = spec['contribution']
         transfer = price['basis'] == '转让对价'
@@ -150,18 +152,22 @@ def check_archive_links(root, groups, *, shared=(), allocations=()):
         displayed = [day, '股权转让' if transfer else stage, '未披露']
         href = 'deal.html?id='+key
         target = 'company.html?id='+owner
-        names = list(dict.fromkeys([*spec['reportedInvestors'], spec['investor']]))
+        names = list(dict.fromkeys([*spec['reportedInvestors'],
+                    *(n for p in extra for n in p['investors']), spec['investor']]))
         parties = [[n,'institution.html?id='+stable_id('institution',n)] for n in names]
         allocation = dict(price, institutionId=stable_id('institution', spec['investor']))
+        prices = [allocation] + [dict(v,institutionId=stable_id('institution',n))
+                                 for n,v in extension.get('allocations',{}).items()]
         reports = deal.get('observations', [])
         originals = [p['rawName'] for p in deal.get('participation', []) if p.get('observationId') == key]
         row = rows.get(key)
         if (deal.get('href') != href or deal.get('companyHref') != target
                 or [deal['day'], deal['stage'], deal['amount']] != displayed
                 or deal['parties'] != parties or deal['investors'] != names
-                or deal.get('partyAllocations') != [allocation] or deal.get('allocationConflicts')
+                or sorted(deal.get('partyAllocations', []), key=lambda p:p['institutionId'])
+                   != sorted(prices, key=lambda p:p['institutionId']) or deal.get('allocationConflicts')
                 or not {price['source'], spec['corroboration']} <= set(deal['sources'])
-                or len(reports) != 1 or reports[0]['id'] != key or reports[0]['companyId'] != owner
+                or len(reports) != 1+len(extra) or reports[0]['id'] != key or reports[0]['companyId'] != owner
                 or [reports[0]['raw'][f] for f in ('date','round','amount')] != spec['signature']
                 or sorted(originals) != sorted(spec['reportedInvestors'])
                 or (row is None) != transfer
