@@ -434,7 +434,8 @@ def main():
     if git('diff', '--cached', '--name-only'):
         git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
             'commit', '-m', 'Preserve verified history from scheduled financing update')
-        git('push', 'origin', 'HEAD:main')
+        from main_publish import publish
+        publish('history')
     verified['main'] = git('rev-parse', 'HEAD')
     verified['acceptedAt'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     save(args.state / 'verification.json', verified)

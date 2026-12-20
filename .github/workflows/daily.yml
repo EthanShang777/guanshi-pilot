@@ -103,6 +103,10 @@ on:
         description: Beijing date for the daily fallback only
         type: string
         required: false
+      resume_ledger_run:
+        description: Failed save run with recovered ledger already on main (requires original queue SHA)
+        type: string
+        required: false
       history_queue_snapshot:
         description: Publish this exact reviewed history queue commit through the daily serial entry
         type: string
@@ -159,6 +163,14 @@ jobs:
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 0
+      - name: Verify saved ledger and original pending history
+        if: inputs.resume_ledger_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUTS: ${{ toJSON(inputs) }}
+          EXPECTED_QUEUE: ${{ inputs.history_queue_snapshot }}
+          RESUME_RUN: ${{ inputs.resume_ledger_run }}
+        run: python3 ledger_resume.py
       - name: Require classification-only snapshot boundary
         if: inputs.classification_queue != ''
         env:
@@ -186,7 +198,12 @@ jobs:
           PUBLISHED_RUN: ${{ inputs.published_run }}
           DOTS_COMMENT: ${{ inputs.dots_comment_id }}
           ASSETS_ONLY: ${{ inputs.institution_assets_only }}
+          RESUME_RUN: ${{ inputs.resume_ledger_run }}
         run: |
+          if [ -n "$RESUME_RUN" ]; then
+            [ -n "$EXPECTED_QUEUE" ] && [ "$(git -C "$RUNNER_TEMP/history-queue" rev-parse HEAD)" = "$EXPECTED_QUEUE" ] || exit 1
+            exit 0
+          fi
           if [ -n "$EXPECTED_QUEUE" ]; then
             [[ "$EXPECTED_QUEUE" =~ ^[0-9a-f]{40}$ ]]
             [[ -z "$PUBLISHED_RUN" && -z "$DOTS_COMMENT" && "$ASSETS_ONLY" != true ]] || exit 1
@@ -215,20 +232,27 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python dots_intake.py apply "$RUNNER_TEMP/dots-receipt.json"
       - name: Restore supplemental disclosures
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
+        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         continue-on-error: true
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
         run: python feed_history.py
       - name: Fetch ChinaVenture and supplemental disclosures
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
+        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         run: |
           cp ledger.json "$RUNNER_TEMP/previous-ledger.json"
           python update.py --replay-check --ingest-only
           echo "INVESTOR_CV_CHECKED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Preserve exact ledger before database synchronization
+        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: financing-ledger-${{ github.run_attempt }}
+          path: ledger.json
+          if-no-files-found: error
       - name: Sync changed disclosures to financing master
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
+        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -240,14 +264,14 @@ jobs:
             python sync_financing.py "$RUNNER_TEMP/previous-ledger.json"
           fi
       - name: Save ledger and pages
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push'
+        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         run: |
           git config user.name github-actions[bot]
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add ledger.json
           if ! git diff --cached --quiet; then
             git commit -m 'Refresh financing timeline from ChinaVenture'
-            git push
+            python main_publish.py ledger
           fi
       - name: Precheck frozen history and stage reviewed data
         id: history_prepare
@@ -274,7 +298,14 @@ jobs:
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: python sync_financing.py --historical-dir historical-financing
+          RESUME_RUN: ${{ inputs.resume_ledger_run }}
+          EXPECTED_QUEUE: ${{ inputs.history_queue_snapshot }}
+        run: |
+          if [ -n "$RESUME_RUN" ]; then
+            python ledger_resume.py sync-frozen
+          else
+            python sync_financing.py --historical-dir historical-financing
+          fi
       - name: Restore current public snapshot
         if: steps.mode.outputs.dots != 'true' && inputs.published_run != ''
         uses: actions/download-artifact@v4

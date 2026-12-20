@@ -63,7 +63,7 @@ def persist(old, prior, reports, issue, history, archive):
     command('git','-c','user.name=github-actions[bot]','-c',
             'user.email=41898282+github-actions[bot]@users.noreply.github.com',
             'commit','-m','Update dated Dots research [skip ci]')
-    command('git','push','origin','HEAD:main')
+    command('python3','main_publish.py','research')
     print('Saved',command('git','rev-parse','HEAD').stdout.strip())
     return True
 
