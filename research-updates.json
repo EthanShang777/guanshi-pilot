@@ -1003,5 +1003,88 @@
     "edition": "2026-12-19",
     "kind": "update",
     "dotsComment": 7863950921
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-14-ai-applications",
+    "evidence": "Klaviyo 员工两个月搭建 750 个智能体",
+    "question": "Gemini Helium 让编程调用更便宜，能把更多智能体留在生产里吗？",
+    "read": "上期从 Klaviyo 两个月创建 750 个智能体追问持续上线率。Google 称，Gemini Helium 在内部实时编程测试的中等推理档下，估算成本比 Hydrogen 低 20% 至 30%。这降低了高频任务的试用成本，但还不知道省下的推理费用会不会被返工和人工复核吃掉，也不能外推四周留存。",
+    "check": "让两组处理同一批代码变更，沿用同一验收门槛，四周后比较每个获准合并的变更总成本、人工返工时间和仍在使用的任务数。",
+    "sources": [
+      {
+        "title": "Google：Gemini Helium 发布与实时编程测试",
+        "date": "2026-12-18",
+        "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "编程智能体",
+          "单任务成本",
+          "生产留存"
+        ],
+        "text": "用每个获准合并的变更做分母，避免把调用变便宜误当作交付变便宜。"
+      }
+    ],
+    "discovery": "https://aihot.news/items/abk23wtff8x00mztbp95ucjyr",
+    "edition": "2026-12-19",
+    "kind": "daily"
+  },
+  {
+    "topic": "world-model",
+    "report": "2026-12-14-world-model",
+    "evidence": "开悟 3.2 把请求上层推理的时机交给端侧模型",
+    "question": "世界模型从 30 秒跑到 60 秒，什么时候该主动求助？",
+    "read": "上期看开悟 3.2 能否把求助放在真正需要的时刻。WorldAtlas 论文中，同时参加 30 秒和 60 秒测试的 19 个模型里，18 个的严格动作准确性下降，17 个重访时的渲染恢复表现下降。画面顺畅不足以说明动作仍可靠，但这项生成评测没有测真实机器人，也没有直接验证求助策略。",
+    "check": "对同一批长序列异常任务比较固定频率与按动作置信度求助，记录漏报、误报、人工接管次数及总任务耗时。",
+    "sources": [
+      {
+        "title": "WorldAtlas：世界生成模型的长时评测论文",
+        "date": "2026-12-17",
+        "url": "https://arxiv.org/abs/2612.29238"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "世界模型",
+          "长时交互",
+          "按需求助"
+        ],
+        "text": "求助阈值要依据动作是否开始偏离，不能只凭画面流畅或运行时长。"
+      }
+    ],
+    "edition": "2026-12-19",
+    "kind": "daily"
+  },
+  {
+    "topic": "rsi",
+    "report": "2026-12-14-rsi",
+    "evidence": "搜索智能体的改进程序出现代际波动",
+    "question": "智能体能微调出更好的小模型，训练方法能传给下一代吗？",
+    "read": "上期看到，负责改进搜索的程序有时进步，有时倒退。TinkerBench 用 20 项任务考察智能体选模型、做数据、建评测并提交微调后的模型，最终在隐藏集合上按效果和成本评分。这提供了检验改进产物的办法，但没证明训练智能体本身变强，也没证明它的方法在换任务或换底座后仍有效。",
+    "check": "固定训练与推理预算，只把上一轮训练策略移交给下一轮，比较新任务首次训练的隐藏集表现、训练费用和失败率。",
+    "sources": [
+      {
+        "title": "Thinking Machines Lab：TinkerBench 自动微调评测",
+        "date": "2026-12-18",
+        "url": "https://thinkingmachines.ai/news/tinkerbench/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "自动微调",
+          "隐藏评测",
+          "跨任务迁移"
+        ],
+        "text": "应分别给小模型收益和训练策略复用计价，不能把前者算作递归自我改进。"
+      }
+    ],
+    "discovery": "https://aihot.news/items/bbc3y0wlsccr6bdy62hxfvga9",
+    "edition": "2026-12-19",
+    "kind": "daily"
   }
 ]
