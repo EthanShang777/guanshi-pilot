@@ -13,6 +13,10 @@ on:
     - cron: '25 * * * *'
   workflow_dispatch:
     inputs:
+      saved_run:
+        description: Publish only an exact saved cloud result, with current history and identity checks
+        type: string
+        required: false
       deferred_only:
         description: Check exact historical receipts and release already-saved eligible companies only
         type: boolean
@@ -66,12 +70,14 @@ jobs:
           SOURCE_RUN: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
           SOURCE_FLOW: ${{ github.event.workflow_run.name }}
+          SAVED_RUN: ${{ inputs.saved_run }}
           DEFERRED_ONLY: ${{ inputs.deferred_only }}
           BUSINESS_ONLY: ${{ inputs.business_only }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
           REVIEW_BATCH: ${{ inputs.review_batch }}
         run: |
-          if [[ "$DEFERRED_ONLY" == true ]]; then
+          if [[ "$DEFERRED_ONLY" == true || -n "$SAVED_RUN" ]]; then
+            [[ -z "$SAVED_RUN" || ( "$DEFERRED_ONLY" != true && "$SAVED_RUN" =~ ^[1-9][0-9]*$ ) ]] || exit 1
             [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
             echo 'deliver=true' >> "$GITHUB_OUTPUT"
@@ -113,7 +119,13 @@ jobs:
         id: deferred
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 classification_deferred.py
+          SAVED_RUN: ${{ inputs.saved_run }}
+        run: |
+          if [[ -n "$SAVED_RUN" ]]; then
+            python3 classification_saved.py
+          else
+            python3 classification_deferred.py
+          fi
       - name: Publish released deferred classifications
         if: steps.deferred.outputs.eligible == 'true'
         env:

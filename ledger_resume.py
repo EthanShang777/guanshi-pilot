@@ -43,7 +43,7 @@ def main():
             and env['GITHUB_RUN_ATTEMPT'] == '1' and env['GITHUB_REF'] == 'refs/heads/main'
             and env['GITHUB_EVENT_NAME'] == 'workflow_dispatch', 'Invalid continuation inputs')
     inputs = json.loads(env['INPUTS'])
-    require(not any(v for k,v in inputs.items() if k not in ('resume_ledger_run','history_queue_snapshot')),
+    require(not any(v for k,v in inputs.items() if k not in ('resume_ledger_run','history_queue_snapshot','resume_pages_run')),
             'Cannot mix release modes')
     root = f"repos/{env['GITHUB_REPOSITORY']}/actions/runs/{run}"
     def api(path):
@@ -62,6 +62,26 @@ def main():
     git('worktree','add','--quiet','--detach',str(latest),current)
     frozen = pending(queue)
     compare_scope(frozen, pending(latest))
+    if prior:=inputs.get('resume_pages_run'):
+        require(re.fullmatch('[1-9][0-9]*',prior), 'Invalid prior projection')
+        path=f"repos/{env['GITHUB_REPOSITORY']}/actions/runs/{prior}"
+        meta=json.loads(subprocess.check_output(['gh','api',path]))
+        require(meta['path']=='.github/workflows/daily.yml' and meta['head_branch']=='main'
+                and meta['run_attempt']==1 and meta['conclusion']=='failure', 'Unexpected failed projection')
+        info=json.loads(subprocess.check_output(['gh','api',path+'/attempts/1/jobs?per_page=100']))
+        update,=[j for j in info['jobs'] if j['name']=='update']
+        steps={s['name']:s['conclusion'] for s in update['steps']}
+        require(all(steps.get(n)=='success' for n in ('Verify saved ledger and original pending history',
+                'Sync reviewed historical financing batches','Publish full D1 financing snapshot'))
+                and steps.get('Check company and sector coverage before upload')=='failure'
+                and all(steps.get(n)=='skipped' for n in (FETCH,SYNC,SAVE,'Deploy published pages',
+                     'Retry Pages deployment','Acknowledge verified history versions')), 'Unsafe projection boundary')
+        require(git('rev-parse',meta['head_sha']+':ledger.json')==git('rev-parse','HEAD:ledger.json'),
+                'Ledger changed after synchronization')
+        directory=tmp/'synchronized-history'
+        subprocess.run(['gh','run','download',prior,'-n','history-daily-receipt-1','-D',str(directory)],check=True)
+        original=json.loads((directory/'snapshot.json').read_bytes())
+        require(original['snapshot']==snapshot and original['entries']==frozen, 'Wrong synchronized snapshot')
     print(proof, 'versions:', len(frozen), flush=True)
 
 
@@ -87,6 +107,18 @@ def csv_scope(plan):
     return selected
 
 
+def verify_synced():
+    from history_queue import read_database
+    tmp=Path(os.environ['RUNNER_TEMP'])
+    original=json.loads((tmp/'synchronized-history/snapshot.json').read_bytes())
+    plan=json.loads((tmp/'history-receipt/snapshot.json').read_bytes())
+    require(all(original[k]==plan[k] for k in ('snapshot','files','entries','checks','web')),
+            'The frozen publication scope changed')
+    post=read_database(plan['checks'],'post',pre=original['d1Pre'])
+    require(post and all(r['final'] and r['writes']==0 for r in post), 'Incomplete read-only verification')
+    print('Already synchronized, verified against original preflight:',len(post))
+
+
 def sync_frozen():
     from tempfile import TemporaryDirectory
     from shutil import copyfile
@@ -108,7 +140,9 @@ def sync_frozen():
 
 if __name__ == '__main__':
     import sys
-    if sys.argv[1:]==['sync-frozen']:
+    if sys.argv[1:]==['verify-synced']:
+        verify_synced()
+    elif sys.argv[1:]==['sync-frozen']:
         sync_frozen()
     else:
         main()
