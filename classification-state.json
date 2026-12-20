@@ -864910,7 +864910,7 @@
     },
     "c4e3f46aaf2b5c89420c5f22": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c4e3f46aaf2b5c89420c5f22",
@@ -864925,20 +864925,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "bcd985eeb13c2c5894bdbcb4506f0cb12c4493460acd47923d69a8d240aa6e0a",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c4e3f46aaf2b5c89420c5f22",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "3166bc4b34cc30aec89e5b2b6cfc68ef0cc14f40346c19af475f5a8d448d9af7",
         "name": "硕维轨道",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c4e990ec668f0dca82ce84b4": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c4e990ec668f0dca82ce84b4",
@@ -864953,22 +864978,95 @@
         "seedSourceUrls": []
       },
       "inputHash": "46959e8d6aaf8258a64391be5cf49cff8fc1bd6aa6465deb73639448a8d9f541",
-      "lastAttemptAt": "2026-12-17T05:36:08Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c4e990ec668f0dca82ce84b4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 4
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source DNS lookup failed",
+            "url": "https://wikipedia.blackbriarcomputing.com/content/wikipedia_en_all_maxi_2024-01/A/VAST_Data"
+          },
+          {
+            "reason": "source HTTP 429",
+            "url": "https://venturebeat.com/technology/vast-data-raises-40-million-for-exabyte-scale-enterprise-storage"
+          }
+        ],
+        "inputFingerprint": "5910c4d3eb65910031ac871ca799410e2fcb9ec492d30787e31f785764276d5a",
         "name": "VAST Data",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c4e990ec668f0dca82ce84b4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© VAST 2026 . All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.vastdata.com/press-releases/vast-series-f-financing-at-30-billion-valuation",
+            "url": "https://www.vastdata.com/press-releases/vast-series-f-financing-at-30-billion-valuation"
+          },
+          {
+            "companyId": "c4e990ec668f0dca82ce84b4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© VAST 2026 . All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.vastdata.com/press-releases/vast-series-e-funding-triples-valuation",
+            "url": "https://www.vastdata.com/press-releases/vast-series-e-funding-triples-valuation"
+          },
+          {
+            "companyId": "c4e990ec668f0dca82ce84b4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© VAST 2026 . All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.vastdata.com/press-releases/vast-data-triples-valuation-in-one-year-to-3-7-billion",
+            "url": "https://www.vastdata.com/press-releases/vast-data-triples-valuation-in-one-year-to-3-7-billion"
+          },
+          {
+            "companyId": "c4e990ec668f0dca82ce84b4",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© VAST 2026 . All rights reserved.",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://www.vastdata.com/press-releases/vast-data-raises-100-million-in-series-c-funding-at-1-2-billion-valuation-to-democratize-flash-for-all-data",
+            "url": "https://www.vastdata.com/press-releases/vast-data-raises-100-million-in-series-c-funding-at-1-2-billion-valuation-to-democratize-flash-for-all-data"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c4e9e5e4606b51b33ff5c212": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c4e9e5e4606b51b33ff5c212",
@@ -864983,20 +865081,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "232df52727f2d17d9417267ad2a9bb568455aec74ee6a8ca6d35fb581764c595",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c4e9e5e4606b51b33ff5c212",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "808367c7c885eae903c215fecc475fde5150a6b6527a99a1e7ca76ecb285579f",
         "name": "老树根",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c4ecb0ada5e2cb0adf924c92": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c4ecb0ada5e2cb0adf924c92",
@@ -865011,16 +865134,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "deedbef90e96b183bbc6055cc46e20b86ce7963fe1048b3e23e57796369384ec",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c4ecb0ada5e2cb0adf924c92",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "2d4aaad0a80745372c4c5bbba55d5b60c8856a4a39b38e3b541199bfdbd730fa",
         "name": "信控科技",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "industrial",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c4edc390191d99347c04c8b1": {
       "active": true,
@@ -865159,7 +865307,7 @@
     },
     "c4f43fcfff69a3ea7e0cc633": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c4f43fcfff69a3ea7e0cc633",
@@ -865174,20 +865322,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "ba9634e6c0551b31b59cb0ac9d53b9b696e49e994542c908fe5b801157f22888",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c4f43fcfff69a3ea7e0cc633",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "329b459ccae2b8543651c1dc19540f0e887eb9b4f07974ed5a4b95cbf0ef14f2",
         "name": "芯动科技",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "chips-computing",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c4f9dce331dccc36e4b243c8": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c4f9dce331dccc36e4b243c8",
@@ -865202,16 +865375,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "74be98a6bd883a36e0fdf1b3e063d63d163b2139e27ead262a68819f987330e2",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:55Z",
+      "nextCheckAt": "2026-12-27T02:02:55Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-20T02:02:55Z",
         "companyId": "c4f9dce331dccc36e4b243c8",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "fe2d8a6281305fd6d640fa5267f8133a3862010f9971296da6f2d87c3e2ca34e",
         "name": "百富餐饮",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:55Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "consumer-retail",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c4f9dd24dfff0e7b3597dd3a": {
       "active": true,
@@ -865245,7 +865443,7 @@
     },
     "c4fbeb771a38d89af6905ee7": {
       "active": true,
-      "attempts": 0,
+      "attempts": 1,
       "company": {
         "aliases": [],
         "companyId": "c4fbeb771a38d89af6905ee7",
@@ -865260,20 +865458,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "6f2ff06e7829331280a5a93931c2f4ca368da7f49be3be6c8c7b978c5ff47a0e",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:56Z",
+      "nextCheckAt": "2026-12-27T02:02:56Z",
       "result": {
+        "attempts": 1,
+        "checkedAt": "2026-12-20T02:02:56Z",
         "companyId": "c4fbeb771a38d89af6905ee7",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "65ab6276e7eeb08d142e227e7e6c5d97c19513766437f7b15c9bc7ba5fb76d44",
         "name": "新娱兄弟",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:56Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "media",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "status": "queued"
+      "sourceCursor": 4,
+      "status": "evidence_gap"
     },
     "c4fccdc9e44c442bd90e69df": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "c4fccdc9e44c442bd90e69df",
@@ -865288,18 +865511,47 @@
         "seedSourceUrls": []
       },
       "inputHash": "49538499ffb4aed3bccd7d6a407100707502cd3410239d58adc5a23414c0f0ba",
-      "lastAttemptAt": "2026-12-17T01:01:26Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-22T02:02:54Z",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c4fccdc9e44c442bd90e69df",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/06a32e81357728b2d4b8df46a521a5b8.html"
+          }
+        ],
+        "inputFingerprint": "ff124de84830eafd2c4e9ded46492a57c4a479e210bafe8a9db6a6b2ef669de8",
         "name": "陕西埃菲克能源科技有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T02:02:54Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "fetch_error"
     },
     "c4fd0a3f06645eb25886527e": {
       "active": true,
@@ -865922,7 +866174,7 @@
     },
     "c51c28766ab287844babaf14": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c51c28766ab287844babaf14",
@@ -865937,18 +866189,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "44f6a86a9f12393336c3921eed02ba30875ecee2aed711c272eb2b4f36865c46",
-      "lastAttemptAt": "2026-12-17T05:36:08Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:53Z",
+      "nextCheckAt": "2026-12-27T02:02:53Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:53Z",
         "companyId": "c51c28766ab287844babaf14",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "7e9798101110b81b9a59f5cd4d37c1dd1a77a5c3383c41fd780959a6bea76030",
         "name": "DuckDuckGo",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:53Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "internet-it",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c51e228626ca6efe75275246": {
       "active": true,
@@ -866260,7 +866535,7 @@
     },
     "c53a97a46834f61fc6d377d4": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c53a97a46834f61fc6d377d4",
@@ -866275,18 +866550,55 @@
         "seedSourceUrls": []
       },
       "inputHash": "212f4908fe18e473858249e16334753a871a0c87b81e2adadab0279bf727d800",
-      "lastAttemptAt": "2026-12-16T07:48:16Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:53Z",
+      "nextCheckAt": "2026-12-21T02:02:53Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:53Z",
         "companyId": "c53a97a46834f61fc6d377d4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/4e3e9fbcc74318182a0e3abd861ef5bc.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/10d63624c8faaf184963fbd832624eb8.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/8aa9ce52e0ec48f9ec9c664e8898e882.html"
+          }
+        ],
+        "inputFingerprint": "1be516da9d37c764376ef643c2057111eaee4b145838b7a3a8227154923f80b5",
         "name": "河北润淄房地产开发有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T02:02:53Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "fetch_error"
     },
     "c5401a0c7799fcd211216343": {
       "active": true,
@@ -866346,7 +866658,7 @@
     },
     "c5423f114db2c80f314cebf4": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5423f114db2c80f314cebf4",
@@ -866361,18 +866673,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "e922cf4e08467de4099f0407f1f266f9008639fbdf5936dde77f2abd590b864c",
-      "lastAttemptAt": "2026-12-17T05:36:08Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:53Z",
+      "nextCheckAt": "2026-12-27T02:02:53Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:53Z",
         "companyId": "c5423f114db2c80f314cebf4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "12f4b9877cc7983b399afe3246b0a91478922afff859dc25954103b3ba7f05d3",
         "name": "合肥通",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:53Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c548e8cf38e6d894bd51bc06": {
       "active": true,
@@ -866656,7 +866991,7 @@
     },
     "c5631f98492646846383cd75": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5631f98492646846383cd75",
@@ -866671,22 +867006,45 @@
         "seedSourceUrls": []
       },
       "inputHash": "b88e92d74270669330805c8df45558bc689903a29b39bfb326a630311aa0e5f0",
-      "lastAttemptAt": "2026-12-17T05:36:08Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c5631f98492646846383cd75",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "debeab8dd57142646745ff558d1af56b654a3913b672602cde6a9bb5e4aa337b",
         "name": "信辉科技",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "communications-electronics",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c56d3da3af57f33a4eb83d81": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c56d3da3af57f33a4eb83d81",
@@ -866701,18 +867059,55 @@
         "seedSourceUrls": []
       },
       "inputHash": "29bfa889a098521dd93e89e0aea3cecd59c3324fef7577460f1b36894fc88389",
-      "lastAttemptAt": "2026-12-16T07:48:17Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-21T02:02:54Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c56d3da3af57f33a4eb83d81",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/395b7ff210e1cf8e9bd9832a73328824.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/3d767ca58713dae5ed7ab0dd590f6c07.html"
+          }
+        ],
+        "inputFingerprint": "09afeaec17359074f0bd33fb48d3a177e1084a1b33adcb67507b2537f0ba33ac",
         "name": "上海艾联纳医药科技有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T02:02:54Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "fetch_error"
     },
     "c56efdb8df2602249c9fbe5a": {
       "active": true,
@@ -866965,7 +867360,7 @@
     },
     "c59ab0386024c4cce2cf9271": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c59ab0386024c4cce2cf9271",
@@ -866980,18 +867375,55 @@
         "seedSourceUrls": []
       },
       "inputHash": "8e89d310a61eec2c331b844682d3aa667860e6c88847e7ef18510e27ff033b28",
-      "lastAttemptAt": "2026-12-16T07:48:19Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-21T02:02:54Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c59ab0386024c4cce2cf9271",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/8edb4cbe-1f71-4d55-8b2a-ac0f8f08a5fc.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/a86ac13ec70beb9174d95ffa5f467bba.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/13a440e9af9424fa472691b7f5825e3a.html"
+          }
+        ],
+        "inputFingerprint": "1b068f2abeffc586739494fc03462bc3fd7627b8779cedcb53c6996535953e39",
         "name": "城兴设计集团股份有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T02:02:54Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "fetch_error"
     },
     "c59ad80c05a4f9b71b6169dd": {
       "active": true,
@@ -867023,7 +867455,7 @@
     },
     "c59b4825a683ef8706be1c72": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c59b4825a683ef8706be1c72",
@@ -867038,18 +867470,72 @@
         "seedSourceUrls": []
       },
       "inputHash": "e8821a8788186877fcd205cdea769cf1accd969de5ab8e593c14ff27794c9ff6",
-      "lastAttemptAt": "2026-12-16T07:48:31Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:55Z",
+      "nextCheckAt": "2026-12-27T02:02:55Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:55Z",
         "companyId": "c59b4825a683ef8706be1c72",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/c91f09223ba01e55e8553bd41b5ec85a.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/4f5aa5c4-44f3-4f72-a4e5-eb40cfda6416.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/8aa9ce52e0ec48f9ec9c664e8898e882.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/4230e3fb94a82f1129229434921a309c.html"
+          }
+        ],
+        "inputFingerprint": "ca8c1523a444be58d6efd8e09188e533ba08ce87a08702e7f05419726cf6300b",
         "name": "西安蓝港数字医疗科技股份有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:55Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c59b4825a683ef8706be1c72",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/invest/120132.html",
+            "url": "https://vc.pedaily.cn/invest/120132.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c5a3d377c114091c5cee7b4b": {
       "active": true,
@@ -867109,7 +867595,7 @@
     },
     "c5aa409544fffbf5a9bae5dc": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5aa409544fffbf5a9bae5dc",
@@ -867124,18 +867610,73 @@
         "seedSourceUrls": []
       },
       "inputHash": "bdf8751c5fd74e1d2cf9c54932cb803f6ec502512717dda83539996d8d95bf20",
-      "lastAttemptAt": "2026-12-16T07:48:43Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:55Z",
+      "nextCheckAt": "2026-12-27T02:02:55Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:55Z",
         "companyId": "c5aa409544fffbf5a9bae5dc",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/8dfd88c1183844a650143f573649c101.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/f50ae9871ad8a29443d8d842576a6d2e.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/51bb5e0b-f572-4c4a-a7cf-304d00244bf0.html"
+          }
+        ],
+        "inputFingerprint": "1bb72f8f4dd8838782377509bcbb9fdb081cf82d9fded28931a8efa035207a5b",
         "name": "上海事凡物联网科技有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:55Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c5aa409544fffbf5a9bae5dc",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/data/inv/9075",
+            "url": "https://m.pedaily.cn/data/inv/9075"
+          },
+          {
+            "companyId": "c5aa409544fffbf5a9bae5dc",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/data/vc/21373",
+            "url": "https://m.pedaily.cn/data/vc/21373"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c5b00f7808a6b1e9657087c8": {
       "active": true,
@@ -867195,7 +867736,7 @@
     },
     "c5b13d0fc3c6638d6fdc74ca": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5b13d0fc3c6638d6fdc74ca",
@@ -867210,22 +867751,68 @@
         "seedSourceUrls": []
       },
       "inputHash": "af8a4ec688d5e092bcbe6c512d2ad199eb087b2ee0b54d04585a64790654364f",
-      "lastAttemptAt": "2026-12-17T05:36:11Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:58Z",
+      "nextCheckAt": "2026-12-27T02:02:58Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:58Z",
         "companyId": "c5b13d0fc3c6638d6fdc74ca",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.cninfo.com.cn/finalpage/2022-08-11/1214277075.PDF"
+          },
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php"
+          }
+        ],
+        "inputFingerprint": "bb690ae370596bb2ad9a3101e99c7ac4513bde79e379ea2aeed9c1d035cce170",
         "name": "鸣远时代",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:58Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c5b13d0fc3c6638d6fdc74ca",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "© 2011~2026 北京多氪信息科技有限公司 | 京ICP备12031756号 | 京ICP证150143号 | 京公网安备11010502036099号",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://pitchhub.36kr.com/project/1958518405909760",
+            "url": "https://pitchhub.36kr.com/project/1958518405909760"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c5b1cb434c2fa3bd02d70e6f": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5b1cb434c2fa3bd02d70e6f",
@@ -867240,18 +867827,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "db98a9dd9cbd23db00f2742921b11e1ce568150dace11be4d5eb4344881334cc",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c5b1cb434c2fa3bd02d70e6f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "3e893523e05b203b965b411d43e424033bb7e4b2748b19de800ccc994382f2fc",
         "name": "米缸金融",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "internet-it",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c5b63b7430823e048e26a4ce": {
       "active": true,
@@ -867339,7 +867949,7 @@
     },
     "c5bd5535f24a69d9ae1ede3f": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5bd5535f24a69d9ae1ede3f",
@@ -867354,18 +867964,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "56531c488a40c14fa27ee28b34b5b7087647135ec86483e04b7355d6e4c0c0f2",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-27T02:02:54Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c5bd5535f24a69d9ae1ede3f",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "e2a79131743bd4cb6e7281c869a3847d2d105307c9fcd90f767a8c08109675e2",
         "name": "猪八戒",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:54Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c5c1d7698af87fb5ad1c03bd": {
       "active": true,
@@ -867425,7 +868058,7 @@
     },
     "c5c47108c4858fe605c01e43": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "c5c47108c4858fe605c01e43",
@@ -867440,18 +868073,59 @@
         "seedSourceUrls": []
       },
       "inputHash": "d4531d930deabe7865d4d4e78fa506a4c43fdfe4ac33b5f67d59e57c23d6ca61",
-      "lastAttemptAt": "2026-12-17T01:02:02Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-22T02:02:54Z",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "c5c47108c4858fe605c01e43",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/8612c55d2969d1f587bf1c5aaaa32964.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/privatefund_manager/584f2ddf4164e3f3f0d8de9a9bee2461.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/a866cd9f6f929ac0edef2b3291e9b7a4.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/0539cc4ca00fa45ebf573ecb3bd65af7.html"
+          }
+        ],
+        "inputFingerprint": "e38ce2c1671f60abef2f5d9e55fab1cb73be70de4d0a378be0aa91cf986eaa54",
         "name": "西安迅湃快速充电技术有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T02:02:54Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "fetch_error"
     },
     "c5c4fe4988cb305518fcb74a": {
       "active": true,
@@ -867595,7 +868269,7 @@
     },
     "c5cef9d180ccbb8503ffeea1": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "c5cef9d180ccbb8503ffeea1",
@@ -867610,18 +868284,55 @@
         "seedSourceUrls": []
       },
       "inputHash": "b0642827bd30ea115c7e9b46e2af80bc6f7830882af473244b5478c6bdc13272",
-      "lastAttemptAt": "2026-12-17T01:01:50Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:57Z",
+      "nextCheckAt": "2026-12-22T02:02:57Z",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:57Z",
         "companyId": "c5cef9d180ccbb8503ffeea1",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.cninfo.com.cn/finalpage/2025-04-14/1223090791.pdf"
+          },
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.sse.com.cn/disclosure/bond/announcement/company/c/new/2026-10-28/246339_20261028_NOE7.pdf"
+          },
+          {
+            "reason": "source exceeds size limit",
+            "url": "https://static.sse.com.cn/bond/bridge2/disclosure/announcement/c/202409/049965_20240913_TBOR.pdf"
+          }
+        ],
+        "inputFingerprint": "e43f04b5a6422137a2d68921f2145482cf567ad5976476b8f83ee7d9d9d24aaa",
         "name": "四川金色映像文化传播有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T02:02:57Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "fetch_error"
     },
     "c5cf2e009b541da569548119": {
       "active": true,
@@ -867653,7 +868364,7 @@
     },
     "c5d0a03cc83082c16ed22598": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5d0a03cc83082c16ed22598",
@@ -867668,18 +868379,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "c500180242dc36ea654e48079407d9cd6be5b58ef8be183f580182e131db9834",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:55Z",
+      "nextCheckAt": "2026-12-27T02:02:55Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:55Z",
         "companyId": "c5d0a03cc83082c16ed22598",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "dc2b949019ee76ab08d4f099913ae71986c6a8cbf7333756679ec51070705a14",
         "name": "康凯科技",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:55Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "communications-electronics",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c5d3df4b74b85b68f9822592": {
       "active": true,
@@ -867711,7 +868445,7 @@
     },
     "c5d78bedbdb9ea8ba427da4a": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5d78bedbdb9ea8ba427da4a",
@@ -867726,18 +868460,54 @@
         "seedSourceUrls": []
       },
       "inputHash": "a9b4047d15c1becd3c1c4b918178cf62587f921257fa39ffb2271440b3e58d7d",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:56Z",
+      "nextCheckAt": "2026-12-27T02:02:56Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:56Z",
         "companyId": "c5d78bedbdb9ea8ba427da4a",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 1,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "third_party": 1
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "4614300858432ac7005e322d7d778ee15f24c99fdf7e8ba98720ed554b998844",
         "name": "新以信息",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:56Z",
+        "products": [],
+        "reason": "当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c5d78bedbdb9ea8ba427da4a",
+            "kind": "third_party",
+            "method": "copyright",
+            "ownerQuote": "Copyright ©1999- 2026 清科控股版权所有 京ICP备17028573号-2 京公网安备 11010502030132号 京B2-20181248",
+            "reason": "页面版权或运营主体与公司不一致，不能作为该公司的官方产品资料。",
+            "sourceUrl": "https://vc.pedaily.cn/company/114813.html",
+            "url": "https://vc.pedaily.cn/company/114813.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c5d9d42df16ece9fba6bca9d": {
       "active": true,
@@ -868023,7 +868793,7 @@
     },
     "c5f98c9ebb36df796da33cd6": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "c5f98c9ebb36df796da33cd6",
@@ -868038,18 +868808,63 @@
         "seedSourceUrls": []
       },
       "inputHash": "90f9f64d523f84fa1c83a1edb060769b15d037909557f10bcc049e08a7368b12",
-      "lastAttemptAt": "2026-12-17T01:02:20Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:55Z",
+      "nextCheckAt": "2026-12-22T02:02:55Z",
       "result": {
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:55Z",
         "companyId": "c5f98c9ebb36df796da33cd6",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/firm/1f9671607613f5b1897e6862d0b41dc0.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/8612c55d2969d1f587bf1c5aaaa32964.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/22801901cfb0c8ec6b39b561aaf744e5.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/product/dec2c430-0a71-475f-9baa-d468a22bce88.html"
+          },
+          {
+            "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/912628722a9280c04ebc292de8110727.html"
+          }
+        ],
+        "inputFingerprint": "16aed0d387d9bbdebf6f00f93ca59cfacd6d58541bcb78b7173d8bbc1cf1e061",
         "name": "西安欧得光电材料有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-22T02:02:55Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
-      "status": "queued"
+      "sourceCursor": 12,
+      "status": "fetch_error"
     },
     "c5fd7240c19c867438efa31e": {
       "active": true,
@@ -868081,7 +868896,7 @@
     },
     "c5fe6e9ae28ef10803a13de7": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c5fe6e9ae28ef10803a13de7",
@@ -868096,18 +868911,47 @@
         "seedSourceUrls": []
       },
       "inputHash": "95844ad17bf2c043acb1f63a8739757b2b90857465e13912ba8a247b5ce0af0b",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:57Z",
+      "nextCheckAt": "2026-12-21T02:02:57Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:57Z",
         "companyId": "c5fe6e9ae28ef10803a13de7",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source connection failed: OSError",
+            "url": "https://www.szse.cn/market/product/stock/list/index.html"
+          }
+        ],
+        "inputFingerprint": "5d9497184227f53f353631637dcc232c4d54d9f2065b63972b16a90e21f42a19",
         "name": "赢时胜",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-21T02:02:57Z",
+        "products": [],
+        "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "fetch_error",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "fetch_error"
     },
     "c600411d89a75b13be0a139a": {
       "active": true,
@@ -868281,7 +869125,7 @@
     },
     "c6134685da6e6759dbdba3a4": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c6134685da6e6759dbdba3a4",
@@ -868296,18 +869140,69 @@
         "seedSourceUrls": []
       },
       "inputHash": "97a71a7047fdec6045e70289214356deae5a6947174c349c894ab54bb6b9aca5",
-      "lastAttemptAt": "2026-12-17T05:36:21Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:03:08Z",
+      "nextCheckAt": "2026-12-27T02:03:08Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:03:08Z",
         "companyId": "c6134685da6e6759dbdba3a4",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 2,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 2
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "fetchErrors": [
+          {
+            "reason": "source DNS lookup failed",
+            "url": "https://serviceupup.com/about"
+          },
+          {
+            "reason": "source connection failed: TimeoutError",
+            "url": "https://www.01caijing.com/article/264870.htm"
+          }
+        ],
+        "inputFingerprint": "70878d75a7d668cfc2948b25e681b5f7ec0149e83151112c50bb2f89420939be",
         "name": "北京大鱼创想科技有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:03:08Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c6134685da6e6759dbdba3a4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.36kr.com/p/745871147664133",
+            "url": "https://www.36kr.com/p/745871147664133"
+          },
+          {
+            "companyId": "c6134685da6e6759dbdba3a4",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://www.sohu.com/a/235672127_649045",
+            "url": "https://www.sohu.com/a/235672127_649045"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c614e642761868bc65e2edbc": {
       "active": true,
@@ -868367,7 +869262,7 @@
     },
     "c61826834402b9e7201acaf9": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c61826834402b9e7201acaf9",
@@ -868382,18 +869277,73 @@
         "seedSourceUrls": []
       },
       "inputHash": "46f2cc7a78a97ea03a962b7074f5372ed8cde60346baabaa6cee36fa661adc8e",
-      "lastAttemptAt": "2026-12-18T02:58:24Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:03:01Z",
+      "nextCheckAt": "2026-12-27T02:03:01Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:03:01Z",
         "companyId": "c61826834402b9e7201acaf9",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 4,
+            "unmatchedStatements": 0
+          },
+          "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
+          "sourceTypes": {
+            "unresolved": 4
+          },
+          "status": "identity_conflict",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "11df0c599c840da54bbcfc415178778ca2eeea4b056996e37676b356e159e9c4",
         "name": "上海超群检测科技股份有限公司",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:03:01Z",
+        "products": [],
+        "reason": "已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。",
         "rootId": "unknown",
-        "status": "queued"
+        "sourceAssessments": [
+          {
+            "companyId": "c61826834402b9e7201acaf9",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/company/185230.html",
+            "url": "https://m.pedaily.cn/vc/company/185230.html"
+          },
+          {
+            "companyId": "c61826834402b9e7201acaf9",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v522104",
+            "url": "https://m.pedaily.cn/vc/invest/v522104"
+          },
+          {
+            "companyId": "c61826834402b9e7201acaf9",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/invest/v596937",
+            "url": "https://m.pedaily.cn/vc/invest/v596937"
+          },
+          {
+            "companyId": "c61826834402b9e7201acaf9",
+            "kind": "unresolved",
+            "reason": "尚无可核对的站点版权或发布者身份；来源链接本身不证明官网归属。",
+            "sourceUrl": "https://m.pedaily.cn/vc/vc/675839.html",
+            "url": "https://m.pedaily.cn/vc/vc/675839.html"
+          }
+        ],
+        "sourceCount": 0,
+        "status": "identity_conflict",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "identity_conflict"
     },
     "c61bf2bc6333ac8eaf83b86a": {
       "active": true,
@@ -868678,7 +869628,7 @@
     },
     "c62930e682a1f6ce21090ed9": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c62930e682a1f6ce21090ed9",
@@ -868693,18 +869643,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "4aeb350685273e67369084bde0f604821933164ea05bea20af0dd3925f9d734f",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:57Z",
+      "nextCheckAt": "2026-12-27T02:02:57Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:57Z",
         "companyId": "c62930e682a1f6ce21090ed9",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "510214cf9986a63e054827e704d5dbcfb66ab341077c6b2cf153e24f77ae7155",
         "name": "澜潮互联",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:57Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "chips-computing",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c62957e8215224cd81f5f40b": {
       "active": true,
@@ -869140,7 +870113,7 @@
     },
     "c63644af6f4eabdb9d86b969": {
       "active": true,
-      "attempts": 1,
+      "attempts": 2,
       "company": {
         "aliases": [],
         "companyId": "c63644af6f4eabdb9d86b969",
@@ -869155,18 +870128,41 @@
         "seedSourceUrls": []
       },
       "inputHash": "f595c060bb2a027ca5f10afba855f6054d71d10feac6b7f0d07b6984e33be549",
-      "lastAttemptAt": "2026-12-17T05:36:09Z",
-      "nextCheckAt": "2026-12-18T08:16:06Z",
+      "lastAttemptAt": "2026-12-20T02:02:57Z",
+      "nextCheckAt": "2026-12-27T02:02:57Z",
       "result": {
+        "attempts": 2,
+        "checkedAt": "2026-12-20T02:02:57Z",
         "companyId": "c63644af6f4eabdb9d86b969",
+        "diagnostics": {
+          "candidates": [],
+          "counts": {
+            "ambiguousMatches": 0,
+            "boundPages": 0,
+            "matchedProducts": 0,
+            "productStatements": 0,
+            "readablePages": 0,
+            "unmatchedStatements": 0
+          },
+          "reason": "尚无可读取且可绑定主体的产品来源。",
+          "status": "evidence_gap",
+          "truncatedProducts": 0
+        },
+        "evidence": [],
+        "inputFingerprint": "4a23e2b0376197a1b21261243460e047554fa1d9774908c4bd66a64012d38318",
         "name": "Panzura",
-        "reason": "资料或分类规则更新，等待核查",
+        "nextCheckAt": "2026-12-27T02:02:57Z",
+        "products": [],
+        "reason": "尚无可读取且可绑定主体的产品来源。",
         "rootId": "software-enterprise",
-        "status": "queued"
+        "sourceAssessments": [],
+        "sourceCount": 0,
+        "status": "evidence_gap",
+        "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 4,
-      "status": "queued"
+      "sourceCursor": 8,
+      "status": "evidence_gap"
     },
     "c6390096010fb0dfd6b53b25": {
       "active": true,
@@ -898136,7 +899132,7 @@
     },
     "cc0a3d4a82cff5fa8e3de8b3": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "cc0a3d4a82cff5fa8e3de8b3",
@@ -898151,11 +899147,11 @@
         "seedSourceUrls": []
       },
       "inputHash": "be8265d7cfc3a48d2e9ceac29286bd98c3165561ff37c88cf5e63b8c83e6ee7c",
-      "lastAttemptAt": "2026-12-19T00:43:34Z",
-      "nextCheckAt": "2026-12-20T00:43:34Z",
+      "lastAttemptAt": "2026-12-20T02:02:53Z",
+      "nextCheckAt": "2026-12-22T02:02:53Z",
       "result": {
-        "attempts": 2,
-        "checkedAt": "2026-12-19T00:43:34Z",
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:53Z",
         "companyId": "cc0a3d4a82cff5fa8e3de8b3",
         "diagnostics": {
           "candidates": [],
@@ -898188,7 +899184,7 @@
         ],
         "inputFingerprint": "cb5f4fba155cf8276428128d6f918651e914b354f858c2e52c40681e8756e2a9",
         "name": "湖北绿城体育产业有限公司",
-        "nextCheckAt": "2026-12-20T00:43:34Z",
+        "nextCheckAt": "2026-12-22T02:02:53Z",
         "products": [],
         "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
@@ -898198,7 +899194,7 @@
         "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
+      "sourceCursor": 12,
       "status": "fetch_error"
     },
     "cc0a60c4813f4ebe2e5ed1ef": {
@@ -899752,7 +900748,7 @@
     },
     "cc732801ce28d6b9b35eb6d1": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "cc732801ce28d6b9b35eb6d1",
@@ -899767,11 +900763,11 @@
         "seedSourceUrls": []
       },
       "inputHash": "7b74708caeca9610aa93a39527f4bc01a4a4825a1181de2a0b3f994e1f8c0d04",
-      "lastAttemptAt": "2026-12-19T00:43:34Z",
-      "nextCheckAt": "2026-12-20T00:43:34Z",
+      "lastAttemptAt": "2026-12-20T02:02:54Z",
+      "nextCheckAt": "2026-12-22T02:02:54Z",
       "result": {
-        "attempts": 2,
-        "checkedAt": "2026-12-19T00:43:34Z",
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:54Z",
         "companyId": "cc732801ce28d6b9b35eb6d1",
         "diagnostics": {
           "candidates": [],
@@ -899795,11 +900791,11 @@
           },
           {
             "reason": "Excluded registry",
-            "url": "https://www.qcc.com/product/2345e244-cc8f-4621-bc15-efd42e7733f0.html"
+            "url": "https://www.qcc.com/firm/5f55ba92ac1b2e9077052a37b55f9f2e.html"
           },
           {
             "reason": "Excluded registry",
-            "url": "https://www.qcc.com/firm/5f55ba92ac1b2e9077052a37b55f9f2e.html"
+            "url": "https://www.qcc.com/product/2345e244-cc8f-4621-bc15-efd42e7733f0.html"
           },
           {
             "reason": "Excluded registry",
@@ -899808,7 +900804,7 @@
         ],
         "inputFingerprint": "8937de4beaa2c33d3f25754313ee0056f1ac7b85bc19085dc07d39dda86aabf0",
         "name": "协同软件集团股份有限公司",
-        "nextCheckAt": "2026-12-20T00:43:34Z",
+        "nextCheckAt": "2026-12-22T02:02:54Z",
         "products": [],
         "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
@@ -899818,7 +900814,7 @@
         "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
+      "sourceCursor": 12,
       "status": "fetch_error"
     },
     "cc78f18b979d0b591fb32b5a": {
@@ -900257,7 +901253,7 @@
     },
     "cc833a0d1c462e1ebd0ba3fd": {
       "active": true,
-      "attempts": 2,
+      "attempts": 3,
       "company": {
         "aliases": [],
         "companyId": "cc833a0d1c462e1ebd0ba3fd",
@@ -900272,11 +901268,11 @@
         "seedSourceUrls": []
       },
       "inputHash": "d7522f7f9510acbfe1ddf9074967d9c8f1b1f01ade01d7c119e0bdcc36b0bafa",
-      "lastAttemptAt": "2026-12-19T00:43:34Z",
-      "nextCheckAt": "2026-12-20T00:43:34Z",
+      "lastAttemptAt": "2026-12-20T02:02:55Z",
+      "nextCheckAt": "2026-12-22T02:02:55Z",
       "result": {
-        "attempts": 2,
-        "checkedAt": "2026-12-19T00:43:34Z",
+        "attempts": 3,
+        "checkedAt": "2026-12-20T02:02:55Z",
         "companyId": "cc833a0d1c462e1ebd0ba3fd",
         "diagnostics": {
           "candidates": [],
@@ -900296,20 +901292,20 @@
         "fetchErrors": [
           {
             "reason": "Excluded registry",
+            "url": "https://www.qcc.com/investor/22801901cfb0c8ec6b39b561aaf744e5.html"
+          },
+          {
+            "reason": "Excluded registry",
             "url": "https://www.qcc.com/product/b751024286be523b22df2ab4dc51d81a.html"
           },
           {
             "reason": "Excluded registry",
             "url": "https://www.qcc.com/firm/7a568ea211a8f6c2cb446c93a3a5772b.html"
-          },
-          {
-            "reason": "Excluded registry",
-            "url": "https://www.qcc.com/investor/22801901cfb0c8ec6b39b561aaf744e5.html"
           }
         ],
         "inputFingerprint": "2406e845ee9a99c20b16dfa8d3635783b3c4dfe76553408b2e58e9f9746835d8",
         "name": "国科仝图（西安）智能科技有限公司",
-        "nextCheckAt": "2026-12-20T00:43:34Z",
+        "nextCheckAt": "2026-12-22T02:02:55Z",
         "products": [],
         "reason": "部分候选来源未能读取，产品证据待核。",
         "rootId": "unknown",
@@ -900319,7 +901315,7 @@
         "validatedRuleVersion": "fa9ab8f248ff7393a0cc1abd"
       },
       "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
-      "sourceCursor": 8,
+      "sourceCursor": 12,
       "status": "fetch_error"
     },
     "cc863a411b886cc0981ecdee": {
@@ -1118311,7 +1119307,7 @@
       "status": "queued"
     }
   },
-  "cursor": "c4e3c831ba1263cb99a3aeba",
+  "cursor": "c63644af6f4eabdb9d86b969",
   "deferredPublication": {
     "03fb52ba152f256712a79b9a": {
       "changes": {
@@ -1220916,6 +1221912,7 @@
     "997ad0a713129f189d2f945f": {
       "label": "新材料",
       "legal": "北京聚能新材科技有限责任公司",
+      "name": "聚能新材科",
       "proof": [
         {
           "provider": "direct",
@@ -1220934,6 +1221931,12 @@
           "row": "427869",
           "source": "https://m.pedaily.cn/vc/invest/v108385",
           "url": "https://m.pedaily.cn/vc/company/903626.html"
+        },
+        {
+          "provider": "qcc",
+          "row": "4.34",
+          "source": "https://www.qcc.com/investor/c1a3d34711ab5d85335331ca0e57f067.html",
+          "url": "https://www.qcc.com/firm/dce4c809a43a57b9804d370c285a5efd.html"
         }
       ],
       "root": "materials"
@@ -1243433,6 +1244436,7 @@
       "9947c8bac6deda7bb079c9bf",
       "9949c22adcb59f8b5ec84ca7",
       "9961dff5eea520fc39282645",
+      "997ad0a713129f189d2f945f",
       "9981e7f49863cc3e85d3ef74",
       "99923abf5db748c027724547",
       "99c1b77dac0418510d2fed1a",
@@ -1248651,7 +1249655,7 @@
   "ruleVersion": "fa9ab8f248ff7393a0cc1abd",
   "schemaVersion": 1,
   "sourceDirectory": {
-    "cursor": 200,
+    "cursor": 224,
     "links": {
       "0002bc9305a22449538427c2": [
         "https://pitchhub.36kr.com/project/1678555048817664"
@@ -1255948,6 +1256952,9 @@
       ],
       "d0ea0889f7d8c16560bd546a": [
         "https://m.pedaily.cn/vc/company/666494.html"
+      ],
+      "d0f0d68a6db697844da2f696": [
+        "https://m.pedaily.cn/vc/company/909916.html"
       ],
       "d102196dcd3650f4bb8e9061": [
         "https://m.pedaily.cn/vc/company/36392.html"
