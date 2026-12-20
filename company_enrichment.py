@@ -30,7 +30,7 @@ def clean(value, headline=False):
     return not re.search(r'^(?:推动|推进|构建|搭建|创新的|打造|促进|致力|引领|实现|助力|之|相关|符合|利用|销售|等|其|以|并|或|为|从事|通过|主要|专业|包括|拥有|提供|生产的|销售的|的|是|一家|公司|在|对|由|着|各类)|[，。；、,;:：“”「」]|基础上|一体化发展|规模生产|打造|为客户|公司|开展|提供|具有|为代表|为基础|为核心|为双主业|一体|主要|涉及|属于|应用于|专注|致力|围绕|企业|领域|范围|为主|以及|(?:的|类|与|和|及|为|等|及其|相关|提供|包括|进行|中的|从事|主要)$', value)
 
 
-def product_source_gap(task, row, *, confirmed_research=False):
+def product_source_gap(task, row, *, confirmed_research=False, key=None, decision=None):
     # Product verification requires first-party evidence. A third-party source
     # may still establish the business of an independently bound legal entity.
     result = task.get('result') or {}
@@ -38,6 +38,15 @@ def product_source_gap(task, row, *, confirmed_research=False):
     counts = diagnostics.get('counts') or {}
     company = task.get('company') or {}
     legal = row.get('registeredName') or row['name']
+    # A product check can predate the public short name. Only bridge that exact
+    # transition when the cloud decision and the projected evidence agree.
+    decision = decision or {}
+    applied = row.get('profileEvidence') or {}
+    renamed = (bool(key) and company.get('id') == company.get('companyId') == key
+               and company.get('name') == row.get('registeredName') == decision.get('legal')
+               and bool(row.get('registeredName')) and bool(row.get('name'))
+               and row['name'] == applied.get('name') == decision.get('name')
+               and bool(applied.get('proof')) and applied['proof'] == decision.get('proof'))
     return (
         result.get('reason') in {
             '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
@@ -48,7 +57,7 @@ def product_source_gap(task, row, *, confirmed_research=False):
         and not counts.get('ambiguousMatches')
         and not result.get('products')
         and company.get('registeredName') in (None, '', legal)
-        and company.get('name') == row.get('name')
+        and (company.get('name') == row.get('name') or renamed)
     )
 
 
@@ -88,7 +97,8 @@ def evidence(state, rows):
         # The name itself may be the full registered name. Research is only
         # admitted after matching the current company's original text and URL.
         research_match = statements.get(k,{}).get('method') == 'research' and not sources
-        product_gap = product_source_gap(task,row,confirmed_research=research_match)
+        product_gap = product_source_gap(task,row,confirmed_research=research_match,
+                                         key=k,decision=state.get('profileDecisions',{}).get(k))
         if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_gap)
                 or task.get('active') is False
