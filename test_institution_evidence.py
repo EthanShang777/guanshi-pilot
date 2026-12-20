@@ -1,4 +1,5 @@
-from contextlib import closing
+from contextlib import closing, contextmanager
+from functools import partial
 from copy import deepcopy
 from hashlib import sha256
 import json
@@ -25,6 +26,21 @@ REGISTER = {'kind': 'registration', 'institution': NAME, 'jurisdiction': '中国
 HOLDING = {'kind': 'holding', 'institution': NAME, 'companyId': COMPANY,
            'asOf': '', 'publishedOn': '2026-05-19', 'percent': '23.62',
            'source': 'https://reportdocs.static.szse.cn/issuer.pdf#page=64'}
+
+
+@contextmanager
+def fixture_classifications(folder):
+    """These miniature snapshots contain no companies from the live classification dataset."""
+    import company_classification as products
+    import profile_projection as profiles
+    import profile_subsectors as levels
+    fixture = Path(folder) / 'fixture-classifications.json'
+    fixture.write_text(json.dumps(dict(schemaVersion=products.SCHEMA_VERSION, companies={},
+                                       profileDecisions={}, subsectorDecisions={})))
+    with (patch.object(profiles, 'apply', partial(profiles.apply, source=fixture)),
+          patch.object(levels, 'project', partial(levels.project, source=fixture)),
+          patch.object(products, 'apply_to_records', partial(products.apply_to_records, result_path=fixture))):
+        yield
 
 
 class InstitutionEvidenceTests(unittest.TestCase):
@@ -124,6 +140,7 @@ class InstitutionEvidenceTests(unittest.TestCase):
                    secondary_sector='数据库', amount='', valuation='', sources_json='[]', investors_json='[]')
         is_file = Path.is_file
         with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+              fixture_classifications(folder),
               patch.object(publish_master, 'reviewed_company_registrations', return_value={}),
               patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path))):
             publish_master.build([row], institution_facts=compile_evidence([review]), identity_rules=rules)
@@ -160,6 +177,7 @@ class InstitutionEvidenceTests(unittest.TestCase):
                     'reason': '发行人列明卖方及对价'}
         is_file = Path.is_file
         with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+              fixture_classifications(folder),
               patch.object(publish_master, 'reviewed_company_registrations', return_value={}),
               patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path))):
             with self.assertRaisesRegex(ValueError, 'verified transfer context'):
@@ -201,6 +219,7 @@ class InstitutionEvidenceTests(unittest.TestCase):
                                      sources_json=json.dumps([recorded_source])))
         is_file = Path.is_file
         with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
+              fixture_classifications(folder),
               patch.object(publish_master, 'reviewed_company_registrations', return_value={}),
               patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path))):
             publish_master.build(events, identity_rules=document)

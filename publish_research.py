@@ -1,5 +1,5 @@
 """Consume authenticated public Dots research, publish via a compatible Pages artifact."""
-from datetime import datetime, time as clock, timezone
+from datetime import datetime, time as clock, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -77,7 +77,18 @@ def live(reports,issue):
         return False
 
 
-def publish(reports,issue,expected_day):
+FIRST_AUDIT=clock(11,5)
+WAIT_IDENTITY='identity version differs, wait for a verified full snapshot'
+
+
+def audit_day(event,stamp):
+    # The previous evening's scheduled audit can start after Shanghai midnight.
+    if event=='schedule' and stamp.time()<FIRST_AUDIT:
+        return stamp.date()-timedelta(days=1)
+    return stamp.date()
+
+
+def publish(reports,issue,expected_day,*,saved_comment=False):
     # A failed dispatch does not lose a submitted edition. The next audit reads main first.
     if live(reports,issue):
         return
@@ -87,6 +98,13 @@ def publish(reports,issue,expected_day):
             run=publication_base()
             break
         except ValueError as error:
+            if saved_comment and str(error)==WAIT_IDENTITY:
+                stamp=datetime.now(SHANGHAI)
+                if stamp.date()==expected_day and stamp.time()<FIRST_AUDIT:
+                    # A persisted morning edition is safe. Never refresh an incompatible snapshot.
+                    # Scheduled audits still require the actual online edition.
+                    print('::warning::Research saved, awaiting compatible snapshot. Not verified on Pages.')
+                    return 'saved_pending_snapshot'
             if str(error)!='daily publication in progress' or time.monotonic()>=deadline:
                 raise
             time.sleep(24)
@@ -109,7 +127,9 @@ def publish(reports,issue,expected_day):
 def main():
     require(os.getenv('GITHUB_REPOSITORY')==REPO and os.getenv('GITHUB_REF')=='refs/heads/main'
             and os.getenv('GITHUB_ACTIONS')=='true','run only in the main repository')
-    day=today()
+    stamp=datetime.now(SHANGHAI)
+    day=stamp.date()
+    due=audit_day(os.environ['GITHUB_EVENT_NAME'],stamp)
     comment_id=os.getenv('COMMENT_ID','')
     require(bool(comment_id)==(os.environ['GITHUB_EVENT_NAME']=='issue_comment'),
             'incorrect trigger')
@@ -123,16 +143,21 @@ def main():
     require(today()==day,'day changed during validation')
     changed=persist(old,prior,reports,issue,history,archive)
     print('Saved new data' if changed else 'No new data', 'daily',issue['date'],'reports',len(reports))
-    gaps=missing(reports,day)
+    gaps=missing(reports,due)
+    delivery='not_checked'
     # A Monday weekly packet may arrive before the new daily and vice versa.
     if changed or comment_id or issue['date']==str(day) or any(
             r.get('published')==str(day) for r in reports.values()):
-        publish(reports,issue,day)
-    summary=f"Shanghai {day} · daily {issue['date']} · {len(reports)} reports · gaps {gaps}"
+        delivery=publish(reports,issue,day,saved_comment=bool(changed and comment_id)) or 'verified'
+    elif due<day and issue['date']==str(due):
+        # An overdue audit must verify yesterday's edition without publishing stale content.
+        require(live(reports,issue),'previous edition not verified on Pages')
+        delivery='verified'
+    summary=f"Shanghai {day} · due {due} · daily {issue['date']} · {len(reports)} reports · gaps {gaps} · {delivery}"
     with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
         print(summary,file=out)
     if not comment_id:
-        require(issue['date']==str(day) and not gaps,'missing daily or weekly edition: '+summary)
+        require(issue['date'] in {str(day),str(due)} and not gaps,'missing daily or weekly edition: '+summary)
 
 
 if __name__=='__main__':

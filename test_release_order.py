@@ -61,3 +61,15 @@ class Order(unittest.TestCase):
             return dict(artifacts=[dict(name='github-pages',expired=False)])
         self.assertEqual(snapshot_run('owner/repo',get,recovered),'2')
         with self.assertRaises(RuntimeError):snapshot_run('owner/repo',get)
+
+class DeploymentChecks(unittest.TestCase):
+    def test_retry_and_readback(self):
+        def accepted(**steps):
+            steps={'Deploy published pages':'success',**steps}
+            return deployment([dict(name='update',conclusion='success',
+                steps=[dict(name=n,conclusion=v) for n,v in steps.items()])])
+        for step in ('Retry Pages deployment','Verify the deployed website at three widths',
+                     'Verify company enrichment on Pages','Verify recent company financing receipt on Pages'):
+            self.assertFalse(accepted(**{step:'failure'}))
+        self.assertFalse(accepted(**{'Allow time for artifact indexing':'success'}))
+        self.assertTrue(accepted(**{'Deploy published pages':'failure','Retry Pages deployment':'success'}))

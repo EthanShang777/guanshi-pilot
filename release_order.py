@@ -14,7 +14,14 @@ def deployment(jobs, automatic=False):
     if not update or update['conclusion'] != 'success':
         return False
     steps = {s['name']:s['conclusion'] for s in update['steps']}
-    if not any(completed(steps,n) for n in ('Deploy published pages','Retry Pages deployment')):
+    # A continue-on-error primary deployment can appear green after retrying.
+    retry='Retry Pages deployment'
+    retried=steps.get(retry,'skipped')!='skipped' or completed(steps,'Allow time for artifact indexing')
+    if not completed(steps,retry if retried else 'Deploy published pages'):
+        return False
+    if any(name in steps and not completed(steps,name) for name in (
+            'Verify the deployed website at three widths','Verify company enrichment on Pages',
+            'Verify recent company financing receipt on Pages')):
         return False
     if not automatic:
         return True

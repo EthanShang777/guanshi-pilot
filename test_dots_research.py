@@ -124,3 +124,35 @@ class Cloud(unittest.TestCase):
             publish(self.data,self.prior,MONDAY)
             send.assert_called_once_with('repos/'+REPO+'/actions/workflows/daily.yml/dispatches',
                                          {'ref':'main','inputs':{'published_run':'123'}})
+
+class AuditBoundary(unittest.TestCase):
+    def test_last_due_and_manual_check(self):
+        from datetime import datetime, timedelta
+        from publish_research import audit_day, SHANGHAI
+        early=datetime(2026,12,14,0,54,tzinfo=SHANGHAI)
+        for stamp in (early,early.replace(hour=11,minute=4)):
+            self.assertEqual(audit_day('schedule',stamp),MONDAY-timedelta(days=1))
+            self.assertEqual(audit_day('workflow_dispatch',stamp),MONDAY)
+        self.assertEqual(audit_day('schedule',early.replace(hour=11,minute=5)),MONDAY)
+
+    def test_early_saved_only_and_strict_recheck(self):
+        from datetime import datetime
+        from publish_research import WAIT_IDENTITY, SHANGHAI
+        with patch('publish_research.datetime') as now, patch('publish_research.api') as send, \
+                patch('publish_research.live',return_value=False), \
+                patch('publish_research.publication_base',side_effect=ValueError(WAIT_IDENTITY)):
+            now.now.return_value=datetime(2026,12,14,9,24,tzinfo=SHANGHAI)
+            self.assertEqual(publish({}, {}, MONDAY,saved_comment=True),'saved_pending_snapshot')
+            with self.assertRaises(ValueError):
+                publish({}, {}, MONDAY)
+            now.now.return_value=datetime(2026,12,14,11,5,tzinfo=SHANGHAI)
+            with self.assertRaises(ValueError):
+                publish({}, {}, MONDAY,saved_comment=True)
+            send.assert_not_called()
+
+    def test_unrelated_error_stays_a_failure(self):
+        with patch('publish_research.live',return_value=False),patch('publish_research.api') as send, \
+                patch('publish_research.publication_base',side_effect=ValueError('unknown')):
+            with self.assertRaisesRegex(ValueError,'unknown'):
+                publish({}, {}, MONDAY,saved_comment=True)
+            send.assert_not_called()
