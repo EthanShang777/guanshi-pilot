@@ -151,3 +151,20 @@ class IndependentHeadline(unittest.TestCase):
         self.task['company'].pop('namesakes')
         self.fact.update(headline='',objects=['光学元件'])
         self.assertEqual(self.check(),'pending')
+
+    def test_same_row_and_profile_with_rotated_investor_directory(self):
+        def citation(i, row='111'):
+            return dict(provider='pedaily',url=self.fact['url'],row=row,
+                        source='https://m.pedaily.cn/vc/invest/v'+str(i))
+        a=[citation(1),citation(2),citation(3,'222')]
+        b=[citation(3,'222'),citation(1),citation(4)]
+        self.row['profileEvidence']['proof']=a
+        d=self.state['profileDecisions']['k']
+        d['proof']=b
+        self.assertEqual(self.check(),'headline')
+        for change in [dict(row='333'),dict(url='https://m.pedaily.cn/vc/company/456.html'),
+                       dict(provider='other'),dict(source='https://example.com/')]:
+            d['proof']=b[:2]+[b[2]|change]
+            self.assertEqual(self.check(),'identity')
+        d['proof']=[citation(5,'222'),citation(1)]
+        self.assertEqual(self.check(),'identity')
