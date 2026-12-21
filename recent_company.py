@@ -460,5 +460,9 @@ if __name__=='__main__':
                 or str(continuation['release'])!=os.environ['GITHUB_RUN_ID']):
             raise ValueError('Mismatched continuation receipt')
         args.limit=0
+    # A classification-only release reuses this exact snapshot's financing evidence.
+    if (os.getenv('GITHUB_ACTIONS')=='true' and
+            (Path(os.environ['RUNNER_TEMP'])/'classification-scope.json').is_file()):
+        args.limit=0
     result=project(root,date.fromisoformat(args.date),prior=data,limit=args.limit,seconds=args.seconds)
     print(json.dumps({k:v for k,v in result.items() if k!='items'},ensure_ascii=False))
