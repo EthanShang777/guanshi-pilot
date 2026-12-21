@@ -20,9 +20,19 @@ HISTORY_FAILURE = {'Read back frozen history from D1 and Pages',
 
 def original_eligible(run, steps):
     successful = {name for name, result in steps.items() if result == 'success'}
+    synchronized = (steps.get('Sync reviewed historical financing batches') == 'skipped'
+                    and all(steps.get(k) == 'success' for k in (
+                        'Verify saved ledger and original pending history',
+                        'Verify previously synchronized history without writes',
+                        'Publish full D1 financing snapshot',
+                        'Check company and sector coverage before upload'))
+                    and all(steps.get(k) == 'skipped' for k in (
+                        'Fetch ChinaVenture and supplemental disclosures',
+                        'Sync changed disclosures to financing master', 'Save ledger and pages')))
     return (run.get('path') == '.github/workflows/daily.yml'
             and run.get('head_branch') == 'main' and run.get('status') == 'completed'
-            and run.get('run_attempt') == 1 and REQUIRED <= successful
+            and run.get('run_attempt') == 1 and (REQUIRED <= successful or
+                (synchronized and REQUIRED - {'Sync reviewed historical financing batches'} <= successful))
             and bool(DEPLOY & successful)
             and any(steps.get(name) == 'failure' for name in HISTORY_FAILURE))
 

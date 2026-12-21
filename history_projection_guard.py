@@ -153,7 +153,10 @@ def portfolio_label_delta(item, iid, company, cid, frozen):
     brand, legal = company.get('name'), company.get('registeredName')
     if not brand or not legal or brand == legal:
         return False
+    from institution_evidence import disclosure_order
     rows = item.get('portfolioDisclosures', [])
+    if rows != sorted(rows, key=disclosure_order, reverse=True):
+        return False
     for i, row in enumerate(rows):
         if (row.get('href') != 'company.html?id='+cid or row.get('kind') != 'portfolio'
                 or row.get('name') != legal or not row.get('source')):
@@ -162,6 +165,9 @@ def portfolio_label_delta(item, iid, company, cid, frozen):
         if mirror not in company.get('portfolioDisclosures', []):
             continue
         proposed = rows[:i]+[row | dict(name=brand)]+rows[i+1:]
+        # An alias changes the second sort key even when dates are equal.
+        # Reproduce the exact queue projection. Never compare unordered rows.
+        proposed.sort(key=disclosure_order, reverse=True)
         if digest(item | dict(portfolioDisclosures=proposed)) == frozen:
             return True
     return False

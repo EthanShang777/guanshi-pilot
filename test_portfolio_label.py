@@ -16,3 +16,16 @@ class PortfolioTest(unittest.TestCase):
             self.assertFalse(check(item | dict(portfolioDisclosures=[row | {field:'wrong'}]),company))
         for changes in [dict(portfolioDisclosures=[]),dict(registeredName='乙有限公司'),dict(redirect='d')]:
             self.assertFalse(check(item,company | changes))
+
+    def test_same_company_two_sources_same_date_brand_reorders(self):
+        a = dict(href='company.html?id=c',name='甲有限公司',kind='portfolio',source='https://example.org/2',asOf='2026-10-01')
+        b = a | dict(source='https://example.org/1')
+        c = dict(name='甲',registeredName=a['name'],portfolioDisclosures=[
+            x | dict(name='机构',href='institution.html?id=i') for x in (a,b)])
+        v = dict(name='机构',portfolioDisclosures=[a,b],events=[])
+        pin = digest(v | dict(portfolioDisclosures=[b,a | dict(name='甲')]))
+        check = lambda item: portfolio_label_delta(item,'i',c,'c',pin)
+        self.assertTrue(check(v))
+        for bad in ([b,a],[a],[a,a],[a,b|dict(source='changed')]):
+            self.assertFalse(check(v | dict(portfolioDisclosures=bad)))
+        self.assertFalse(check(v | dict(events=['extra'])))

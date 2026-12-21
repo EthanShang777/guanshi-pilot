@@ -13,7 +13,7 @@ from discover import discover
 from enqueue import enqueue
 from portfolio import reviewed_portfolio
 from history_queue import SITE, canonical, digest, digest_bytes, pending, verify_batch_scope
-from institution_evidence import SEED, FIELDS, compile_evidence, prepare_cloud, project
+from institution_evidence import SEED, FIELDS, compile_evidence, prepare_cloud, project, disclosure_order
 
 SOURCES = Path(__file__).with_name("sources")
 
@@ -96,7 +96,7 @@ def prepare(queue, profile, fact=None, allow_new=False):
         observations=record.get("portfolioDisclosures",[])
         if addition in observations:
             raise ValueError("Site already contains relation missing from seed")
-        combined=sorted([*observations,addition],key=lambda v:(v["asOf"] or v.get("publishedOn",v.get("observedOn","")),v["name"],v["source"]),reverse=True)
+        combined=sorted([*observations,addition],key=disclosure_order,reverse=True)
         web[refs[kind]]=digest(record|{"portfolioDisclosures":combined})
     if live("records/manifest.json")!=manifest:
         raise ValueError("Site changed during projection")

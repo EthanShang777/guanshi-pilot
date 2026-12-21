@@ -23,6 +23,19 @@ class RecoveryGateTests(unittest.TestCase):
         steps=self.steps|{'Read back frozen history from D1 and Pages':'success','Verify the deployed website at three widths':'failure'}
         self.assertFalse(original_eligible(self.run,steps))
 
+    def test_readonly_synced_release_needs_all_guards(self):
+        steps=self.steps.copy()
+        for k in ('Verify saved ledger and original pending history',
+                  'Verify previously synchronized history without writes',
+                  'Publish full D1 financing snapshot','Check company and sector coverage before upload'):
+            steps[k]='success'
+        for k in ('Sync reviewed historical financing batches','Fetch ChinaVenture and supplemental disclosures',
+                  'Sync changed disclosures to financing master','Save ledger and pages'):
+            steps[k]='skipped'
+        self.assertTrue(original_eligible(self.run,steps))
+        for k in steps:
+            self.assertFalse(original_eligible(self.run,{n:v for n,v in steps.items() if n!=k}),k)
+
     def test_exact_version_receipts(self):
         p={'entries':[dict(entry='001697',version='a'),dict(entry='001698',version='b')]}
         self.assertEqual(accepted_names(p,{'receipts/001697-a.json','receipts/001698-other.json'}),{'001697'})

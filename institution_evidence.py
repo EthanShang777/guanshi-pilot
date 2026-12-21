@@ -123,6 +123,10 @@ def prepare_cloud(db, query, entries=None):
     return facts
 
 
+def disclosure_order(item):
+    return (item['asOf'] or item.get('publishedOn', item.get('observedOn', '')), item['name'], item['source'])
+
+
 def project(facts, companies, institutions, company_redirects=None):
     redirects = company_redirects or {}
     registrations = defaultdict(list)
@@ -152,7 +156,7 @@ def project(facts, companies, institutions, company_redirects=None):
         shareholders[company_id].append(facts_for_site | {'name': person['name'], 'href': person['href']})
     for group in (holdings, shareholders):
         for observations in group.values():
-            observations.sort(key=lambda item: (item['asOf'] or item.get('publishedOn', item.get('observedOn', '')), item['name'], item['source']), reverse=True)
+            observations.sort(key=disclosure_order, reverse=True)
     for observations in registrations.values():
         observations.sort(key=lambda item: (item.get('observedOn', item.get('date', '')), item['source']), reverse=True)
     return registrations, holdings, shareholders

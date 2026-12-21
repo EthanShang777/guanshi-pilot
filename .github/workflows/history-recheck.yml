@@ -72,6 +72,23 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/history-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright/index.mjs"
           node history_queue_browser.mjs receipt/browser-scope.json receipt/browser.json
+      - name: Verify recovered Pages coverage and recent financing
+        if: steps.gate.outputs.needed == 'true'
+        env:
+          PAGES_ID: ${{ steps.gate.outputs.pages }}
+        run: |
+          for name in company-coverage publication-coverage recent-financing-company-audit; do
+            curl -fsSL --retry 3 --max-time 45 "https://ethanshang777.github.io/guanshi-pilot/records/$name.json?recovery=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/$name.json"
+            cmp "public/records/$name.json" "$RUNNER_TEMP/$name.json"
+            test "$(jq -r .run "$RUNNER_TEMP/$name.json")" = "$PAGES_ID"
+          done
+      - name: Verify recovered Pages at three widths
+        if: steps.gate.outputs.needed == 'true'
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/history-browser/node_modules/playwright"
+          export MANIFEST_SHA="$(sha256sum public/records/manifest.json | cut -d' ' -f1)"
+          test -n "$MANIFEST_SHA"
+          node site_acceptance.cjs
       - uses: actions/upload-artifact@v4
         if: always() && steps.gate.outputs.needed == 'true'
         with:
