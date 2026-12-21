@@ -35,6 +35,26 @@ def business_level(row, overview, brief):
     return 0
 
 
+def verify_recent_levels(complete, displayed, rows):
+    """Check every event against the final company index, including repeated companies."""
+    items=complete['items']
+    for eid,item in items.items():
+        key=item['company']
+        if key not in rows or key not in displayed:
+            raise ValueError('Unknown financing company '+eid)
+        level=rows[key][1]
+        if item['levels']!=list(displayed[key][:level]):
+            raise ValueError('Financing sector levels disagree '+eid)
+        for index,field in enumerate(('industry','secondary','tertiary'),1):
+            if (field in item['missing'])!=(level<index):
+                raise ValueError('Incorrect financing gap '+eid)
+    for field in ('industry','secondary','tertiary'):
+        if complete['missing'].get(field)!=sum(field in item['missing'] for item in items.values()):
+            raise ValueError('Incorrect financing level total '+field)
+    if complete['queue']!=sorted({item['company'] for item in items.values() if item['missing']}):
+        raise ValueError('Incomplete financing review queue')
+
+
 def snapshot(root, run, *, candidate=False, assets_only=False):
     def load(name):
         return read(root / (name + '.json'))
@@ -119,6 +139,8 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
         details=complete['items']
         if len(details)!=complete['events'] or len(details)!=recent['events']:
             raise ValueError('Incomplete rolling financing audit')
+        if candidate and not assets_only:
+            verify_recent_levels(complete,displayed,rows)
         result['recentLocations']={eid:bool(row['area']) for eid,row in details.items()}
     elif candidate and not assets_only and (root/'financing-profiles.json').exists():
         raise ValueError('Missing rolling financing audit')

@@ -16,7 +16,7 @@ class DailyProfileTests(TestCase):
     def test_claims_belong_to_company(self):
         company='甲乙科技'
         self.assertEqual(extract(company,'','甲乙科技总部位于南京市。甲乙科技专注于运载火箭研发。'),
-                         {'code':'10.02','area':'南京市','basis':'披露总部'})
+                         {'code':'10.02','leaf':'运载火箭','area':'南京市','basis':'披露总部'})
         for text in ('投资方总部位于深圳市。','甲乙科技的客户专注于储能电池。','甲乙科技为人形机器人提供芯片。',
                      '甲乙科技专注于创新药和固态电池。','甲乙科技完成融资，投资方研发创新药。',
                      '甲乙科技专注于为医疗器械厂商提供零部件。'):
@@ -81,3 +81,78 @@ class DailyProfileTests(TestCase):
         self.assertNotIn('code',review_hint(row,company,{}, {url:dict(item,company='其他科技')}))
         self.assertNotIn('area',review_hint(row,company,{}, {'other':item}))
         self.assertNotIn('area',review_hint(row,dict(company,namesakes=['b']),{}, {url:item}))
+
+    def test_daily_refinement(self):
+        from industry_v2 import refine
+        root='robotics-automation'
+        old=(root,'待细分','','原行业保留')
+        info=dict(code='07.02',leaf='灵巧手',sources=['https://example.org/news'])
+        expected=(root,'执行与传动','灵巧手','融资公司资料')
+        self.assertEqual(refine(old,info,{}),expected)
+        self.assertEqual(refine((root,'执行与传动','','档案产品线'),info,{}),expected)
+        for orig in [(root,'机器人整机','','档案产品线'),('health','待细分','','原行业保留'),
+                     (root,'执行与传动','机器人关节','产品依据'),(root,'待细分','','多业务待核')]:
+            self.assertEqual(refine(orig,info,{}),orig)
+        for leaf in ('执行与传动','待细分','机器人与自动化','待核'):
+            with self.assertRaises(ValueError):
+                refine(old,dict(info,leaf=leaf),{})
+
+    def test_new_disclosure_leaf_bounds(self):
+        c='甲乙科技'
+        self.assertEqual(extract(c,'',c+'专注于视触觉传感器研发。'),dict(code='07.03',leaf='视触觉传感器'))
+        self.assertEqual(extract(c,'',c+'主营半导体设备。'),dict(code='01.03'))
+        for x in ['专注于灵巧手零部件','研发储能电池生产设备','主营人形机器人配套软件',
+                  '计划研发量子计算机','为客户开发机器人关节','的投资人研发模拟芯片','主营电池工厂物流方案']:
+            self.assertFalse(extract(c,'',c+x+'。'))
+        self.assertEqual(extract(c,'',c+'研发机器人关节。'+c+'研发灵巧手。'),dict(code='07.02'))
+        self.assertFalse(extract(c,'',c+'研发手术机器人。'+c+'研发灵巧手。'))
+
+    def test_checked_root_corrections_only_for_bare_legacy_industry(self):
+        from industry_v2 import refine
+        info=dict(code='05.03',leaf='训练数据',sources=['a','b'],
+                  reviewedRoot='robotics-automation',sectorSources=['a','b'])
+        old=('robotics-automation','待细分','','原行业保留')
+        self.assertEqual(refine(old,info,{})[:3],('ai','数据与评测','训练数据'))
+        self.assertEqual(refine(old,dict(info,sectorSources=['a','a']),{}),old)
+        self.assertEqual(refine(old,dict(info,reviewedRoot='industrial'),{}),old)
+        product=dict(rootId=old[0],group='机器人整机',direction='移动机器人',pathVerified=True)
+        self.assertEqual(refine(old,info,dict(products=[product])),old)
+        known=(old[0],'机器人整机','','档案产品线')
+        self.assertEqual(refine(known,info,{}),known)
+
+    def test_event_source_consensus(self):
+        a,b='https://example.org/1','https://example.org/2'
+        row=['eid','甲乙科技',[],'2026-12-01']+['']*7+['company.html?id=cid']
+        company=dict(name=row[1],events=[['deal.html?id=eid',row[3],'','',[],[a,b]]])
+        def hint(url,code,leaf):
+            return dict(company=row[1],profileHints={url:dict(code=code,leaf=leaf)})
+        signals={a:hint(a,'07.02','灵巧手')}
+        self.assertEqual(review_hint(row,company,{},signals)['leaf'],'灵巧手')
+        signals[b]=hint(b,'07.02','机器人关节')
+        self.assertNotIn('leaf',review_hint(row,company,{},signals))
+        signals[b]=hint(b,'13.02','手术机器人')
+        self.assertNotIn('code',review_hint(row,company,{},signals))
+        self.assertNotIn('leaf',review_hint(row,company,{}, {a:hint(a,'07.02','手术机器人')}))
+
+    def test_rolling_receipt_covers_missing_parents_and_unique_queue(self):
+        from publication_guard import verify_recent_levels
+        gaps=['secondary','tertiary']
+        item=dict(company='x',levels=['ai'],missing=gaps)
+        complete=dict(items={'a':item,'b':item.copy()},missing={'industry':0,'secondary':2,'tertiary':2},queue=['x'])
+        args=({'x':('ai','待细分','')},{'x':[3,1,0]})
+        verify_recent_levels(complete,*args)
+        for bad in (dict(complete,queue=['x','x']),dict(complete,missing={}),
+                    dict(complete,items={'a':dict(item,levels=['ai','待细分'])})):
+            with self.assertRaises(ValueError):
+                verify_recent_levels(bad,*args)
+
+    def test_daily_replay_with_identical_evidence(self):
+        state={'events':[]}
+        report=('/flash/20261201-99.html','2026-12-01','甲乙科技连续完成融资',
+                '北京甲乙科技有限公司（简称“甲乙科技”）完成融资。甲乙科技专注于灵巧手研发。')
+        apply(state,[report])
+        before=json.dumps(state,sort_keys=True)
+        apply(state,[report])
+        self.assertEqual(json.dumps(state,sort_keys=True),before)
+        event,=state['events']
+        self.assertEqual(event['profileHints'][event['sources'][0]]['leaf'],'灵巧手')

@@ -147,32 +147,50 @@ def level_receipt(companies,tax,primary):
     return dict(run=os.getenv('GITHUB_RUN_ID','local'),paths=list(paths),lookup=lookup)
 
 
+def refine(current, profile, entry):
+    """Narrow an unresolved path without replacing independently verified products."""
+    from profile_subsectors import depth, verified
+    code=profile.get('code')
+    if not code or profile.get('pending'):
+        return current
+    root,group,_=PATHS[code]
+    leaf=profile.get('leaf','')
+    if not profile.get('sources') or (leaf and depth(root,group,leaf,labels=LABELS)!=3):
+        raise ValueError('Missing financing profile evidence or invalid parent')
+    old,second,third,reason=current
+    if reason=='多业务待核':
+        # Independent product lines can support only their common path.
+        products=verified(entry)
+        mapped=[term_path(d) or PATHS.get(GROUPS.get(g)) for _,g,d in products]
+        if not mapped or not all(m and m[0]==root for m in mapped):
+            return current
+        if any(m[1]!=group for m in mapped):
+            group='待细分'
+        leaf=''
+    known=depth(old,second,third,labels=LABELS)
+    if known and old!=root:
+        # Only an exact event-bound review may supersede an unrefined legacy root.
+        if (known!=1 or profile.get('reviewedRoot')!=old or verified(entry)
+                or reason not in ('原行业保留','档案产品线','档案业务')
+                or len(set(profile.get('sectorSources',[])))<2):
+            return current
+    if known>=2 and second!=group:
+        return current
+    if known>=depth(root,group,leaf,labels=LABELS):
+        return current
+    return root,group,leaf,'融资公司资料'
+
+
 def publish(records,players,save):
     """Only build derived indexes. No changes to identity, event or classifier input shards."""
     tax=load(records/'industry-taxonomy.json')
     companies={k:v for p in records.glob('industry-company-?.json') for k,v in load(p).items()}
     result=classify_population(companies,tax)
-    # Only complete an unresolved current path. Source taxonomy and product decisions stay independent.
     reviews=records/'financing-profiles.json'
     if reviews.exists():
         for key,profile in load(reviews).items():
-            if not profile.get('code') or key not in result or result[key][0]!='unknown':
-                continue
-            root,group,_=PATHS[profile['code']]
-            leaf=profile.get('leaf','')
-            if not profile.get('sources') or (leaf and group=='待细分'):
-                raise ValueError('Missing profile evidence or parent '+key)
-            if result[key][3]=='多业务待核':
-                # Only publish a shared ancestor when every verified path supports it.
-                from profile_subsectors import verified
-                products=verified(tax.get('companyClassifications',{}).get(key,{}))
-                mapped=[term_path(d) or PATHS.get(GROUPS.get(g)) for _,g,d in products]
-                if not mapped or not all(m and m[0]==root for m in mapped):
-                    continue
-                if any(m[1]!=group for m in mapped):
-                    group='待细分'
-                leaf=''
-            result[key]=(root,group,leaf,'融资公司资料')
+            if key in result:
+                result[key]=refine(result[key],profile,tax.get('companyClassifications',{}).get(key,{}))
     byroot=defaultdict(list)
     slots={}
     shards=defaultdict(dict)

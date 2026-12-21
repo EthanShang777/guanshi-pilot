@@ -232,6 +232,7 @@
         root.append(profiles);
       }else root.append(link(row.companyHref,'公司档案 →'));
       globalThis.researchUpdates?.show(root.lastElementChild,'deal',row.key);
+      let filterSector=row.sector;
       const cid=/^company\.html\?id=([a-f0-9]{24})$/.exec(row.companyHref||'')?.[1];
       if(cid){
         const get=async key=>{const response=await fetch(recordUrl(key));return response.ok?(await response.json())[cid]:null;};
@@ -245,6 +246,7 @@
         detail.append(el('h2',row.sharedBrand?'关联档案 · '+(company?.registeredName||row.company):'公司概览'));
         if(!row.sharedBrand&&(company?.registeredName||(!recent?.eventOnly&&recent?.declaredName)||recent?.eventId===row.key&&recent?.declaredName))detail.append(el('p',company?.registeredName||recent.declaredName));
         if(primary&&primary[0]!=='unknown'){
+          filterSector=primary[1];
           showMetadata(primary.slice(1,4).filter(x=>x!=='待细分'));
           detail.append(el('p',primary.slice(1,4).filter(x=>x&&x!=='待细分').join(' · ')));
         }
@@ -275,8 +277,8 @@
         const brand=brands[url];
         if(brand?.[0]===n)line.append(link(brand[2],brand[1]),' · 出资主体 ');
         line.append(link(target,[n,...roles,detail&&(detail.basis+' '+contributionAmount(detail))].filter(Boolean).join(' · ')+' →'));
-        if(row.sector && row.sector!=='待归类') {
-          const same=link(context(refer.href,row.sector),'只看'+row.sector);
+        if(filterSector && filterSector!=='待归类') {
+          const same=link(context(refer.href,filterSector),'只看'+filterSector);
           same.className='flow-sector-link';line.append(same);
         }
         if(detail?.source)line.append(' ',link(detail.source,'出资来源 ↗'));

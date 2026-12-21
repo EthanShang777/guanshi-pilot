@@ -161,6 +161,7 @@
               if(!v)throw Error('行业索引需要刷新');
               if(scope.sector&&v[1]!==scope.sector)continue;
               r=source.slice();r[4]=v[1];r[9]=v[2]==='待细分'?'':v[2];r[12]=[];
+              if(r[9] && v[3] && v[3]!==r[9] && v[3]!==r[4])r.currentLeaf=v[3];
             }
             if(days&&(!/^\d{4}-\d\d-\d\d$/.test(r[3])||r[3]<cutoff||r[3]>through))continue;
             if(companyQuery && ![r[1],...r[2]].some(n=>nameKey(n).includes(companyQuery)) ||
@@ -268,6 +269,7 @@
           if(r[9]){
             const next=new URLSearchParams(q);next.delete('page');next.set('sector',r[4]);next.set('sub',r[9]);
             tr.lastElementChild.replaceChildren(document.createTextNode(r[4]+' / '),anchor(r[9],route+'?'+next));
+            if(r.currentLeaf)tr.lastElementChild.append(' / '+r.currentLeaf);
           }
           list.append(tr);
         }

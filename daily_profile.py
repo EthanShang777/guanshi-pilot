@@ -28,7 +28,26 @@ RULES = (
     ('02.01','量子计算机'), ('05.01','基础大模型|多模态大模型'),
     ('11.02','储能电池|固态电池'), ('11.01','核聚变'), ('15.01','连锁咖啡'),
 )
-BLOCK = re.compile('投资|股东|领投|跟投|创始人|竞争|此前|客户|供应商|计划|将于|拟|曾任|母公司|子公司|合作方|面向|为.+提供|用于')
+# Allow precise disclosed products. Generic class names only establish a parent.
+PRODUCTS = {
+    '01.01':'射频芯片 模拟芯片 显示驱动芯片 量子芯片',
+    '01.02':'先进封装 晶圆代工', '01.03':'晶圆检测设备 薄膜沉积设备',
+    '02.01':'量子计算机 中性原子量子计算机', '03.03':'光学传感器 光模块',
+    '04.01':'智能眼镜 智能戒指', '05.01':'多模态大模型 世界模型',
+    '05.03':'训练数据处理平台', '06.01':'分布式数据库',
+    '06.02':'应用安全软件', '07.01':'人形机器人 工业机器人整机 清洁机器人 仓储机器人 养老陪伴机器人',
+    '07.02':'灵巧手 精密减速器 机器人关节', '07.03':'视触觉传感器 机器人控制软件',
+    '08.02':'光谱仪', '10.02':'可回收火箭 运载火箭 卫星平台',
+    '10.01':'无人机整机', '11.02':'储能电池 固态电池 钠离子电池',
+    '13.01':'抗体药物 核酸药物 细胞治疗药物 小分子靶向药物',
+    '13.02':'手术机器人 超声脑机接口 介入器械', '13.03':'细胞冻存液',
+}
+PRODUCT_PATHS = {term:key for key,terms in PRODUCTS.items() for term in terms.split()}
+# Only the direct object can refine a path, never a customer, planned use or component.
+DIRECT = re.compile(r'(?:研发生产|研发和生产|研发|生产|制造|开发|自研|一家|一家专注于|专注于)?'
+                    r'('+'|'.join(sorted(PRODUCT_PATHS,key=len,reverse=True))+r')'
+                    r'(?:的)?(?:研发与生产|研发及生产|研发制造|研发|制造|开发|生产)?(?:企业|公司|厂商)?$')
+BLOCK = re.compile('拟建|供应链|零部件|配套|工厂|原材料|物流|面向|代理|经销|合作|解决方案商|投资|股东|领投|跟投|创始人|竞争|此前|客户|供应商|计划|将于|拟|曾任|母公司|子公司|合作方|面向|为.+提供|用于')
 
 def read(path):
     return json.loads(path.read_bytes())
@@ -64,12 +83,20 @@ def extract(name, legal, text):
         return {}
     subject='(?:'+'|'.join(map(re.escape,sorted(names,key=len,reverse=True)))+')'
     classes=set()
+    products=set()
     areas=set()
     for line in re.split('[。！？;；\n]',text):
         s=line.strip()
-        match=re.match(r'^(?:据悉，|据了解，|近日，)?'+subject+r'(?:公司)?(?:是(?:一家)?|主营|专注于?|聚焦|从事|主要研发|研发生产|致力于)(.{2,80})',s)
+        match=re.match(r'^(?:据悉，|据了解，|近日，)?'+subject+r'(?:公司)?(?:是(?:一家)?|主营|专注于?|聚焦|从事|主要研发|研发生产|研发|开发|制造|生产|致力于)(.{2,80})',s)
         if match and not BLOCK.search(s):
-            classes.update(code for code,pat in RULES if re.search(pat,match[1]))
+            obj=match[1].strip()
+            product=DIRECT.fullmatch(obj)
+            if product:
+                products.add(product[1])
+                classes.add(PRODUCT_PATHS[product[1]])
+            elif not re.search('组件|配件|模组|耗材|用材料|电池设备|设备用|所需|应用于|服务于|拟|未来|计划|布局|将|不从事|并非|不再|不做',obj):
+                classes.update(code for code,pat in RULES if re.fullmatch(
+                    r'(?:研发|生产|开发)?(?:'+pat+r')(?:的)?(?:研发|生产|制造)?(?:企业|公司|厂商)?',obj))
         match=re.match('^'+subject+r'(?:的)?总部(?:位于|设在|设于)(?:中国)?('+'|'.join(REGIONS)+r')(?:市|[，、 ]|$)',s)
         if match and match[1] in PROVINCES:
             areas.add(match[1]+'市')
@@ -78,6 +105,8 @@ def extract(name, legal, text):
         hint.update(area=areas.pop(),basis='披露总部')
     if len(classes)==1:
         hint['code']=classes.pop()
+        if len(products)==1:
+            hint['leaf']=products.pop()
     return hint
 
 def allowed_source(url):
@@ -106,11 +135,18 @@ def review_hint(row, company, review, cues):
             '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。'):
         return {'pending':'主体冲突'}
     item={k:v for k,v in review.items() if k not in ('company','name','day','reason')}
+    if item.get('reviewedRoot'):
+        urls=item.get('sectorSources') or []
+        if (len(set(urls))<2 or not set(urls)<=set(item.get('sources',[])) or not item.get('leaf')):
+            raise ValueError('Incomplete root review '+eid)
+    if item.get('introReview') and item['introReview']['url'] not in item.get('sources',[]):
+        raise ValueError('Missing intro source '+eid)
     if item and (not item.get('sources') or not all(map(allowed_source,item['sources']))):
         raise ValueError('Unverified review '+eid)
     item['basis']=item.get('basis','公开披露')
     ambiguous=company.get('namesakes') or company.get('legalCandidates')
     if not ambiguous:
+        signals=set()
         for url in event[5]:
             signal=cues.get(url)
             if not signal or signal['company'] not in names or not allowed_source(url):
@@ -119,14 +155,22 @@ def review_hint(row, company, review, cues):
             if legal and company.get('registeredName') not in (None,'',legal):
                 continue
             cue=signal.get('profileHints',{}).get(url,{})
-            if not item.get('code') and cue.get('code'):
-                item['code']=cue['code']
+            if cue.get('code'):
+                leaf=cue.get('leaf','')
+                signals.add((cue['code'],leaf if PRODUCT_PATHS.get(leaf)==cue['code'] else ''))
             if not item.get('area') and cue.get('area'):
                 item.update(area=cue['area'],basis=cue['basis'])
             if not item.get('area') and legal and signal['company'] in legal and legal_area(legal):
                 item.update(area=legal_area(legal),basis='披露主体名称')
             if cue or legal_area(legal):
                 item.setdefault('sources',[]).append(url)
+        codes={code for code,_ in signals}
+        if len(codes)==1:
+            code=codes.pop()
+            item.setdefault('code',code)
+            leaves={leaf for _,leaf in signals if leaf}
+            if item['code']==code and len(leaves)==1:
+                item.setdefault('leaf',leaves.pop())
     if not item.get('area') and not company.get('legalCandidates'):
         legal=company.get('registeredName') or name
         if area:=legal_area(legal):
@@ -167,6 +211,7 @@ def project(records):
             items=[(r,review_hint(r,company,review.get(r[0],{}),cues)) for r in rows]
             areas={p['area'] for _,p in items if p.get('area')}
             codes={p['code'] for _,p in items if p.get('code')}
+            leaves={p['leaf'] for _,p in items if p.get('leaf')}
             existing=company.get('location') or ''
             if any(p.get('pending') for _,p in items) or len(areas)>1 or len(codes)>1:
                 profiles[key]={'pending':next((p['pending'] for _,p in items if p.get('pending')),'主体或资料冲突')}
@@ -176,13 +221,20 @@ def project(records):
                 if reason:=review.get(r[0],{}).get('reason'):
                     chosen['reason']=reason
             for row,p in items:
+                if p.get('code') and leaves and not p.get('leaf'):
+                    p={k:v for k,v in p.items() if k!='code'}
                 for field in ('area','business','code'):
                     if p.get(field) and field not in chosen:
                         chosen[field]=p[field]
                         if field=='area':
                             chosen.update(location(p[field],p['basis']))
                             if p.get('legal'):chosen['legal']=p['legal']
-                        if field=='code' and p.get('leaf'):chosen['leaf']=p['leaf']
+                        if field=='code':
+                            if len(leaves)==1:
+                                chosen['leaf']=next(iter(leaves))
+                            for name in ('reviewedRoot','sectorSources','introReview'):
+                                if name in p:
+                                    chosen[name]=p[name]
                         chosen.setdefault('sources',[]).extend(p.get('sources',[]))
                         chosen[field+'Event']=row[0]
             if chosen:
@@ -230,7 +282,10 @@ def project(records):
 
 def audit(root, rows, load, profiles, companies):
     """Check the final public indexes, including the separate first-screen cache."""
+    from profile_subsectors import depth
+    from industry_v2 import LABELS
     directory={r[0]:r for r in read(root/'answer-companies.json')}
+    views={}
     industry=read(root/'primary-index.json')
     preview=read(root/'answer-primary.json')['preview']
     checks={}
@@ -248,15 +303,27 @@ def audit(root, rows, load, profiles, companies):
             raise ValueError('Inconsistent location '+eid)
         if current[0]=='unknown' and fact.get('code') and current[4]!='多业务待核':
             raise ValueError('Known sector not published '+eid)
+        level=depth(current[0],current[2],current[3],labels=LABELS)
+        if level:
+            slug=current[0]
+            if slug not in views:
+                views[slug]={x[0]:x for x in read(root/f'sector-view-{slug}.json')}
+            card=views[slug].get(cid)
+            if not card or current[2:4] not in card[2]:
+                raise ValueError('Sector view mismatch '+eid)
+            if eid in load('company-overview',cid)['events'] and not any(e[3]==eid for e in card[3]):
+                raise ValueError('Missing sector event '+eid)
         missing=[]
+        if level<2:missing.append('secondary')
+        if level<3:missing.append('tertiary')
         if not r[10]:missing.append('area')
         if current[0]=='unknown':missing.append('industry')
         if cid in companies and companies[cid]['status'] not in ('verified','existing'):missing.append('business')
         checks[eid]=dict(company=cid,area=r[10],industry=current[0],missing=missing,
-                         levels=[v for v in (current[0],current[2],current[3]) if v and v not in ('unknown','待细分')],
+                         levels=[current[0],current[2],current[3]][:level],
                          amount=bool(r[6]),round=bool(r[5]),valuation=bool(r[8]),investorCount=len(r[7]),
                          sourceCount=len(deal.get('sources',[])),
                          reason=fact.get('pending') or fact.get('reason','待公开资料核准') if missing else '')
     return dict(events=len(checks),companies=len({v['company'] for v in checks.values()}),
-                missing={k:sum(k in item['missing'] for item in checks.values()) for k in ('area','industry','business')},
+                missing={k:sum(k in item['missing'] for item in checks.values()) for k in ('area','industry','secondary','tertiary','business')},
                 queue=sorted({v['company'] for v in checks.values() if v['missing']}),items=checks)

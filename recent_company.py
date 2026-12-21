@@ -418,6 +418,13 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         info=load('company-overview',cid)
         if info is None:continue
         info['financingProfile']=profile
+        # Replace only the stale directory sentence reviewed with this path.
+        edit=profile.get('introReview')
+        if edit and (info.get('intro') or {}).get('title')==edit['prior']:
+            from industry_v2 import PATHS
+            path=load('primary',cid,1)
+            if tuple(path[2:4])==(PATHS[profile['code']][1],profile['leaf']) and path[0]==PATHS[profile['code']][0]:
+                info['intro']=dict(title=edit['title'],url=edit['url'])
         if profile.get('business') and cid not in grouped and not (info.get('recentBusiness') or {}).get('text'):
             info['recentBusiness']=dict(text=profile['business'],url=profile['sources'][0],
                                         eventId=profile['businessEvent'],eventOnly=False)
