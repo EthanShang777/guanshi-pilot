@@ -119,6 +119,18 @@ def verified_receipt(state, expected_run, expected_attempt):
     return plan, v | {'browserChecks':browser['passed']}
 
 
+def recovery_pointer(plan, verified, origin):
+    # Pin the actual Pages artifact, even when it is newer than the failed history run.
+    # The consumer independently requires a successful recovery and a matching live manifest.
+    if (not re.fullmatch(r'[1-9][0-9]*',str(origin.get('pagesRun','')))
+            or not re.fullmatch('[0-9a-f]{40}',origin.get('pagesHead',''))
+            or not re.fullmatch('[0-9a-f]{64}',verified.get('manifestSha256',''))):
+        raise ValueError('Incomplete deployment identity')
+    return dict(source=int(origin['pagesRun']), recheck=int(verified['run']),
+                manifestSha256=verified['manifestSha256'], snapshot=plan['snapshot'],
+                versions=len(plan['entries']), pagesHead=origin['pagesHead'])
+
+
 def finalize(state, queue, run, attempt, *, read_manifest=None):
     plan, verified = verified_receipt(state, run, attempt)
     # Under the same daily-financing concurrency group, confirm the website
@@ -141,7 +153,10 @@ def finalize(state, queue, run, attempt, *, read_manifest=None):
     if git('rev-parse','HEAD') != git('rev-parse','FETCH_HEAD'):
         raise ValueError('Main advanced during recovery')
     apply_files(files, queue)
-    git('add','--',*files)
+    # Archive alongside the exact payload so downstream readers never choose an older green run.
+    pointer=Path('history-recovery.json')
+    save(pointer,recovery_pointer(plan,verified,load(state/'pages-origin.json')))
+    git('add','--',*files,str(pointer))
     if git('diff','--cached','--name-only'):
         git('-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com',
             'commit','-m','Archive verified history after read-only recovery [skip ci]')

@@ -36,6 +36,16 @@ class RecoveryGateTests(unittest.TestCase):
         for k in steps:
             self.assertFalse(original_eligible(self.run,{n:v for n,v in steps.items() if n!=k}),k)
 
+    def test_recovery_pins_deployed_artifact(self):
+        from history_recovery import recovery_pointer
+        plan=dict(snapshot='f'*40,entries=[{},{}])
+        verified=dict(run=10,manifestSha256='a'*64)
+        origin=dict(pagesRun='8',pagesHead='b'*40)
+        result=recovery_pointer(plan,verified,origin)
+        self.assertEqual((result['source'],result['recheck'],result['versions']),(8,10,2))
+        for bad in (dict(pagesRun=''),dict(pagesHead='unknown')):
+            with self.assertRaises(ValueError):recovery_pointer(plan,verified,origin|bad)
+
     def test_exact_version_receipts(self):
         p={'entries':[dict(entry='001697',version='a'),dict(entry='001698',version='b')]}
         self.assertEqual(accepted_names(p,{'receipts/001697-a.json','receipts/001698-other.json'}),{'001697'})
