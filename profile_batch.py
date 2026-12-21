@@ -88,7 +88,8 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
     # Limit contact with a single publisher. A failed page cannot replace a decision.
     start=time.monotonic()
     attempted, failures = 0,0
-    for _,_,_,k,url in sorted(pending,key=lambda x:(x[3] not in state.get('recentFinancing',[]),*x))[:limit]:
+    missing=set(state.get('recentProfileGaps',[]))
+    for _,_,_,k,url in sorted(pending,key=lambda x:(x[3] not in missing,x[3] not in state.get('recentFinancing',[]),*x))[:limit]:
         if time.monotonic()-start > (25 if limit<10 else 100):
             break
         attempted+=1
@@ -256,6 +257,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         cutoff=(now.date()-timedelta(days=30)).isoformat()
         state['recentFinancing']=sorted(k for k,v in recent['items'].items()
                                         if k in inventory and v.get('latest','')>=cutoff)
+        gaps=set(recent.get('completeness',{}).get('queue',[]))
+        state['recentProfileGaps']=sorted(gaps.intersection(state['recentFinancing']))
         # Keep event-source leads after their financing falls outside the recent
         # priority window, so a rolling report cannot requeue an unchanged input.
         published=fetcher.json(urljoin(w.DEFAULT_BASE,'records/recent-company-evidence.json'))

@@ -75,6 +75,11 @@ def scan(state):
 def registered_name(company, body):
     # Only accept direct apposition in the financing subject, never an investor.
     prefix = re.split(r'完成|获得|宣布|融资|投资方|[。；]', body, maxsplit=1)[0]
+    clause = re.match(r'^(?:近日，?|日前，?)?([一-龥A-Za-z0-9（）]{4,55}(?:有限公司|有限责任公司))[（(](?:以下)?简称[：: ]?[“"「]?'+re.escape(company)+r'[”"」]?[）)]',prefix.strip())
+    if clause and company in clause[1]:
+        from daily_profile import legal_area
+        if legal_area(clause[1]):
+            return clause[1]
     names = re.findall(r'（([\u4e00-\u9fffA-Za-z0-9（）]{3,55}有限公司)）',
                        prefix.replace('(', '（').replace(')', '）'))
     if len(names)==1 and company in names[0] and '、' not in prefix:
@@ -173,6 +178,8 @@ def apply(state, rows):
             skipped += 1
             continue
         company = m[1].strip(' ，：“”')
+        if company.endswith('连续') and title[len(m[1]):].startswith('完成'):
+            company=company[:-2]
         match = ROUND.search(title) or ROUND.search(body)
         stage = match[0].replace(' ','').upper() if match else ''
         legal = registered_name(company,body)
@@ -208,6 +215,11 @@ def apply(state, rows):
                                round=stage,first_close=('首次交割' in body or '首关' in body),investors=parties,sources=[url]))
             if amount: events[-1]["amount_display"] = amount
         target = existing or events[-1]
+        # Keep evidence keyed to the original report, not a second financing row.
+        from daily_profile import extract
+        hint=extract(company,legal,body)
+        if hint and target['company']==company and url in target['sources']:
+            target.setdefault('profileHints',{})[url]=hint
         if legal and target['company']==company and url in target['sources']:
             if target.get('registered_name',legal)==legal:
                 target['registered_name'] = legal

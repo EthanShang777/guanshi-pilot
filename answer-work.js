@@ -670,7 +670,7 @@
     }else path.append(make('span',primary?'主业待核':row.primary||'公司档案'));
     identity.prepend(path);
     const disclosedName=(!row.registeredName&&!info?.recentBusiness?.eventOnly&&info?.recentBusiness?.declaredName)?'融资披露主体 '+info.recentBusiness.declaredName:'';
-    const meta=[row.registeredName!==row.name&&row.registeredName,disclosedName,row.location].filter(Boolean);
+    const meta=[row.registeredName!==row.name&&row.registeredName,disclosedName,row.location&&info?.financingProfile?.area===row.location&&info.financingProfile.basis!=='公开披露'?row.location+'（'+info.financingProfile.basis+'）':row.location].filter(Boolean);
     if(meta.length)identity.append(make('p',meta.join('　·　'),'co-legal'));
     if(!financing.length)return;
     const latest=financing.find(e=>e[1])||financing[0];
@@ -997,7 +997,7 @@
     if(!diff.length){comp.s.remove();g.classList.add('sparse-grid');const adjacent=!primary&&row.sub&&row.primaryId?anchor('同方向公司',route('sector',row.primaryId,{sub:row.sub})):null;
       if(adjacent&&row.sub!=='待细分')more.append(adjacent);}
     if(row.sub&&row.primaryId)footer(comp.body,'查看同方向公司',route('sector',row.primaryId,primary?{group:primary[2],dir:primary[3]}:{sub:row.sub})+'#players');
-    refs(biz.h,[intro?.url,recent?.url,summary?.[3],...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[]),
+    refs(biz.h,[intro?.url,recent?.url,...(info?.financingProfile?.sources||[]),summary?.[3],...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[]),
       ...verifiedProducts.flatMap(p=>(p.evidenceRefs||[]).map(id=>productEvidence.get(id)?.url).filter(Boolean))]);
     refs(comp.h,diff.flatMap(c=>c.sources||[]));if(!biz.body.childElementCount){
       if(events.length){paragraph(biz.body,'主营业务资料待核');const source=events[0][5]?.[0];if(source)biz.body.append(anchor('查看近期融资原文',source));}

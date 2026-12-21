@@ -114,6 +114,14 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
     result = dict(run=run, rows=rows, recent=covered, window=sorted(recent['items']),
                 introduced=summary['introduced'] + summary['status'].get('existing',0),
                 cohort=summary['businessQueue']['covered'])
+    complete=recent.get('completeness')
+    if complete is not None:
+        details=complete['items']
+        if len(details)!=complete['events'] or len(details)!=recent['events']:
+            raise ValueError('Incomplete rolling financing audit')
+        result['recentLocations']={eid:bool(row['area']) for eid,row in details.items()}
+    elif candidate and not assets_only and (root/'financing-profiles.json').exists():
+        raise ValueError('Missing rolling financing audit')
     if candidate and not assets_only:
         from financing_review import audit
         result['financing'] = audit(root,rules)
@@ -143,6 +151,10 @@ def compare(before, after, redirects):
             fields.append('recent')
         if fields:
             losses.append(dict(id=key, target=target, fields=fields, before=old, after=new))
+    prior=before.get('recentLocations',{})
+    for eid,known in after.get('recentLocations',{}).items():
+        if prior.get(eid) and not known:
+            losses.append(dict(id=eid,fields=['financingLocation']))
     totals = {k:[before[k],after[k]] for k in ('introduced','cohort') if after[k] < before[k]}
     return dict(baseline=before['run'], run=after['run'], checked=len(before['rows']),
                 companies=len(current), losses=losses, reducedTotals=totals)

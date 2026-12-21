@@ -97,6 +97,8 @@ def publish_workspace(out, page):
     from profile_projection import apply as apply_profiles
     apply_profiles(out / 'records')
     apply_to_records(out / 'records')
+    from daily_profile import project as project_financing_profiles
+    project_financing_profiles(out / 'records')
     from profile_subsectors import project
     project(out / 'records')
     publish_capital(out)

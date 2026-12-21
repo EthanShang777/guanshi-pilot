@@ -152,6 +152,27 @@ def publish(records,players,save):
     tax=load(records/'industry-taxonomy.json')
     companies={k:v for p in records.glob('industry-company-?.json') for k,v in load(p).items()}
     result=classify_population(companies,tax)
+    # Only complete an unresolved current path. Source taxonomy and product decisions stay independent.
+    reviews=records/'financing-profiles.json'
+    if reviews.exists():
+        for key,profile in load(reviews).items():
+            if not profile.get('code') or key not in result or result[key][0]!='unknown':
+                continue
+            root,group,_=PATHS[profile['code']]
+            leaf=profile.get('leaf','')
+            if not profile.get('sources') or (leaf and group=='待细分'):
+                raise ValueError('Missing profile evidence or parent '+key)
+            if result[key][3]=='多业务待核':
+                # Only publish a shared ancestor when every verified path supports it.
+                from profile_subsectors import verified
+                products=verified(tax.get('companyClassifications',{}).get(key,{}))
+                mapped=[term_path(d) or PATHS.get(GROUPS.get(g)) for _,g,d in products]
+                if not mapped or not all(m and m[0]==root for m in mapped):
+                    continue
+                if any(m[1]!=group for m in mapped):
+                    group='待细分'
+                leaf=''
+            result[key]=(root,group,leaf,'融资公司资料')
     byroot=defaultdict(list)
     slots={}
     shards=defaultdict(dict)

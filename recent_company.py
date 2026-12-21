@@ -247,6 +247,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         if shard not in cache:cache[shard]=read(root,shard)
         return cache[shard].get(key)
     briefs=read(root,'answer-briefs')
+    profiles=read(root,'financing-profiles') if (root/'financing-profiles.json').exists() else {}
     grouped=defaultdict(list)
     errors=[]
     scope_notes=[]
@@ -332,7 +333,8 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
             fact=existing
         else:
             fact=None
-        if not has_business and not (fact and fact.get('text')):
+        reviewed_profile=profiles.get(cid,{})
+        if not has_business and not reviewed_profile.get('business') and not (fact and fact.get('text')):
             # Prefer a richer mobile article over a short flash; each location is
             # fetched at most once per invocation, and transient failures are reported.
             for url in sorted(urls,key=lambda u:(urlsplit(u).hostname=='www.chinaventure.com.cn',u)):
@@ -365,14 +367,21 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
             info['recentBusiness']={k:fact[k] for k in ('text','url','declaredName','eventId') if fact.get(k)}
             info['recentBusiness']['eventOnly']=not eligible
             if fact.get('evidenceUrl'):info['recentBusiness']['url']=fact['evidenceUrl']
+        if reviewed_profile.get('business') and not has_business and not (fact and fact.get('text') and eligible):
+            source=reviewed_profile['sources'][0]
+            info['recentBusiness']={**info.get('recentBusiness',{}),'eventId':reviewed_profile['businessEvent'],
+                                    'url':source,'text':reviewed_profile['business'],'eventOnly':False}
         # Publish bounded, already public source leads even if this pass had
         # no extractable description; the existing verifier owns source triage.
         leads=sorted({value for _,d in events for u in d.get('sources',[]) if (value:=safe_lead(u))},
                      key=lambda u:(not allowed(u),u))[:4]
+        if reviewed_profile.get('sources'):
+            checked=[value for u in reviewed_profile['sources'] if (value:=safe_lead(u))]
+            leads=list(dict.fromkeys([*leads[:2],*checked,*leads[2:]]))[:4]
         report[cid]=dict(name=name,events=len(events),latest=max(r[3] for r,_ in events),sourceLeads=leads,
                          latestEvent=max(events,key=lambda e:(e[0][3],e[0][0]))[0][0],
                          evidenceEvent=fact.get('eventId') if fact else None,
-                         status='existing' if has_business else ('verified' if eligible else 'event-only') if fact and fact.get('text') else 'declared-only' if fact else 'identity-pending' if not eligible else 'pending',
+                         status='existing' if has_business else 'verified' if reviewed_profile.get('business') else ('verified' if eligible else 'event-only') if fact and fact.get('text') else 'declared-only' if fact else 'identity-pending' if not eligible else 'pending',
                          sector=load('primary',cid,1)[0])
     # A company does not lose its proven business description when it leaves
     # the rolling window. Validate the same source against its canonical old event.
@@ -396,6 +405,13 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
             info['recentBusiness']['eventOnly']=bool(company.get('namesakes') or company.get('legalCandidates') or (company.get('classification') or {}).get('status')=='identity_conflict')
             if fact.get('evidenceUrl'):info['recentBusiness']['url']=fact['evidenceUrl']
         facts[cid]=fact
+    for cid,profile in profiles.items():
+        info=load('company-overview',cid)
+        if info is None:continue
+        info['financingProfile']=profile
+        if profile.get('business') and cid not in grouped and not (info.get('recentBusiness') or {}).get('text'):
+            info['recentBusiness']=dict(text=profile['business'],url=profile['sources'][0],
+                                        eventId=profile['businessEvent'],eventOnly=False)
     for shard,data in cache.items():
         if shard.startswith('company-overview-'):
             write(root,shard,data)
@@ -406,6 +422,9 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
                  status=dict(counts),sourceRequests=requests,sourceFailed=failed,unclassified=sum(x['sector']=='unknown' for x in report.values()),
                  linkageErrors=0,institutionBacklinks=backlinks,scopeNotes=scope_notes,items=report,
                  reviewedLinks=links,duplicateCandidates=duplicates)
+    if (root/'financing-profiles.json').exists():
+        from daily_profile import audit
+        summary['completeness']=audit(root,rows,load,profiles,report)
     write(root,'recent-financing-company-audit',summary)
     # Company display projections can change independently of the search index.
     revision=os.getenv('GITHUB_RUN_ID') or sha256(json.dumps(summary,sort_keys=True).encode()).hexdigest()[:16]
@@ -463,6 +482,9 @@ if __name__=='__main__':
     # A classification-only release reuses this exact snapshot's financing evidence.
     if (os.getenv('GITHUB_ACTIONS')=='true' and
             (Path(os.environ['RUNNER_TEMP'])/'classification-scope.json').is_file()):
+        args.limit=0
+    event_path=os.getenv('GITHUB_EVENT_PATH')
+    if event_path and (json.loads(Path(event_path).read_bytes()).get('inputs') or {}).get('published_run'):
         args.limit=0
     result=project(root,date.fromisoformat(args.date),prior=data,limit=args.limit,seconds=args.seconds)
     print(json.dumps({k:v for k,v in result.items() if k!='items'},ensure_ascii=False))

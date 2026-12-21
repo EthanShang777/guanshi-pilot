@@ -211,7 +211,12 @@
         
         const cell=el('div','');cell.append(el('small',label),el('strong',value||'未列明'));summary.append(cell);
       }
-      root.append(summary,el('p',[row.dateKind,row.day||'日期未列明',row.location,row.sector,row.sub].filter(Boolean).join(' · ')));
+      const metadata=el('p','');
+      function showMetadata(sectors){
+        metadata.textContent=[row.dateKind,row.day||'日期未列明',row.location,...sectors].filter(Boolean).join(' · ');
+      }
+      showMetadata([row.sector,row.sub]);
+      root.append(summary,metadata);
       const reviewed=row.partyAllocations?.length||row.identityDecision?.scopeReviewed;
       if(!row.sharedBrand && reviewed && row.identityDecision?.reason)
         root.append(el('p',row.identityDecision.reason));
@@ -239,11 +244,14 @@
         const detail=el('section','');detail.className='counterparties deal-company-context';
         detail.append(el('h2',row.sharedBrand?'关联档案 · '+(company?.registeredName||row.company):'公司概览'));
         if(!row.sharedBrand&&(company?.registeredName||(!recent?.eventOnly&&recent?.declaredName)||recent?.eventId===row.key&&recent?.declaredName))detail.append(el('p',company?.registeredName||recent.declaredName));
-        if(primary&&primary[0]!=='unknown')detail.append(el('p',primary.slice(1,4).filter(x=>x&&x!=='待细分').join(' · ')));
+        if(primary&&primary[0]!=='unknown'){
+          showMetadata(primary.slice(1,4).filter(x=>x!=='待细分'));
+          detail.append(el('p',primary.slice(1,4).filter(x=>x&&x!=='待细分').join(' · ')));
+        }
         if(business?.text){if(recent?.eventOnly&&business.text===recent.text)detail.append(el('small','本轮融资报道中的业务说明'));detail.append(el('p',business.text));}
         else if(intro?.terms?.length)detail.append(el('p',intro.terms.join('、')));
         else detail.append(el('p','主营业务资料待核'));
-        const sources=[...new Set([...(business?.sources||[]),intro?.url].map(x=>typeof x==='string'?x:x?.url).filter(x=>x&&/^https?:\/\//.test(x)))];
+        const sources=[...new Set([...(business?.sources||[]),intro?.url,...(overview?.financingProfile?.sources||[])].map(x=>typeof x==='string'?x:x?.url).filter(x=>x&&/^https?:\/\//.test(x)))];
         for(const source of sources)detail.append(link(source,'业务来源 ↗'));
         detail.append(link(row.companyHref,'查看完整公司档案 →'));
         root.append(detail);
