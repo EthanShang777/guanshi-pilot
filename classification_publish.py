@@ -14,7 +14,7 @@ CODE = ('.github/workflows/daily.yml', 'historical-financing/reviewed-identities
         'record_identity.py', 'company-archive-groups.json', 'disclosure_linkage.py', 'recent_company.py',
         'industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
         'profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
-        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_deferred.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
+        'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_deferred.py', 'classification_recovery.py', 'classification_preflight.py', 'classification_checkpoint.py', 'company_enrichment.py', 'publication_guard.py', 'refresh_public_views.py', 'daily_profile.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
 def source_hash(value):
@@ -137,6 +137,22 @@ def dispatch_payload(run_id, queue_scope=None):
     return {'ref':'main','inputs':inputs}
 
 
+def push_delivery(state_head):
+    from classification_checkpoint import BRANCH
+    if not state_head:
+        raise ValueError('Missing prepared classification checkpoint')
+    main = 'refs/heads/main'
+    state = 'refs/heads/' + BRANCH
+    head = command('git','rev-parse','HEAD').stdout.strip()
+    result = command('git','push','--atomic','origin',head+':'+main,state_head+':'+state,check=False)
+    if result.returncode:
+        # A dropped response is not grounds for another push or another dispatch.
+        heads = {ref:sha for sha,ref in (row.split() for row in
+                 command('git','ls-remote','origin',main,state).stdout.splitlines())}
+        if heads.get(main)!=head or heads.get(state)!=state_head:
+            raise RuntimeError('Atomic classification delivery not confirmed; no Pages request')
+
+
 def push_result():
     expected=command('git','rev-parse','HEAD').stdout.strip()
     previous=command('git','rev-parse','HEAD^').stdout.strip()
@@ -171,6 +187,11 @@ def publish(output, repository):
         return
     old = json.loads(Path(DATA).read_text()) if Path(DATA).is_file() else None
     from classification_deferred import active_ledger, unresolved, merge_dependencies, record_deferred, save_ledger
+    from classification_recovery import PENDING
+    directory=os.environ.get('CLASSIFICATION_STATE_DIR')
+    if directory and json.loads((Path(directory)/'classification-state.json').read_bytes()).get(PENDING):
+        publication_report(output,value,'checkpointed',reason='Awaiting previous Pages acceptance')
+        return
     ledger=active_ledger()
     if old and set(old.get('publicationScope',{}).get('heldCompanies',[]))-set(ledger):
         publication_report(output,value,'checkpointed',reason='Durable exact history dependencies are incomplete')
@@ -206,23 +227,51 @@ def publish(output, repository):
         dependencies=merge_dependencies(scope_dependencies(scope,live_records,old,value),waiting)
         value,held=partial_result(old,value,set(dependencies))
     next_ledger=record_deferred(value,candidate,held,dependencies)
+    # An unrelated scan can return the baseline again. It must not cancel a
+    # pending change or silently detach the company from its exact versions.
+    missing=waiting.keys()-next_ledger.keys()
+    if missing:
+        from classification_deferred import field_value, digest
+        for key in missing:
+            if any(digest(field_value(value,field,key))!=change['base']
+                   for field,change in ledger[key]['changes'].items()):
+                raise ValueError('Outstanding baseline changed for '+key)
+            next_ledger[key]=dict(ledger[key],dependencies=dependencies[key])
+        held.update(missing)
+        value['publicationScope']={'heldCompanies':sorted(held)}
     deferred_path=path.with_name('deferred-next.json')
     deferred_path.write_text(json.dumps(next_ledger,ensure_ascii=False,sort_keys=True,separators=(',',':')))
-    # Preserve any release candidates until the corresponding Pages data is
-    # independently confirmed. A failed upload must not lose a held result.
-    if next_ledger:
-        save_ledger(ledger|next_ledger)
     scope_details=dict(candidateSourceHash=candidate_hash,historyScope=scope['fingerprint'],
                        protectedVersions=scope['versions'],heldCompanies=sorted(held),
                        heldDependencies={key:dependencies[key] for key in held})
     if (old and all(old.get(key,{})==value.get(key,{}) for key in MAPS)
             and set(old.get('publicationScope',{}).get('heldCompanies',[]))==held
             and already_published(old)):
+        if ledger.keys()-next_ledger.keys():
+            raise ValueError('Missing independent confirmation for prior delivery')
+        if next_ledger:
+            save_ledger(next_ledger)
         path.with_name('publication-value.json').write_text(json.dumps(old,ensure_ascii=False,sort_keys=True,separators=(',',':')))
         publication_report(output,old,'published',alreadyPublished=True,**scope_details)
         return
     path.with_name('publication-value.json').write_text(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')))
     run_id = accepted_snapshot(repository)
+    from classification_recovery import delivery_plan
+    plan = delivery_plan(ledger,next_ledger,value,run_id,scope['fingerprint'])
+    if plan:
+        from classification_preflight import preflight
+        try:
+            preflight(repository,api,run_id,value,scope,path.with_name('unlock-preflight.json'))
+            if (blocked(repository,api,scoped=True) or accepted_snapshot(repository)!=run_id
+                    or not already_published(old)):
+                raise ValueError('Deployment changed during preflight')
+        except Exception:
+            publication_report(output,value,'unlock_blocked',snapshotRun=run_id,**scope_details)
+            raise
+    # Keep released entries alongside new holds through deployment, including
+    # the empty-next-ledger case. Only confirmed Pages acceptance can retire them.
+    if next_ledger and not plan:
+        save_ledger(ledger|next_ledger)
     if old != value:
         Path(DATA).write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n')
         command('git', 'add', '--', DATA)
@@ -230,7 +279,10 @@ def publish(output, repository):
             raise ValueError('Classification publication may only change its result file')
         command('git', 'commit', '-m', 'Update source-checked company classifications [skip ci]')
         # Fast-forward only. A concurrent data refresh cannot be overwritten.
-        push_result()
+        if not plan:
+            push_result()
+    if plan:
+        push_delivery(save_ledger(ledger|next_ledger,plan=plan))
     api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id,scope['fingerprint']))
     publication_report(output, value, 'publication_requested', snapshotRun=run_id,**scope_details)
     try:
@@ -270,7 +322,3 @@ if __name__ == '__main__':
                 publication_report(path,data,'saved_not_confirmed',reason='Public company indexes did not match',
                                    **{k:delivered[k] for k in ('candidateSourceHash','historyScope','protectedVersions','heldCompanies','heldDependencies') if k in delivered})
                 raise RuntimeError('Some company IDs did not match the public indexes')
-            deferred=path.with_name('deferred-next.json')
-            if deferred.exists():
-                from classification_deferred import save_ledger
-                save_ledger(json.loads(deferred.read_bytes()))

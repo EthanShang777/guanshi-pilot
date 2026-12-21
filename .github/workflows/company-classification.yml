@@ -91,11 +91,45 @@ jobs:
           else
             python3 release_order.py automatic
           fi
+  reconcile_delivery:
+    # This is the existing Pages callback, never a scan or a publication.
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.name == 'Daily financing update' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.display_title == 'Daily financing update' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Confirm live classifications and reconcile the deferred checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED_PAGE: ${{ github.event.workflow_run.id }}
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags --depth=1 origin refs/heads/codex/company-classification-state
+          git worktree add --detach "$CLASSIFICATION_STATE_DIR" FETCH_HEAD
+          python3 classification_recovery.py
   release_deferred:
     needs: eligibility
     if: needs.eligibility.outputs.deliver == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: write
@@ -115,6 +149,10 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch --no-tags origin refs/heads/codex/company-classification-state
           git worktree add --detach "$CLASSIFICATION_STATE_DIR" FETCH_HEAD
+      - name: Verify any prior delivery before unlocking
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 classification_recovery.py
       - name: Check exact historical acceptance and prepare released companies
         id: deferred
         env:
@@ -140,7 +178,7 @@ jobs:
     needs: [eligibility, release_deferred]
     if: always() && !cancelled() && needs.eligibility.outputs.eligible == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     permissions:
       contents: write
       actions: write
@@ -154,7 +192,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:
@@ -177,6 +215,12 @@ jobs:
             exit "$remote_status"
           fi
           mkdir -p "$RUNNER_TEMP/company-classification"
+      - name: Verify any prior delivery before ordinary processing
+        if: inputs.verify_only != true && !inputs.business_only && !inputs.review_batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+        run: python3 classification_recovery.py
       - name: Check accepted history and verify fixed review 49186550839
         id: fixed
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Daily financing update')

@@ -42,11 +42,16 @@ def unresolved(ledger,repository,get):
         raise ValueError('Incomplete history receipts')
     receipts={x['path']:x['sha'] for x in tree['tree'] if x['path'].startswith('receipts/')}
     checked={}
+    batches={}
     outstanding={}
     for cid,record in ledger.items():
         waiting=[]
+        if not record['dependencies']:
+            raise ValueError('Deferred company without exact history dependency')
         for dep in record['dependencies']:
             key=version_key(dep)
+            if batches.setdefault(key,dep['batches'])!=dep['batches'] or not dep['batches']:
+                raise ValueError('Conflicting history receipt batches')
             if key not in checked:
                 sha=receipts.get('receipts/'+key+'.json')
                 checked[key]=False
@@ -108,21 +113,33 @@ def reconstruct(published,ledger):
     return result
 
 
-def save_ledger(ledger,directory=None):
+def save_ledger(ledger,directory=None,*,plan=None):
     directory=directory or os.getenv('CLASSIFICATION_STATE_DIR')
     if not directory:
+        if plan:
+            raise ValueError('Missing durable classification worktree')
         return
     from classification_worker import atomic_json
-    from classification_checkpoint import checkpoint
+    from classification_checkpoint import checkpoint, prepare_checkpoint
     path=Path(directory)/'classification-state.json'
     state=json.loads(path.read_bytes())
-    if state.get(KEY,{})==ledger:
+    from classification_recovery import PENDING
+    if state.get(PENDING):
+        raise ValueError('Earlier delivery still awaits confirmation')
+    if plan:
+        if plan['ledger'] != digest(ledger):
+            raise ValueError('Stale classification confirmation plan')
+        state[PENDING]=plan
+    elif state.get(KEY,{})==ledger:
         return
     if ledger:
         state[KEY]=ledger
     else:
         state.pop(KEY,None)
     atomic_json(path,state)
+    if plan:
+        # The caller must publish both refs together. Neither half can stand alone.
+        return prepare_checkpoint(path.parent)
     checkpoint(path.parent)
 
 

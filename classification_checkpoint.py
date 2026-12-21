@@ -48,7 +48,7 @@ def remote_ref(directory, branch):
         time.sleep(2 ** (attempt + 1))
 
 
-def checkpoint(directory):
+def prepare_checkpoint(directory):
     directory = Path(directory).resolve()
     top = Path(git(directory, 'rev-parse', '--show-toplevel').stdout.strip()).resolve()
     if top != directory:
@@ -64,6 +64,13 @@ def checkpoint(directory):
     if paths:
         git(directory, 'commit', '-m', 'Checkpoint automatic company classification')
     expected = git(directory, 'rev-parse', 'HEAD').stdout.strip()
+    return expected
+
+
+def checkpoint(directory):
+    expected = prepare_checkpoint(directory)
+    if not expected:
+        return
     branch = 'refs/heads/' + BRANCH
     previous = remote_ref(directory, branch)
     if previous == expected:
