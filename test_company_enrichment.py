@@ -168,3 +168,24 @@ class IndependentHeadline(unittest.TestCase):
             self.assertEqual(self.check(),'identity')
         d['proof']=[citation(5,'222'),citation(1)]
         self.assertEqual(self.check(),'identity')
+
+
+class HeldProducts(unittest.TestCase):
+    def test_earlier_product_gap_does_not_cancel_independent_legal_headline(self):
+        from company_enrichment import held_product_headline
+        row=dict(name='示例',registeredName='示例科技有限公司',
+                 classification=dict(status='identity_conflict',companyId='k',name='示例',
+                                     reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。'))
+        task=dict(status='multi_business',active=True,company=dict(name='示例',id='k',companyId='k'),
+                  result=dict(status='multi_business',companyId='k'))
+        sources={'https://m.pedaily.cn/vc/company/706042.html':('台式扫描电子显微镜制造商',[],'b'*64)}
+        check=lambda:held_product_headline('k',row,task,sources)
+        self.assertTrue(check())
+        task['company']['registeredName']='另一公司'
+        self.assertFalse(check())
+        del task['company']['registeredName']
+        row['classification']['diagnostics']=dict(counts=dict(ambiguousMatches=1))
+        self.assertFalse(check())
+        del row['classification']['diagnostics']
+        row['classification']['reason']='主体重名'
+        self.assertFalse(check())

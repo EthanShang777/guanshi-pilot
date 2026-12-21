@@ -378,7 +378,7 @@ REVIEWED_BUSINESS = {
 
 
 def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
-           supplemental=None, conflicts=(), legal_names=None):
+           supplemental=None, conflicts=(), legal_names=None, *, retained=None, bindings=None):
     live_counts, projected, decisions, missing = {}, {}, {}, {}
     changes = Counter()
     for key,row in inventory.items():
@@ -431,6 +431,18 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
                 changes[proof.get('method','header') if proof else 'archiveLabel']+=1
         elif r=='unknown':
             reason='missingPrimary'
+        prior=(retained or {}).get(key)
+        if (prior and not paths and reason in ('needsEvidence','pendingSource')
+                and depth(*after)<depth(*before) and not decisions.get(key,{}).get('url')
+                and (r,label)==(prior['root'],prior['raw'])
+                and before==(r,prior['group'],prior['direction'])
+                and not prior.get('method') and prior.get('headline') and prior.get('url')
+                and (bindings or {}).get(key)==prior.get('legal') and prior.get('legal')
+                and (key not in sources or tuple(sources[key])==(prior['legal'],prior['url']))):
+            validate(prior,key)
+            decisions[key]=dict(prior)
+            after=before
+            changes['retainedHeader']+=1
         projected[key]=depth(*after)
         if projected[key]<3:
             missing[key]=[projected[key]+1,reason]

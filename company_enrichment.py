@@ -115,6 +115,18 @@ def requeued_gap(key, row, task, sources, decision):
     return product_source_gap(dict(task,result=previous),row,key=key,decision=decision)
 
 
+def held_product_headline(key, row, task, sources):
+    # The displayed product verdict can lag a newer mixed-business check.
+    # Retain only a separately bound headline, never infer a primary product.
+    previous=row.get('classification') or {}
+    result=task.get('result') or {}
+    return (task.get('status')==result.get('status')=='multi_business'
+            and previous.get('status')=='identity_conflict' and previous.get('companyId')==key
+            and previous.get('name')==row['name']==task.get('company',{}).get('name')
+            and product_source_gap(dict(task,result=previous),row)
+            and bound_headline(key,row,task,sources))
+
+
 def evidence(state, rows):
     # Compare a source binding with today's company, not with an old display alias.
     names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
@@ -161,6 +173,7 @@ def evidence(state, rows):
                 or (task.get('status') == 'identity_conflict' and not product_gap)
                 or task.get('active') is False
                 or (public.get('status') == 'identity_conflict' and not same_gap
+                    and not held_product_headline(k,row,task,sources)
                     and not requeued_gap(k,row,task,sources,state.get('profileDecisions',{}).get(k,{})))):
             yield k,'identity',None
             continue

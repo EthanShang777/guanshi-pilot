@@ -240,6 +240,32 @@ class ParallelReview(w.Worker):
         self.checkpoint(self.state)
 
 
+def hold_ambiguous_lines(value, prior, frozen):
+    """Keep mixed, unnamed offerings in the checkpoint until primary attribution is clear."""
+    from classification_scope import refresh_coverage
+    from industry_v2 import SOURCES
+    held=[]
+    for key,entry in list(value['companies'].items()):
+        if key in frozen or len({r for r,_,_ in levels.verified(entry)})<2:
+            continue
+        if any(p.get('productName') for p in entry['products']):
+            continue
+        # An independently pinned company path takes precedence over products.
+        if key in SOURCES and SOURCES[key][0]==entry.get('name'):
+            continue
+        old=prior.get('companies',{}).get(key)
+        if old and (old.get('products') or old.get('name')!=entry.get('name')):
+            continue
+        if old:
+            value['companies'][key]=deepcopy(old)
+        else:
+            del value['companies'][key]
+        held.append(key)
+    if held:
+        refresh_coverage(value)
+    return sorted(held)
+
+
 def run(folder, statefile, output, verify, limit, fetcher=None):
     start=time.monotonic()
     now=datetime.now(w.UTC)
@@ -348,11 +374,17 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         elif k not in extra:
             extra[k]=d
     value=w.public_output(state,prior['companies'])
+    ambiguous=hold_ambiguous_lines(value,prior,frozen)
+    # Some compact rows omit the legal name. Only an unambiguous alias
+    # already bound to this ID may confirm an earlier source.
+    old_details=prior.get('subsectorDecisions',{})
+    bindings=levels.targets(inventory,reviewed_names(),{r[0]:r[2] for r in aliases},old_details,frozen)
     if decisions:
         value['profileDecisions']=decisions
     from company_classification import public_index
     details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
-        sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts,legal)
+        sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts,legal,
+        retained=old_details,bindings=bindings)
     applied={k for k,d in details.items() if d.get('url')}
     direct_ids={k for k in applied if details[k].get('method','header') in ('header','intro')}
     listed_ids={k for k in applied if details[k].get('method')=='listed'}
@@ -398,7 +430,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
             'priorFactsHeld':sum(map(len,held.values())),
             'verifiedProductIds':len({p['id'] for t in checked.values() for p in t['result']['products']}),
             'verifiedProductCompanies':len(checked),
-            'reservedFixed':len(protected(state)),**getattr(fetcher,'reads',{}),'inventory':len(inventory),
+            'heldAmbiguousLines':ambiguous,'reservedFixed':len(protected(state)),**getattr(fetcher,'reads',{}),'inventory':len(inventory),
             'inventoryCoverage':value['inventoryCoverage'],'ruleVersion':version,
             'durationSeconds':round(time.monotonic()-start,2),'verifyOnly':verify}
     w.atomic_json(output/'company-classifications.json',value)

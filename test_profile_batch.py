@@ -437,3 +437,33 @@ class CompoundDisclosureTests(unittest.TestCase):
             validate(dict(item,term='零部件'))
         stocks[A]['terms'].append('水质监测设备')
         self.assertEqual(choose(roots,{A:LEGAL},{},stocks),({},{A}))
+
+
+class PublicationStability(unittest.TestCase):
+    def test_hold_only_unattributed_cross_industry_products(self):
+        from profile_batch import hold_ambiguous_lines
+        products=[dict(pathVerified=True,rootId=r,group='业务',direction='技术') for r in ('health','ai')]
+        item=dict(name='示例',status='multi_business',products=products)
+        old=dict(name='示例',status='identity_conflict')
+        named=dict(item,products=[dict(products[0],productName='样例产品'),products[1]])
+        out=dict(companies={A:item,B:item,C:item,D:named})
+        self.assertEqual(hold_ambiguous_lines(out,dict(companies={B:old}),{C}),sorted([A,B]))
+        self.assertEqual(out['companies'],{B:old,C:item,D:named})
+        self.assertEqual(out['coverage']['total'],3)
+
+    def test_header_requires_same_path_unique_name_and_no_conflict(self):
+        import profile_subsectors as levels
+        proof=dict(legal=LEGAL,root='health',raw='生物技术',group='药品与生物制品',
+                   direction='免疫细胞治疗',headline='免疫细胞治疗产品开发商',url=LINK,hash='b'*64)
+        inv={A:dict(name='星蓝芯片',rootId='health',originalDirection='生物技术')}
+        tax=dict(companyLevels={A:0},levelPaths=[['health','生物技术',proof['group'],proof['direction']]])
+        bound=levels.targets(inv,{}, {A:[LEGAL]}, {A:proof},set())
+        def keep(bind=bound,live=tax,conflicts=(),frozen=()):
+            result=levels.decide(inv,live,{},{},{},{},frozen,{},conflicts=conflicts,retained={A:proof},bindings=bind)
+            return result[0].get(A)==proof
+        self.assertTrue(keep())
+        self.assertFalse(keep({}))
+        self.assertFalse(keep(live={'rows':{'health':{'生物技术':['', '生物技术','待细分']}}}))
+        self.assertFalse(keep(conflicts={A}))
+        self.assertFalse(keep(frozen={A}))
+        self.assertFalse(keep(levels.targets(inv,{}, {A:[]}, {A:proof},set())))
