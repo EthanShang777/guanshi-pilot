@@ -120,6 +120,30 @@ class DailyProfileTests(TestCase):
         known=(old[0],'机器人整机','','档案产品线')
         self.assertEqual(refine(known,info,{}),known)
 
+    def test_deferred_alias_retains_only_the_exact_reviewed_event_path(self):
+        from industry_v2 import EVENT_PATHS, refine
+        reviews=json.loads(Path('daily-profile-review.json').read_bytes())
+        for key,(eid,legal,alias,broad,code,leaf,url) in EVENT_PATHS.items():
+            with self.subTest(company=key):
+                row=reviews[eid]
+                self.assertEqual((row['company'],row['name'],row['code'],row['leaf']),(key,legal,code,leaf))
+                self.assertIn(url,row['sources'])
+                current=(*broad,'档案产品线')
+                info=dict(row,codeEvent=eid,businessEvent=eid)
+                task=dict(companyId=key,name=legal,products=[])
+                def apply(p=info,t=task,c=current,ident=key,n=alias):
+                    return refine(c,p,t,key=ident,name=n)
+                self.assertEqual(apply(),(*PATHS[code][:2],leaf,'融资公司资料'))
+                for field in ('businessEvent','codeEvent','sources','pending'):
+                    self.assertEqual(apply(dict(info,**{field:['changed']})),current)
+                self.assertEqual(apply(ident='0'*24),current)
+                self.assertEqual(apply(n='其他名称'),current)
+                self.assertEqual(apply(t=dict(task,name='同名不同主体')),current)
+                self.assertEqual(apply(t=dict(task,products=[{'pathVerified':True}])),current)
+                self.assertEqual(apply(t=dict(task,diagnostics={'counts':{'ambiguousMatches':1}})),current)
+                specific=(broad[0], '其他分类','具体产品','档案产品线')
+                self.assertEqual(apply(c=specific),specific)
+
     def test_event_source_consensus(self):
         a,b='https://example.org/1','https://example.org/2'
         row=['eid','甲乙科技',[],'2026-12-01']+['']*7+['company.html?id=cid']

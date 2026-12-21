@@ -147,7 +147,19 @@ def level_receipt(companies,tax,primary):
     return dict(run=os.getenv('GITHUB_RUN_ID','local'),paths=list(paths),lookup=lookup)
 
 
-def refine(current, profile, entry):
+# A broad directory label can appear when a legal name first gains an alias.
+# Keep these event-bound paths only while the exact, reviewed source still applies.
+EVENT_PATHS = {
+    '3b79c6a056f4034f35efd5fb': (
+        '1ef7940d2e9dddd0e9a1685f', '沂普光电（福建）有限公司', '沂普光电',
+        ('devices','待细分',''), '08.02', '光学仪器', 'https://m.pedaily.cn/vc/company/33415.html'),
+    'bc19e096d1eb8681b0242169': (
+        '39e1f2bb15682a1d4e6dd1e0', '深圳市克洛诺斯科技股份有限公司', '克洛诺斯',
+        ('industrial','生产设备',''), '07.02', '直线电机运动平台', 'https://m.pedaily.cn/vc/company/196964.html'),
+}
+
+
+def refine(current, profile, entry, *, key=None, name=None):
     """Narrow an unresolved path without replacing independently verified products."""
     from profile_subsectors import depth, verified
     code=profile.get('code')
@@ -168,6 +180,14 @@ def refine(current, profile, entry):
             group='待细分'
         leaf=''
     known=depth(old,second,third,labels=LABELS)
+    if key in EVENT_PATHS and reason=='档案产品线' and not entry.get('products'):
+        eid, legal, alias, broad, reviewed, detail, url = EVENT_PATHS[key]
+        if (current[:3]==broad and name==alias and entry.get('companyId')==key
+                and entry.get('name') in (legal,alias)
+                and not (entry.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                and profile.get('codeEvent')==profile.get('businessEvent')==eid
+                and (code,leaf)==(reviewed,detail) and url in profile['sources']):
+            return root,group,leaf,'融资公司资料'
     if known and old!=root:
         # Only an exact event-bound review may supersede an unrefined legacy root.
         if (known!=1 or profile.get('reviewedRoot')!=old or verified(entry)
@@ -190,7 +210,8 @@ def publish(records,players,save):
     if reviews.exists():
         for key,profile in load(reviews).items():
             if key in result:
-                result[key]=refine(result[key],profile,tax.get('companyClassifications',{}).get(key,{}))
+                result[key]=refine(result[key],profile,tax.get('companyClassifications',{}).get(key,{}),
+                                   key=key,name=companies[key][2])
     byroot=defaultdict(list)
     slots={}
     shards=defaultdict(dict)
