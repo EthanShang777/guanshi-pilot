@@ -37,3 +37,21 @@ class Review16(unittest.TestCase):
         row['products'][0]['pathVerified']=False
         with self.assertRaises(ValueError):
             products(row)
+
+    def test_fixed_validator_and_compact_index(self):
+        import review16 as r
+        from profile_batch import protected
+        self.assertEqual(r.CURRENT, r.rule_version(r.classification_catalog()))
+        self.assertEqual(len(protected({r.TAG:{'attempts':3,'readRetries':3}})),39)
+        key='642bbfd29f329914cb69dffe'
+        locked=load(LOCK)['companies'][key]['identity']
+        task=dict(active=True,company=dict(name='九章智电',registeredName='',companyId=key))
+        row=dict(name='九章智电',registeredName='北京九章智电科技有限公司')
+        r.verify_identity(key,task,locked,lambda path:{key:row})
+        self.assertEqual(task['company']['registeredName'],'')
+        for invalid in ({},dict(row,redirect='other'),dict(row,registeredName='other'),dict(row,name='other')):
+            with self.assertRaises(ValueError):
+                r.verify_identity(key,task,locked,lambda path:{key:invalid})
+        task['company']['registeredName']='other'
+        with self.assertRaises(ValueError):
+            r.verify_identity(key,task,locked,lambda path:{key:row})

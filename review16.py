@@ -18,7 +18,9 @@ REPO = 'EthanShang777/guanshi-pilot'
 PLAN = Path('classification-reviews/49186550839.json')
 LOCK = PLAN.with_suffix('.lock.json')
 TAG = 'review49186550839'
-CURRENT = 'c733a81da00c6d7a54204dac'
+# a94a5499 changed task ordering, not evidence or product rules.
+PREVIOUS = 'c733a81da00c6d7a54204dac'
+CURRENT = 'fa9ab8f248ff7393a0cc1abd'
 
 
 def require(ok, message):
@@ -61,16 +63,31 @@ def verify_history(versions, get):
     return dict(queue=tip, receipts=receipts)
 
 
-def validate(plan, lock, state):
+def verify_identity(key, task, signature, read):
+    company = task['company']
+    require(task['active'] and company['companyId'] == key, 'inactive or mismatched '+key)
+    if identity(task) == signature:
+        return
+    # The compact industry index may omit the legal name. Only the same
+    # canonical profile can supply it, and the original lock must still match.
+    require(not company.get('registeredName'), 'identity changed '+key)
+    row = read('company-'+key[:2]+'.json').get(key)
+    require(row and not row.get('redirect') and row.get('name') == company['name']
+            and row.get('registeredName'), 'missing canonical identity '+key)
+    restored = dict(company, registeredName=row['registeredName'])
+    require(identity({'company':restored}) == signature, 'identity changed '+key)
+
+
+def validate(plan, lock, state, read):
     require(source_hash(plan) == lock['plan'] and plan['sourceRun'] == 49186550839
             and plan['targetCount'] == 157, 'unexpected fixed plan')
     ids = set(lock['companies'])
     require(len(ids) == 39 and ids == {r['id'] for r in plan['cases']}, 'company set')
     require(rule_version(classification_catalog()) == CURRENT and
-            state['ruleVersion'] in (plan['ruleVersion'], CURRENT), 'unknown validator')
+            state['ruleVersion'] in (plan['ruleVersion'], PREVIOUS, CURRENT), 'unknown validator')
     for key in ids:
         task = state['companies'][key]
-        require(task['active'] and identity(task) == lock['companies'][key]['identity'], key)
+        verify_identity(key, task, lock['companies'][key]['identity'], read)
     # The same checked-in rules can already have migrated the inventory.
     # Keep each original attempt timestamp and run the complete source check.
     return dict(plan, ruleVersion=state['ruleVersion'])
@@ -119,6 +136,8 @@ def main(mode):
         return select('normal')
     if blocked(REPO,api):
         return select('normal')
+    if not mark.get('hash'):
+        plan = validate(load(PLAN),lock,state,live)
     field = 'readRetries' if mark.get('hash') else 'attempts'
     mark[field] = mark.get(field,0)+1
     save()
@@ -131,7 +150,6 @@ def main(mode):
         atomic_json(folder/'expected.json',expected(prior,lock))
         atomic_json(folder/'baseline.json',mark['baseline'])
         return select('read')
-    plan = validate(load(PLAN),lock,state)
     baseline = live('manifest.json')
     require(live('identity.json')['version']==reviewed_rules()['version'], 'identity revision')
     updates, receipts = prepare(plan,state,prior,PublicFetcher(timeout=24,max_bytes=1600000),datetime.now(UTC))

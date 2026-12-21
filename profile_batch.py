@@ -31,8 +31,8 @@ def read(p):
 
 def protected(state):
     mark = state.get(TAG,{})
-    if (mark.get('acceptedRun') or mark.get('readRetries',0)>=3
-            or (mark.get('attempts',0)>=3 and not mark.get('hash'))):
+    # Exhausting retries is not proof of publication.
+    if mark.get('acceptedRun'):
         return set()
     return set(read(LOCK)['companies'])
 
