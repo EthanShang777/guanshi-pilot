@@ -39,6 +39,23 @@ class RecentCompany(TestCase):
                 project(root,date(2026,12,31),fetch=nofetch,prior=prior)
                 self.assertIn('recentBusiness',read(root,'company-overview-aa')[A])
                 project(root,date(2026,12,31),fetch=nofetch,prior=prior)
+    def test_reviewed_business_receipt_uses_rendered_event(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as t:
+            root=Path(t);self.fixture(root)
+            profile=dict(business='研发机器人控制系统。',businessEvent=D,sources=[URL])
+            write(root,'financing-profiles',{A:profile})
+            # The fixture covers only the company, deal and institution shards.
+            with patch('daily_profile.audit',return_value={}):
+                summary=project(root,date(2026,12,18),limit=0)
+                proof=read(root,'company-overview-aa')[A]['recentBusiness']
+                self.assertEqual(summary['items'][A]['evidenceEvent'],D)
+                self.assertEqual(proof['eventId'],D)
+                self.assertEqual(proof['text'],profile['business'])
+                write(root,'financing-profiles',{A:dict(profile,businessEvent=I)})
+                with self.assertRaisesRegex(ValueError,'Business evidence linkage'):
+                    project(root,date(2026,12,18),limit=0)
+
     def test_amount_scope_and_broken_backlink(self):
         with TemporaryDirectory() as t:
             root=Path(t);self.fixture(root,amount='数亿元（两轮合计）',index_amount='')

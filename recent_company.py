@@ -380,9 +380,18 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
             leads=list(dict.fromkeys([*leads[:2],*checked,*leads[2:]]))[:4]
         report[cid]=dict(name=name,events=len(events),latest=max(r[3] for r,_ in events),sourceLeads=leads,
                          latestEvent=max(events,key=lambda e:(e[0][3],e[0][0]))[0][0],
-                         evidenceEvent=fact.get('eventId') if fact else None,
+                         evidenceEvent=(info.get('recentBusiness') or fact or {}).get('eventId'),
                          status='existing' if has_business else 'verified' if reviewed_profile.get('business') else ('verified' if eligible else 'event-only') if fact and fact.get('text') else 'declared-only' if fact else 'identity-pending' if not eligible else 'pending',
                          sector=load('primary',cid,1)[0])
+        # Match the evidence actually rendered, including reviewed profiles
+        # which may supersede an older name-only observation.
+        if report[cid]['status'] in ('verified','event-only'):
+            proof=info.get('recentBusiness') or {}
+            eid=report[cid]['evidenceEvent']
+            if (not proof.get('text') or not proof.get('url') or not eid or proof.get('eventId')!=eid
+                    or not any(e[0]=='deal.html?id='+eid for e in company['events'])
+                    or (load('deal',eid) or {}).get('companyHref')!='company.html?id='+cid):
+                raise ValueError('Business evidence linkage mismatch '+cid)
     # A company does not lose its proven business description when it leaves
     # the rolling window. Validate the same source against its canonical old event.
     for cid,fact in prior.items():
