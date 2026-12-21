@@ -12,6 +12,7 @@ from functools import lru_cache
 from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
+import financing_windows
 from d1 import FIELDS, database, query as d1_query
 from institution_identity import participant
 from disclosure_linkage import brand_key
@@ -36,10 +37,17 @@ def names(row):
     return {name for field in ('company_name', 'raw_company_key')
             for value in re.split(r'[;；]', row[field] or '') if (name := normalize(value))}
 
-def company_relation(incoming, existing):
-    incoming_names, existing_names = names(incoming), names(existing)
+def company_relation(incoming, existing, cache=None):
+    def identity(row):
+        if cache is None:
+            return names(row), reviewed_company_id(row)
+        key = row['event_id']
+        if key not in cache:
+            cache[key] = names(row), reviewed_company_id(row)
+        return cache[key]
+    incoming_names, left_id = identity(incoming)
+    existing_names, right_id = identity(existing)
     same_name = bool(incoming_names & existing_names)
-    left_id, right_id = reviewed_company_id(incoming), reviewed_company_id(existing)
     if left_id and left_id == right_id:
         return 'same'
     if same_name:
@@ -85,8 +93,8 @@ def disclosed_sellers(row):
             and (actor := participant(item)).name}
 
 
-def match_status(incoming, existing, reviewed_ids, distinct_events=frozenset()):
-    relation = company_relation(incoming, existing)
+def match_status(incoming, existing, reviewed_ids, distinct_events=frozenset(), *, cache=None):
+    relation = company_relation(incoming, existing, cache)
     if relation == 'different':
         return 'different'
     stage = round_key(incoming['round'])
@@ -236,26 +244,30 @@ def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
     columns = ','.join(FIELDS)
     insert = ('INSERT INTO financing_events (' + columns + ') VALUES (' +
               ','.join('?' for _ in FIELDS) + ') ON CONFLICT(event_id) DO NOTHING RETURNING event_id')
+    windows = financing_windows.preload(db, rows, query) if reviewed else None
     additions = linked = held = 0
     for row in rows:
         event_id = row['event_id']
         decision = event_decision(row)
         if decision and event_id != decision['id']:
+            windows = None
             change = sync_reviewed_observation(db, row, decision, insert)
             if change is None:
                 held += 1
             else:
                 linked += change
             continue
-        existing = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [event_id])
+        existing = [] if windows else query(db, 'SELECT * FROM financing_events WHERE event_id=?', [event_id])
         if not existing:
-            candidates = query(db, '''SELECT event_id, company_id, company_name, raw_company_key,
-                    date_key, date_kind, amount, round, investors_json, sources_json FROM financing_events
+            if windows:
+                candidates = windows.near(row['date_key'])
+            else:
+                candidates = query(db, f'''SELECT {financing_windows.COLUMNS} FROM financing_events
                     WHERE date_key BETWEEN date(?,'-14 days') AND date(?,'+14 days')
-                    AND round NOT IN ('拟增资', '已合并披露')''',
-                               [row['date_key'], row['date_key']])
+                    AND {financing_windows.ELIGIBLE}''', [row['date_key'], row['date_key']])
             possible = [(status, candidate) for candidate in candidates
-                        if (status := match_status(row, candidate, reviewed_ids, distinct_events)) != 'different']
+                        if (status := match_status(row, candidate, reviewed_ids, distinct_events,
+                                                  cache=windows.identity if windows else None)) != 'different']
             if not possible:
                 # A new, unassigned observation can reuse a reviewed issuer. Preserve explicit source IDs.
                 new_row=row
@@ -263,9 +275,13 @@ def sync_rows(db, rows, *, reviewed=False, distinct_events=frozenset()):
                     new_row=row|{'company_id':company_id}
                 if query(db, insert, [new_row[field] for field in FIELDS]):
                     additions += 1
+                    if windows:
+                        windows.add(new_row)
                     continue
+                windows = None  # A conflicting insert requires fresh reads.
                 existing = query(db, 'SELECT * FROM financing_events WHERE event_id=?', [event_id])
             elif len(possible) == 1 and possible[0][0] == 'match':
+                windows = None
                 linked += append_sources(db, possible[0][1]['event_id'], row['sources_json'])
                 continue
         if existing:
@@ -517,8 +533,8 @@ def sync_country_corrections(db, corrections):
     return applied, already_applied, held
 
 
-def pending_historical_corrections(db, batches):
-    """Keep every correction for an event if any of its original guards needs attention."""
+def pending_historical_corrections(db, batches, *, holds=None):
+    """Replay all guards. If any change is possible, recheck the entire event remotely."""
     keys = {item['event_id'] for _, items in batches for item in items}
     if not keys:
         return set()
@@ -548,8 +564,16 @@ def pending_historical_corrections(db, batches):
                     continue
                 before = copy.total_changes
                 applied, unchanged, held = sync(copy, [item])
-                if applied or held or unchanged != 1 or copy.total_changes != before:
+                if applied or copy.total_changes != before or unchanged + held != 1:
                     pending.add(event_id)
+                elif held:
+                    if holds is None:
+                        pending.add(event_id)
+                    else:
+                        label = sync.__name__.split('_')[1]
+                        if sync is sync_round_corrections and 'date' in item['corrected']:
+                            label = 'transaction'
+                        holds.setdefault(sync, []).append((event_id, label))
     return pending
 
 
@@ -563,11 +587,19 @@ def sync_historical_corrections(db, directory):
             batches.append((sync, items))
     if not batches:
         return
-    pending = pending_historical_corrections(db, batches)
+    holds = {}
+    pending = pending_historical_corrections(db, batches, holds=holds)
     count = 0
     for sync, items in batches:
         remaining = [item for item in items if item['event_id'] in pending]
-        count += len(items) - len(remaining)
+        # A held guard is an unresolved correction, never an unchanged success.
+        # Omit cached results for keys that another correction could modify.
+        held = [(key, label) for key, label in holds.get(sync, []) if key not in pending]
+        count += len(items) - len(remaining) - len(held)
+        if held:
+            for key, label in held:
+                print(f'Reviewed {label} correction held:', key)
+            print(f'D1 {sync.__name__} snapshot: applied=0 held={len(held)}')
         if remaining:
             sync(db, remaining)
     print(f'D1 reviewed corrections verified unchanged in batch: {count}; events with individual checks: {len(pending)}')

@@ -143,10 +143,9 @@ def reconcile_candidate(db, candidate, company_ids):
     recorded = query(db,"SELECT event_id FROM dots_financing_candidates WHERE candidate_id=?", [ident])
     anchor = recorded[0]["event_id"] if recorded else candidate.get("existing_event_id")
     keys = dict.fromkeys(filter(None,(anchor, incoming_id)))
-    fixed = {}
-    for key in keys:
-        for existing in query(db,"SELECT * FROM financing_events WHERE event_id=?", [key]):
-            fixed[key] = existing
+    marks = ','.join('?' for _ in keys)
+    fixed = {old['event_id']:old for old in query(db,
+        f'SELECT * FROM financing_events WHERE event_id IN ({marks})', list(keys))}
     if anchor and anchor not in fixed:
         return result | {"status": "held", "reason": "existing_event_id_not_found"}
     if len(fixed) > 1:
@@ -166,8 +165,13 @@ def reconcile_candidate(db, candidate, company_ids):
     nearby = query(db, '''SELECT * FROM financing_events
           WHERE date_key BETWEEN date(?,'-14 days') AND date(?,'+14 days')
           AND round NOT IN ('拟增资','已合并披露')''', [day,day])
-    related = [old for old in nearby if company_relation(row,old) != "different"]
-    exact = [old for old in related if company_relation(row,old) == "same"]
+    related, exact = [], []
+    for old in nearby:
+        relation = company_relation(row, old)
+        if relation != 'different':
+            related.append(old)
+        if relation == 'same':
+            exact.append(old)
     matches = [old for old in exact if match_status(row, old, set()) == 'match']
     chosen = next(iter(fixed.values()),None)
     if not chosen and len(matches) == 1:

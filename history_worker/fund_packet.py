@@ -78,14 +78,14 @@ def prepare(queue,seeds):
         print('No independent fund packet ready')
         return
     db=d1.database()
-    rows=publish_master.cloud_rows(db)
-    if {r['event_id'] for r in prior}&{r['event_id'] for r in rows}:
-        print('Previous release awaiting acceptance')
-        return
     facts=fm.read_facts(db,d1.query)
     active={r[2] for r in facts}
     seeds=[s for s in seeds if s['fundId'] not in active]
     if not seeds:return
+    rows=publish_master.cloud_rows(db)
+    if {r['event_id'] for r in prior}&{r['event_id'] for r in rows}:
+        print('Previous release awaiting acceptance')
+        return
     after=replay(facts,seeds)
     evidence=ie.SEED
     if str(evidence) in files:evidence=queue/'blobs'/files[str(evidence)][-1]

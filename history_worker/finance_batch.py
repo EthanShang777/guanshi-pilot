@@ -18,7 +18,10 @@ COMPANY=re.compile(r'https://m\.pedaily\.cn/vc/company/\d+\.html')
 ROUND=re.compile(r'天使[+]?轮|种子轮|(?:Pre-)?[A-H][0-9+]*轮')
 DAY=date.today()
 
-def candidates(queue):
+DAILY_LIMIT = 1000
+
+
+def candidates(queue, *, visit=None, scan_state=None):
     redirects=q.load(ROOT/"reviewed-redirects.json")["institution"]
     groups=defaultdict(list)
     urls=defaultdict(set)
@@ -27,6 +30,7 @@ def candidates(queue):
     keys=defaultdict(set)
     for f in sorted((queue/'preparation/observations').glob('*.json')):
         page=q.load(f)
+        if visit is not None:visit(f,page)
         for r in page['rows']:
             raw=r['raw']
             name=r['company']
@@ -77,8 +81,8 @@ def candidates(queue):
     print('Observed IDs',len(groups),'eligible',len(eligible),'held',dict(reasons),flush=True)
     scan=queue/'preparation/capital-scan.json'
     gaps=set()
-    if scan.exists():
-        state=q.load(scan)
+    if scan_state is not None or scan.exists():
+        state=q.load(scan) if scan_state is None else scan_state
         gaps={(url,d['date'][:10]) for k,d in state['news'].items()
               if state.get('matches',{}).get(k,{}).get('status')=='check-gap' for url in d['companies']}
     def priority(item):
@@ -173,15 +177,25 @@ def checks_for(chosen,path,payload):
     return checks
 
 
-def web_scope(chosen,root):
-    from functools import lru_cache
-    @lru_cache(maxsize=32)
-    def records(path):return q.public_rows((root/path).read_bytes())
+def web_scope(chosen,root,*,pins=None):
+    from history_projection_guard import selected_records, backlinks
+    targets=set()
+    links=set()
+    for r in chosen:
+        eid=stable_id('event',r['event_id'])
+        cid=stable_id('company',r['company_id'])
+        links.add('deal.html?id='+eid)
+        targets.update([f'records/deal-{eid[:2]}.json:{eid}',
+                        f'records/company-{cid[:2]}.json:{cid}',
+                        f"records/search-{r['date'][:4]}.json:{eid}"])
+    records=selected_records(root,targets)
+    parties=defaultdict(set)
     web={}
     def pin(kind,identifier,suffix=None):
         path='records/'+kind+'-'+(suffix or identifier[:2])+'.json'
         obj=records(path)[identifier]
-        web[path+':'+identifier]=q.digest(obj)
+        ref=path+':'+identifier
+        if ref not in web:web[ref]=q.digest(obj)
         return obj
     browser=[]
     for r in chosen:
@@ -198,11 +212,19 @@ def web_scope(chosen,root):
             or set(deal['investors'])!={a['name'] for a in json.loads(r['investors_json'])}):
             raise ValueError('Projected company/event differs')
         for name,url in deal['parties']:
-            institution=pin('institution',url.split('id=')[-1])
-            if not any(item[0]==href for item in institution['events']):
-                raise ValueError('Missing investor backlink')
+            iid=url.split('id=')[-1]
+            parties[f'records/institution-{iid[:2]}.json:{iid}'].add(href)
         browser.extend([dict(path=href,labels=[r['round']],links=[deal['companyHref'],deal['sources'][0]]),
                         dict(path=deal['companyHref']+'&view=full',labels=[],links=[href])])
+    records=selected_records(root,parties)
+    for ref,expected in parties.items():
+        institution=pin('institution',ref.split(':')[1])
+        if not expected.issubset({item[0] for item in institution['events']}):
+            raise ValueError('Missing investor backlink')
+        if pins is not None:
+            signature=backlinks(institution,links)
+            if not signature:raise ValueError('Missing or duplicate company backlink')
+            pins[ref]=signature
     return web,browser
 
 
@@ -222,17 +244,8 @@ def packet(queue,rows,funds,chosen,entries,n,project):
                 seed=queue/'blobs'/prior['files'][str(ie.SEED)][1]
         facts=ie.compile_evidence(q.load(seed))
         public=project(rows+chosen,funds,facts)
-        web,browser=web_scope(chosen,public)
-        from history_projection_guard import backlinks
-        links={'deal.html?id='+stable_id('event',r['event_id']) for r in chosen}
         pins={}
-        for filename in sorted({ref.split(':')[0] for ref in web if ref.startswith('records/institution-')}):
-            records=q.public_rows((public/filename).read_bytes())
-            for ref in web:
-                if ref.startswith(filename+':'):
-                    signature=backlinks(records[ref.split(':')[1]],links)
-                    if not signature:raise ValueError('Missing or duplicate company backlink')
-                    pins[ref]=signature
+        web,browser=web_scope(chosen,public,pins=pins)
         head=os.environ['GITHUB_SHA']
         stamp=datetime.now(timezone.utc).isoformat()
         stats=dict(eventInserts=len(chosen),eventCorrections=0,fundEvidenceWrites=0,institutionEvidenceWrites=0,sameInputWrites=0)
@@ -416,4 +429,4 @@ def main(queue,limit):
 
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]),int(sys.argv[2]))
+    main(Path(sys.argv[1]),int(sys.argv[2]) if len(sys.argv)>2 else DAILY_LIMIT)

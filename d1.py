@@ -47,6 +47,10 @@ def api(path='', body=None):
             print(f'D1 API rate limited; retrying in {delay}s', flush=True)
             time.sleep(delay)
     if not obj['success']: raise RuntimeError(obj['errors'])
+    if path.endswith('/query') and body and 'batch' in body and isinstance(obj['result'], list):
+        for result in obj['result']:
+            if isinstance(result, dict):
+                record_usage(result)
     return obj['result']
 
 def database(create=False):
@@ -64,6 +68,11 @@ def report_query_usage():
 
 def query(db,sql,params=()):
     result = api(db+'/query',{'sql':sql,'params':params})[0]
+    record_usage(result)
+    return result['results']
+
+
+def record_usage(result):
     if os.environ.get('GITHUB_ACTIONS') == 'true':
         if not _query_usage:
             atexit.register(report_query_usage)
@@ -76,7 +85,6 @@ def query(db,sql,params=()):
         if None in counts.values():
             key = 'queries_without_complete_metrics'
             _query_usage[key] = _query_usage.get(key, 0) + 1
-    return result['results']
 
 def baseline():
     mode=os.environ['MODE']

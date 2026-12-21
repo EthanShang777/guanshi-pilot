@@ -1,6 +1,5 @@
 """Recheck exact new financing links against a fresh build and the public copy."""
 from collections import defaultdict
-from functools import lru_cache
 from pathlib import Path
 import hashlib,json
 
@@ -21,14 +20,30 @@ def registry_fields(record,kind,country):
     if kind=='search' and record[10]==country:
         return record[:10]+['']+record[11:]
 
+def selected_records(root, targets):
+    """Read each requested shard once, retaining only records in this local projection."""
+    groups = defaultdict(set)
+    for ref in targets:
+        name, ident = ref.split(':')
+        groups[name].add(ident)
+    loaded = {}
+    def records(name):
+        if name not in loaded:
+            data = json.loads((root/name).read_bytes())
+            wanted = groups[name]
+            if isinstance(data, list):
+                loaded[name] = {row[0]:row for row in data if row[0] in wanted}
+            else:
+                loaded[name] = {k:data[k] for k in wanted if k in data}
+        return loaded[name]
+    return records
+
+
 def reviewable(web,entries,root=Path('public')):
     """Return full new fingerprints only for reviewed representation changes."""
     from record_identity import stable_id
     import csv
-    @lru_cache(maxsize=12)
-    def records(name):
-        data=json.loads((root/name).read_bytes())
-        return {x[0]:x for x in data} if isinstance(data,list) else data
+    records = selected_records(root, web)
     result=dict(web)
     owners={ref:entry for entry in entries for ref in entry['web']}
     for entry in entries:
