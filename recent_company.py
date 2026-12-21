@@ -452,5 +452,13 @@ if __name__=='__main__':
             data=dict(facts={**verified.get('facts',{}),**data['facts']},attempts={**verified.get('attempts',{}),**data.get('attempts',{})})
         elif not data:
             data=verified
+    # A post-sync recovery may reuse accepted evidence but must not crawl again.
+    receipt=Path(os.environ.get('RUNNER_TEMP','.'))/'history-receipt/continuation.json'
+    if os.getenv('GITHUB_ACTIONS')=='true' and receipt.exists():
+        continuation=json.loads(receipt.read_bytes())
+        if (continuation['mode']!='synced_pages_only'
+                or str(continuation['release'])!=os.environ['GITHUB_RUN_ID']):
+            raise ValueError('Mismatched continuation receipt')
+        args.limit=0
     result=project(root,date.fromisoformat(args.date),prior=data,limit=args.limit,seconds=args.seconds)
     print(json.dumps({k:v for k,v in result.items() if k!='items'},ensure_ascii=False))

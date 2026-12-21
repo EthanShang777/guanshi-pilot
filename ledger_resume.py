@@ -30,6 +30,32 @@ def verify_failure(meta, jobs):
                 'Deploy published pages', 'Acknowledge verified history versions')), 'Unsafe resume boundary')
 
 
+def verify_blocked_daily(meta, jobs, ledger, saved):
+    """A complete synchronized build stopped before upload. No write step may replay."""
+    require(meta.get('path')=='.github/workflows/daily.yml' and meta.get('head_branch')=='main'
+            and meta.get('status')=='completed' and meta.get('conclusion')=='failure'
+            and meta.get('event') in ('schedule','workflow_dispatch') and meta.get('run_attempt')==1
+            and meta.get('display_title')=='Guanshi automatic daily','Expected original automatic run')
+    update,=[j for j in jobs if j['name']=='update']
+    steps={s['name']:s['conclusion'] for s in update['steps']}
+    require(update['conclusion']=='failure'
+            and any(j['name']=='automatic' and j['conclusion']=='success' for j in jobs)
+            and all(steps.get(n)=='success' for n in (
+                'Freeze the scheduled history queue',FETCH,SYNC,SAVE,
+                'Preserve exact ledger before database synchronization',
+                'Precheck frozen history and stage reviewed data',
+                'Sync reviewed historical financing batches','Publish full D1 financing snapshot',
+                'Project company introductions and institution brands',
+                'Verify and enrich recent financing company links','Save coverage comparison',
+                'Save historical queue verification and recovery evidence'))
+            and {n for n,v in steps.items() if v=='failure'}=={'Check company and sector coverage before upload'}
+            and all(steps.get(n)=='skipped' for n in (
+                'Verify saved ledger and original pending history','Run actions/upload-pages-artifact@v3',
+                'Deploy published pages','Retry Pages deployment','Acknowledge verified history versions')),
+            'Unsafe blocked daily boundary')
+    require(ledger and ledger==saved,'Synchronized ledger changed')
+
+
 def compare_scope(frozen, current):
     require(frozen and [(e['entry'], e['version']) for e in frozen] ==
             [(e['entry'], e['version']) for e in current[:len(frozen)]],
@@ -48,11 +74,24 @@ def main():
     root = f"repos/{env['GITHUB_REPOSITORY']}/actions/runs/{run}"
     def api(path):
         return json.loads(subprocess.check_output(['gh','api',root+path]))
-    verify_failure(api(''), api('/attempts/1/jobs?per_page=100')['jobs'])
-    proof = f"Recovered-ledger: {run} {snapshot} {digest_bytes(Path('ledger.json').read_bytes())}"
-    require(proof in git('log','-1','--format=%B','--','ledger.json').splitlines(),
-            'Main does not attest this recovered ledger and queue')
     tmp = Path(env['RUNNER_TEMP'])
+    meta=api('')
+    jobs=api('/attempts/1/jobs?per_page=100')['jobs']
+    direct=inputs.get('resume_pages_run')==run
+    if direct:
+        require(inputs.get('resume_ledger_run')==run and inputs.get('history_queue_snapshot')==snapshot
+                and str(meta['id'])==run, 'Mixed source and snapshot')
+        directory=tmp/'original-ledger'
+        subprocess.run(['gh','run','download',run,'-n','financing-ledger-1','-D',str(directory)],check=True)
+        ledger=Path('ledger.json').read_bytes()
+        verify_blocked_daily(meta,jobs,ledger,(directory/'ledger.json').read_bytes())
+        git('merge-base','--is-ancestor',meta['head_sha'],'HEAD')
+        proof=f'Blocked-daily: {run} {snapshot} {digest_bytes(ledger)}'
+    else:
+        verify_failure(meta,jobs)
+        proof = f"Recovered-ledger: {run} {snapshot} {digest_bytes(Path('ledger.json').read_bytes())}"
+        require(proof in git('log','-1','--format=%B','--','ledger.json').splitlines(),
+                'Main does not attest this recovered ledger and queue')
     queue = tmp / 'history-queue'
     git('fetch','--no-tags','origin','refs/heads/'+BRANCH)
     current = git('rev-parse','FETCH_HEAD')
@@ -64,24 +103,31 @@ def main():
     compare_scope(frozen, pending(latest))
     if prior:=inputs.get('resume_pages_run'):
         require(re.fullmatch('[1-9][0-9]*',prior), 'Invalid prior projection')
-        path=f"repos/{env['GITHUB_REPOSITORY']}/actions/runs/{prior}"
-        meta=json.loads(subprocess.check_output(['gh','api',path]))
-        require(meta['path']=='.github/workflows/daily.yml' and meta['head_branch']=='main'
-                and meta['run_attempt']==1 and meta['conclusion']=='failure', 'Unexpected failed projection')
-        info=json.loads(subprocess.check_output(['gh','api',path+'/attempts/1/jobs?per_page=100']))
-        update,=[j for j in info['jobs'] if j['name']=='update']
-        steps={s['name']:s['conclusion'] for s in update['steps']}
-        require(all(steps.get(n)=='success' for n in ('Verify saved ledger and original pending history',
-                'Sync reviewed historical financing batches','Publish full D1 financing snapshot'))
-                and steps.get('Check company and sector coverage before upload')=='failure'
-                and all(steps.get(n)=='skipped' for n in (FETCH,SYNC,SAVE,'Deploy published pages',
-                     'Retry Pages deployment','Acknowledge verified history versions')), 'Unsafe projection boundary')
-        require(git('rev-parse',meta['head_sha']+':ledger.json')==git('rev-parse','HEAD:ledger.json'),
-                'Ledger changed after synchronization')
+        if not direct:
+            path=f"repos/{env['GITHUB_REPOSITORY']}/actions/runs/{prior}"
+            meta=json.loads(subprocess.check_output(['gh','api',path]))
+            require(meta['path']=='.github/workflows/daily.yml' and meta['head_branch']=='main'
+                    and meta['run_attempt']==1 and meta['conclusion']=='failure', 'Unexpected failed projection')
+            info=json.loads(subprocess.check_output(['gh','api',path+'/attempts/1/jobs?per_page=100']))
+            update,=[j for j in info['jobs'] if j['name']=='update']
+            steps={s['name']:s['conclusion'] for s in update['steps']}
+            require(all(steps.get(n)=='success' for n in ('Verify saved ledger and original pending history',
+                    'Sync reviewed historical financing batches','Publish full D1 financing snapshot'))
+                    and steps.get('Check company and sector coverage before upload')=='failure'
+                    and all(steps.get(n)=='skipped' for n in (FETCH,SYNC,SAVE,'Deploy published pages',
+                         'Retry Pages deployment','Acknowledge verified history versions')), 'Unsafe projection boundary')
+            require(git('rev-parse',meta['head_sha']+':ledger.json')==git('rev-parse','HEAD:ledger.json'),
+                    'Ledger changed after synchronization')
         directory=tmp/'synchronized-history'
         subprocess.run(['gh','run','download',prior,'-n','history-daily-receipt-1','-D',str(directory)],check=True)
         original=json.loads((directory/'snapshot.json').read_bytes())
         require(original['snapshot']==snapshot and original['entries']==frozen, 'Wrong synchronized snapshot')
+        if direct:
+            receipt=tmp/'history-receipt'
+            receipt.mkdir(exist_ok=True)
+            (receipt/'continuation.json').write_text(json.dumps(dict(
+                source=int(run),sourceAttempt=1,snapshot=snapshot,ledger=digest_bytes(ledger),
+                mode='synced_pages_only',release=int(env['GITHUB_RUN_ID']))))
     print(proof, 'versions:', len(frozen), flush=True)
 
 

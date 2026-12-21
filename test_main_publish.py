@@ -121,3 +121,29 @@ class Resume(unittest.TestCase):
             row['writes']=1
             with self.assertRaises(ValueError):
                 resume.csv_scope(plan)
+
+
+class SynchronizedBoundary(unittest.TestCase):
+    def test_require_exact_block_and_saved_ledger(self):
+        meta=dict(path='.github/workflows/daily.yml',head_branch='main',run_attempt=1,
+                  event='workflow_dispatch',status='completed',conclusion='failure',display_title='Guanshi automatic daily')
+        steps={n:'success' for n in (resume.FETCH,resume.SYNC,resume.SAVE,'Freeze the scheduled history queue',
+            'Preserve exact ledger before database synchronization','Precheck frozen history and stage reviewed data',
+            'Sync reviewed historical financing batches','Publish full D1 financing snapshot',
+            'Project company introductions and institution brands','Verify and enrich recent financing company links',
+            'Save coverage comparison','Save historical queue verification and recovery evidence')}
+        steps.update({n:'skipped' for n in ('Verify saved ledger and original pending history',
+            'Run actions/upload-pages-artifact@v3','Deploy published pages','Retry Pages deployment',
+            'Acknowledge verified history versions')})
+        steps['Check company and sector coverage before upload']='failure'
+        def check(saved=b'ledger'):
+            jobs=[dict(name='automatic',conclusion='success'),dict(name='update',conclusion='failure',
+                  steps=[dict(name=k,conclusion=v) for k,v in steps.items()])]
+            resume.verify_blocked_daily(meta,jobs,b'ledger',saved)
+        check()
+        with self.assertRaises(ValueError):check(b'changed')
+        for key in steps:
+            with self.subTest(key=key), patch.dict(steps,{key:'cancelled'}):
+                with self.assertRaises(ValueError):check()
+        with patch.dict(meta,run_attempt=2):
+            with self.assertRaises(ValueError):check()

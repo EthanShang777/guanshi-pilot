@@ -107,3 +107,47 @@ class Projection(unittest.TestCase):
         self.assertEqual(relations(data)[0],{a:['主体','机构',b]})
         data[a]['relatedInstitutions'].append(['另一机构','other','来源','管理或品牌关系'])
         self.assertEqual(relations(data),({},{a}))
+
+
+class IndependentHeadline(unittest.TestCase):
+    def setUp(self):
+        url='https://m.pedaily.cn/vc/company/123.html'
+        legal='测试科技有限公司'
+        proof=[dict(url=url)]
+        self.row=dict(name='测试',registeredName=legal,profileEvidence=dict(name='测试',proof=proof))
+        self.task=dict(active=True,status='queued',company=dict(id='k',companyId='k',name='测试'),
+                       result=dict(status='queued',companyId='k'))
+        self.fact=dict(row='a'*64,url=url,headline='光学元件研发商')
+        self.state=dict(companies={'k':self.task},profileChecks={},issuerChecks={},primaryReviewPending=[],
+                        subsectorChecks={url:dict(id='k',legal=legal,fact=self.fact)},
+                        profileDecisions={'k':dict(name='测试',legal=legal,proof=proof)})
+        self.row['classification']=dict(companyId='k',name=legal,status='identity_conflict',
+            reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',products=[],
+            diagnostics=dict(counts=dict(ambiguousMatches=0)))
+
+    def check(self):
+        return next(evidence(self.state,{'k':self.row}))[1]
+
+    def test_requeued_with_same_verified_legal_identity(self):
+        from unittest.mock import patch
+        self.assertEqual(self.check(),'headline')
+        public=self.row['classification']
+        for obj,field,value in [(public,'name','异名'),(public,'companyId','other'),
+            (public,'reason','同名主体'),(public,'products',[{}]),(self.task,'active',False),
+            (self.row['profileEvidence'],'proof',[]),(self.task['company'],'identityCandidates',['x']),
+            (self.task['result'],'companyId','other'),(public['diagnostics']['counts'],'ambiguousMatches',1)]:
+            with self.subTest(field=field),patch.dict(obj,{field:value}):
+                self.assertEqual(self.check(),'identity')
+
+    def test_primary_review_pending_keeps_only_bound_business(self):
+        del self.row['classification']
+        self.state['primaryReviewPending']=['k']
+        self.assertEqual(self.check(),'pending')
+        for status in ('verified','multi_business'):
+            self.task['status']=self.task['result']['status']=status
+            self.assertEqual(self.check(),'headline')
+        self.task['company']['namesakes']=['other']
+        self.assertEqual(self.check(),'pending')
+        self.task['company'].pop('namesakes')
+        self.fact.update(headline='',objects=['光学元件'])
+        self.assertEqual(self.check(),'pending')

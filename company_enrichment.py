@@ -61,6 +61,35 @@ def product_source_gap(task, row, *, confirmed_research=False, key=None, decisio
     )
 
 
+def bound_headline(key, row, task, sources):
+    """A legal-name matched headline is independent of primary taxonomy review."""
+    company=task.get('company') or {}
+    result=task.get('result') or {}
+    legal=row.get('registeredName') or ''
+    return (bool(legal) and task.get('active') is True
+            and key==company.get('id')==company.get('companyId')==result.get('companyId')
+            and company.get('name') in (legal,row['name'])
+            and company.get('registeredName') in (None,'',legal)
+            and not company.get('namesakes') and not company.get('identityCandidates')
+            and not (result.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+            and len({h for url,(h,_,_) in sources.items() if PROFILE.fullmatch(url) and clean(h,True)})==1)
+
+
+def requeued_gap(key, row, task, sources, decision):
+    # A new queued job has no diagnosis. Validate the persisted product decision
+    # against its own ID and the approved name, without transferring its status.
+    previous=row.get('classification') or {}
+    applied=row.get('profileEvidence') or {}
+    if not (task.get('status')==task.get('result',{}).get('status')=='queued'
+            and previous.get('status')=='identity_conflict' and previous.get('companyId')==key
+            and previous.get('name')==row.get('registeredName')==decision.get('legal')
+            and row['name']==applied.get('name')==decision.get('name')
+            and applied.get('proof') and applied['proof']==decision.get('proof')
+            and not task['result'].get('products') and bound_headline(key,row,task,sources)):
+        return False
+    return product_source_gap(dict(task,result=previous),row,key=key,decision=decision)
+
+
 def evidence(state, rows):
     # Compare a source binding with today's company, not with an old display alias.
     names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
@@ -99,14 +128,15 @@ def evidence(state, rows):
         research_match = statements.get(k,{}).get('method') == 'research' and not sources
         product_gap = product_source_gap(task,row,confirmed_research=research_match,
                                          key=k,decision=state.get('profileDecisions',{}).get(k))
+        public=row.get('classification') or {}
+        same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
+                  and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                  and not public.get('products'))
         if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_gap)
                 or task.get('active') is False
-                or ((row.get('classification') or {}).get('status') == 'identity_conflict'
-                    and not (product_gap
-                             and row['classification'].get('reason') == task['result'].get('reason')
-                             and not (row['classification'].get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')
-                             and not row['classification'].get('products')))):
+                or (public.get('status') == 'identity_conflict' and not same_gap
+                    and not requeued_gap(k,row,task,sources,state.get('profileDecisions',{}).get(k,{})))):
             yield k,'identity',None
             continue
         # A named issuer's own statement does not approve or depend on a taxonomy path.
@@ -114,7 +144,10 @@ def evidence(state, rows):
             fact=statements[k]
             yield k,'headline',dict(title=fact['text'],url=fact['url'],hash=fact['hash'])
             continue
-        if k in pending:
+        if k in pending and not (
+                task.get('status') in ('verified','multi_business')
+                and task.get('status')==task.get('result',{}).get('status')
+                and bound_headline(k,row,task,sources)):
             yield k,'pending',None
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}
