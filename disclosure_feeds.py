@@ -68,8 +68,12 @@ def observation(key,when,url,title,body):
         if full[1].startswith(name):name=full[1]
     review=bool(MULTI.search(title) or re.search(r'拟|计划|寻求|传闻|或将|累计|基金设立|周报|半年内',title.split('，')[0]))
     actors=[x for x in investors(body) if not re.search('某|旗下|投资方|本轮|财务顾问',x)]
-    return dict(day=when,url=url,company=name,stage=stage,amount=financing_amount(title.split('，')[0],body),
+    from daily_profile import extract
+    row = dict(day=when,url=url,company=name,stage=stage,amount=financing_amount(title.split('，')[0],body),
                 investors=actors,review=review,source=key)
+    if not review and (hint := extract(name,'',body)):
+        row['profileHint']=hint
+    return row
 
 def collect(key):
     rows=[]

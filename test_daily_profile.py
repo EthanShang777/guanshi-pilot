@@ -42,7 +42,7 @@ class DailyProfileTests(TestCase):
 
     def test_review(self):
         review=json.loads(Path(__file__).with_name('daily-profile-review.json').read_bytes())
-        self.assertEqual(len(review),244)
+        self.assertEqual(len(review),262)
         for eid,item in review.items():
             self.assertRegex(eid,'^[a-f0-9]{24}$')
             self.assertRegex(item['company'],'^[a-f0-9]{24}$')
@@ -180,3 +180,51 @@ class DailyProfileTests(TestCase):
         self.assertEqual(json.dumps(state,sort_keys=True),before)
         event,=state['events']
         self.assertEqual(event['profileHints'][event['sources'][0]]['leaf'],'灵巧手')
+
+    def test_subject_descriptors_and_adjacent_business(self):
+        self.assertEqual(extract('毅富能源','','近日，全钒液流电池企业毅富能源完成Pre-A轮融资。')['code'],'11.02')
+        self.assertEqual(extract('华翊量子','','国内离子阱量子计算领军企业华翊博奥（北京）量子科技有限公司（以下简称“华翊量子”）宣布完成增资。')['code'],'02.01')
+        self.assertEqual(extract('索拉智能','','惠州市索拉智能科技有限公司12月21日完成数千万元Pre-A轮融资，由甲投资。该公司2024年4月成立，主营精密执行机构，产品配套车企。')['leaf'],'精密执行机构')
+        for bad in ('全钒液流电池企业甲公司投资毅富能源。','毅富能源供应商完成融资。该公司主营精密执行机构。',
+                    '毅富能源完成融资。另一家公司主营精密执行机构。','全钒液流电池企业毅富能源的供应商完成融资。',
+                    '毅富能源完成融资。该公司主营精密执行机构配件。'):
+            self.assertFalse(extract('毅富能源','',bad))
+
+    def test_card_requires_exact_registration_and_header(self):
+        from daily_source_profiles import profile_card
+        url='https://m.pedaily.cn/vc/company/909912.html'
+        legal='北京悠智航宇科技有限公司'
+        title='航天被动热控材料研发商'
+        text=f'悠智航宇_{title}|投资界\n悠智航宇\n{title}\n工商信息显示，{legal} 法定代表人为某某'
+        def check(s):
+            return profile_card(legal,url,dict(finalUrl=url,text=s,contentHash='b'*64))
+        fact=check(text)
+        self.assertEqual((fact['displayName'],fact['code'],fact['leaf']),('悠智航宇','10.03','航天被动热控材料'))
+        self.assertFalse(check(text.replace('北京','南京')))
+        self.assertFalse(check(text.replace(title,'其他',1)))
+        self.assertFalse(check(text.replace('工商','AI市场洞察 工商')))
+        self.assertFalse(check(text.replace('悠智航宇_','其他公司_')))
+
+    def test_matched_second_source_enriches_one_event(self):
+        from datetime import date
+        from disclosure_feeds import observation
+        from disclosure_merge import merge
+        url='https://m.pedaily.cn/first/201574.shtml'
+        day='2026-12-21'
+        report=observation('pedaily',day,url,'索拉智能完成Pre-A轮融资',
+                           '惠州市索拉智能科技有限公司完成Pre-A轮融资，由明月资本投资。该公司主营精密执行机构。')
+        self.assertEqual(report['profileHint']['code'],'08.03')
+        item=dict(id='1234',company=report['company'],round=report['stage'],day=day,sources=[url])
+        state=dict(events=[item])
+        for _ in range(2):
+            merge(state,[],[{'pedaily':{'rows':[report]}}],date.fromisoformat(day))
+        self.assertEqual(item['profileHints'],{url:report['profileHint']})
+        self.assertEqual(len(state['events']),1)
+        self.assertEqual(item['sources'],[url])
+
+    def test_extra_evidence_must_still_be_linked(self):
+        url='https://m.pedaily.cn/vc/company/909912.html'
+        r=['e','测试公司',[],'2026-12-21']+['']*7+['company.html?id=c']
+        evidence=dict(company='c',name=r[1],day=r[3],linkedSource=url,sources=[url],code='10.03')
+        c=dict(name=r[1],events=[['deal.html?id=e',r[3],'','',[],['https://example.org/other']]])
+        self.assertIn('pending',review_hint(r,c,evidence,{}))

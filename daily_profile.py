@@ -32,13 +32,14 @@ RULES = (
 PRODUCTS = {
     '01.01':'射频芯片 模拟芯片 显示驱动芯片 量子芯片',
     '01.02':'先进封装 晶圆代工', '01.03':'晶圆检测设备 薄膜沉积设备',
-    '02.01':'量子计算机 中性原子量子计算机', '03.03':'光学传感器 光模块',
+    '02.01':'量子计算机 中性原子量子计算机 离子阱量子计算机 离子阱量子计算', '03.03':'光学传感器 光模块',
     '04.01':'智能眼镜 智能戒指', '05.01':'多模态大模型 世界模型',
     '05.03':'训练数据处理平台', '06.01':'分布式数据库',
     '06.02':'应用安全软件', '07.01':'人形机器人 工业机器人整机 清洁机器人 仓储机器人 养老陪伴机器人',
     '07.02':'灵巧手 精密减速器 机器人关节', '07.03':'视触觉传感器 机器人控制软件',
     '08.02':'光谱仪', '10.02':'可回收火箭 运载火箭 卫星平台',
-    '10.01':'无人机整机', '11.02':'储能电池 固态电池 钠离子电池',
+    '10.01':'无人机整机', '08.03':'精密执行机构 微型特种电机', '10.03':'航天被动热控材料',
+    '11.02':'全钒液流电池 储能电池 固态电池 钠离子电池',
     '13.01':'抗体药物 核酸药物 细胞治疗药物 小分子靶向药物',
     '13.02':'手术机器人 超声脑机接口 介入器械', '13.03':'细胞冻存液',
 }
@@ -82,8 +83,23 @@ def extract(name, legal, text):
     if not names:
         return {}
     subject='(?:'+'|'.join(map(re.escape,sorted(names,key=len,reverse=True)))+')'
-    classes=set()
-    products=set()
+    # Company descriptors before the subject and a tightly bound follow-up
+    # clause. A customer, investor or application does not establish a path.
+    term = '('+'|'.join(map(re.escape,sorted(PRODUCT_PATHS,key=len,reverse=True)))+')'
+    extra = set()
+    opening = re.sub(r'^(?:近日|日前)[，, ]*','',text.strip())
+    head = re.match(r'^(?:国内)?'+term+r'(?:领军)?(?:企业|厂商|研发商)('+subject+
+                    r'|[一-龥（）()]{2,38}有限公司)(?=宣布|完成|获得|[（(])',opening)
+    if head:
+        owner=head[2]
+        if owner in names or (not legal and LEGAL.fullmatch(owner) and re.match(
+                r'[（(](?:以下)?简称[“"]'+re.escape(name)+r'[”"][）)]',opening[head.end():])):
+            extra.add(head[1])
+    following = re.match(r'^('+subject+r'|[一-龥]{2,30}有限公司)(?:[0-9年月日 ]+)?(?:宣布)?完成[^。]{0,75}融资(?:，由[^。]{1,70}投资)?。该公司(?:[0-9年月日]+成立，)?主营'+term+r'(?=[，。]|$)',opening)
+    if following and (following[1] in names or (not legal and following[1].endswith(name+'科技有限公司'))):
+        extra.add(following[2])
+    classes={PRODUCT_PATHS[leaf] for leaf in extra}
+    products=set(extra)
     areas=set()
     for line in re.split('[。！？;；\n]',text):
         s=line.strip()
@@ -124,6 +140,8 @@ def review_hint(row, company, review, cues):
         raise ValueError('Profile event mismatch '+eid)
     if review and (review['company']!=key or review['name'] not in names or review.get('day')!=day):
         return {'pending':'主体绑定变化'}
+    if review.get('linkedSource') and review['linkedSource'] not in event[5]:
+        return {'pending':'融资来源变化'}
     if review.get('hold'):
         return {'pending':review['reason']}
     # A product-source rejection is not evidence that the event belongs to a
@@ -147,6 +165,7 @@ def review_hint(row, company, review, cues):
     ambiguous=company.get('namesakes') or company.get('legalCandidates')
     if not ambiguous:
         signals=set()
+        evidence={}
         for url in event[5]:
             signal=cues.get(url)
             if not signal or signal['company'] not in names or not allowed_source(url):
@@ -157,6 +176,8 @@ def review_hint(row, company, review, cues):
             cue=signal.get('profileHints',{}).get(url,{})
             if cue.get('code'):
                 leaf=cue.get('leaf','')
+                if PRODUCT_PATHS.get(leaf)==cue['code']:
+                    evidence[leaf]=url
                 signals.add((cue['code'],leaf if PRODUCT_PATHS.get(leaf)==cue['code'] else ''))
             if not item.get('area') and cue.get('area'):
                 item.update(area=cue['area'],basis=cue['basis'])
@@ -170,7 +191,11 @@ def review_hint(row, company, review, cues):
             item.setdefault('code',code)
             leaves={leaf for _,leaf in signals if leaf}
             if item['code']==code and len(leaves)==1:
-                item.setdefault('leaf',leaves.pop())
+                leaf=leaves.pop()
+                item.setdefault('leaf',leaf)
+                if not review and leaf in evidence:
+                    item['business']='主营方向为'+leaf+'。'
+                    item['sources']=[evidence[leaf],*item.get('sources',[])]
     if not item.get('area') and not company.get('legalCandidates'):
         legal=company.get('registeredName') or name
         if area:=legal_area(legal):
@@ -183,6 +208,8 @@ def project(records):
     from fa_publication import write_search_indexes
     from recent_company import recent_rows
     review=read(HERE/'daily-profile-review.json')
+    from daily_source_profiles import prepare
+    renamed=prepare(records,review)
     ledger=read(HERE/'ledger.json')['events']
     cues={url:e for e in ledger for url in e.get('sources',[]) if e.get('profileHints') or e.get('registered_name')}
     manifest=read(records/'manifest.json')
@@ -238,7 +265,14 @@ def project(records):
                         chosen.setdefault('sources',[]).extend(p.get('sources',[]))
                         chosen[field+'Event']=row[0]
             if chosen:
+                for event, hint in items:
+                    if hint.get('event')==event[0] and hint.get('business')==chosen.get('business'):
+                        chosen['sourceCard']=review[event[0]]
+                        break
                 chosen['sources']=list(dict.fromkeys(chosen.get('sources',[])))
+                for event,hint in items:
+                    if hint.get('displayName')==company['name']:
+                        chosen['displayName']=company['name']
                 profiles[key]=chosen
             area=existing or chosen.get('area')
             if not area:
@@ -252,7 +286,7 @@ def project(records):
                     row[10]=area
         if dirty:write(file,companies)
     write(records/'financing-profiles.json',profiles)
-    if not changes:
+    if not changes and not renamed:
         return
     for prefix in {eid[:2] for eid in changes}:
         file=records/f'deal-{prefix}.json'
@@ -296,6 +330,8 @@ def audit(root, rows, load, profiles, companies):
         deal=load('deal',eid)
         current=load('primary',cid,1)
         fact=profiles.get(cid,{})
+        if fact.get('displayName') and not (fact['displayName']==company['name']==deal['company']==r[1]==directory[cid][1]):
+            raise ValueError('Inconsistent financing company name '+eid)
         if eid in checks or current[:5]!=industry['paths'][industry['lookup'][cid]] or preview.get(cid,current[:5])!=current[:5]:
             raise ValueError('Inconsistent current industry '+eid)
         if (company.get('location','')!=directory[cid][3] or (deal.get('location') or '')!=r[10]
@@ -319,6 +355,8 @@ def audit(root, rows, load, profiles, companies):
         if not r[10]:missing.append('area')
         if current[0]=='unknown':missing.append('industry')
         if cid in companies and companies[cid]['status'] not in ('verified','existing'):missing.append('business')
+        if fact.get('businessEvent')==eid and fact.get('business') and 'business' in missing:
+            raise ValueError('Verified introduction not published '+eid)
         checks[eid]=dict(company=cid,area=r[10],industry=current[0],missing=missing,
                          levels=[current[0],current[2],current[3]][:level],
                          amount=bool(r[6]),round=bool(r[5]),valuation=bool(r[8]),investorCount=len(r[7]),

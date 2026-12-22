@@ -92,5 +92,15 @@ def merge(state,held,feeds,today,lookup=index_names):
             title=name+'完成'+stage+'融资',amount_display=amount,first_close=False,
             investors=sorted(common),sources=sorted(r['url'] for r in priced)))
     known={u for e in events for u in e['sources']}
+    # Use the same observations once. Only a link accepted above may enrich
+    # its own dated event, and disagreements remain separate by source URL.
+    for e in events:
+        for url in e['sources']:
+            obs=pending.get(url,{})
+            if (obs.get('profileHint') and not obs.get('review')
+                    and obs.get('day')==e['day'] and obs.get('company')==e['company']
+                    and obs.get('stage')==e['round'] and obs.get('source') in LINK
+                    and re.fullmatch(LINK[obs['source']],url)):
+                e.setdefault('profileHints',{}).setdefault(url,obs['profileHint'])
     state['pendingReports']=[pending[u] for u in sorted(pending) if u not in known]
     print('Pending disclosures',len(state['pendingReports']))
