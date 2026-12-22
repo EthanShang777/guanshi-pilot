@@ -199,6 +199,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     rules = reviewed_rules() if identity_rules is None else identity_rules
     institution_facts = tuple(institution_facts)
     observations = [json.loads(row[-1]) for row in institution_facts]
+    issuer_basis = {}
     sourced_company_keys = {}
     for evidence in observations:
         if 'companyKey' in evidence:
@@ -254,6 +255,11 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
         event_merges.update(shared_reports(active_rows, rules.get('sharedDisclosures', [])))
         review_allocations(active_rows, rules.get('allocationReviews', []))
         event_merges.update(project_reviews(active_rows, rules.get('scopeReviews', [])))
+        from issuer_review import project, reviews, sector_basis
+        issuer_basis = {g["canonical"]:g["pathBasis"] for g in reviews() if "pathBasis" in g}
+        issuer_links, deal_links = project(active_rows, reviewed_names, reviews())
+        company_merges.update(issuer_links)
+        event_merges.update(deal_links)
         if review:
             Path(review_path).write_text(json.dumps(review, ensure_ascii=False, indent=2))
             print(f'::warning::{len(review)} disclosure groups retained separately for review')
@@ -779,6 +785,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 profile = profiles.get(entity_row['name']) if len(names[entity_row['name']]) == 1 else None
                 latest = (visible or items or [None])[0]
                 preferred = next((d for d in visible if d['sectorId'] != 'unknown'), latest)
+                if k in issuer_basis:
+                    preferred = sector_basis(preferred, visible, issuer_basis[k])
                 parts[k[:2]][k].update(profile=profile, research=research, researchOnly=entity_row.get('researchOnly',False),
                     primary=preferred['sector'] if preferred else '', sub=preferred['sub'] if preferred else '',
                     primaryId=preferred['sectorId'] if preferred else 'unknown', subId=preferred['subId'] if preferred else '',

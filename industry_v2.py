@@ -159,6 +159,10 @@ EVENT_PATHS = {
 }
 
 
+from issuer_review import reviews as issuer_reviews
+ISSUER_PATHS = {g['canonical']:(g['name'],g['pathReview']) for g in issuer_reviews() if 'pathReview' in g}
+
+
 def refine(current, profile, entry, *, key=None, name=None):
     """Narrow an unresolved path without replacing independently verified products."""
     from profile_subsectors import depth, verified
@@ -180,6 +184,13 @@ def refine(current, profile, entry, *, key=None, name=None):
             group='待细分'
         leaf=''
     known=depth(old,second,third,labels=LABELS)
+    if key in ISSUER_PATHS and not entry.get('products'):
+        alias, pin = ISSUER_PATHS[key]
+        if (name == alias and list(current) == pin['prior']
+                and not (entry.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                and profile.get('codeEvent') == profile.get('businessEvent') == pin['event']
+                and (code,leaf) == (pin['code'],pin['leaf']) and pin['url'] in profile['sources']):
+            return root,group,leaf,'融资公司资料'
     # Preserve the reviewed December path across the legal-identity redirect.
     # The older directory term is generic. A product or another path takes precedence.
     if (key=='389ac181c964e07e52fe4021' and name=='拓领博泰' and not entry

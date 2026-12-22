@@ -1,0 +1,94 @@
+import json
+from pathlib import Path
+from unittest import TestCase
+
+from issuer_review import conflicts, project, reviews, sector_basis
+from record_identity import stable_id
+
+
+class IssuerChecks(TestCase):
+    def test_legal_and_credit(self):
+        a = {'name':'甲', 'registration':{'creditCode':'91511521MACB0XRM0U'}}
+        b = {'name':'乙', 'registration':{'creditCode':'91511521MACB0XRM0U'}}
+        self.assertEqual(conflicts({'1':a,'2':b}, {})[0], {('issuer_credit_split','1','2')})
+        co = {'1':{'name':'例子（北京）科技有限公司'},'2':{'name':'例子'}}
+        self.assertEqual(conflicts(co, {'2':['例子(北京)科技有限公司']})[0],
+                         {('issuer_legal_split','1','2')})
+
+    def test_shared_name_is_not_an_identifier(self):
+        co = {'1':{'name':'同名','aliases':['上海同名科技有限公司']},
+              '2':{'name':'同名','registeredName':'上海同名科技有限公司'}}
+        self.assertEqual(conflicts(co,{}), (set(),set()))
+        co['1']['registeredName']=co['2']['registeredName']='Example Limited'
+        errors,pending=conflicts(co,{})
+        self.assertFalse(errors)
+        self.assertEqual(len(pending),1)
+
+    def test_review_scope(self):
+        old, target = set(), set()
+        labels = json.loads(Path('company-display-names.json').read_bytes())
+        for g in reviews():
+            self.assertFalse(old.intersection(g['archives']))
+            old.update(g['archives'])
+            target.add(g['canonical'])
+            self.assertTrue(all(s.startswith('https://') for s in g['sources']))
+            self.assertEqual(len(set(g['financings'])),len(g['financings']))
+            if not g.get('portfolioName'):
+                self.assertEqual(labels[g['canonical']]['registeredName'],g['registeredName'])
+            if pair:=g.get('duplicate'):
+                self.assertIn(pair['primary'],g['financings'])
+                self.assertNotIn(pair['other'],g['financings'])
+                self.assertGreaterEqual(len(pair['investors']), 2)
+        self.assertFalse(old & target)
+
+    def test_separate_rounds_and_fail_closed(self):
+        old, k = [stable_id('company',x) for x in ('a','b')]
+        event = stable_id('event','one')
+        label = dict(name='公司',registeredName='例子科技有限公司', aliases=[])
+        g = dict(label,canonical=k,archives={old:[event]},sources=['https://example.org'])
+        def data():
+            return {e:dict(company_id=c,company_name='公司',round=r,event_id=e)
+                    for c,e,r in [('a','one','A轮'),('b','two','B轮')]}
+        original = data()
+        active = dict(original)
+        self.assertEqual(project(active,{k:label},[g]),({old:k},{}))
+        self.assertEqual(original,data())
+        self.assertEqual([v['round'] for v in active.values()],['A轮','B轮'])
+        self.assertEqual(active['one']['company_id'],'b')
+        extra = data()
+        extra['unknown']=dict(extra['one'],event_id='unknown')
+        with self.assertRaisesRegex(ValueError,'Unexpected issuer'):
+            project(extra,{k:label},[g])
+        stale = data()
+        stale['one']['company_name']='另一家公司'
+        with self.assertRaisesRegex(ValueError,'Unreviewed issuer'):
+            project(stale,{k:label},[g])
+
+    def test_basis_does_not_supersede_new_information(self):
+        a = dict(key='a', sectorId='ai',sub='')
+        b = dict(key='b', sectorId='ai',sub='分类')
+        pin = [['a','ai',''],['b','ai','分类']]
+        self.assertEqual(sector_basis(a,[a,b],pin),b)
+        self.assertEqual(sector_basis(a,[a,dict(b,sub='不同')],pin),a)
+        self.assertEqual(sector_basis(b,[a,b],pin),b)
+
+    def test_pinned_pair_and_signature_drift(self):
+        old, k = [stable_id('company',x) for x in ('a','b')]
+        other, primary = [stable_id('event',x) for x in ('one','two')]
+        label = dict(name='企业',registeredName='例子科技有限公司', aliases=[])
+        pair = dict(primary=primary,other=other,signature=['2026-01-02','天使轮','数千万元'],
+                    otherSignature=['2026-01-01','天使轮','未披露'])
+        g = dict(label,canonical=k,archives={old:[other]},sources=['https://example.org'],
+                 duplicate=pair,reason='同轮披露')
+        def data():
+            return {e:dict(company_id=c,company_name='企业',round='天使轮',event_id=e,
+                           date=day,amount=amount,sources_json='[]')
+                    for c,e,day,amount in [('a','one','2026-01-01','未披露'),('b','two','2026-01-02','数千万元')]}
+        active = data()
+        self.assertEqual(project(active,{k:label},[g]),({old:k},{other:primary}))
+        self.assertEqual(list(active),['two'])
+        self.assertEqual(len(active['two']['observations']),2)
+        changed = data()
+        changed['one']['round']='B轮'
+        with self.assertRaisesRegex(ValueError,'Recheck disclosure pairs'):
+            project(changed,{k:label},[g])

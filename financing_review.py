@@ -367,8 +367,13 @@ def audit(root, rules):
         if sorted((v['institutionId'],v['basis'],v.get('amountFen')) for v in deal.get('partyAllocations',[]))!=sorted(
                 tuple(v) for v in spec.get('prices',[])):
             problem('price_assignment',key)
+    issuer_report = {}
+    if rules.get('version', 0) >= 20:
+        import issuer_review
+        issuer_report, problems = issuer_review.audit(root, index, identity, record, issuer_review.reviews())
+        errors.update(problems)
     for finding in findings:
         pending.update(finding[1:])
-    return dict(indexed=len(index),deals=len(items),reviewed=len(seen),errors=sorted(errors),
+    return dict(issuerAudit=issuer_report,indexed=len(index),deals=len(items),reviewed=len(seen),errors=sorted(errors),
                 candidates=sorted(findings),candidateEvents=len(pending),
                 counts=dict(sorted(Counter(f[0] for f in findings).items())))
