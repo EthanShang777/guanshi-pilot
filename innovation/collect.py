@@ -149,6 +149,9 @@ def merge(rows,previous):
         p=groups.setdefault(k,dict(id=k,name=r['name'],company=r['company'],companyId=uid('org:'+org) if org else '',signals=[]))
         if not any(s['url']==r['url'] for s in p['signals']):p['signals'].append(r)
     for p in groups.values():
+        # Replacing the CES batch moves it to the end of the source map. Preserve
+        # the primary identity, artwork and editorial URL across refreshes.
+        p['signals'].sort(key=lambda s: s['source']!='CES')
         s=p['signals'][0]
         phrase=' '.join([p['name'],*s['tags']])
         p['track']=next((t for t,pat in RULES if re.search(pat,phrase,re.I)), '开发工具' if s['source']=='GitHub' else '其他创新')

@@ -85,3 +85,10 @@ class Channels(unittest.TestCase):
         self.assertEqual(rows[0]['observedFrom'],TRACKER)
         for bad in [html.replace(line(1),''),html.replace('Dec 22','Dec 21'),html.replace('Backers','Followers'),html.replace('a-11"','a-10"')]:
             with self.assertRaises(ValueError):tracked_projects(bad,day,{})
+
+    def test_ces_refresh_preserves_product_identity_and_cover(self):
+        from collect import merge,row,CES
+        ces=row('CES','Aina Ring',CES+'aina-ring/','Aina Computers, Inc.',image='https://www.ces.tech/x.webp')
+        ph=row('Product Hunt','Aina Ring','https://www.producthunt.com/products/dune-4','Aina Computers, Inc.')
+        before=merge([ces,ph],[])
+        self.assertEqual(merge([ph,ces],before),before)
