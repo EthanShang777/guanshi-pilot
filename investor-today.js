@@ -83,7 +83,7 @@
             <button type="button" id="ai-expand" hidden>放大阅读</button>
           </header>
           <div id="ai-intro">
-            <p>在这里阅读 AIHOT 当天全部动态，回看昨天和前天。开启后由本机浏览器直连 AIHOT。</p>
+            <p>阅读今天的 AIHOT 精选，也可回看昨天和前天。开启后由本机浏览器直连 AIHOT。</p>
             <button type="button" id="ai-enable" hidden>在本机开启</button>
           </div>
           <div id="ai-feed" hidden>
@@ -91,11 +91,11 @@
               <button type="button" aria-pressed="true">今天</button>
               <button type="button" aria-pressed="false">昨天</button>
               <button type="button" aria-pressed="false">前天</button>
-              <label><input type="checkbox" id="ai-select">只看精选</label>
+              <span>AIHOT 精选</span>
             </div>
             <div id="ai-info"><span id="ai-state" role="status"></span><button type="button" id="ai-refresh">刷新</button></div>
-            <div id="ai-stream" role="region" aria-label="AI 动态" tabindex="0"></div>
-            <footer>AIHOT · 北京时间<button type="button" id="ai-disable">关闭阅读</button></footer>
+            <div id="ai-stream" role="region" aria-label="AIHOT 精选" tabindex="0"></div>
+            <footer>北京时间<button type="button" id="ai-disable">关闭阅读</button></footer>
           </div>
         </div>
         <dialog id="ai-wide" aria-label="AI 热点"></dialog>`);
@@ -126,7 +126,6 @@
     const row = document.createElement('details');
     const summary = document.createElement('summary');
     const label = el('small',stamp.slice(11,16) + (item.publishedAt ? '' : ' 收录') + '　' + item.source.name);
-    if (item.selected) label.append(el('b','精选'));
     summary.append(label,el('strong',item.title));
     row.append(summary,el('p',item.summary || '来源暂未提供摘要。'));
     if (item.reason) row.append(el('p','推荐理由　' + item.reason));
@@ -141,10 +140,10 @@
   }
 
   function render() {
-    const selected = $('select').checked, target = date();
+    const target = date();
     const nodes = [];
     for (const entry of feed.rows.values()) {
-      if (!entry.stamp.startsWith(target) || (selected && !entry.item.selected)) continue;
+      if (!entry.stamp.startsWith(target)) continue;
       entry.node ??= article(entry.item,entry.stamp);
       nodes.push(entry.node);
     }
@@ -159,7 +158,7 @@
     }
     const wait = Math.max(0, Math.ceil((Number(get(pause) || 0) - Date.now()) / 1000));
     reviewed.hidden = !!complete() || !(wait || feed.error);
-    let message = complete() ? (nodes.length ? '共 ' + nodes.length + ' 条' : selected ? '暂无精选' : '暂无动态')
+    let message = complete() ? (nodes.length ? '共 ' + nodes.length + ' 条' : '暂无精选')
                              : '已读入 ' + nodes.length + ' 条';
     if (!complete()) {
       if (!nodes.length) message = wait ? 'AIHOT 暂时限流' : feed.error ? '暂时无法读取 AIHOT' : '正在读取…';
@@ -173,7 +172,7 @@
   }
 
   async function page(state) {
-    const url = new URL('https://aihot.news/api/v1/items?mode=all&by=published&window=7d&limit=100');
+    const url = new URL('https://aihot.news/api/v1/items?mode=selected&by=published&window=7d&limit=50');
     if (state.cursor) url.searchParams.set('cursor',state.cursor);
     const timeout = setTimeout(() => state.request?.abort(),15000);
     try {
@@ -200,7 +199,7 @@
       });
       for (const entry of rows) {
         const id = entry.item.id;
-        if (entry.stamp.slice(0,10) >= dateAt(2) && !state.rows.has(id)) state.rows.set(id,entry);
+        if (entry.item.selected === true && entry.stamp.slice(0,10) >= dateAt(2) && !state.rows.has(id)) state.rows.set(id,entry);
       }
       state.oldest = rows.at(-1)?.stamp.slice(0,10);
       state.done = !page.hasMore;
@@ -232,18 +231,28 @@
     offset = i;
     tabs.forEach(button => button.setAttribute('aria-pressed',String(tab === button)));
     list.scrollTop = 0;
+    if (!feed) return start();
     load();
   });
-  $('select').onchange = () => { list.scrollTop = 0; render(); };
   refresh.onclick = () => feed.error && !complete() ? load() : start();
+  // Do not fetch on mobile below the fold, or when opening the watch view.
+  const visible = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      visible.disconnect();
+      if (!feed && !$('feed').hidden) start();
+    }
+  });
   function enable(on) {
+    visible.disconnect();
     reviewed.hidden = $('intro').hidden = on;
     $('expand').hidden = $('feed').hidden = !on;
     if (on) {
       offset = 0;
-      $('select').checked = false;
       tabs.forEach((tab,i) => tab.setAttribute('aria-pressed',String(!i)));
-      return start();
+      if (reveal) return start();
+      $('state').textContent = '准备读取精选…';
+      refresh.disabled = true;
+      return visible.observe(panel);
     }
     reveal = false;
     if (wide.open) wide.close();
@@ -273,11 +282,13 @@
   window.addEventListener('storage',e => {
     if (e.key === pref || e.key === null) enable(get(pref) === '1');
   });
-  const rollover = () => { if (!document.hidden && feed && feed.today !== dateAt(0)) start(); };
+  const rollover = () => {
+    if (!document.hidden && feed && feed.today !== dateAt(0) && (wide.open || panel.getClientRects().length)) start();
+  };
   document.addEventListener('visibilitychange',() => { if (!document.hidden) rollover(); });
   setInterval(rollover,60000);
   window.addEventListener('pageshow',e => {
-    if (e.persisted && !!feed !== (get(pref) === '1')) enable(!feed);
+    if (e.persisted && $('feed').hidden === (get(pref) === '1')) enable(get(pref) === '1');
   });
   enable(get(pref) === '1');
 })();
