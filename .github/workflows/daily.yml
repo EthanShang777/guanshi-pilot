@@ -406,10 +406,32 @@ jobs:
           if-no-files-found: ignore
       - name: Project company introductions and institution brands
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
+        env:
+          PUBLISHED_RUN: ${{ inputs.published_run }}
+          ASSETS_ONLY: ${{ inputs.institution_assets_only }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags --depth=1 origin refs/heads/codex/company-classification-state
-          git rev-parse FETCH_HEAD
-          git show FETCH_HEAD:classification-state.json > "$RUNNER_TEMP/company-input.json"
+          # Replay the accepted input for this UI refresh only. The moving branch
+          # changed between builds 50989107730 and 50989857585 (five losses).
+          if [ "$ASSETS_ONLY" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; then
+            source_ref=584efd8f663469ed75634677d1f2c1bc268087ce
+            python - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          root = Path('public/records')
+          marker = json.loads((root/'company-coverage.json').read_bytes())
+          if marker['run'] != os.environ['PUBLISHED_RUN'] or marker['publicationGuard'] != 1:
+              raise ValueError('Unverified input snapshot')
+          PYTHON
+            mkdir "$RUNNER_TEMP/accepted-overviews"
+            cp public/records/company-overview-??.json "$RUNNER_TEMP/accepted-overviews/"
+            gh api "repos/$GITHUB_REPOSITORY/contents/classification-state.json?ref=$source_ref" -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/company-input.json"
+            echo "91afcd0ecf7b55ce5c3b770de2bd8050cad523726b4ea4187b78dc9dd888b2f4  $RUNNER_TEMP/company-input.json" | sha256sum --check -
+          else
+            git fetch --no-tags --depth=1 origin refs/heads/codex/company-classification-state
+            git rev-parse FETCH_HEAD
+            git show FETCH_HEAD:classification-state.json > "$RUNNER_TEMP/company-input.json"
+          fi
           python company_enrichment.py "$RUNNER_TEMP/company-input.json"
       - name: Verify and enrich recent financing company links
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
@@ -425,6 +447,14 @@ jobs:
       - name: Prepare browser assets before final coverage verification
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
         run: |
+          if [ -d "$RUNNER_TEMP/accepted-overviews" ]; then
+            python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from page_delivery import verify_asset_replay
+          verify_asset_replay(Path(os.environ['RUNNER_TEMP'])/'accepted-overviews', Path('public/records'))
+          PYTHON
+          fi
           python3 -m unittest test_page_delivery
           python3 page_delivery.py build
           for file in public/view-*.js; do node --check "$file"; done

@@ -56,6 +56,16 @@ class Delivery(unittest.TestCase):
         delivery.restore(self.site)
         self.assertEqual(page.read_text(), source)
 
+    def test_asset_replay_keeps_bound_titles_and_brands(self):
+        record = {'a': {'intro': {'title':'甲', 'url':'source'}, 'brands':{'x':'name'}}}
+        self.save('company-overview-aa', record)
+        delivery.write(self.out, 'company-overview-aa', record)
+        delivery.verify_asset_replay(self.out, self.records)
+        for field in ('intro', 'brands'):
+            self.save('company-overview-aa', {'a':{**record['a'], field:{}}})
+            with self.assertRaises(ValueError):
+                delivery.verify_asset_replay(self.out, self.records)
+
     def test_projection_scope_and_version(self):
         self.save('industry-taxonomy', dict(primaryVersion='v1',rows={'a':{}},companyClassifications={'x':'private test'}))
         self.save('industry-company-a', dict(a=['a','','甲'], ab=['a','','乙']))

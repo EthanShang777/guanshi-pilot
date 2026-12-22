@@ -31,6 +31,19 @@ def write(root, name, data):
     return digest(body)
 
 
+def verify_asset_replay(accepted, records):
+    def signatures(root):
+        result = {}
+        for page in root.glob('company-overview-??.json'):
+            for key, row in json.loads(page.read_bytes()).items():
+                result[key] = (row.get('intro'), row.get('brands'))
+        return result
+    before = signatures(accepted)
+    if not before or before != signatures(records):
+        raise ValueError('Asset refresh would change business introductions or institution brands')
+    print('Verified identical introductions and brands for', len(before), 'companies')
+
+
 def preview(records, out):
     meta = read(records, 'manifest')
     primary = read(records, 'answer-primary')
