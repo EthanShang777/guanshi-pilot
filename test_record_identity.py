@@ -304,3 +304,26 @@ class ArchiveReviewTests(unittest.TestCase):
         self.assertEqual(reconcile_disclosures(rows,[group]), {b:a,c:a})
         self.assertEqual(rows['a']['identityDecision']['fields'], {'amount':'10'})
         self.assertEqual([r['amount'] for r in rows['a']['observations']], ['15']*3)
+
+class SeparateIssuerRounds(unittest.TestCase):
+    def test_toll_biotech_joins_the_issuer_only(self):
+        import csv
+        from pathlib import Path
+        group=next(g for g in reviewed_rules()['companies'] if g['name']=='拓领博泰')
+        rows=[]
+        for n in (45,797):
+            with next(Path('historical-financing').glob('*-'+str(n)+'.csv')).open() as f:
+                rows.extend(r for r in csv.DictReader(f) if r['company_name']==group['registeredName'])
+        rows.append(dict(event_id='cv:flash:90378',company_id='',date_key='2026-12-18',round='B轮',
+                         company_name='拓领博泰',date_kind='报道日期',amount='数亿元',
+                         sources_json=json.dumps(group['issuerEvidence'])))
+        self.assertEqual(len(rows),4)
+        active,redirects,deals=normalize_rows(rows)
+        self.assertEqual(redirects,{'3bff9aa2c5b28cd1fb7b93c4':'389ac181c964e07e52fe4021'})
+        self.assertFalse(deals)
+        self.assertEqual(set(active),{r['event_id'] for r in rows})
+        self.assertEqual({r['company_id'] for r in active.values()},{group['id']})
+        self.assertEqual({r['date_key'] for r in active.values() if r['date_key'].startswith('2026')},
+                         {'2026-04-17','2026-12-18'})
+        other=dict(rows[-1],event_id='cv:flash:other',sources_json='[]')
+        self.assertFalse(normalize_rows([other])[0][other['event_id']]['company_id'])

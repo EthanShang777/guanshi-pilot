@@ -430,6 +430,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     for k in candidate:
         known[k]=True
     status=Counter()
+    usable,held=[],[]
     for k in base:
         if k not in current: key='inactive'
         elif k in blocked: key='identityHold'
@@ -438,13 +439,17 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         elif k in known: key='awaitingLead'
         else: key='awaitingScan'
         status[key]+=1
+        if key=='evidence':usable.append(k)
+        elif key=='identityHold' and (k in proofs or k in cache):held.append(k)
     report=dict(run=os.getenv('GITHUB_RUN_ID','local'),total=len(base),cohort=DIGEST,
                 status=dict(status),directoryPage=queue.get('scan',{}).get('page',1),
                 checkedProfiles=len(rows),reusedRequests=fetcher.reused,
                 newRecords=len(((set(proofs)-start_facts)|(cache-previous_cache))&base),
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     queue['report']=report
-    w.atomic_json(output/'business-report.json',report)
+    # Keep the ID-level audit in the private run artifact, outside the public site and logs.
+    w.atomic_json(output/'business-report.json',dict(report, evidenceIds=sorted(usable),
+                                                    heldEvidenceIds=sorted(held)))
     print('Business evidence',json.dumps(report,ensure_ascii=False),flush=True)
     return report
 

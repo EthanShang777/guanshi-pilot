@@ -144,6 +144,22 @@ class DailyProfileTests(TestCase):
                 specific=(broad[0], '其他分类','具体产品','档案产品线')
                 self.assertEqual(apply(c=specific),specific)
 
+    def test_preserve_reviewed_leaf_on_identity_redirect(self):
+        from industry_v2 import refine
+        eid='464452a9aac0c264af417759'
+        info=json.loads(Path('daily-profile-review.json').read_bytes())[eid]
+        current=('health','药物与生物制品','生物医药','档案业务')
+        profile=dict(info,codeEvent=eid,businessEvent=eid)
+        def apply(p=profile,c=current,entry=None,key=info['company']):
+            return refine(c,p,entry or {},key=key,name=info['name'])
+        self.assertEqual(apply(),(*current[:2],'自身免疫疾病药物','融资公司资料'))
+        self.assertEqual(apply(key='0'*24),current)
+        self.assertEqual(apply(entry={'products':[{}]}),current)
+        self.assertEqual(apply(dict(profile,sources=['other'])),current)
+        self.assertEqual(apply(dict(profile,businessEvent='other')),current)
+        specific=(*current[:2],'肿瘤药物',current[-1])
+        self.assertEqual(apply(c=specific),specific)
+
     def test_event_source_consensus(self):
         a,b='https://example.org/1','https://example.org/2'
         row=['eid','甲乙科技',[],'2026-12-01']+['']*7+['company.html?id=cid']

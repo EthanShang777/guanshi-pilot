@@ -124,3 +124,20 @@ class Queue(TestCase):
         self.assertFalse(list(publish.evidence(state,{K:dict(row,registeredName='另一公司')})))
         self.assertFalse(list(publish.evidence(state,{K:ROW})))
         self.assertEqual(list(publish.evidence(state,{K:dict(row,namesakes=['other'])}))[0][1],'identity')
+
+class EvidenceReceipt(TestCase):
+    @patch.object(b,'cohort',return_value={K})
+    @patch.object(b,'reviewed_names',return_value={})
+    def test_held_evidence_is_distinct_from_removed(self,*_):
+        import json
+        state={'companies':{},'subsectorChecks':{URL:dict(id=K,legal=LEGAL,fact=dict(url=URL,headline='光通信芯片研发商'))},
+               'businessQueue':{'scan':{'next':'2027'}}}
+        f=b.SharedFetcher()
+        with TemporaryDirectory() as folder,patch.object(f,'page',side_effect=AssertionError):
+            for held in [False,True]:
+                state['companies'][K]={'status':'identity_conflict' if held else 'verified'}
+                b.run(state,INV,f,Path(folder),NOW)
+                report=json.loads((Path(folder)/'business-report.json').read_text())
+                self.assertEqual(report['evidenceIds'],[] if held else [K])
+                self.assertEqual(report['heldEvidenceIds'],[K] if held else [])
+                self.assertNotIn('evidenceIds',state['businessQueue']['report'])

@@ -61,6 +61,7 @@ class InstitutionEvidenceTests(unittest.TestCase):
             with (TemporaryDirectory() as folder, patch.object(publish_master, 'OUT', Path(folder)),
                   patch.object(publish_master, 'research_pages'),
                   patch('investor_publication.publish_workspace'),
+                  patch('innovation.subpage.build'),
                   patch.object(Path, 'is_file', lambda path: path.name != 'reviewed-redirects.json' and is_file(path)),
                   patch.object(publish_master, 'reviewed_company_registrations', return_value={company_key: record})):
                 publish_master.build([], identity_rules=rules)

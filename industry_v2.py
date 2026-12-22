@@ -180,6 +180,14 @@ def refine(current, profile, entry, *, key=None, name=None):
             group='待细分'
         leaf=''
     known=depth(old,second,third,labels=LABELS)
+    # Preserve the reviewed December path across the legal-identity redirect.
+    # The older directory term is generic. A product or another path takes precedence.
+    if (key=='389ac181c964e07e52fe4021' and name=='拓领博泰' and not entry
+            and current==('health','药物与生物制品','生物医药','档案业务')
+            and profile.get('codeEvent')==profile.get('businessEvent')=='464452a9aac0c264af417759'
+            and (code,leaf)==('13.01','自身免疫疾病药物')
+            and 'https://m.pedaily.cn/first/201157.shtml' in profile['sources']):
+        return root,group,leaf,'融资公司资料'
     if key in EVENT_PATHS and reason=='档案产品线' and not entry.get('products'):
         eid, legal, alias, broad, reviewed, detail, url = EVENT_PATHS[key]
         if (current[:3]==broad and name==alias and entry.get('companyId')==key
