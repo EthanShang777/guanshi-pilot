@@ -40,6 +40,22 @@ class Delivery(unittest.TestCase):
         self.save('answer-primary', dict(preview={}))
         self.assertIsNone(delivery.preview(self.records, self.out))
 
+    def test_search_controls_precede_results_and_restore_cleanly(self):
+        self.save('industry-taxonomy', {})
+        self.save('manifest', dict(years=[]))
+        self.save('answer-primary', {})
+        (self.site/'sector-filter.js').write_text('const taxonomy = {"directions":{}};')
+        (self.site/'master-search.js').write_text(Path(__file__).with_name('master-search.js').read_text())
+        page = self.site/'search.html'
+        source = ('<meta charset="utf-8"><form id="archive-form"></form><p id="match-count"></p>'
+                  '<script defer src="master-search.js"></script>')
+        page.write_text(source)
+        delivery.build(self.site)
+        html = page.read_text()
+        self.assertLess(html.index("setupArchiveForm(document."), html.index('id="match-count"'))
+        delivery.restore(self.site)
+        self.assertEqual(page.read_text(), source)
+
     def test_projection_scope_and_version(self):
         self.save('industry-taxonomy', dict(primaryVersion='v1',rows={'a':{}},companyClassifications={'x':'private test'}))
         self.save('industry-company-a', dict(a=['a','','甲'], ab=['a','','乙']))

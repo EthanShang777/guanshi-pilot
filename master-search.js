@@ -1,3 +1,25 @@
+// Use this same synchronous form setup during parsing and in unbundled snapshots.
+function setupArchiveForm(form){
+  if(form.elements.days)return;
+  document.body.classList.add('flow-finance');
+  const span=document.createElement('label');span.textContent='披露时间';
+  const range=document.createElement('select');range.name='days';
+  for(const d of ['',7,30,90,180,365])range.add(new Option(d?'近 '+d+' 天':'全部时间',String(d)));
+  const given=new URLSearchParams(location.search).get('days');
+  if(given&&/^[1-9]\d{0,2}$/.test(given)&&Number(given)<=730&&![...range.options].some(o=>o.value===given))range.add(new Option('近 '+given+' 天',given));
+  span.append(range);form.elements.year.closest('label').before(span);
+  range.addEventListener('input',()=>{form.elements.year.value='';});
+  form.elements.year.addEventListener('input',()=>{range.value='';});
+  for(const k of ['company','investor'])form.elements[k].placeholder=k==='company'?'公司名称':'投资机构名称';
+  form.querySelector('button[type="reset"]').textContent='清除';
+  const args=new URLSearchParams(location.search);
+  const extra=document.createElement('details'),label=document.createElement('summary');
+  label.textContent='更多条件';extra.append(label);
+  const advanced=['year','sub','stage','mode'];
+  for(const key of advanced)extra.append(form.elements[key].closest('label'));
+  form.append(extra);extra.open=advanced.some(k=>args.get(k));
+}
+// End synchronous form setup
 (async()=>{
   const form=document.querySelector('#archive-form'), count=document.querySelector('#match-count'),list=document.querySelector('#matches');
   const keys=['company','investor','sector','year','stage','sub','mode','view'];
@@ -13,18 +35,8 @@
     const browse=!work&&location.pathname.endsWith('search.html');
     let cutoff='',through='';
     if(browse){
-      document.body.classList.add('flow-finance');
-      const span=document.createElement('label');span.textContent='披露时间';
-      const range=document.createElement('select');range.name='days';
-      for(const d of ['',7,30,90,180,365])range.add(new Option(d?'近 '+d+' 天':'全部时间',String(d)));
-      const given=new URLSearchParams(location.search).get('days');
-      if(given&&/^[1-9]\d{0,2}$/.test(given)&&Number(given)<=730&&![...range.options].some(o=>o.value===given))range.add(new Option('近 '+given+' 天',given));
-      span.append(range);form.elements.year.closest('label').before(span);
+      setupArchiveForm(form);
       keys.push('days');
-      range.addEventListener('input',()=>{form.elements.year.value='';});
-      form.elements.year.addEventListener('input',()=>{range.value='';});
-      for(const k of ['company','investor'])form.elements[k].placeholder=k==='company'?'公司名称':'投资机构名称';
-      form.querySelector('button[type="reset"]').textContent='清除';
     }
     const args=work?.args||new URLSearchParams(location.search),cache=new Map();
     if(browse)await sectorFilter.prepare?.(args);
@@ -37,9 +49,9 @@
     ]);
     const brandMap=data=>new Map(Object.values(data).map(([name,brand])=>[name,brand]));
     let brands=brandMap(relations),expanded,month;
-    if(!work){
+    if(!work&&!browse){
       const extra=document.createElement('details'),label=document.createElement('summary');label.textContent='更多条件';extra.append(label);
-      const advanced=browse?['year','sub','stage','mode']:['sub','stage','mode'];
+      const advanced=['sub','stage','mode'];
       for(const key of advanced)extra.append(form.elements[key].closest('label'));
       form.append(extra);extra.open=advanced.some(k=>args.get(k));
     }

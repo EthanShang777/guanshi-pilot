@@ -191,6 +191,31 @@ def build(root):
                 raise ValueError('Unsafe inline CSS: ' + match[1])
             return wrap(match[0], '<style>' + css + '</style>')
         html = CSS.sub(inline, html)
+        if name == 'search':
+            setup, marker, _ = (root / 'master-search.js').read_text().partition('// End synchronous form setup')
+            if marker and '</script' not in setup.lower():
+                first = html.index('</form>', html.index('<form id="archive-form"')) + len('</form>')
+                initialize = ('<script>(()=>{' + setup +
+                              "if(!new URLSearchParams(location.search).has('project'))"
+                              "setupArchiveForm(document.getElementById('archive-form'))})()</script>")
+                html = html[:first] + wrap('', initialize) + html[first:]
+            extra += '''<style>
+              .flow-finance #match-count:empty{min-height:1lh}
+              .flow-finance main:has(#matches:empty)>nav{display:none}
+            </style>'''
+        elif name == 'innovation':
+            extra += '''<style>
+              #main:has(>p[role=status]:only-child){min-height:100vh}
+              @media(max-width:1060px){#tabs:empty{min-height:calc(1lh + 16px)}}
+            </style>'''
+        elif name == 'index':
+            extra += '''<style>
+              main>.hero:has(+ #investor-workbench):not(:has(.flow-shortcuts))::after{
+                content:" ";font-size:14px;line-height:1.55;padding:9px 0}
+              @media(max-width:760px){
+                main>.hero:has(+ #investor-workbench):not(:has(.flow-shortcuts))::after{padding:6px 0}
+              }
+            </style>'''
         charset = re.search(r'<meta charset="utf-8"\s*/?>', html, re.I)
         if not charset:
             raise ValueError('Missing charset: ' + name)
