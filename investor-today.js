@@ -73,17 +73,40 @@
   const $ = id => document.getElementById('ai-' + id);
   const panel = $('news');
   if (!panel) return;
+  // Let funding follow the research, keeping the reading column uninterrupted.
+  const column = document.querySelector('.brief-column');
+  const funding = document.getElementById('flow-funding');
+  if (column && funding) {
+    column.append(funding);
+    new ResizeObserver(([entry]) => {
+      column.style.setProperty('--column-height', Math.ceil(entry.contentRect.height) + 'px');
+    }).observe(column);
+  }
+  // Keep the full text in the same paragraph for tracking and saved citations.
+  for (const copy of document.querySelectorAll('#brief-leads .brief-copy > p:first-child')) {
+    const text = copy.textContent;
+    if (text.length < 110 || copy.childElementCount) continue;
+    const cuts = [...text.matchAll(/。/g)].map(m => m.index + 1)
+      .filter(i => i >= 36 && i <= text.length - 32);
+    if (!cuts.length) continue;
+    const cut = cuts.sort((a,b) => Math.abs(a-text.length/2)-Math.abs(b-text.length/2))[0];
+    const rest = document.createElement('span');
+    rest.className = 'reading-break';
+    rest.textContent = text.slice(cut);
+    copy.replaceChildren(text.slice(0,cut),rest);
+  }
   // Older published snapshots contain a list of our reviewed briefs here.
   // Keep that list and its watch handlers intact when refreshing assets only.
   const reviewed = $('reviewed') || $('news-list');
   if (!reviewed) return;
   panel.querySelector(':scope > header')?.remove();
   panel.insertAdjacentHTML('afterbegin', `<div id="ai-reader">
-          <header><h2 id="ai-news-title">AI 热点</h2>
+          <header><h2 id="ai-news-title">AIHOT 精选</h2>
+            <button type="button" id="ai-refresh" hidden>刷新</button>
             <button type="button" id="ai-expand" hidden>放大阅读</button>
           </header>
           <div id="ai-intro">
-            <p>阅读今天的 AIHOT 精选，也可回看昨天和前天。开启后由本机浏览器直连 AIHOT。</p>
+            <p>开启后由本机直连 AIHOT，可在这里阅读近三天的精选摘要。</p>
             <button type="button" id="ai-enable" hidden>在本机开启</button>
           </div>
           <div id="ai-feed" hidden>
@@ -91,9 +114,8 @@
               <button type="button" aria-pressed="true">今天</button>
               <button type="button" aria-pressed="false">昨天</button>
               <button type="button" aria-pressed="false">前天</button>
-              <span>AIHOT 精选</span>
+              <span id="ai-state" role="status"></span>
             </div>
-            <div id="ai-info"><span id="ai-state" role="status"></span><button type="button" id="ai-refresh">刷新</button></div>
             <div id="ai-stream" role="region" aria-label="AIHOT 精选" tabindex="0"></div>
             <footer>北京时间<button type="button" id="ai-disable">关闭阅读</button></footer>
           </div>
@@ -125,8 +147,10 @@
   function article(item, stamp) {
     const row = document.createElement('details');
     const summary = document.createElement('summary');
-    const label = el('small',stamp.slice(11,16) + (item.publishedAt ? '' : ' 收录') + '　' + item.source.name);
-    summary.append(label,el('strong',item.title));
+    const time = el('time',stamp.slice(11,16));
+    time.dateTime = item.publishedAt || item.discoveredAt;
+    const source = el('small',(item.publishedAt ? '' : '收录时间 · ') + item.source.name);
+    summary.append(time,el('strong',item.title),source);
     row.append(summary,el('p',item.summary || '来源暂未提供摘要。'));
     if (item.reason) row.append(el('p','推荐理由　' + item.reason));
     // External text never becomes markup. Only an explicit source click navigates.
@@ -228,6 +252,9 @@
   }
 
   tabs.forEach((tab,i) => tab.onclick = () => {
+    if (!wide.open && $('days').getBoundingClientRect().top <= 1) {
+      panel.scrollIntoView({block:'start'});
+    }
     offset = i;
     tabs.forEach(button => button.setAttribute('aria-pressed',String(tab === button)));
     list.scrollTop = 0;
@@ -245,7 +272,7 @@
   function enable(on) {
     visible.disconnect();
     reviewed.hidden = $('intro').hidden = on;
-    $('expand').hidden = $('feed').hidden = !on;
+    refresh.hidden = $('expand').hidden = $('feed').hidden = !on;
     if (on) {
       offset = 0;
       tabs.forEach((tab,i) => tab.setAttribute('aria-pressed',String(!i)));
@@ -264,20 +291,31 @@
   }
   $('enable').onclick = () => { set(pref,'1'); reveal = true; enable(true); };
   $('disable').onclick = () => { set(pref,null); enable(false); };
+  let returnTo;
+  list.addEventListener('scroll',() => {
+    if (!wide.open) return;
+    const top = list.getBoundingClientRect().top;
+    returnTo = [...list.children].find(node => node.getBoundingClientRect().bottom > top + 16);
+  },{passive:true});
   $('expand').onclick = () => {
     if (wide.open) return wide.close();
-    const y = list.scrollTop;
+    const active = [...list.children].find(node => node.getBoundingClientRect().bottom > 55);
+    returnTo = null;
+    panel.style.minHeight = panel.offsetHeight + 'px';
     wide.append($('reader'));
     $('expand').textContent = '收起';
     wide.showModal();
-    list.scrollTop = y;
+    list.scrollTop = active ? active.getBoundingClientRect().top - list.getBoundingClientRect().top : 0;
   };
   wide.onclose = () => {
-    const y = list.scrollTop;
     wide.before($('reader'));
+    panel.style.minHeight = '';
     $('expand').textContent = '放大阅读';
-    list.scrollTop = y;
-    if (feed) $('expand').focus({preventScroll:true});
+    if (feed) {
+      const target = list.contains(returnTo) ? returnTo : null;
+      if (target) target.scrollIntoView({block:'start'});
+      (target?.querySelector('summary') || $('expand')).focus({preventScroll:true});
+    }
   };
   window.addEventListener('storage',e => {
     if (e.key === pref || e.key === null) enable(get(pref) === '1');

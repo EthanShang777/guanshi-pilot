@@ -56,7 +56,13 @@ const base='https://localhost/';
   assert(await rows.first().getByText('这里是推荐理由。',{exact:false}).isVisible());
   assert((await rows.nth(1).textContent()).includes('收录'));
   await q('expand').click();assert(await q('wide').isVisible());
-  await p.keyboard.press('Escape');await q('wide').waitFor({state:'hidden'});
+  await q('stream').evaluate(e=>{e.scrollTop=900});
+  await p.waitForFunction(()=>document.getElementById('ai-stream').scrollTop>800);
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await p.keyboard.press('Escape');
+  await p.locator('#ai-news > #ai-reader').waitFor();
+  assert(await p.evaluate(()=>document.activeElement.matches('#ai-stream summary')));
+  assert(await q('days').evaluate(e=>e.getBoundingClientRect().top>=0));
   await tabs.nth(1).click();await status('未加载完');
   assert.equal(await rows.count(),14);
   await q('refresh').click();await status('共 36 条');
@@ -69,6 +75,12 @@ const base='https://localhost/';
   for(const width of [320,390,768,1366]){
     await p.setViewportSize({width,height:844});
     await q('news').evaluate(e=>e.scrollIntoView());
+    if(width>960){
+      const lead=await p.locator('#brief-leads').boundingBox(),hot=await q('news').boundingBox();
+      assert(hot.width>=lead.width*.9);
+      assert((await p.locator('#flow-funding').boundingBox()).y>=lead.y+lead.height-1);
+    }
+    assert(await q('stream').evaluate(e=>e.clientHeight===e.scrollHeight));
     for(const mode of ['normal','wide']){
       if(mode==='wide')await q('expand').click();
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
