@@ -192,3 +192,36 @@ test('融资问句保留方向与时间，不能把未识别的其他条件当�
   const app=browser({...common,['answer-suggest-'+(other.codePointAt(0)%128)]:[]});
   assert.notEqual((await app.resolve(other)).mode,'funding');
 });
+
+test('deal overview and investor filters use only the current company sector, keeping disclosure evidence', async()=>{
+  const id='a'.repeat(24), cid='b'.repeat(24);
+  const source=readFileSync('master-detail.js','utf8');
+  for (const state of ['unknown','verified','unavailable']) {
+    const element=tag=>({tag,dataset:{},textContent:'',children:[],append(...kids){this.children.push(...kids);}});
+    const root=element('section');
+    root.dataset.kind='deal';
+    const row={key:id,company:'样本',companyHref:'company.html?id='+cid,sector:'原行业',sub:'原方向',
+      sectorEvidence:{primary:'原行业',secondary:'原方向'},parties:[['机构','institution.html?id='+'c'.repeat(24)]],
+      sources:[],reports:[],day:'2026-12-21'};
+    const records={'deal-aa':{[id]:row},'company-bb':{[cid]:{registeredName:'样本有限公司'}},
+      'company-overview-bb':{[cid]:{recentBusiness:{text:'生产部件。'}}},
+      'primary-b':{[cid]:state==='unknown'?['unknown','待归类','待细分','']:['test','工业','零部件','驱动器']}};
+    const document={createElement:element,querySelector:s=>s==='#record'?root:s==='h1'?element('h1'):null};
+    await runInNewContext(source,{document,URL,URLSearchParams,location:{href:'https://example.org/deal.html?id='+id,search:'?id='+id},
+      fetch:async path=>{
+        const key=path.slice(8,-5);
+        if((state==='unavailable' && key==='primary-b')||key==='answer-briefs')throw Error('network');
+        return {ok:key in records,json:async()=>records[key]};
+      }});
+    function text(node){return typeof node==='string'?node:node.textContent+node.children.map(text).join('');}
+    const visible=root.children.filter(n=>n.tag!=='details').map(text).join('');
+    assert.doesNotMatch(visible,/原行业|原方向|加载失败/);
+    assert.match(visible,/生产部件/);
+    assert.match(text(root.children.find(n=>n.tag==='details')),/原行业.*原方向/);
+    if(state==='verified')assert.match(visible,/工业 · 零部件 · 驱动器.*只看工业/);
+    else {
+      assert.doesNotMatch(visible,/只看/);
+      assert.match(visible,state==='unknown'?/待归类/:/赛道暂不可用/);
+    }
+  }
+});

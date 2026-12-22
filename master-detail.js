@@ -215,7 +215,8 @@
       function showMetadata(sectors){
         metadata.textContent=[row.dateKind,row.day||'日期未列明',row.location,...sectors].filter(Boolean).join(' · ');
       }
-      showMetadata([row.sector,row.sub]);
+      // The dated source classification belongs in disclosures, not the current profile.
+      showMetadata([]);
       root.append(summary,metadata);
       const reviewed=row.partyAllocations?.length||row.identityDecision?.scopeReviewed;
       if(!row.sharedBrand && reviewed && row.identityDecision?.reason)
@@ -232,20 +233,29 @@
         root.append(profiles);
       }else root.append(link(row.companyHref,'公司档案 →'));
       globalThis.researchUpdates?.show(root.lastElementChild,'deal',row.key);
-      let filterSector=row.sector;
+      let filterSector='';
       const cid=/^company\.html\?id=([a-f0-9]{24})$/.exec(row.companyHref||'')?.[1];
       if(cid){
-        const get=async key=>{const response=await fetch(recordUrl(key));return response.ok?(await response.json())[cid]:null;};
+        const get=async key=>{
+          try {
+            const response=await fetch(recordUrl(key));
+            return response.ok?(await response.json())[cid]:null;
+          } catch {return null;}
+        };
         const [company,overview,primary,brief]=await Promise.all([
           get('company-'+cid.slice(0,2)),get('company-overview-'+cid.slice(0,2)),get('primary-'+cid[0]),get('answer-briefs')
-        ]).catch(()=>[]);
+        ]);
         const recent=overview?.recentBusiness, intro=overview?.intro;
         const business=company?.research?.fields?.business?.[0] || (brief?.business&&{text:brief.business,sources:[brief.source]})
           || (intro?.title&&{text:intro.title,sources:[intro.url]}) || (recent?.text&&{text:recent.text,sources:[recent.url]});
         const detail=el('section','');detail.className='counterparties deal-company-context';
         detail.append(el('h2',row.sharedBrand?'关联档案 · '+(company?.registeredName||row.company):'公司概览'));
         if(!row.sharedBrand&&(company?.registeredName||(!recent?.eventOnly&&recent?.declaredName)||recent?.eventId===row.key&&recent?.declaredName))detail.append(el('p',company?.registeredName||recent.declaredName));
-        if(primary&&primary[0]!=='unknown'){
+        if(!primary?.[0]||!primary[1]){
+          showMetadata(['赛道暂不可用']);
+        }else if(primary[0]==='unknown'){
+          showMetadata(['待归类']);
+        }else{
           filterSector=primary[1];
           showMetadata(primary.slice(1,4).filter(x=>x!=='待细分'));
           detail.append(el('p',primary.slice(1,4).filter(x=>x&&x!=='待细分').join(' · ')));
@@ -298,9 +308,9 @@
         }
         root.append(sellers);
       }
-      if(observations.length || row.sectorEvidence){
+      if(observations.length || row.sectorEvidence || row.sector || row.sub){
         const evidence=el('details','');evidence.append(el('summary','原始分类与交易参与披露'));
-        const taxonomy=row.sectorEvidence;
+        const taxonomy=row.sectorEvidence || ((row.sector||row.sub)&&{primary:row.sector,secondary:row.sub});
         if(taxonomy) {
           const labels=[...new Set([taxonomy.primary,taxonomy.secondary,taxonomy.label].filter(Boolean))];
           const field=el('p','来源分类 · '+(labels.join(' / ')||'未列明'));
