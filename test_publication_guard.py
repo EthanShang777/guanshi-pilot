@@ -61,7 +61,7 @@ class PublicationGuardTests(unittest.TestCase):
     def test_workflow_checks_final_files_and_protects_history_ack(self):
         workflow = Path('.github/workflows/daily.yml').read_text()
         steps = ['python3 recent_company.py','python classification_scope.py after',
-                 'python3 publication_guard.py','actions/upload-pages-artifact@','actions/deploy-pages@']
+                 'python3 page_delivery.py build','python3 publication_guard.py','actions/upload-pages-artifact@','actions/deploy-pages@']
         self.assertEqual(sorted(steps,key=workflow.index),steps)
         self.assertEqual(workflow.count("success() && steps.coverage_gate.outcome == 'success'"),2)
         self.assertIn("steps.deploy.outcome == 'success'",workflow.split('id: history_readback')[1].split('env:')[0])

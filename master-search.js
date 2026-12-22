@@ -26,9 +26,17 @@
       for(const k of ['company','investor'])form.elements[k].placeholder=k==='company'?'公司名称':'投资机构名称';
       form.querySelector('button[type="reset"]').textContent='清除';
     }
-    const [meta,relations]=await Promise.all([load('manifest'),browse?load('institution-brands',window.companySearch?.version).catch(()=>({})):{}]);
-    const brands=new Map(Object.values(relations).map(([name,brand])=>[name,brand]));
     const args=work?.args||new URLSearchParams(location.search),cache=new Map();
+    if(browse)await sectorFilter.prepare?.(args);
+    const versionId=window.companySearch?.version;
+    const seed=browse&&!keys.some(k=>k!=='days'&&args.get(k))&&window.guanshiPreview;
+    if(seed)through=seed.through;
+    const [meta,relations,primary]=seed?[seed.meta,seed.brands,seed.primary]:await Promise.all([
+      load('manifest'), browse?load('institution-brands',versionId).catch(()=>({})): {},
+      browse?load('answer-primary',versionId):null
+    ]);
+    const brandMap=data=>new Map(Object.values(data).map(([name,brand])=>[name,brand]));
+    let brands=brandMap(relations),expanded,month;
     if(!work){
       const extra=document.createElement('details'),label=document.createElement('summary');label.textContent='更多条件';extra.append(label);
       const advanced=browse?['year','sub','stage','mode']:['sub','stage','mode'];
@@ -36,7 +44,6 @@
       form.append(extra);extra.open=advanced.some(k=>args.get(k));
     }
     // Preserve the original archive for explicit legacy filters and FA projects.
-    const primary=browse?await load('answer-primary',window.companySearch?.version):null;
     const requested=args.get('sector');
     const useCurrent=primary&&(!requested||Object.hasOwn(primary.subs,requested))&&
       (!args.get('sub')||primary.subs[requested]?.includes(args.get('sub')));
@@ -116,6 +123,29 @@
       if(work)table.parentElement.setAttribute('aria-busy','true');
       count.textContent='正在检索…';
       try{
+        const preview=useCurrent&&!filtering&&!days&&page===1&&Object.keys(primary.preview||{}).length;
+        let recent=null;
+        if(seed?.recent&&days>0&&days<=30&&!year&&!investor){
+          try{
+            month??=fetch('delivery/month.json?v='+seed.recent).then(async response=>{
+              if(!response.ok)throw Error();
+              const data=await response.json();
+              if(data.revision!==seed.recent||data.through!==through||!data.rows?.every(row=>data.paths[row[11].split('?id=')[1]]))throw Error();
+              return data;
+            }).catch(error=>{month=null;throw error;});
+            recent=await month;
+          }catch{/* Fall back to annual archives. */}
+          if(seq!==version)return;
+        }
+        if(seed&&!preview&&!recent){
+          // Broader queries and pagination need complete aliases and brand coverage.
+          expanded??=Promise.all([load('manifest'),load('institution-brands',versionId)])
+            .catch(e=>{expanded=null;throw e;});
+          const [full,allBrands]=await expanded;
+          if(seq!==version)return;
+          Object.assign(aliases,full.institutionAliases||{});
+          brands=brandMap(allBrands);
+        }
         if(days){
           if(!through)through=(await load('today')).through;
           if(seq!==version)return;
@@ -129,8 +159,8 @@
           return cache.get(key);
         }
         // Old snapshots or a temporarily unavailable slice still have the complete annual archive.
-        let subset=null;
-        if(lookup){
+        let subset=preview&&seed?seed.rows:recent?.rows;
+        if(lookup&&!subset){
           try{subset=await cached('archive-'+lookup,slices.versions[lookup]);}catch{}
           if(seq!==version)return;
         }
@@ -145,19 +175,23 @@
           }catch{/* Fall back to all annual files if the optional company index is unavailable. */}
           if(seq!==version)return;
         }
-        const preview=useCurrent&&!filtering&&!days&&page===1&&Object.keys(primary.preview||{}).length;
-        let index=useCurrent&&!preview?await cached('primary-index',primary.revision):null;
+        const direct=recent?.paths||primary?.preview;
+        let index=useCurrent&&!preview&&!recent?await cached('primary-index',primary.revision):null;
         if(seq!==version)return;
-        for(const y of subset?[null]:years){
-          if(y!==null&&days&&(y<cutoff.slice(0,4)||y>through.slice(0,4)))continue;
+        const selected=subset?[null]:years.filter(y=>!days||(y>=cutoff.slice(0,4)&&y<=through.slice(0,4)));
+        for(const [position,y] of selected.entries()){
+          // Read ahead only for exhaustive filters. Keep the original archive order.
+          if(filtering&&!subset)for(const next of selected.slice(position,position+4)){
+            cached('search-'+next,directory?.version).catch(()=>{});
+          }
           const rows=subset||await cached('search-'+y,directory?.version);if(seq!==version)return;
           for(const source of rows){
             let r=source;
             if(preview&&found.length>=24)break;
             if(useCurrent){
               const k=source[11].split('?id=')[1];
-              if(!index&&!primary.preview[k])index=await cached('primary-index',primary.revision);
-              const v=index?index.paths[index.lookup[k]]:primary.preview[k];
+              if(!index&&!direct[k])index=await cached('primary-index',primary.revision);
+              const v=index?index.paths[index.lookup[k]]:direct[k];
               if(!v)throw Error('行业索引需要刷新');
               if(scope.sector&&v[1]!==scope.sector)continue;
               r=source.slice();r[4]=v[1];r[9]=v[2]==='待细分'?'':v[2];r[12]=[];

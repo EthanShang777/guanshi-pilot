@@ -52,7 +52,24 @@ const institutionPortfolio = (() => {
     const raw=unsupported?null:fund?(await load('institution-'+legalId.slice(0,2)))[legalId]:archive;
     const all=legalRows(raw), ids=[...new Set(all.map(e=>e.companyId))];
     const historic=params.get('classification')==='historical';
-    const [paths,map]=all.length?await Promise.all([industryLayout.companyPaths(ids),industryLayout.mapping()]):[new Map(),null];
+    // Published views contain only the companies referenced by this institution shard.
+    // Old snapshots, mixed caches and incomplete views use the full archive.
+    const version=document.querySelector('meta[name="portfolio-version"]')?.content;
+    let projection;
+    if(all.length&&version){
+      try{
+        const read=async key=>{
+          const response=await fetch('delivery/'+key+'.json?v='+encodeURIComponent(version));
+          if(!response.ok)throw Error();
+          return response.json();
+        };
+        const [map,part]=await Promise.all([read('classification'),read('portfolio-'+legalId.slice(0,2))]);
+        if(map.revision===version&&part.revision===version&&ids.every(k=>part.companies[k]&&part.primary[k])){
+          projection={map,...part};
+        }
+      }catch{/* Network failure: fall back to the complete classification. */}
+    }
+    const [paths,map]=all.length?await Promise.all([industryLayout.companyPaths(ids,projection),projection?.map||industryLayout.mapping()]):[new Map(),null];
     const today=currentShanghaiDay();
     const mode=params.get('mode')==='event'?'event':'company';
     const end=validDate(params.get('end'))&&params.get('end')<today?params.get('end'):today;

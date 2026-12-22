@@ -351,8 +351,9 @@ const faStore = (() => {
   }
 
   const listProjects = async () => {
-    const map = await identityMap();
     const rows = await transaction(['projects'],'readonly',({projects})=>value(projects.getAll()));
+    if (!rows.length) return [];
+    const map = await identityMap();
     await prepareRecordNames(rows,map);
     return rows.map(row=>currentProject(row,map)).sort((a,b)=>(b.activityAt || b.updatedAt).localeCompare(a.activityAt || a.updatedAt));
   };
@@ -421,15 +422,20 @@ const faStore = (() => {
   }
 
   async function getResearch(kind,id) {
-    const map = await identityMap();
     researchKey(kind,id);
-    const saved = await transaction(['research'],'readonly',async ({research}) => {
-      if (kind !== 'watch') return currentResearch(await value(research.get([kind,id])),map);
+    // Read all watch variants before resolving aliases. An empty local result
+    // needs no identity projection, even when the public archive is offline.
+    const records = await transaction(['research'],'readonly',({research}) =>
+      kind === 'watch' ? value(research.index('kind').getAll(kind)) : value(research.get([kind,id])));
+    if (kind === 'watch' ? !records.length : !records) return null;
+    const map = await identityMap();
+    let saved = records;
+    if (kind === 'watch') {
       const [type, entityId] = id.split(':');
       const canonical = type+':'+currentId(map,type,entityId);
-      const records = await value(research.index('kind').getAll(kind));
-      return currentResearch(watchVariants(records,map,canonical)[0],map);
-    });
+      saved = watchVariants(records,map,canonical)[0];
+    }
+    saved = currentResearch(saved,map);
     await prepareRecordNames([saved],map);
     return currentResearch(saved,map);
   }

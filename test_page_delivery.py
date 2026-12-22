@@ -1,0 +1,75 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import page_delivery as delivery
+
+
+class Delivery(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.site = Path(temp.name)
+        self.records = self.site / 'records'
+        self.records.mkdir()
+        self.out = self.site / 'delivery'
+        self.out.mkdir()
+
+    def save(self, key, data):
+        delivery.write(self.records, key, data)
+
+    def test_preview_and_month_span_years_without_reordering(self):
+        self.save('manifest', dict(years=['2027', '2026'], events=30))
+        self.save('today', dict(through='2027-01-02'))
+        self.save('institution-brands', {'1':['甲', 'A'], '2':['乙', 'B']})
+        self.save('answer-primary', dict(preview={'x':['preview']}))
+        self.save('primary-index', dict(paths=[['current']], lookup=dict(x=0)))
+        def row(n, day):
+            return [str(n), '</script>', [], day, '', '', '', ['甲'], '', '', '', 'company.html?id=x', []]
+        self.save('search-2027', [row(0,'2027-01-01')])
+        self.save('search-2026', [row(1,'2026-12-04'), row(2,'2026-12-03')] +
+                  [row(i,'2026-11') for i in range(3,30)])
+        seed = delivery.preview(self.records, self.out)
+        self.assertEqual([r[0] for r in seed['rows']], list(map(str, range(24))))
+        self.assertEqual(seed['brands'], [['甲','A']])
+        self.assertNotIn('<', delivery.compact(seed))
+        month = delivery.read(self.out,'month')
+        self.assertEqual([r[0] for r in month['rows']], ['0','1'])
+        self.assertEqual(month['paths'], {'x':['current']})
+        self.save('answer-primary', dict(preview={}))
+        self.assertIsNone(delivery.preview(self.records, self.out))
+
+    def test_projection_scope_and_version(self):
+        self.save('industry-taxonomy', dict(primaryVersion='v1',rows={'a':{}},companyClassifications={'x':'private test'}))
+        self.save('industry-company-a', dict(a=['a','','甲'], ab=['a','','乙']))
+        self.save('primary-a', dict(a=['a','行业']))
+        self.save('institution-11', dict(i=dict(events=[[None]*7+['company.html?id=a']])))
+        version = delivery.portfolios(self.records,self.out)
+        result = delivery.read(self.out,'portfolio-11')
+        self.assertEqual(result['revision'],version)
+        self.assertEqual(result['companies'], dict(a=['a','','甲']))
+        self.assertNotIn('companyClassifications', delivery.read(self.out,'classification'))
+        self.save('primary-a', dict(a=['a','新行业']))
+        self.assertNotEqual(version,delivery.portfolios(self.records,self.out))
+
+    def test_repeat_restore_and_update(self):
+        self.save('industry-taxonomy', {})
+        (self.site/'sector-filter.js').write_text('const taxonomy = {"directions":{}};')
+        page = self.site/'index.html'
+        source = ('<meta charset="utf-8"><link rel="stylesheet" href="a.css?v=1">'
+                  '<script defer src="a.js"></script><script src="shelf.js"></script>')
+        page.write_text(source)
+        (self.site/'a.css').write_text('body {margin: 0}')
+        (self.site/'a.js').write_text('first()')
+        (self.site/'shelf.js').write_text('before()')
+        delivery.build(self.site)
+        initial = page.read_text()
+        self.assertEqual((self.site/'view-index.js').read_text(), 'before()\n;\nfirst()')
+        delivery.build(self.site)
+        self.assertEqual(page.read_text(),initial)
+        (self.site/'a.js').write_text('updated()')
+        delivery.build(self.site)
+        self.assertNotEqual(page.read_text(),initial)
+        delivery.restore(self.site)
+        self.assertEqual(page.read_text(),source)

@@ -583,6 +583,7 @@
 
   }
   try{
+    await sectorFilter.prepare?.(params);
     if(root.dataset.mode==='directory')directory(await load('institution-directory'));
     else {
       const id=params.get('id');

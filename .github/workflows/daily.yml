@@ -7,6 +7,8 @@ on:
       - 'historical-financing/*.csv'
       - 'historical-financing/*.json'
       - 'publish_master.py'
+      - 'page_delivery.py'
+      - 'sector-exploded.webp'
       - 'fund_master.py'
       - 'master-*.js'
       - 'company-history.js'
@@ -333,6 +335,7 @@ jobs:
         run: |
           mkdir public
           tar -xf snapshot/artifact.tar -C public
+          python page_delivery.py restore
           curl -fsSL "https://ethanshang777.github.io/guanshi-pilot/records/manifest.json?v=$GITHUB_RUN_ID" -o /tmp/live-manifest
           cmp public/records/manifest.json /tmp/live-manifest
           if [ -n "$CLASSIFICATION_QUEUE" ]; then
@@ -343,7 +346,7 @@ jobs:
           import hashlib, re, shutil
           from pathlib import Path
           out = Path('public')
-          for asset in ('master-detail.js', 'master-search.js', 'industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js', 'answer-work.js', 'answer-work.css', 'investor-switch.js', 'investor-today.js', 'investor-desk.css', 'investor-workbench.js', 'watch-work.js'):
+          for asset in ('fa-store.js', 'industry-layout.js', 'institution-portfolio.js', 'institution-views.js', 'master-detail.js', 'master-search.js', 'industry-layout.css', 'institution-work.js', 'capital-work.js', 'capital-cash.js', 'answer-work.js', 'answer-work.css', 'investor-switch.js', 'investor-today.js', 'investor-desk.css', 'investor-workbench.js', 'watch-work.js'):
               revision = hashlib.sha256(Path(asset).read_bytes()).hexdigest()[:12]
               shutil.copyfile(asset, out / asset)
               pattern = re.compile(r'((?:href|src)="'+re.escape(asset)+r')(?:\?v=[^"]*)?"')
@@ -353,6 +356,11 @@ jobs:
                   if html != refreshed:
                       page.write_text(refreshed)
               assert asset+'?v='+revision in (out / ('deal.html' if asset=='master-detail.js' else 'search.html' if asset=='master-search.js' else 'index.html' if asset in ('investor-today.js','investor-desk.css','investor-workbench.js','watch-work.js') else 'answer-work.html' if asset.startswith('answer-work') else 'institution.html')).read_text(), asset
+          explorer = 'sector-assembly.js'
+          shutil.copyfile(explorer, out / explorer)
+          revision = hashlib.sha256(Path(explorer).read_bytes()).hexdigest()[:12]
+          page = out / 'sectors.html'
+          page.write_text(re.sub(r'sector-assembly\.js\?v=[a-f0-9]+', explorer+'?v='+revision, page.read_text()))
           from investor_publication import publish_company_entry
           publish_company_entry(out)
           from ledger_amounts import publish_amounts
@@ -414,6 +422,12 @@ jobs:
           CLASSIFICATION_QUEUE: ${{ inputs.classification_queue }}
           GH_TOKEN: ${{ github.token }}
         run: python classification_scope.py after "$CLASSIFICATION_QUEUE" "$RUNNER_TEMP/classification-scope.json"
+      - name: Prepare browser assets before final coverage verification
+        if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
+        run: |
+          python3 -m unittest test_page_delivery
+          python3 page_delivery.py build
+          for file in public/view-*.js; do node --check "$file"; done
       - name: Check company and sector coverage before upload
         id: coverage_gate
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'

@@ -178,7 +178,10 @@ function diagram(){
  $('wire').innerHTML=paths;
 }
 function drawPlate(){
- const img=document.createElement('img');img.alt='人形机器人拆解原图';img.src=meta.plate;img.fetchPriority='high';
+ const img=document.createElement('img');img.alt='人形机器人拆解原图';img.fetchPriority='high';
+ const preload=document.getElementById('sector-plate-preload');
+ if(preload)img.onerror=()=>{img.onerror=null;img.src=meta.plate};
+ img.src=preload?.href||meta.plate;
  $('preview').replaceChildren(img);
  for(const [key,k,name,x,y,w,h] of targets){
   const b=document.createElement('button');

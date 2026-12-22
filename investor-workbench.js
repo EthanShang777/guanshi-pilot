@@ -87,7 +87,7 @@
         const line=el('p');line.append(link('继续未保存的比较 · '+draft.companies.map(c=>c.name).join('、'),'compare.html'));
         $('workbench-continue').prepend(line);
       }
-      renderNext(projects,candidates,judgments);
+      if(hasWork)renderNext(projects,candidates,judgments);
       if(hasWork)$('workbench-continue').append(link('查看工作相关证据','changes.html'));
     }catch{
       if(version!==renderVersion)return;

@@ -55,12 +55,13 @@ const industryLayout = (() => {
       (!filters.form||path.forms?.includes(filters.form))&&
       (!filters.model||path.models?.includes(filters.model)));
   }
-  async function companyPaths(ids){
+  async function companyPaths(ids,projection){
     const groups=new Map();for(const id of new Set(ids)){if(!/^[a-f0-9]{24}$/.test(id))continue;
       if(!groups.has(id[0]))groups.set(id[0],[]);groups.get(id[0]).push(id);}
-    const output=new Map(),map=await mapping();
+    const output=new Map(),map=projection?.map||await mapping();
     await Promise.all([...groups].map(async ([prefix,keys])=>{
-      const [shard,primary]=await Promise.all([load('industry-company-'+prefix),map.primaryVersion?load('primary-'+prefix):{}]);
+      const [shard,primary]=projection?[projection.companies,projection.primary]:
+        await Promise.all([load('industry-company-'+prefix),map.primaryVersion?load('primary-'+prefix):{}]);
       for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name,registeredName,location]=tuple;const old=classify(map,root,raw),v=primary[key];
         const current=v?{...old,rootId:'v2-'+v[0],root:v[1],group:v[2],direction:v[3],raw:v[2],legacyGroup:''}:companyClassification(map,key,old);
         output.set(key,{...current,name,registeredName,location});}}
