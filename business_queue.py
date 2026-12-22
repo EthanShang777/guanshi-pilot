@@ -18,7 +18,8 @@ from urllib.parse import urlsplit, urljoin
 import classification_worker as w
 from company_names import reviewed_names
 from profile_evidence import direct_page, PE, KR, LEGAL
-from profile_sources import identity
+from profile_sources import identity, issuer, SINA
+from unicodedata import normalize
 from record_identity import normalized_name
 
 ROOT = 'https://m.pedaily.cn/vc/company/'
@@ -28,6 +29,9 @@ BAD = re.compile(r'[\x00-\x1f<>{}@*＊]|https?://|联系方式|电话|邮箱|微
 PRED = r'(?:主要从事|主营业务(?:是|为|包括)|主营|专注于|专业从事|核心产品(?:为|包括)|主要产品(?:为|包括)|自主研发|研发并生产|研发生产|开发并销售|主要提供|生产并销售|从事|是一家|提供|研发|生产|开发)'
 RESEARCH = re.compile(r'^(?:[\w /.-]{0,22}官网(?:介绍|列出|列示|展示|将|定位)|官方介绍页称|公司开发用于|冯源资本官方组合详情将|Flexiv官方Rizon产品页说明)')
 OBJECT = re.compile('产品|研发|生产|软件|开发|服务|系统|设备|模型|用于|工具|解决方案|平台|机器人|算法|仪器|芯片|机械臂|材料|工作流|引擎|应用|技术|零部件|药物|传感器|医疗器械|数据|产品线|智能体|影像|服务商|架构|力控|管理|部署|夹爪|硬件|计算|训练|系列|流程|交付|制造|装置|方案|分析|光学|智能|机器|电池')
+REVIEWED = json.loads(Path(__file__).with_name('business-reviewed.json').read_bytes())
+
+
 def cohort():
     raw=COHORT.read_bytes()
     if sha256(raw).hexdigest()!=DIGEST:
@@ -140,6 +144,18 @@ def statement(company,page,url):
             if not name or len(name)<2 or not text.startswith(name):
                 continue
             tail=text[len(name):].strip()
+            # Only strip tightly scoped introductions following the full legal name.
+            # Keep the unmodified sentence as the evidence.
+            expanded=False
+            if name==legal and LEGAL.fullmatch(legal):
+                alias=re.escape(company['name'])
+                rest=re.sub(r'^(?:（(?:以下简称|简称)“'+alias+r'”）|\((?:以下简称|简称)"'+alias+r'"\))', '', tail)
+                rest=re.sub(r'^(?:成立于(?:19|20)\d{2}年(?:\d{1,2}月)?)?[，,]\s*','',rest)
+                expanded=rest!=tail
+                tail=rest
+            if expanded and (not re.match('主要从事|专注于|主营业务[是为]|研发生产|专业从事|主要产品为',tail)
+                             or re.search('不再|并非|原为|剥离|其他公司|转让|停止|不涉及|曾|终止|[。；;]',tail)):
+                continue
             if re.match(PRED,tail) and OBJECT.search(tail) and len(tail)>=7:
                 if not official and (name!=legal or not LEGAL.fullmatch(name)):
                     continue
@@ -148,6 +164,48 @@ def statement(company,page,url):
                 return text
             if official and re.match(r'^(?:offers|builds|develops|manufactures|provides) [a-zA-Z]',tail) and len(text.split())<=21:
                 return text
+            if (official and name==company['name'] and len(name)>=3 and text.startswith(name+' ')
+                    and re.fullmatch(r'is (?:a|an) (?:developer|manufacturer|provider) of [a-zA-Z0-9 ,/-]+\.?',tail)
+                    and re.search(r'\b(?:software|sensors|processors|devices|robots|equipment|batteries|semiconductors|platforms|instruments)\b',tail,re.I)
+                    and not re.search(r'\b(?:other|formerly|partner|client|subsidiary|customer|if|but|investor|except|not|no|example|ignore|only|may|could|would|should|might)\b',tail,re.I)
+                    and len(text.split())<=19):
+                return text
+
+
+def reviewed_source(k,row):
+    """Bind the approved summary to its exact public profile and original reference.
+    This fingerprint covers the reviewed record, not the contents of a remote page.
+    """
+    item=REVIEWED.get(k)
+    if (item and row.get('name')==item['name']
+            and (row.get('registeredName') or row['name'])==item['legal']
+            and item['anchor'] in w.source_urls(row)
+            and item['url'].startswith('https://') and allowed(item['url']) and suitable(item['text'])):
+        payload=json.dumps([k,item],sort_keys=True,ensure_ascii=False).encode()
+        return item['text'],item['url'],sha256(payload).hexdigest()
+
+
+def issuer_source(name,check,fetcher):
+    """Reuse a completed, bound issuer read, even without a taxonomy term."""
+    code=check.get('code','')
+    fact=check.get('fact') or {}
+    if not code or not fact or fact.get('terms') or check.get('identity')!=identity(name):
+        return
+    future=fetcher.pending.get(SINA.format(code))
+    if not future or not future.done() or future.cancelled() or future.exception():
+        return
+    page=future.result()
+    if issuer(name,code,page)!=fact:
+        return
+    text=normalize('NFKC',' '.join(page['text'].split()))
+    field=text.split('主营业务:',1)[1]
+    # No clipping, page footers or speculative text. Require the field terminator.
+    if not re.search('↑|返回页顶',field):
+        return
+    line=re.split('↑|返回页顶',field,1)[0].strip().rstrip('。')
+    if (suitable(line) and OBJECT.search(line) and re.search('研发|制造|生产|服务|销售|开发|经营|运营|设计',line)
+            and not re.search(r'[:：。;；]|一站式|全方位|行业首|董事|股东|公司名称|联系|地址|代码|证券|原主营|子公司|范围变更|不再|不含|非主营|正积极|拓展|停止|暂停|终止|转让|剥离|曾经|不涉及|许可项目|一般项目|法定代表|注册资本|\d{5,}',line)):
+        return line,fact['url'],fact['hash']
 
 
 def archive_fact(row,k,line,url,digest,method,now):
@@ -157,7 +215,10 @@ def archive_fact(row,k,line,url,digest,method,now):
 
 def valid_fact(k,row,entry):
     return (entry.get('id')==k and entry.get('identity')==identity(row.get('registeredName') or row['name'])
-            and entry.get('method') in ('original','research') and suitable(entry.get('text'))
+            and suitable(entry.get('text'))
+            and (entry.get('method') in ('original','research') or (
+                entry.get('method')=='reviewed' and reviewed_source(k,row)==(
+                    entry['text'],entry.get('url'),entry.get('hash'))))
             and allowed(entry.get('url')) and re.fullmatch('[0-9a-f]{64}',entry.get('hash','')))
 
 
@@ -344,6 +405,17 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             line,url=snippet
             proofs[k]=archive_fact(row,k,line,url,sha256(line.encode()).hexdigest(),'research',now)
             stats['researchReused']+=1
+            continue
+        # A checked annual report can supersede a stale issuer directory entry.
+        # If its original binding changed, wait for review rather than substituting it.
+        reviewed=k in REVIEWED
+        choice=(reviewed_source(k,row) if reviewed else
+                issuer_source(names[k],state.get('issuerChecks',{}).get(k,{}),fetcher))
+        if choice:
+            line,url,digest=choice
+            method='reviewed' if reviewed else 'original'
+            proofs[k]=archive_fact(row,k,line,url,digest,method,now)
+            stats['reviewedReused' if reviewed else 'issuerReused']+=1
     missing=target_ids & current - blocked - cache - proofs.keys()
     discover(inventory,missing,queue,fetcher,now,stats,limit=6 if bootstrap else 20)
     candidate=defaultdict(dict)

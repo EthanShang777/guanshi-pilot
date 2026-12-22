@@ -192,3 +192,89 @@ class SourceAttribution(TestCase):
         self.assertEqual(report['sourceReads']['example.org']['error.http_429'],1)
         self.assertEqual(b.cooldown_days('http_429'),7)
         self.assertEqual(b.cooldown_days('connection'),3)
+
+
+class AdditionalBusinessSources(TestCase):
+    def test_explicit_subject(self):
+        url='https://example.org/article'
+        def read(text):
+            return b.statement(INV[K],dict(text=text,sourceOwnership={'kind':'unresolved'}),url)
+        for prefix in ('，','成立于2010年，','（以下简称“星蓝芯片”），','(简称"星蓝芯片"), '):
+            line=LEGAL+prefix+'主要从事光通信芯片的研发与制造'
+            self.assertEqual(read(line),line)
+        for tail in ('（简称“别家”），主要从事芯片研发生产','，其客户主要从事光通信芯片的研发',
+                     '，主要从事光通信芯片研发但已停止经营','，主要从事子公司软件开发'):
+            self.assertIsNone(read(LEGAL+tail))
+
+    def test_english_only_verified_owner(self):
+        company=dict(INV[K],name='AsterCo')
+        def read(line,key=K,kind='official'):
+            page=dict(text=line,sourceOwnership=dict(kind=kind,companyId=key))
+            return b.statement(company,page,'https://example.org/about')
+        line='AsterCo is a manufacturer of optical sensors.'
+        self.assertEqual(read(line),line)
+        self.assertIsNone(read(line,key='other'))
+        self.assertIsNone(read(line,kind='unresolved'))
+        for tail in ('is a manufacturer of products','is a developer of software for other companies',
+                     'is a provider of software, not hardware','is a manufacturer of sensors?'):
+            self.assertIsNone(read('AsterCo '+tail))
+
+    def test_reuse_bound_issuer_without_terms(self):
+        code='300001'
+        url=b.SINA.format(code)
+        line='进口木材供应链管理的综合物流服务'
+        f=b.SharedFetcher()
+        def check(text):
+            page=dict(finalUrl=url,contentHash='a'*64,
+                      text='新浪财经 星蓝芯片(300001) 公司名称: '+LEGAL+' 公司英文名称: X 主营业务: '+text+' ↑')
+            future=b.Future()
+            future.set_result(page)
+            f.pending[url]=future
+            return dict(code=code,identity=b.identity(LEGAL),fact=b.issuer(LEGAL,code,page))
+        valid=check(line)
+        self.assertFalse(valid['fact']['terms'])
+        self.assertEqual(b.issuer_source(LEGAL,valid,f),(line,url,'a'*64))
+        self.assertIsNone(b.issuer_source('错配',valid,f))
+        self.assertIsNone(b.issuer_source(LEGAL,dict(valid,code='300002'),f))
+        self.assertIsNone(b.issuer_source(LEGAL,dict(valid,fact=dict(valid['fact'],hash='b'*64)),f))
+        for suffix in (' 计划开发软件',' 电话123456789',' 公司名称:其他',' 主营业务:其他',' 已停止经营','。其他服务'):
+            self.assertIsNone(b.issuer_source(LEGAL,check(line+suffix),f))
+        future=b.Future()
+        f.pending[url]=future
+        self.assertIsNone(b.issuer_source(LEGAL,valid,f))
+        future.set_exception(w.FetchError('source HTTP 404'))
+        self.assertIsNone(b.issuer_source(LEGAL,valid,f))
+
+    def test_review_requires_original_pair_and_unmodified_summary(self):
+        for k,item in b.REVIEWED.items():
+            self.assertIn(k,b.cohort())
+            self.assertNotEqual(item['anchor'],item['url'])
+            self.assertTrue(b.allowed(item['anchor']))
+            row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']])
+            line,url,digest=b.reviewed_source(k,row)
+            entry=b.archive_fact(row,k,line,url,digest,'reviewed',NOW)
+            self.assertTrue(b.valid_fact(k,row,entry))
+            for attr,val in [('name','测试'),('registeredName','其他'),('nameSources',[])]:
+                self.assertFalse(b.valid_fact(k,dict(row,**{attr:val}),entry))
+            for attr,val in [('id',K),('url',URL),('text',line+'服务'),('hash','a'*64)]:
+                self.assertFalse(b.valid_fact(k,row,dict(entry,**{attr:val})))
+
+    def test_review_once_without_io_or_relaxing_holds(self):
+        k,item=next(iter(b.REVIEWED.items()))
+        row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']],events=[])
+        state=dict(companies={},businessQueue={'scan':{'next':'2027'}})
+        inv={k:dict(row,companyId=k)}
+        f=b.SharedFetcher()
+        f.shards['loaded']={k:row}
+        with TemporaryDirectory() as folder, patch.object(f,'page',side_effect=AssertionError), patch.object(b,'cohort',return_value={k}):
+            def run(**kw):
+                return b.run(state,inv,f,Path(folder),NOW,**kw)
+            self.assertEqual(run(protected={k})['newRecords'],0)
+            row['namesakes']=['another']
+            self.assertEqual(run()['newRecords'],0)
+            del row['namesakes']
+            first=run()
+            self.assertEqual(first['stats']['reviewedReused'],1)
+            self.assertEqual(first['newRecords'],1)
+            self.assertEqual(run()['newRecords'],0)
+            self.assertEqual(set(state['businessQueue']['facts']),{k})
