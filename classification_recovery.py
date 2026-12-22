@@ -47,6 +47,26 @@ def delivery_plan(previous, keep, value, snapshot, scope):
                 keep=sorted(keep), target=projection(value,retiring), candidate=digest(value))
 
 
+def delivery_log(base, job):
+    # Some gh builds reject Actions logs containing coloured setup commands.
+    # Never print the raw stream. Keep only the two plain-text receipt fields.
+    args = ['gh', 'api', base+'/jobs/'+str(int(job))+'/logs']
+    try:
+        raw = subprocess.check_output(args, timeout=90, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        if b'the response contains terminal escape sequences' not in (error.stderr or b''):
+            raise
+        raw = subprocess.check_output([*args, '--allow-escape-sequences'],
+                                      timeout=90, stderr=subprocess.PIPE)
+    fields = []
+    for line in raw.split(b'\n'):
+        if b'CLASSIFICATION_QUEUE:' in line or b'run-id:' in line:
+            if any(byte < 32 or byte >= 127 for byte in line.rstrip(b'\r')):
+                raise ValueError('Invalid control character in delivery evidence')
+            fields.append(line.decode('ascii'))
+    return '\n'.join(fields)
+
+
 def verified_job(run, jobs, plan, log):
     if (run['path']!='.github/workflows/daily.yml' or run['head_branch']!='main'
             or run['status']!='completed' or run['conclusion']!='success'
@@ -151,8 +171,7 @@ def recover(directory, repository, get, release=''):
             json.loads(subprocess.check_output(['git','show',run['head_sha']+':company-classifications.json']))!=value):
         raise ValueError('Deployment and main classifications differ')
     def log(job):
-        return subprocess.check_output(['gh','api',base+'/jobs/'+str(int(job))+'/logs'],
-                                       timeout=90).decode('utf8','replace')
+        return delivery_log(base,job)
     verified=reconcile(state,value,run,repository,get,lru_cache(None)(lambda name:fetch(name,rid)),log)
     if (fetch('company-coverage.json',rid+'-final')!=marker or path.read_bytes()!=raw or
             remote_ref(directory,'refs/heads/'+BRANCH)!=git(directory,'rev-parse','HEAD').stdout.strip() or

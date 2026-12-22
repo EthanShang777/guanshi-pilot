@@ -66,6 +66,21 @@ class Recovery(unittest.TestCase):
         return recovery.reconcile(self.state,self.value,self.run_info,'offline',self.get,
                                   lambda name:self.site.get(name,{}),lambda _:self.log)
 
+    def test_escaped_actions_log_is_captured_only_and_other_failures_stop(self):
+        error = recovery.subprocess.CalledProcessError
+        refused = error(1, ['gh'], stderr=b'the response contains terminal escape sequences; pass --allow-escape-sequences')
+        raw = b'Z  \x1b[36msetup\x1b[0m\n'+self.log.encode()
+        with patch.object(recovery.subprocess,'check_output',side_effect=[refused,raw]) as call:
+            self.assertEqual(recovery.delivery_log('base',5),self.log.strip())
+            self.assertEqual(call.call_args.args[0],['gh','api','base/jobs/5/logs','--allow-escape-sequences'])
+        with patch.object(recovery.subprocess,'check_output',side_effect=error(1,['gh'],stderr=b'HTTP 403')) as call:
+            with self.assertRaises(error):
+                recovery.delivery_log('base',5)
+            self.assertEqual(call.call_count,1)
+        with patch.object(recovery.subprocess,'check_output',return_value=raw+b'Z  run-id: 1\x1b[0m1'):
+            with self.assertRaises(ValueError):
+                recovery.delivery_log('base',5)
+
     def test_keeps_pending_and_unrelated_state(self):
         result = self.reconcile()
         self.assertEqual(result[deferred.KEY],self.keep)
