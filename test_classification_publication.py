@@ -240,3 +240,28 @@ class DeferredHistoryRelease(unittest.TestCase):
         target={'companies':{a:{'status':'verified'}}}
         ledger=record_deferred(old,target,{a},{a:[dep]})
         with self.assertRaises(ValueError):reconstruct({'companies':{a:{'status':'fetch_error'}}},ledger)
+
+
+class ReadOnlyContinuation(unittest.TestCase):
+    def test_only_acknowledged_recovery_releases_saved_classifications(self):
+        from classification_deferred import accepted_trigger
+        title='Daily financing update'
+        run=dict(path='.github/workflows/daily.yml',head_branch='main',status='completed',
+                 conclusion='success',event='workflow_dispatch',display_title=title,run_attempt=1)
+        steps=[dict(name=name,conclusion='success') for name in (
+            'Deploy published pages','Verify saved ledger and original pending history',
+            'Verify previously synchronized history without writes','Read back frozen history from D1 and Pages',
+            'Read back frozen history in Chrome','Verify company enrichment on Pages',
+            'Verify recent company financing receipt on Pages','Verify the deployed website at three widths',
+            'Acknowledge verified history versions')]
+        steps.extend(dict(name=name,conclusion='skipped') for name in (
+            'Fetch ChinaVenture and supplemental disclosures','Sync changed disclosures to financing master',
+            'Sync reviewed historical financing batches'))
+        def get(path):
+            return {'jobs':[dict(name='update',conclusion='success',steps=steps)]} if '/jobs?' in path else run
+        self.assertTrue(accepted_trigger('repo','123',title,get))
+        for step in steps:
+            with patch.dict(step,conclusion='skipped' if step['conclusion']=='success' else 'success'):
+                self.assertFalse(accepted_trigger('repo','123',title,get))
+        with patch.dict(run,run_attempt=2):
+            self.assertFalse(accepted_trigger('repo','123',title,get))

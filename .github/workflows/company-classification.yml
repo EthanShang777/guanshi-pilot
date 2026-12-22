@@ -51,6 +51,10 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_branch == 'main' &&
         (github.event.workflow_run.display_title == 'Guanshi automatic daily' ||
+         (github.event.workflow_run.name == 'Daily financing update' &&
+          github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.display_title == 'Daily financing update') ||
          github.event.workflow_run.name == 'Prepare disclosed historical investments' ||
          github.event.workflow_run.name == 'Read-only historical verification')))
     runs-on: ubuntu-latest
@@ -70,6 +74,7 @@ jobs:
           SOURCE_RUN: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
           SOURCE_FLOW: ${{ github.event.workflow_run.name }}
+          SOURCE_TITLE: ${{ github.event.workflow_run.display_title }}
           SAVED_RUN: ${{ inputs.saved_run }}
           DEFERRED_ONLY: ${{ inputs.deferred_only }}
           BUSINESS_ONLY: ${{ inputs.business_only }}
@@ -84,7 +89,8 @@ jobs:
             exit 0
           fi
           python3 classification_deferred.py check-trigger
-          if [[ "$SOURCE_FLOW" == 'Read-only historical verification' ]]; then
+          # A verified snapshot continuation can release saved classifications only.
+          if [[ "$SOURCE_FLOW" == 'Read-only historical verification' || "$SOURCE_TITLE" == 'Daily financing update' ]]; then
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
           elif [[ "$SOURCE_FLOW" == 'Prepare disclosed historical investments' ]]; then
             python3 profile_batch.py check-source
@@ -92,8 +98,10 @@ jobs:
             python3 release_order.py automatic
           fi
   reconcile_delivery:
+    needs: eligibility
     # This is the existing Pages callback, never a scan or a publication.
     if: >-
+      needs.eligibility.outputs.deliver != 'true' &&
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.name == 'Daily financing update' &&
       github.event.workflow_run.event == 'workflow_dispatch' &&

@@ -168,9 +168,27 @@ def accepted_trigger(repository,run,flow,get):
         return False
     job_name,step_name=('update','Acknowledge verified history versions') if flow=='Daily financing update' else (
         'acknowledge','Archive verified original payload and acknowledge exact versions')
+    jobs=get(base+'/jobs?per_page=100')['jobs']
+    if flow=='Daily financing update' and source.get('display_title')=='Daily financing update':
+        # Manual Pages refreshes share this title. Only a proven read-only
+        # continuation with actual historical acknowledgment releases holds.
+        from release_order import deployment
+        if (source.get('event')!='workflow_dispatch' or source.get('run_attempt')!=1
+                or not deployment(jobs)):
+            return False
+        update,=[j for j in jobs if j['name']=='update']
+        steps={s['name']:s['conclusion'] for s in update['steps']}
+        return all(steps.get(k)=='success' for k in (
+            'Verify saved ledger and original pending history',
+            'Verify previously synchronized history without writes',
+            'Read back frozen history from D1 and Pages','Read back frozen history in Chrome',
+            'Verify company enrichment on Pages','Verify recent company financing receipt on Pages',
+            'Verify the deployed website at three widths',step_name)) and all(
+            steps.get(k)=='skipped' for k in ('Fetch ChinaVenture and supplemental disclosures',
+            'Sync changed disclosures to financing master','Sync reviewed historical financing batches'))
     return any(job['name']==job_name and job['conclusion']=='success'
                and any(step['name']==step_name and step['conclusion']=='success' for step in job['steps'])
-               for job in get(base+'/jobs?per_page=100')['jobs'])
+               for job in jobs)
 
 
 if __name__=='__main__':

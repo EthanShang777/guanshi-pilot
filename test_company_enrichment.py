@@ -189,3 +189,47 @@ class HeldProducts(unittest.TestCase):
         del row['classification']['diagnostics']
         row['classification']['reason']='主体重名'
         self.assertFalse(check())
+
+
+class HeadlineContinuity(unittest.TestCase):
+    def setUp(self):
+        self.k='a'*24
+        self.row={'name':'材料企业','registeredName':'示例新材料有限公司'}
+        self.urls=['https://m.pedaily.cn/vc/company/123.html','https://pitchhub.36kr.com/project/5678']
+        self.prior={'title':'PVP系列产品生产商','url':self.urls[0]}
+        checks={url:dict(id=self.k,legal=self.row['registeredName'],
+                         fact=dict(headline=title,url=url,row='1'*64,objects=[]))
+                for url,title in zip(self.urls,[self.prior['title'],'药用辅料企业'])}
+        self.state=dict(primaryReviewPending=[],companies={},issuerChecks={},profileChecks=checks,subsectorChecks={})
+
+    def proposed(self,prior):
+        return list(evidence(self.state,{self.k:self.row},{self.k:prior}))[0][1:]
+
+    def test_retain_exact_prior_without_blending_sources(self):
+        self.assertEqual(self.proposed(self.prior),('retained',dict(self.prior,hash='1'*64)))
+        self.state['profileChecks']=dict(reversed(list(self.state['profileChecks'].items())))
+        self.assertEqual(self.proposed(self.prior)[0],'retained')
+        for prior in ({},dict(self.prior,url=self.urls[1]),dict(self.prior,title='旧版过时介绍')):
+            self.assertEqual(self.proposed(prior),('conflict',None))
+
+    def test_conflict_cannot_override_other_guards(self):
+        self.row['namesakes']=['other']
+        self.assertEqual(self.proposed(self.prior),('identity',None))
+        self.row.pop('namesakes')
+        self.state['primaryReviewPending']=[self.k]
+        self.assertEqual(self.proposed(self.prior),('pending',None))
+        self.state['primaryReviewPending']=[]
+        self.state['profileChecks'][self.urls[0]]['legal']='非关联有限公司'
+        self.assertNotEqual(self.proposed(self.prior)[1]['title'],self.prior['title'])
+
+    def test_guarded_consistent_release_only(self):
+        from company_enrichment import accepted_intros
+        marker=dict(publicationGuard=1,run='11',companies=1)
+        rows={self.k:[2,2,3]}
+        data={'company-coverage.json':marker,'publication-coverage.json':dict(run='11',rows=rows),
+              'company-overview-aa.json':{self.k:dict(intro=self.prior)}}
+        self.assertEqual(accepted_intros([self.k],data.get),{self.k:self.prior})
+        rows[self.k][-1]=0
+        self.assertEqual(accepted_intros([self.k],data.get),{})
+        marker['run']='12'
+        with self.assertRaises(ValueError):accepted_intros([self.k],data.get)

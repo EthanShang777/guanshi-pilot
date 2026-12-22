@@ -25,6 +25,8 @@ def render(state, run, report):
     # This subprocess runs in an isolated copy, never in the publishing checkout.
     root = Path('public/records')
     before = load(root / guard.INDEX)
+    from company_enrichment import accepted_intros
+    save(Path('approved-intros.json'),accepted_intros(before['rows'],lambda name:load(root/name)))
     frozen = load(Path('frozen.json'))
     code = sys.executable
     evidence = load(root / 'recent-company-evidence.json')

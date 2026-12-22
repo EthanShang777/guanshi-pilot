@@ -127,7 +127,30 @@ def held_product_headline(key, row, task, sources):
             and bound_headline(key,row,task,sources))
 
 
-def evidence(state, rows):
+def accepted_intros(keys, read):
+    # Only a guarded release can attest a previously displayed headline.
+    marker = read('company-coverage.json')
+    coverage = read('publication-coverage.json')
+    if (marker.get('publicationGuard') != 1 or not str(marker['run']).isdigit()
+            or coverage['run'] != marker['run'] or len(coverage['rows']) != marker['companies']):
+        raise ValueError('Missing accepted business baseline')
+    groups = defaultdict(list)
+    for key in keys:
+        if re.fullmatch('[0-9a-f]{24}',key) and coverage['rows'].get(key,[0,0,0])[2] == 3:
+            groups[key[:2]].append(key)
+    prior = {}
+    for prefix, ids in groups.items():
+        data = read('company-overview-'+prefix+'.json')
+        for key in ids:
+            intro = data[key].get('intro') or {}
+            if intro.get('title') and intro.get('url'):
+                prior[key] = intro
+    if read('company-coverage.json') != marker:
+        raise ValueError('Business baseline changed during comparison')
+    return prior
+
+
+def evidence(state, rows, prior=None):
     # Compare a source binding with today's company, not with an old display alias.
     names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
     repeated = Counter(normalized_name(n) for n in names.values())
@@ -190,6 +213,14 @@ def evidence(state, rows):
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}
         if len(headlines) > 1:
+            # A second description cannot revoke the first by wording alone.
+            # Recheck the legal identity, active source and exact prior text.
+            previous = (prior or {}).get(k) or {}
+            url, title = previous.get('url'), previous.get('title')
+            if (title in headlines and url in sources and PROFILE.fullmatch(url)
+                    and sources[url][0] == title and LEGAL.fullmatch(names[k])):
+                yield k,'retained',dict(title=title,url=url,hash=sources[url][2])
+                continue
             yield k,'conflict',None
             continue
         options = []
@@ -229,7 +260,7 @@ def write(path, data):
     path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
 
 
-def project(records, state, audit=None):
+def project(records, state, audit=None, *, prior=None):
     def read(name):
         return json.loads((records/(name+'.json')).read_bytes())
     def gather(kind):
@@ -246,6 +277,15 @@ def project(records, state, audit=None):
         raise ValueError('Incomplete release')
     briefs = read('answer-briefs')
     candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows)}
+    conflicts = {k for k,(reason,_) in candidates.items() if reason=='conflict'}
+    retained = []
+    if conflicts and prior is not None:
+        approved = prior(conflicts)
+        if approved:
+            for k,reason,obj in evidence(state,rows,approved):
+                if reason=='retained':
+                    candidates[k] = ('headline',obj)
+                    retained.append(k)
     status = Counter()
     from business_queue import cohort
     baseline, progress = cohort(), Counter()
@@ -294,6 +334,7 @@ def project(records, state, audit=None):
                    introduced=status['headline']+status['terms'], funds=len(funds),
                    brandCompanies=len(companies), events=len(events), ambiguous=len(multi))
     progress['inactive']=len(baseline-seen)
+    summary['headlineReview'] = dict(conflicts=len(conflicts),retained=sorted(retained))
     summary['businessQueue']=dict(total=len(baseline),covered=sum(progress[k] for k in ('headline','terms','existing')),
                                   status=dict(progress),checkpoint=state.get('businessQueue',{}).get('report',{}).get('run'))
     if audit:
@@ -305,7 +346,16 @@ def project(records, state, audit=None):
 
 if __name__=='__main__':
     base = Path('public/records')
-    result = project(base,json.loads(Path(sys.argv[1]).read_bytes()),Path(sys.argv[2]) if len(sys.argv)>2 else None)
+    def prior(keys):
+        if os.getenv('GITHUB_ACTIONS')=='true':
+            from publication_guard import live
+            tag = os.environ['GITHUB_RUN_ID']+'-intro'
+            return accepted_intros(keys,lambda name: live(name,tag))
+        if os.getenv('ACCOUNT')=='offline' and Path('approved-intros.json').exists():
+            return json.loads(Path('approved-intros.json').read_bytes())
+        return {}
+    result = project(base,json.loads(Path(sys.argv[1]).read_bytes()),
+                     Path(sys.argv[2]) if len(sys.argv)>2 else None,prior=prior)
     print(json.dumps(result,ensure_ascii=False))
     if not result['introduced'] or not result['funds']:
         raise SystemExit('Missing business or fund evidence')
