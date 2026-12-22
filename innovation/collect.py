@@ -157,6 +157,43 @@ def merge(rows,previous):
 TECH=re.compile(r'\b(?:robot\w*|smart\w*|wireless|power bank|wearable|portable|camera|ai|drone|solar|gadget|keyboard|3d print\w*|audio|headphones?|charger|battery|bluetooth|electronic\w*|headset|monitor|earbuds?|home automation|tracking|laptop|gaming|thermal|raspberry pi|sensor\w*|handheld|gps|projector|oled|mechanical|privacy|usb|ssd|nas)\b',re.I)
 
 EXCLUDE=re.compile(r'\b(?:album|live concert|studio recording|short film|feature film|film series|photo book|fund my film|horror film)\b',re.I)
+TRACKER='https://kicksonar.com/projects'
+
+def tracked_projects(html,day,old):
+    """Read only the dated public table. Never infer original currency from rounded values."""
+    doc=soup(html)
+    date_match=re.search(r'Updated ([A-Z][a-z]{2} \d{1,2}, \d{4})',doc.get_text(' ',strip=True))
+    if not date_match or datetime.strptime(date_match[1],'%b %d, %Y').date()!=day:
+        raise ValueError('Missing or stale project date')
+    table=doc.select_one('table')
+    headers=[c.get_text(strip=True) for c in table.select('thead th')]
+    rows=table.select('tbody tr')
+    if len(rows)!=20 or headers[3:7]!=['Project','Creator','Status','Category'] or headers[9:12]!=['Pledged','Funded','Backers']:
+        raise ValueError('Incomplete project list')
+    notes=json.loads((BASE/'tracked-briefs.json').read_text())
+    result={}
+    for tr in rows:
+        cells=tr.select('td')
+        if len(cells)!=len(headers):raise ValueError('Incomplete project row')
+        if not cells[6].get_text(strip=True).startswith('Technology') or not cells[5].get_text(strip=True).startswith('Live'):continue
+        url=tr.select_one('a[href^="https://www.kickstarter.com/projects/"]')['href'].split('?')[0]
+        if not re.fullmatch(r'https://www\.kickstarter\.com/projects/[\w.-]+/[\w.-]+/?',url) or url in result:
+            raise ValueError('Invalid or duplicate campaign')
+        title,*desc=cells[3].a.stripped_strings
+        creator=cells[4].get_text(' ',strip=True)
+        prev=old.get(url,{})
+        if prev and (key(prev['company'])!=key(creator) or key(prev['name'])!=key(title)):continue
+        n=int(cells[11].get_text(strip=True).replace(',',''))
+        raw=cells[9].get_text(' ',strip=True).split()[0]
+        if not re.fullmatch(r'\$[\d.,]+[MK]?',raw):raise ValueError('Unknown amount format')
+        brief=notes.get(url,{}).get('summary') if notes.get(url,{}).get('name')==title else ''
+        summary=prev.get('summary') or brief or ' '.join(desc)
+        result[url]=row('Kickstarter',title,url,creator,prev.get('image',''),summary,
+                        ['科技众筹'],metric=f'Kicksonar 选集（约 {raw}） · {n:,} 人支持',
+                        state='众筹中',backers=n,reportedPledged=raw,observedFrom=TRACKER)
+    if not result:raise ValueError('No eligible projects')
+    return list(result.values())
+
 def update_row(item,prev,day):
     item.update(firstSeen=prev.get('firstSeen',day),seen=day)
     if prev.get('name')==item['name'] and prev.get('summary')==item['summary'] and prev.get('zh'):
@@ -205,6 +242,14 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
             if job=='CES':
                 rows,stats=ces(fetch,old)
                 if len(rows)<.9*len(prior):raise ValueError('Unusual CES decline')
+            elif src=='Kickstarter':
+                try:
+                    rows=list(feed(src,fetch(URLS[src])))
+                    if not rows:raise ValueError('Empty project list')
+                except Exception as exc:
+                    rows=tracked_projects(fetch(TRACKER),now.date(),old)
+                    stats.update(provider='Kicksonar',direct=False)
+                    event.update(kind='Kicksonar',primaryError=type(exc).__name__)
             elif src=='GitHub':
                 rows=github_rows(data,fetch,now,job=='GitHub Weekly')
             else:
@@ -222,7 +267,7 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
                     if post.isdigit():
                         u=r['url']=u+'#launch-'+post
                 if job=='GitHub Weekly' and u in current:continue
-                if src in ('Kickstarter','Indiegogo') and (r['backers']<0 or r['amount']<0):raise ValueError('Invalid campaign value')
+                if src in ('Kickstarter','Indiegogo') and (r['backers']<0 or r.get('amount',0)<0):raise ValueError('Invalid campaign value')
                 batch[u]=update_row(r,old.get(u,{}),day)
             if src=='CES':
                 current={u:s for u,s in current.items() if s['source']!='CES'}

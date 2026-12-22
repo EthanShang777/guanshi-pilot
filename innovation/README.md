@@ -25,3 +25,7 @@ node innovation/check.cjs http://127.0.0.1:8031/
 ```
 
 本地页面目录需有本批次 index.html、investor-desk.css 和 records。对外发布沿用原页面发布和验收流程。单独检查页面不能替代线上验收。
+
+### Kickstarter 备用观测
+
+官方科技项目列表不可用时检查 [Kicksonar 公开项目表](https://kicksonar.com/projects) 的首屏科技项目。只接受当天、完整 20 行、列名一致的公开表。按 Kickstarter 原项目链接、项目名和发起人核对已有项目。每条备用数据标示 Kicksonar，并保留原表约数和来源地址。约数不用于金额差分，不猜测原币或达标率。更新中断或项目未出现在选集时保留原观察日期。

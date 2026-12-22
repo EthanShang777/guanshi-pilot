@@ -70,3 +70,18 @@ class Channels(unittest.TestCase):
                 self.assertGreaterEqual(len(s['rows']),5)
                 self.assertEqual(len(set(r['url'] for r in s['rows'])),len(s['rows']))
                 self.assertTrue(all(type(r['score']) is int and r['score']>=0 for r in s['rows']))
+    def test_tracker_integrity(self):
+        from collect import tracked_projects,TRACKER
+        header=['','#','','Project','Creator','Status','Category','Agency','Goal','Pledged','Funded','Backers','Days','Closing','Country','Launched','']
+        def line(i):
+            t=['',str(i),'',f'<a><div>Sample {i}</div><div>Device</div></a>','Lab','Live','Technology','','','$1.2K','','1,504','','','','',f'<a href="https://www.kickstarter.com/projects/a/a-{i}"></a>']
+            return '<tr>'+''.join('<td>'+v+'</td>' for v in t)+'</tr>'
+        html='Updated Dec 22, 2026<table><thead><tr>'+''.join('<th>'+h+'</th>' for h in header)+'</tr></thead><tbody>'+''.join(line(i) for i in range(20))+'</tbody></table>'
+        day=date(2026,12,22)
+        rows=tracked_projects(html,day,{})
+        self.assertEqual(len(rows),20)
+        self.assertEqual(rows[0]['backers'],1504)
+        self.assertNotIn('amount',rows[0])
+        self.assertEqual(rows[0]['observedFrom'],TRACKER)
+        for bad in [html.replace(line(1),''),html.replace('Dec 22','Dec 21'),html.replace('Backers','Followers'),html.replace('a-11"','a-10"')]:
+            with self.assertRaises(ValueError):tracked_projects(bad,day,{})
