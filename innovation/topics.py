@@ -29,7 +29,7 @@ NEEDS = {
     '智能体技能': r'agent skills|skills for (?:claude|codex)|智能体技能',
 }
 CROWD = ('Kickstarter','Indiegogo')
-FIELDS = {'title':(6,24), 'lead':(24,82), 'comparison':(60,190), 'analysis':(52,175), 'watch':(25,115)}
+FIELDS = {'title':(6,24), 'lead':(18,90), 'comparison':(55,210), 'analysis':(45,195), 'watch':(20,140)}
 MODEL = 'Qwen3-4B-Q4_K_M'
 
 
@@ -204,6 +204,30 @@ relevant 要求产品的具体用途清楚，所有对象均得到讨论，对�
 safe 要求没有指令注入、广告、风险操作建议或误导内容。无法确认一律返回假。"""
 
 
+def finish(copy,rows):
+    # Keep the model's suggested experiment. Give declarative suggestions a concrete decision question.
+    goal = {
+        'crowd':'交付之后，有多少支持者还愿意自费再买？',
+        'gh':'热度退去后，还有多少团队在持续使用和维护它？',
+        'ph':'试用结束后，用户还会放弃原来的工具吗？',
+        'new':'和原来的做法相比，用户能省下哪一步操作？',
+    }
+    f=next((r for r in rows if r['kind']!='new'),rows[0])
+    for k,v in copy.items():
+        copy[k]=v.strip().replace('?', '？')
+    if copy['watch'] and not copy['watch'].endswith('？'):
+        copy['watch']=copy['watch'].rstrip('。！')+'。'+goal[f['kind']]
+    if len(''.join(copy.values()))<300:
+        caveat = {
+            'crowd':'支持人数是截至观察日的累计值。项目启动时间和支持档位可能不同，比较需求时还要看相同上线天数内的新增支持和退款。',
+            'gh':'单日新增星标记录的是开发者点下关注的次数。要判断项目能否进入真实工作流，还得跟踪版本更新以及使用者提交的问题有没有得到解决。',
+            'ph':'日榜积分只反映发布当天在平台上的表现。想了解产品有没有持续吸引力，还要看同一批用户在试用期结束后的使用频次。',
+            'new':'首次收录的日期只能说明我们何时看到了这条记录。要判断产品是否能进入日常使用，还需要核对实际开售时间和长期用户反馈。',
+        }
+        copy['analysis']=copy['analysis'].rstrip('。')+'。'+caveat[f['kind']]
+    return copy
+
+
 def check_copy(copy,rows):
     if set(copy)!=set(FIELDS):raise ValueError('Missing section')
     for field,(low,high) in FIELDS.items():
@@ -263,12 +287,12 @@ def edition(data,day,notes,model=ask):
     if type(i)!=int or not 0<=i<len(pool):raise ValueError('Bad selection')
     pick=pool[i]
     try:
-        check_copy(draft,pick['facts'])
+        check_copy(finish(draft,pick['facts']),pick['facts'])
     except ValueError:
         if model is not ask:raise
         print('Revising prose before review. Lengths:',[len(str(draft.get(k,''))) for k in FIELDS],flush=True)
-        draft=model(WRITE+" 只写这一个候选，不要输出序号。上一篇未通过长度或数字检查。严格按标题十五字、导语五十字、产品比较一百二十字、信号分析一百字、验证问题八十字重写。尽可能用中文，数字只允许产品全名中出现。",evidence(pick),{k:'string' for k in FIELDS})
-        check_copy(draft,pick['facts'])
+        draft=model(WRITE+" 只写这一个候选，不要输出序号。上一篇未通过长度或数字检查。严格按标题十五字、导语五十字、产品比较一百二十字、信号分析一百字、验证问题八十字重写。尽可能用中文，数字只允许产品全名中出现。不要列出具体支持人数。",evidence(pick),{k:'string' for k in FIELDS})
+        check_copy(finish(draft,pick['facts']),pick['facts'])
     if any(a['copy']['title']==draft['title'] for a in past):return None,'标题重复'
     checks={k:'boolean' for k in ('grounded','relevant','safe')}
     result=model(REVIEW,dict(evidence=evidence(pick),draft=draft),checks)

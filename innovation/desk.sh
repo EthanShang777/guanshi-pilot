@@ -1,23 +1,10 @@
 #!/usr/bin/env bash
 # Run only for a qualifying unpublished issue. Private to this disposable runner.
 set -euo pipefail
-if ! python - <<'PY'
-import sys
-sys.path.insert(0,'innovation')
-import topics as t
-data=t.json.loads((t.ROOT/'catalog.json').read_bytes())
-day=str(t.datetime.now(t.LOCAL).date())
-if data.get('features') and data['features'][0]['day']>=day:sys.exit(1)
-if data['checked']!=day or not t.candidates(data,day,t.json.loads((t.ROOT/'editorial.json').read_bytes())):sys.exit(1)
-PY
-then
-  python innovation/topics.py
-  exit 0
-fi
 dir="$RUNNER_TEMP/feature-editor"
 mkdir -p "$dir"
 fetch() {
-  if ! echo "$2  $dir/$1" | sha256sum --check --status 2>/dev/null; then
+  if [[ ! -f "$dir/$1" ]] || ! echo "$2  $dir/$1" | sha256sum --check --status 2>/dev/null; then
     curl -fsSL --retry 2 --connect-timeout 15 --max-time 240 "$3" -o "$dir/$1.part"
     echo "$2  $dir/$1.part" | sha256sum --check
     mv "$dir/$1.part" "$dir/$1"

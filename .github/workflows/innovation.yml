@@ -53,16 +53,35 @@ jobs:
                 python innovation/translate.py "$RUNNER_TEMP/zh.zip"); then
             echo "::warning::Translation unavailable. Original public text preserved."
           fi
+      - name: Check if an edition is due
+        id: desk
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          sys.path.insert(0,'innovation')
+          import topics as t
+          data = json.loads((t.ROOT/'catalog.json').read_bytes())
+          day = str(t.datetime.now(t.LOCAL).date())
+          archive = data.get('features', [])
+          due = bool((not archive or archive[0]['day'] < day) and data['checked'] == day
+                     and t.candidates(data,day,json.loads((t.ROOT/'editorial.json').read_bytes())))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              print('due='+str(due).lower(),file=f)
+          if not due: t.run()
+          PY
       - uses: actions/cache@v4
+        if: steps.desk.outputs.due == 'true'
+        continue-on-error: true
         with:
           path: |
             ${{ runner.temp }}/feature-editor/engine.tar.gz
             ${{ runner.temp }}/feature-editor/desk.gguf
           key: discovery-qwen3-4b-7485fe6f-b13590
       - name: Select, write, review and archive one daily feature
-        timeout-minutes: 20
+        if: steps.desk.outputs.due == 'true'
+        timeout-minutes: 21
         run: |
-          if ! bash innovation/desk.sh; then
+          if ! timeout 1150 bash innovation/desk.sh; then
             echo "::warning::Editor unavailable. Keeping the verified archive."
             echo "专题生成环境不可用，保留上一期" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -70,8 +89,12 @@ jobs:
         run: |
           python -m unittest discover -s innovation
           python - <<'PY'
-          import json, os
+          import json, os, subprocess
           data = json.load(open('innovation/catalog.json'))
+          old = json.loads(subprocess.check_output(['git','show','HEAD:innovation/catalog.json'])).get('features',[])
+          current = data.get('features',[])
+          if current != old and (not current or current[1:] != old or current[0]['day'] != data['checked']):
+              raise ValueError('An edition was lost, replaced or backdated')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
               for key, s in data['jobs'].items():
                   result = s.get('kind','ok') if s['ok'] else '保留历史'
