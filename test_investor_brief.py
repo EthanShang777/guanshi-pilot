@@ -2,7 +2,8 @@
 from pathlib import Path
 import json
 import unittest
-from investor_brief import watch_topics, issues, candidates, lead
+from investor_brief import watch_topics, issues, candidates, lead, recent_hot_research
+from datetime import date
 from investor_publication import header
 
 
@@ -76,6 +77,19 @@ class Brief(unittest.TestCase):
         item=lead(candidates({}, {'2026-12-12':[row]},'2026-12-14')[0],True)
         self.assertNotIn('<img',item)
         self.assertIn('&lt;img',item)
+
+    def test_reader_fallback_is_dated_distinct_and_internal(self):
+        def item(n, day='2026-12-20'):
+            return dict(edition=day, discovery='https://aihot.news/items/story'+str(n),
+                        report='2026-12-14-rsi', sources=[dict(url='https://example.org/'+str(n))],
+                        question='Q'+str(n), read='文本 <a>', check='核对')
+        rows = [item(n) for n in range(5)] + [item(2), item(7,'2026-12-19'), item(8,'2026-12-23')]
+        html = recent_hot_research(rows, date(2026,12,22), [item(0)])
+        self.assertEqual(html.count('<details>'),4)
+        self.assertEqual(html.count('#update-'),4)
+        self.assertIn('文本 &lt;a&gt;',html)
+        for value in ['aihot.news', 'Q0', 'Q7', 'Q8']:
+            self.assertNotIn(value,html)
 
     def test_nav_and_backup_location(self):
         menu=header('home')

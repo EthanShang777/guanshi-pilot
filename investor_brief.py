@@ -54,14 +54,6 @@ def watch_topics(reports):
     return '<template id="watch-topics-data"><ul>'+''.join(rows)+'</ul></template>'
 
 
-def hot_panel(rows):
-    if not rows:
-        return '<a class="hot-direct" href="https://aihot.news/" target="_blank" rel="noreferrer">查看 AIHOT 最新热点 ↗</a>'
-    return ('<section id="ai-news" aria-labelledby="ai-news-title"><header>'
-            '<h2 id="ai-news-title">AI 热点</h2><a href="https://aihot.news/" target="_blank" rel="noreferrer">AIHOT ↗</a>'
-            '</header><div id="ai-news-list">'+''.join(rows)+'</div></section>')
-
-
 def candidates(reports, days, through, evidence=()):
     """Only connect named, sourced facts. A story expires even if no newer deal exists."""
     cutoff = (date.fromisoformat(through) - timedelta(days=13)).isoformat()
@@ -251,6 +243,22 @@ def daily_rows(issue, reports, days, root):
     return rows
 
 
+def recent_hot_research(timeline, now, stories):
+    """Only our dated, previously published analysis when the personal reader is off or unavailable."""
+    seen = {s.get('discovery') for s in stories}
+    rows = []
+    for row in timeline:
+        origin = row.get('discovery')
+        if not origin or origin in seen or not 0 <= (now-date.fromisoformat(row['edition'])).days < 3:
+            continue
+        seen.add(origin)
+        url = updates.ref(row['report'],updates.identity(row))
+        rows.append(f'<details><summary><small>{stamp(row["edition"])}　观势研判</small>'
+                    f'<strong>{h(row["question"])}</strong></summary><p>{h(row["read"])}</p>'
+                    f'<p>下一步　{h(row["check"])}</p><a href="{h(url)}">判断追踪</a></details>')
+    return '<div id="ai-reviewed">'+''.join(rows)+'</div>'
+
+
 def home(out):
     reports = json.loads(Path('research-index.json').read_bytes())
     root = out/'records'
@@ -281,24 +289,7 @@ def home(out):
         stories = candidates(reports, days, min(through,str(shanghai_today())), evidence)
         edition = ''
         fallback = '本期没有可交叉核对的披露。'
-    # Do not repeat a hot event in both columns. Keep the lead and at least four main rows.
-    featured=[s for s in stories[1:] if s.get('discovery')]
-    take=min(3,len(featured),max(0,len(stories)-4))
-    hot=featured[-take:] if take else []
-    # A sparse morning should retain a recent reviewed lead, visibly dated.
-    if len(hot)<3 and 0<=age<=2:
-        for prior in timeline:
-            if len(hot)==3:
-                break
-            lag=(now-date.fromisoformat(prior['edition'])).days
-            if prior['edition']>=issue['date'] or not 0<=lag<=2 or not prior.get('discovery'):
-                continue
-            if any(v.get('question')==prior['question'] or v.get('discovery')==prior['discovery'] for v in [*stories,*hot]):
-                continue
-            brief=daily_rows(dict(date=prior['edition'],items=[prior]),reports,days,root)[0]
-            hot.append(dict(brief,dated=True))
-    panel=hot_panel([lead(s,False,root) for s in hot])
-    rows=[lead(s,i==0,root) for i,s in enumerate(v for v in stories if v not in hot)]
+    rows=[lead(s,i==0,root) for i,s in enumerate(stories)]
     if len(rows)>5:
         rows.insert(4,'<h2 id="brief-more">值得关注的新变化</h2>')
     html=''.join(rows)
@@ -307,5 +298,5 @@ def home(out):
     return (Path('investor-workbench.html').read_text()
             .replace('__BRIEF_DATE__',edition)
             .replace('<!--research-leads-->',html)
-            .replace('<!--hot-research-->',panel)
+            .replace('<!--recent-hot-research-->',recent_hot_research(timeline,now,stories))
             .replace('<!--watch-topics-data-->',watch_topics(reports)))

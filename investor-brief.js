@@ -3,10 +3,9 @@
   const $=id=>document.getElementById(id);
   const leads=$('brief-leads');
   if(!leads)return;
-  const hot=$('ai-news-list');
-  const items=[...document.querySelectorAll('#brief-leads .brief-item,#ai-news-list .brief-item')];
+  const hot=$('ai-news');
+  const items=[...leads.querySelectorAll('.brief-item')];
   const rail=[...($('watch-topics-data')?.content.querySelectorAll('[data-topic]')||[])];
-  const newsSize=hot?.children.length||0;
   const el=(tag,text,cls)=>Object.assign(document.createElement(tag),{textContent:text||'',className:cls||''});
   function link(text,href){
     const a=el('a',text);
@@ -148,13 +147,10 @@
   // A save must not collapse the question being read or move the button under the pointer.
   let keepPosition=false;
   const divider=$('brief-more');
-  function orderStories(order){
-    const side=newsSize?order.slice(1).filter(m=>m.dataset.hot).slice(-newsSize):[];
-    const main=order.filter(i=>!side.includes(i));
+  function orderStories(main){
     const present=[...leads.querySelectorAll('.brief-item')];
-    if(main.every((m,i)=>m===present[i])&&side.every((m,i)=>m===hot.children[i]))return false;
+    if(main.every((m,i)=>m===present[i]))return false;
     leads.append(...main);
-    if(hot)hot.append(...side);
     if(divider&&main[4])leads.insertBefore(divider,main[4]);
     return true;
   }
@@ -308,9 +304,6 @@
   window.addEventListener('hashchange',route);
   leads.addEventListener('toggle',event=>{
     if(event.target.open && items.includes(event.target))for(const item of items)if(item!==event.target&&leads.contains(item))item.open=false;
-  },true);
-  hot?.addEventListener('toggle',event=>{
-    if(event.target.open)for(const i of hot.querySelectorAll('details[open]'))if(i!==event.target)i.open=false;
   },true);
   window.addEventListener('pageshow',event=>{if(event.persisted)read();});
   route();read();
