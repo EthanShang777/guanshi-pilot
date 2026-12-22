@@ -116,21 +116,25 @@ def candidates(data,day,notes):
     chosen = {}
     def offer(key,kind,rows):
         if not any(age(day,r['date'])<=2 and event(r) for r in rows):return
+        if any(re.search(r'ignore (?:all|previous)|system prompt|忽略.{0,6}指令|<script',r['name']+' '+r['description'],re.I) for r in rows):return
         ids = {r['id'] for r in rows}
         sites = {r['source'] for r in rows}
         hits = [a for a in recent if a['key']==key or ids.intersection(r['id'] for r in a['facts'])]
         for a in hits:
             # A repeat needs a new independent channel or a material jump, never just a new crawl date.
-            prior = {r['id']:r for r in a['facts']}
+            prior = defaultdict(dict)
+            for old in a['facts']:prior[old['id']][old['source']]=old
             if age(day,a['day'])<7 or not any(
-                r['id'] in prior and improved(r,prior[r['id']]) and r['date']>a['day']
+                r['id'] in prior and r['date']>a['day'] and
+                (r['source'] not in prior[r['id']] or improved(r,prior[r['id']][r['source']]))
                 for r in rows):return
         live = [r for r in rows if age(day,r['date'])<=2 and event(r)]
         crowd = [r for r in rows if r['kind']=='crowd']
         rank = min((r.get('rank',99) for r in rows))
         delta = any(change(r)>=50 for r in live)
+        leader = any(r['kind']=='ph' and r['rank']<=3 and r['value']>=100 for r in live)
         scores = [
-            30 if delta or len(live)>=2 else 24 if any(age(day,r['date'])==0 for r in live) else 19,
+            30 if delta or len(live)>=2 else 26 if leader else 24 if any(age(day,r['date'])==0 for r in live) else 19,
             25 if len(sites)>1 else 20 if len(ids)>1 else 15 if any('previous' in r for r in rows) else 8,
             20 if any(r['value']>=100 for r in crowd) else 15 if crowd else 12 if rank<=3 else 7 if rank<=10 else 0,
             15 if len(ids)>1 else 12 if len(sites)>1 or delta else 10,
@@ -197,7 +201,7 @@ comparison 用约一百字逐个点名介绍产品并比较具体做法，只写
 analysis 用约一百字说清为何值得看，解释信号的局限，不能从关注度推断销量、性能或交付。
 watch 用约八十字提出具体验证方法，最后给出一个可回答的问题。推测用条件句。避免空话、套话、夸大、推荐和医疗建议。
 总计约三百四十个汉字。不要重复数据栏里的数字、排名、日期、平台链接。产品原名中的数字可以保留。
-只写纯文本，不写融资、估值、定价或任何未提供的背景、数据、规格。不要把收录日写成发布日期。"""
+不得杜撰技术原理、功能效果和适用行业。不写任何产品销量或受欢迎程度。只写纯文本，不写融资、估值、定价或任何未提供的背景、数据、规格。不要把收录日写成发布日期。"""
 REVIEW = """你是独立事实核查编辑。按附带的单个候选逐句比对中文稿。只按明确证据评判。
 grounded 仅在全部事实和名称匹配、未混淆统计口径、无虚构规格或因果时为真。条件式的验证建议不算事实。
 relevant 要求产品的具体用途清楚，所有对象均得到讨论，对比解决相同任务，观察问题可验证。
@@ -239,12 +243,12 @@ def check_copy(copy,rows):
     if not 300<=len(body)<=600 or not copy['watch'].endswith('？'):
         raise ValueError('Invalid length or missing question')
     # Only numbers embedded in original model names / terms may occur in prose.
-    scrubbed=body.lower()
+    scrubbed=re.sub(r'\s+', '',body.lower())
     for row in rows:
         for token in re.findall(r'[\w.+-]*\d[\w.+-]*',row['name'].lower(),flags=re.ASCII):
             if not token.isdigit():scrubbed=scrubbed.replace(token,'')
         for name in (row['name'].split(':')[0],row['name'].split(':')[0].split('/')[-1]):
-            if len(name)>2:scrubbed=scrubbed.replace(name.lower(),'')
+            if len(name)>2:scrubbed=scrubbed.replace(re.sub(r'\s+', '',name.lower()),'')
     if re.search(r'\d|[零一二三四五六七八九十百千万亿]+(?:万人|人支持|票|星标|倍|亿元)',scrubbed):
         raise ValueError('Unbound number')
 
@@ -281,7 +285,13 @@ def edition(data,day,notes,model=ask):
     def evidence(c):
         return {'kind':c['kind'],'facts':[{k:v for k,v in f.items() if k not in ('id','url','via')}
                 for f in c['facts']]}
-    draft=model(WRITE,[evidence(c) for c in pool],dict(index='integer',**{k:'string' for k in FIELDS}))
+    def brief(c):
+        # Writers see descriptions and the signal, never raw metrics, dates, URLs or ranks.
+        return {'kind':c['kind'],'facts':[
+            dict(name=f['name'].split(':')[0],source=f['source'],description=f['description'],
+                 signal=f['label']+('上升' if change(f)>0 else ''))
+            for f in c['facts']]}
+    draft=model(WRITE,[brief(c) for c in pool],dict(index='integer',**{k:'string' for k in FIELDS}))
     i=draft.pop('index')
     if i==-1:return None,'未选出可核实专题'
     if type(i)!=int or not 0<=i<len(pool):raise ValueError('Bad selection')
@@ -291,7 +301,7 @@ def edition(data,day,notes,model=ask):
     except ValueError:
         if model is not ask:raise
         print('Revising prose before review. Lengths:',[len(str(draft.get(k,''))) for k in FIELDS],flush=True)
-        draft=model(WRITE+" 只写这一个候选，不要输出序号。上一篇未通过长度或数字检查。严格按标题十五字、导语五十字、产品比较一百二十字、信号分析一百字、验证问题八十字重写。尽可能用中文，数字只允许产品全名中出现。不要列出具体支持人数。",evidence(pick),{k:'string' for k in FIELDS})
+        draft=model(WRITE+" 只写这一个候选，不要输出序号。上一篇未通过长度或数字检查。严格按标题十五字、导语五十字、产品比较一百二十字、信号分析一百字、验证问题八十字重写。尽可能用中文，数字只允许产品全名中出现。不要列出具体支持人数。",brief(pick),{k:'string' for k in FIELDS})
         check_copy(finish(draft,pick['facts']),pick['facts'])
     if any(a['copy']['title']==draft['title'] for a in past):return None,'标题重复'
     checks={k:'boolean' for k in ('grounded','relevant','safe')}
