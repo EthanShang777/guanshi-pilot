@@ -46,7 +46,8 @@ def reviewable(web,entries,root=Path('public')):
     records = selected_records(root, web)
     result=dict(web)
     owners={ref:entry for entry in entries for ref in entry['web']}
-    for entry in entries:
+    insertions = defaultdict(set)
+    for index, entry in enumerate(entries):
         if len(entry['files'])!=1 or not entry['replay'].get('eventInserts'):continue
         path=next(iter(entry['files']))
         if not path.startswith('historical-financing/') or not path.endswith('.csv'):continue
@@ -58,6 +59,11 @@ def reviewable(web,entries,root=Path('public')):
         for row in csv.DictReader(payload.decode('utf-8-sig').splitlines()):
             eid=stable_id('event',row['event_id'])
             links.add('deal.html?id='+eid)
+            if not any(entry['replay'].get(k) for k in ('eventCorrections', 'institutionEvidenceWrites', 'fundEvidenceWrites')):
+                cid = stable_id('company', row['company_id'])
+                deal = f'records/deal-{eid[:2]}.json:{eid}'
+                if entry['web'].get(deal) and owners.get(deal) is entry:
+                    insertions[index, cid].add('deal.html?id='+eid)
             if row['company_id'].startswith('co:cn_uscc:'):
                 cid=stable_id('company',row['company_id'])
                 countries['company'].add(cid)
@@ -119,11 +125,18 @@ def reviewable(web,entries,root=Path('public')):
         if not item or digest(item) == old:
             continue
         for other, pin in owner['web'].items():
-            if not other.startswith('records/company-') or owners.get(other) is not owner:
+            if not other.startswith('records/company-') or not pin:
                 continue
             shard, cid = other.split(':')
             company = records(shard).get(cid)
-            if company and digest(company) == pin and portfolio_label_delta(item, iid, company, cid, old):
+            if not company or digest(company) != web.get(other):
+                continue
+            if owners.get(other) is not owner:
+                if not prove_company_inserts(company, other, owner, entries, insertions):
+                    continue
+            elif digest(company) != pin:
+                continue
+            if portfolio_label_delta(item, iid, company, cid, old):
                 result[ref] = digest(item)
     # Only a specifically pinned empty participant list can be filled. All
     # other company fields, including the incoming batch, must hash identically.
@@ -139,6 +152,28 @@ def reviewable(web,entries,root=Path('public')):
             if participant_delta(company, spec, pin):
                 result[ref] = digest(company)
     return result
+
+
+def prove_company_inserts(company, ref, owner, entries, insertions):
+    """Walk later frozen company versions backwards, allowing only CSV-backed additions."""
+    cid = ref.split(':')[1]
+    start = next(i for i, entry in enumerate(entries) if entry is owner)
+    current = company
+    for i in range(len(entries)-1, start, -1):
+        entry = entries[i]
+        if ref not in entry['web']:
+            continue
+        links = insertions.get((i, cid))
+        if not links or digest(current) != entry['web'][ref]:
+            return False
+        rows = current.get('events', [])
+        if any(not isinstance(row, list) or not row for row in rows):
+            return False
+        removed = [row[0] for row in rows if row[0] in links]
+        if len(removed) != len(links) or set(removed) != links:
+            return False
+        current = current | dict(events=[row for row in rows if row[0] not in links])
+    return digest(current) == owner['web'][ref]
 
 
 def participant_delta(company, spec, frozen):

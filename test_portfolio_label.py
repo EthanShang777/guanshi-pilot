@@ -29,3 +29,23 @@ class PortfolioTest(unittest.TestCase):
         for bad in ([b,a],[a],[a,a],[a,b|dict(source='changed')]):
             self.assertFalse(check(v | dict(portfolioDisclosures=bad)))
         self.assertFalse(check(v | dict(events=['extra'])))
+
+    def test_every_intermediate_company_pin_and_exact_insert_required(self):
+        from history_projection_guard import prove_company_inserts
+        ref = 'records/company-cc.json:cc'
+        base = dict(name='甲',events=[['existing']])
+        mid = base | dict(events=[['a'],['existing']])
+        final = mid | dict(events=[['a'],['existing'],['b']])
+        entries = [dict(web={ref:digest(row)}) for row in (base,mid,final)]
+        links = {(1,'cc'):{'a'},(2,'cc'):{'b'}}
+        def check(chain=entries, pins=links, company=final):
+            return prove_company_inserts(company,ref,chain[0],chain,pins)
+        self.assertTrue(check())
+        self.assertFalse(check(pins={}))
+        self.assertFalse(check(pins=links | {(1,'cc'):{'other'}}))
+        self.assertFalse(check(pins=links | {(1,'cc'):{'a','other'}}))
+        self.assertFalse(check([entries[0], entries[0], entries[2]]))
+        for changed in (final | dict(name='乙'),final | dict(events=final['events']+[['b']]),
+                        final | dict(events=[['a'],['b']])):
+            self.assertFalse(check(company=changed))
+            self.assertFalse(check([*entries[:2],dict(web={ref:digest(changed)})],company=changed))
