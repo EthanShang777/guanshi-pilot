@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Test rejected and repeated packets
-        run: ACCOUNT=offline python3 -m unittest test_finance_batch test_qcc_packet test_verified_financing test_queue_concurrency test_projection_guard
+        run: ACCOUNT=offline python3 -m unittest test_finance_batch test_qcc_packet test_verified_financing test_queue_concurrency test_projection_guard test_preflight_base
       - name: Replay against read-only D1 snapshot and verify projections
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -51,10 +51,55 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
         run: python3 history_worker/fund_packet.py stage queue "$RUNNER_TEMP/funds.json"
+      - name: Bind replay to current main and unchanged queue
+        id: base
+        if: github.event_name == 'schedule' || inputs.enqueue
+        run: python3 history_worker/preflight_base.py select
+      - uses: actions/checkout@v4
+        if: steps.base.outputs.retry == 'true'
+        with:
+          ref: ${{ steps.base.outputs.main }}
+          path: replay
+          fetch-depth: 16
+          persist-credentials: false
+      - name: Isolate one replacement preflight on fast-forward only
+        if: steps.base.outputs.retry == 'true'
+        env:
+          CHECKED_MAIN: ${{ steps.base.outputs.main }}
+          CHECKED_QUEUE: ${{ steps.base.outputs.queue }}
+        run: |
+          python3 history_worker/preflight_base.py isolate
+          cd replay
+          ACCOUNT=offline python3 -m unittest test_finance_batch test_qcc_packet test_verified_financing test_queue_concurrency test_projection_guard test_preflight_base
+      - name: Recompute financing from read-only D1 on the new main
+        if: steps.base.outputs.retry == 'true'
+        working-directory: replay
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: GITHUB_SHA="$(git rev-parse HEAD)" python3 history_worker/finance_batch.py queue
+      - name: Recheck fund sources without D1 credentials on the new main
+        if: steps.base.outputs.retry == 'true'
+        working-directory: replay
+        run: python3 history_worker/fund_packet.py verify queue "$RUNNER_TEMP/replay-funds.json"
+      - name: Recompute combined proof on the new main
+        if: steps.base.outputs.retry == 'true'
+        working-directory: replay
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: GITHUB_SHA="$(git rev-parse HEAD)" python3 history_worker/fund_packet.py stage queue "$RUNNER_TEMP/replay-funds.json"
       - name: Append only to daily queue
         if: github.event_name == 'schedule' || inputs.enqueue
+        env:
+          CHECKED_MAIN: ${{ steps.base.outputs.main }}
+          CHECKED_QUEUE: ${{ steps.base.outputs.queue }}
+          RETRY: ${{ steps.base.outputs.retry }}
         run: |
-          test "$(git -C queue ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          if [[ "$RETRY" == true ]]; then cd replay; fi
+          python3 "$GITHUB_WORKSPACE/history_worker/preflight_base.py" verify
           git -C queue add -- ready blobs
           if [[ -f queue/preparation/preflight-plan.json ]]; then
             cp queue/preparation/preflight-plan.json queue/preparation/preflight-proof.json
@@ -64,4 +109,5 @@ jobs:
           git -C queue -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Queue prechecked historical financing disclosures'
           git -C queue config user.name github-actions
           git -C queue config user.email github-actions@users.noreply.github.com
+          python3 "$GITHUB_WORKSPACE/history_worker/preflight_base.py" committed
           python3 history_worker/push_checkpoint.py queue
