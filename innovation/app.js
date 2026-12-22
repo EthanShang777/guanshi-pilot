@@ -491,9 +491,193 @@
     );
   }
   const getName = (n) => items.get(ids[n]);
+  const legacy = [
+    [
+      "rings",
+      "智能戒指",
+      "同样开口说，戒指替你做什么？",
+      ["Aina Ring", "Interface Ring", "WIZPR RING V2"],
+    ],
+    [
+      "voice",
+      "语音输入",
+      "轻声说话，谁听得清？",
+      ["Voicebuds", "WIZPR RING V2", "Relay Q"],
+    ],
+  ];
+  const editions = () => data.features || [];
+  const editionId = (a) => "topic-" + a.day;
+  const findEdition = (id) => editions().find((a) => editionId(a) === id);
+  const classic = (id) =>
+    legacy.find(([key, , , products]) => key === id && products.every(getName));
+  const archiveLink = () =>
+    openBtn("archive", "往期专题 " + chev, "archiveLink");
+  const nameOf = (f) =>
+    f.source === "GitHub"
+      ? f.name.split("/").pop()
+      : f.name.split(/[:：]| — /)[0];
+  function graphic(a) {
+    const rows = a.facts,
+      first = rows[0];
+    const like =
+      rows.length > 1 &&
+      rows.every(
+        (f) => f.value > 0 && f.label === first.label && f.date === first.date,
+      );
+    if (like) {
+      const max = Math.max(...rows.map((f) => f.value));
+      return (
+        '<div class="figure multi"><small>' +
+        str(first.label) +
+        "　·　" +
+        md(first.date) +
+        "</small>" +
+        rows
+          .map(
+            (f) =>
+              '<div class="between"><span>' +
+              str(nameOf(f)) +
+              "</span><b>" +
+              fmt(f.value) +
+              '</b></div><i><i style="width:' +
+              (100 * f.value) / max +
+              '%"></i></i>',
+          )
+          .join("") +
+        "</div>"
+      );
+    }
+    const photo = rows.map((f) => items.get(f.id)).find((p) => p?.cover);
+    if (photo) return pic(photo);
+    const f = rows.find((r) => r.value > 0);
+    return (
+      '<div class="figure"><small>' +
+      str(f ? f.source + " · " + f.label : a.kind) +
+      "</small><strong>" +
+      (f ? fmt(f.value) : rows.length + " 条线索") +
+      "</strong><small>" +
+      str(f ? nameOf(f) : [...new Set(rows.map((x) => x.source))].join(" · ")) +
+      "</small></div>"
+    );
+  }
+  function coverStory() {
+    const a = editions()[0];
+    if (!a && !classic("rings"))
+      return openBtn("archive", "浏览专题 " + chev, "feature");
+    const card = a
+      ? openBtn(
+          editionId(a),
+          graphic(a) +
+            '<span class="kicker">专题　/　' +
+            str(a.kind) +
+            "　·　" +
+            md(a.day) +
+            "</span><h2>" +
+            str(a.copy.title) +
+            "</h2><p>" +
+            str(a.copy.lead) +
+            '</p><span class="go">阅读专题 ' +
+            arr +
+            "</span>",
+          "feature issue",
+        )
+      : openBtn(
+          "rings",
+          pic(getName("Aina Ring")) +
+            '<span class="kicker">专题　/　智能穿戴</span><h2>把语音助手戴在手上</h2><p>记会议、控制电脑、输入文字。三款智能戒指，哪种用法能让人少掏一次手机？</p><span class="go">对比三款戒指 ' +
+            arr +
+            "</span>",
+          "feature",
+        );
+    return '<div class="featureWrap">' + card + archiveLink() + "</div>";
+  }
+  function archive() {
+    const line = (id, day, kind, title) =>
+      openBtn(
+        id,
+        "<small>" +
+          str(day) +
+          "　·　" +
+          str(kind) +
+          "</small><b>" +
+          str(title) +
+          " " +
+          chev +
+          "</b>",
+        "issueLine",
+      );
+    return (
+      '<h2 id="heading">专题归档</h2>' +
+      editions()
+        .map((a) => line(editionId(a), a.day, a.kind, a.copy.title))
+        .join("") +
+      legacy
+        .filter(([id]) => classic(id))
+        .map(([id, kind, title]) => line(id, "创刊专题", kind, title))
+        .join("")
+    );
+  }
+  function evidence(f) {
+    const p = items.get(f.id);
+    const current = p?.signals.some(
+      (s) => s.url === f.url && s.name === f.name,
+    );
+    let metric = f.label + (f.value != null ? " " + fmt(f.value) : "");
+    if (f.rank) metric = "日榜第 " + f.rank + " 名　" + metric;
+    if (f.previous != null) {
+      const delta = f.value - f.previous;
+      metric +=
+        f.kind === "gh"
+          ? "（前一天 " + fmt(f.previous) + "）"
+          : "（比 " +
+            md(f.since) +
+            (delta >= 0 ? " 多 " : " 少 ") +
+            fmt(Math.abs(delta)) +
+            " 人）";
+    }
+    const title = current
+      ? openBtn(f.id, str(nameOf(f)) + " " + chev, "entry")
+      : str(nameOf(f));
+    return (
+      '<div class="evidence"><b>' +
+      title +
+      "</b><div>" +
+      str(metric) +
+      "</div><small>" +
+      str(f.date) +
+      "　" +
+      ext(f.source, f.url) +
+      (f.via
+        ? "　" +
+          ext(f.kind === "crowd" ? "数据来自 Kicksonar" : "查看原榜", f.via)
+        : "") +
+      "</small></div>"
+    );
+  }
+  function article(a) {
+    const c = a.copy;
+    return (
+      '<div class="kicker">' +
+      str(a.kind) +
+      "　·　" +
+      str(a.day) +
+      '</div><h2 id="heading">' +
+      str(c.title) +
+      '</h2><p class="intro">' +
+      str(c.lead) +
+      "</p><p>" +
+      str(c.comparison) +
+      '</p><div class="proof">' +
+      a.facts.map(evidence).join("") +
+      "</div><h3>为什么值得看</h3><p>" +
+      str(c.analysis) +
+      "</p><h3>接下来怎么验证</h3><p>" +
+      str(c.watch) +
+      '</p><div class="issueFoot">据公开资料由 AI 整理与复核，数据截至标注日期。</div>'
+    );
+  }
   function story() {
-    const ring = getName("Aina Ring"),
-      gh = lists.gh[0],
+    const gh = lists.gh[0],
       prior = lists.gh.find((x) => deltaDays(gh.date, x.date) === 1);
     const leader =
       gh.rows
@@ -505,12 +689,8 @@
         ) || gh.rows[0];
     const open = items.get(leader.id),
       before = prior?.rows.find((r) => r.id === leader.id);
-    const ag = getName("AG-UI"),
-      ph = lists[phKind()][0],
-      pick =
-        deltaDays(data.checked, "2026-12-22") <= 2 && ag
-          ? ag
-          : items.get(ph.rows[0].id);
+    const ph = lists[phKind()][0],
+      pick = items.get(ph.rows[0].id);
     const pulse = (p, tag, title, descr) =>
       openBtn(
         p.id,
@@ -530,47 +710,13 @@
         fmt(leader.score) +
         "。"
       : "当日新增 " + fmt(leader.score) + " 星。";
-    const feature =
-      ring?.cover && getName("WIZPR RING V2") && getName("Interface Ring")
-        ? openBtn(
-            "rings",
-            pic(ring) +
-              '<span class="kicker">专题　/　智能穿戴</span><h2>把语音助手戴在手上</h2><p>记会议、控制电脑、输入文字。三款智能戒指，哪种用法能让人少掏一次手机？</p><span class="go">对比三款戒指 ' +
-              arr +
-              "</span>",
-            "feature",
-          )
-        : "";
-    const quick = getName("Voicebuds"),
-      voiceTopic =
-        quick?.cover &&
-        getName("Relay Q") &&
-        getName("WIZPR RING V2") &&
-        Math.floor(deltaDays(data.checked, "2026-12-22") / 7) % 2 === 1;
-    const secondFeature = voiceTopic
-      ? openBtn(
-          "voice",
-          pic(quick) +
-            '<span class="kicker">专题　/　语音输入</span><h2>轻声说话，谁听得清？</h2><p>耳机、戒指和手持麦克风，三种设备如何把低声口述变成文字？</p><span class="go">比较输入方式 ' +
-            arr +
-            "</span>",
-          "feature",
-        )
-      : feature;
-    const story2 =
-      pick === ag
-        ? pulse(
-            ag,
-            "开源解读　·　12/21",
-            "AG-UI 让用户在 AI 执行中途改要求",
-            "试一试，如何让正在整理硬件新品的 AI 改为只看戒指。",
-          )
-        : pulse(
-            pick,
-            "新品关注　·　" + md(ph.date),
-            pick.title,
-            pick.desc || "查看发布信息",
-          );
+    const secondFeature = coverStory();
+    const story2 = pulse(
+      pick,
+      "新品关注　·　" + md(ph.date),
+      pick.title,
+      pick.desc || "查看发布信息",
+    );
     return (
       '<div class="leads">' +
       secondFeature +
@@ -1101,7 +1247,9 @@
   }
   function show(id, push = true) {
     const p = items.get(id);
-    if (!p && !["info", "rings", "voice"].includes(id)) return;
+    const edition = findEdition(id);
+    if (!p && !edition && !classic(id) && !["info", "archive"].includes(id))
+      return;
     if (push) stack.push({ id, scroll: 0 });
     dialog.innerHTML =
       '<div class="rail between"><button data-back>' +
@@ -1113,11 +1261,15 @@
       '</button></div></div><div class="content" id="detail">' +
       (p
         ? detail(p)
-        : id === "rings"
-          ? rings()
-          : id === "voice"
-            ? voice()
-            : info()) +
+        : edition
+          ? article(edition)
+          : id === "archive"
+            ? archive()
+            : id === "rings"
+              ? rings()
+              : id === "voice"
+                ? voice()
+                : info()) +
       "</div>";
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = stack.at(-1)?.scroll || 0;
@@ -1127,7 +1279,7 @@
       "",
       location.pathname +
         location.search +
-        (p ? "#" + encodeURIComponent(id) : ""),
+        (id !== "info" ? "#" + encodeURIComponent(id) : ""),
     );
   }
   dialog.onclose = () => {
@@ -1244,7 +1396,7 @@
     if (!location.hash) return;
     try {
       const id = decodeURIComponent(location.hash.slice(1));
-      if (items.has(id)) show(id);
+      show(id);
     } catch {}
   }
   initial();

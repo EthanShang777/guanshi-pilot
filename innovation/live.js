@@ -33,6 +33,45 @@ async function refreshCatalog(base) {
     !next.boards?.ph?.length
   )
     return;
+  // A later crawl may append an edition, never roll an embedded archive back.
+  const prior = base.features || [],
+    editions = next.features || [];
+  if (
+    !Array.isArray(editions) ||
+    editions.length < prior.length ||
+    !prior.every(
+      (a, i) => a.hash === editions[editions.length - prior.length + i]?.hash,
+    ) ||
+    !editions.every(
+      (a, i) =>
+        a &&
+        /^\d{4}-\d{2}-\d{2}$/.test(a.day) &&
+        (!i || a.day < editions[i - 1].day) &&
+        /^[a-f0-9]{64}$/.test(a.hash) &&
+        ["title", "lead", "comparison", "analysis", "watch"].every(
+          (k) => typeof a.copy?.[k] === "string",
+        ) &&
+        Array.isArray(a.facts) &&
+        a.facts.length > 0 &&
+        a.facts.length <= 3 &&
+        a.facts.every(
+          (f) =>
+            typeof f?.name === "string" &&
+            typeof f.date === "string" &&
+            safeEvidence(f.url) &&
+            (!f.via || safeEvidence(f.via)),
+        ),
+    )
+  )
+    return;
+  function safeEvidence(value) {
+    return (
+      typeof value === "string" &&
+      /^https:\/\/(?:github\.com|www\.(?:producthunt|kickstarter|indiegogo|red-dot)\.(?:com|org)|www\.ces\.tech|ifdesign\.com|kicksonar\.com)\//.test(
+        value,
+      )
+    );
+  }
   const index = new Map(base.products.map((p) => [p.id, p]));
   for (const p of next.products) {
     const prev = index.get(p.id);

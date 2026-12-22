@@ -1170,3 +1170,183 @@ details p {
     width: 22px;
   }
 }
+.featureWrap {
+  position: relative;
+  min-width: 0;
+}
+.featureWrap .feature {
+  height: 100%;
+  padding-bottom: 58px;
+}
+.featureWrap .go,
+.archiveLink {
+  position: absolute;
+  bottom: 21px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.archiveLink {
+  left: 132px;
+  color: #475c79;
+}
+.archiveLink svg {
+  width: 15px;
+}
+.issue {
+  background: linear-gradient(115deg, #f0f4fa, #e4ecfc);
+  color: var(--ink);
+}
+.issue h2,
+.issue p {
+  max-width: 61%;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+.issue:hover h2 {
+  color: var(--blue);
+}
+.figure {
+  position: absolute;
+  right: 4%;
+  width: 30%;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  color: #2b3b54;
+}
+.figure small,
+.issueLine small,
+.evidence small,
+.issueFoot {
+  color: #536681;
+  font-size: 13px;
+}
+.figure strong {
+  display: block;
+  font: 600 38px/1.35 var(--serif);
+  color: #293eb7;
+}
+.figure .between {
+  margin: 10px 0 5px;
+  gap: 8px;
+}
+.figure span,
+.figure small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.figure i {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #d0daef;
+}
+.figure i i {
+  background: #3652df;
+}
+.issueLine,
+.evidence {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.issueLine b {
+  display: block;
+  font-size: 18px;
+  margin-top: 4px;
+}
+.proof {
+  margin: 18px 0;
+  background: #f3f6fc;
+  padding: 0 18px;
+  border-radius: 12px;
+}
+.evidence:last-child {
+  border: 0;
+}
+.evidence .entry {
+  font-size: 17px;
+  font-weight: 650;
+  display: inline;
+}
+.evidence div {
+  margin: 4px 0;
+}
+.evidence a {
+  color: #2546ba;
+  white-space: nowrap;
+  display: inline-block;
+}
+.issueFoot {
+  margin-top: 22px;
+}
+@media (max-width: 900px) {
+  .featureWrap .feature {
+    padding-bottom: 54px;
+  }
+  .archiveLink {
+    left: 122px;
+  }
+  .issue h2,
+  .issue p {
+    max-width: 100%;
+    width: 100%;
+  }
+  .issue {
+    display: block;
+  }
+  .figure {
+    display: none;
+  }
+  .issue img {
+    opacity: 0.13;
+  }
+}
+@media (max-width: 520px) {
+  .featureWrap .go,
+  .archiveLink {
+    bottom: 16px;
+    font-size: 13px;
+  }
+  .archiveLink {
+    left: 112px;
+  }
+  .evidence div {
+    font-size: 14px;
+  }
+}
+.issue h2 {
+  text-wrap: balance;
+}
+@media (min-width: 901px) {
+  .issue h2 {
+    font-size: clamp(23px, 2.05vw, 30px);
+  }
+}
+@media (max-width: 900px) {
+  .issue:has(.multi) {
+    display: flex;
+  }
+  .figure.multi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32%;
+    order: 1;
+    position: static;
+    transform: none;
+    width: 100%;
+    margin-top: 12px;
+    column-gap: 14px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .figure.multi small {
+    grid-column: span 2;
+    font-size: 12px;
+  }
+  .figure.multi .between {
+    margin: 2px 0;
+  }
+}

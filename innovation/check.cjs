@@ -17,7 +17,7 @@ const { chromium } = require("playwright"),
         console.error(e.message);
       });
       if (base.startsWith("file:"))
-        await page.route("https://**", (r) => r.abort());
+        await page.route(/^https:/, (r) => r.abort());
       const click = (s) => page.locator(s).first().click();
       const check = async () => {
         let w = await page.evaluate(() => [
@@ -53,8 +53,28 @@ const { chromium } = require("playwright"),
       }
       await page.keyboard.press("Escape");
       await click(".feature");
+      await shot("topic");
+      await check();
+      const topicUrl = page.url(),
+        title = await page.locator("#heading").textContent();
+      if (topicUrl.includes("#topic-")) {
+        assert(await page.locator(".evidence a").count());
+        assert.equal(
+          await page
+            .locator("dialog")
+            .evaluate((d) => d.scrollWidth <= d.clientWidth),
+          true,
+        );
+      }
       await click("dialog .entry");
       await click("[data-back]");
+      await page.keyboard.press("Escape");
+      await click(".archiveLink");
+      await click(".issueLine");
+      assert.equal(await page.locator("#heading").textContent(), title);
+      assert.equal(page.url(), topicUrl);
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+      assert.equal(await page.locator("#heading").textContent(), title);
       await page.keyboard.press("Escape");
       await click('[data-tab="1"]');
       await click('[data-period="week"]');
