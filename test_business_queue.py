@@ -141,3 +141,54 @@ class EvidenceReceipt(TestCase):
                 self.assertEqual(report['evidenceIds'],[] if held else [K])
                 self.assertEqual(report['heldEvidenceIds'],[K] if held else [])
                 self.assertNotIn('evidenceIds',state['businessQueue']['report'])
+
+class SourceAttribution(TestCase):
+    def batch(self, groups, result):
+        import json
+        inventory={}
+        state={'companies':{},'businessQueue':{'scan':{'next':'2027'}}}
+        fetcher=b.SharedFetcher()
+        fetcher.shards['fixtures']={}
+        for i,urls in enumerate(groups):
+            k=f'{i:024x}'
+            row=dict(name=f'示例企业{i}',events=[])
+            inventory[k]=dict(row,companyId=k,rootId='unknown',seedSourceUrls=urls)
+            fetcher.shards['fixtures'][k]=row
+        with TemporaryDirectory() as d,patch.object(b,'cohort',return_value=set(inventory)),patch.object(
+                b,'reviewed_names',return_value={}),patch.object(w.PublicFetcher,'page',side_effect=result) as get:
+            b.run(state,inventory,fetcher,Path(d),NOW)
+            report=json.loads((Path(d)/'business-report.json').read_text())
+            self.assertNotIn('sourceReads',state['businessQueue']['report'])
+            self.assertNotIn('https://',json.dumps(report['sourceReads']))
+            return report,state['businessQueue']['tried'],get.call_count
+
+    def test_same_failed_document_is_one_read(self):
+        u='https://example.org/detail'
+        report,tried,calls=self.batch([[u],[u]],w.FetchError('source HTTP 404'))
+        self.assertEqual(calls,1)
+        self.assertEqual(report['sourceReads']['example.org'],{'attempted':1,'fetchErrors':1,
+            'error.http_404':1,'pageReused':1,'sharedErrors':1,'shared.http_404':1})
+        self.assertEqual(report['stats']['attempted'],1)
+        self.assertTrue(all(list(x.values())==['2027-01-07T00:00:00Z'] for x in tried.values()))
+
+    def test_skip_generic_listing_but_keep_next_source(self):
+        u='https://www.szse.cn/market/product/stock/list/index.html'
+        report,tried,calls=self.batch([[u],[u,'https://z.example.org/detail']],[PAGE])
+        self.assertEqual((calls,len(tried),report['stats']['listingOnlySkipped']),(1,1,2))
+        self.assertEqual(report['sourceReads'],{'z.example.org':{'attempted':1,'newNoEvidence':1}})
+        self.assertFalse(b.listing_only('https://www.szse.cn/disclosure/article.html'))
+
+    def test_partial_outage_preserves_other_hosts(self):
+        urls=[['https://example.org/'+str(i)] for i in range(5)]+[['https://other.org/about']]
+        report,tried,calls=self.batch(urls,[w.FetchError('source connection failed: TimeoutError')]*3+[PAGE])
+        self.assertEqual((calls,len(tried)),(4,4))
+        self.assertEqual(report['sourceReads']['example.org'],dict(attempted=3,fetchErrors=3,
+                          deferred=2,**{'error.timeout':3}))
+        self.assertEqual(report['sourceReads']['other.org']['newNoEvidence'],1)
+
+    def test_respect_rate_limit_and_window(self):
+        report,tried,calls=self.batch([['https://example.org/a'],['https://example.org/b']],w.FetchError('source HTTP 429'))
+        self.assertEqual((calls,len(tried),report['stats']['sourceDeferred']),(1,1,1))
+        self.assertEqual(report['sourceReads']['example.org']['error.http_429'],1)
+        self.assertEqual(b.cooldown_days('http_429'),7)
+        self.assertEqual(b.cooldown_days('connection'),3)

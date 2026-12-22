@@ -246,6 +246,36 @@ def shared_keys(state,inventory):
     return out
 
 
+def listing_only(url):
+    # Issuer identity still uses the exchange list in profile_sources.listed.
+    # The generic index is not an issuer's business description.
+    parts=urlsplit(url)
+    return (parts.hostname in ('szse.cn','www.szse.cn') and
+            parts.path.rstrip('/') in ('/market/product/stock/list','/market/product/stock/list/index.html'))
+
+
+def failure_kind(error):
+    message=str(error)
+    status=re.fullmatch(r'source HTTP ([1-5][0-9]{2})',message)
+    if status:return 'http_'+status[1]
+    if 'paused after rate limit' in message:return 'paused'
+    if 'DNS' in message:return 'dns'
+    if 'time limit' in message or 'Timeout' in message:return 'timeout'
+    if 'SSL' in message:return 'tls'
+    if 'connection failed' in message:return 'connection'
+    if 'size limit' in message:return 'size'
+    if 'format is not supported' in message:return 'format'
+    if 'insufficient readable' in message:return 'unreadable'
+    if 'redirect' in message:return 'redirect'
+    return 'other'
+
+
+def cooldown_days(kind):
+    if kind in ('http_404','http_410','format','size'):return 21
+    if kind in ('http_401','http_403','http_429','unreadable','redirect'):return 7
+    return 3
+
+
 def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False):
     queue=state.setdefault('businessQueue',{})
     base=cohort()
@@ -317,6 +347,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     missing=target_ids & current - blocked - cache - proofs.keys()
     discover(inventory,missing,queue,fetcher,now,stats,limit=6 if bootstrap else 20)
     candidate=defaultdict(dict)
+    excluded=set()
     cached_until={}
     for field in ('profileChecks','subsectorChecks'):
         for u,v in state.get(field,{}).items():
@@ -332,6 +363,9 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         if re.fullmatch(r'https://vc\.pedaily\.cn/company/\d+\.html',u):
             u=ROOT+u.split('/')[-1]
         if re.search(r'\.(?:pdf|zip|xlsx?|docx?)(?:$|\?)',u,re.I) or '?' in u:
+            return
+        if listing_only(u):
+            excluded.add(k)
             return
         candidate[k][u]=min(priority,candidate[k].get(u,99))
     for k in sorted(missing):
@@ -353,6 +387,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             if source.get('url') in fetcher.pending:
                 add(k,source['url'],0)
     stats['withLinkThisPass']=len(candidate)
+    stats['listingOnlySkipped']=len(excluded)
     now_s=w.iso(now)
     ready=[]
     for k,urls in candidate.items():
@@ -372,12 +407,20 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             ready.append((not hit,bool(last),rank,last.get(stamp,''),k,u,stamp))
     stop=time.monotonic()+(55 if bootstrap else 95)
     visited=set()
-    for need_read,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,*x)):
+    source_stats=defaultdict(Counter)
+    consecutive=Counter()
+    # The first company may have populated the shared Future after ready was built.
+    for _,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,*x)):
+        need_read=u not in fetcher.pending
+        host=urlsplit(u).hostname
+        bucket=source_stats[host]
         if k in proofs or k in cache or (need_read and k in visited):
             continue
         if need_read and (stats['attempted']>=(16 if bootstrap else 48) or time.monotonic()>=stop):
             break
-        if urlsplit(u).hostname in fetcher.paused:
+        if need_read and (host in fetcher.paused or consecutive[host]>=3):
+            bucket['deferred']+=1
+            stats['sourceDeferred']+=1
             continue
         if k not in rows:
             try:
@@ -395,8 +438,11 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             continue
         if need_read:
             visited.add(k)
-        stats['attempted' if need_read else 'pageReused']+=1
+        key='attempted' if need_read else 'pageReused'
+        stats[key]+=1
+        bucket[key]+=1
         days=21
+        adopted=False
         try:
             page=fetcher.page(u,now)
             if PE.fullmatch(u) or KR.fullmatch(u):
@@ -408,6 +454,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                             state['subsectorChecks'][u]=dict(id=k,legal=names[k],fact=fact,next=w.iso(now+timedelta(days=30)))
                             cache.add(k)
                             stats['newProjectFacts']+=1
+                            adopted=True
                             visited.add(k)
             else:
                 company=w.company_context(inventory[k],row)
@@ -415,9 +462,18 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 if line:
                     proofs[k]=archive_fact(row,k,line,u,page['contentHash'],'original',now)
                     stats['newStatements']+=1
-        except w.FetchError:
-            days=3
-            stats['fetchErrors' if need_read else 'sharedErrors']+=1
+                    adopted=True
+        except w.FetchError as error:
+            kind=failure_kind(error)
+            days=cooldown_days(kind)
+            key='fetchErrors' if need_read else 'sharedErrors'
+            stats[key]+=1
+            bucket[key]+=1
+            bucket[('error.' if need_read else 'shared.')+kind]+=1
+            if need_read:consecutive[host]+=1
+        else:
+            if need_read:consecutive[host]=0
+            bucket[('new' if need_read else 'shared')+('Evidence' if adopted else 'NoEvidence')]+=1
         history.setdefault(k,{})[stamp]=w.iso(now+timedelta(days=days))
     for k in list(history):
         history[k]={h:t for h,t in history[k].items() if t>now_s}
@@ -448,7 +504,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     queue['report']=report
     # Keep the ID-level audit in the private run artifact, outside the public site and logs.
-    w.atomic_json(output/'business-report.json',dict(report, evidenceIds=sorted(usable),
+    w.atomic_json(output/'business-report.json',dict(report, sourceReads=dict(source_stats), evidenceIds=sorted(usable),
                                                     heldEvidenceIds=sorted(held)))
     print('Business evidence',json.dumps(report,ensure_ascii=False),flush=True)
     return report
