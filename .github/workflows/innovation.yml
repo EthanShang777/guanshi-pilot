@@ -53,6 +53,11 @@ jobs:
                 python innovation/translate.py "$RUNNER_TEMP/zh.zip"); then
             echo "::warning::Translation unavailable. Original public text preserved."
           fi
+      - name: Select, write, review and archive one daily feature
+        timeout-minutes: 4
+        env:
+          OPENAI_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
+        run: python innovation/topics.py
       - name: Validate snapshots and report each source
         run: |
           python -m unittest discover -s innovation
