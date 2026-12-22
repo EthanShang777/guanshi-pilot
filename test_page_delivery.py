@@ -56,6 +56,14 @@ class Delivery(unittest.TestCase):
         delivery.restore(self.site)
         self.assertEqual(page.read_text(), source)
 
+    def test_replay_compares_with_original_snapshot_before_reprojection(self):
+        workflow = Path('.github/workflows/daily.yml').read_text()
+        order = ['tar -xf snapshot/artifact.tar', 'cp public/records/company-overview-',
+                 'publish_company_entry(out)', 'python company_enrichment.py',
+                 'python3 recent_company.py', 'verify_asset_replay(Path(', 'python3 publication_guard.py']
+        self.assertEqual(sorted(order, key=workflow.index), order)
+        self.assertIn('test -d "$RUNNER_TEMP/accepted-overviews"', workflow)
+
     def test_asset_replay_keeps_bound_titles_and_brands(self):
         record = {'a': {'intro': {'title':'甲', 'url':'source'}, 'brands':{'x':'name'}}}
         self.save('company-overview-aa', record)

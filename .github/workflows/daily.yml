@@ -331,10 +331,16 @@ jobs:
         if: steps.mode.outputs.dots != 'true' && inputs.published_run != ''
         env:
           CLASSIFICATION_QUEUE: ${{ inputs.classification_queue }}
+          PUBLISHED_RUN: ${{ inputs.published_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir public
           tar -xf snapshot/artifact.tar -C public
+          # Save the accepted files before publish_company_entry rebuilds the overview shards.
+          if [ "${{ inputs.institution_assets_only }}" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; then
+            mkdir "$RUNNER_TEMP/accepted-overviews"
+            cp public/records/company-overview-??.json "$RUNNER_TEMP/accepted-overviews/"
+          fi
           python page_delivery.py restore
           curl -fsSL "https://ethanshang777.github.io/guanshi-pilot/records/manifest.json?v=$GITHUB_RUN_ID" -o /tmp/live-manifest
           cmp public/records/manifest.json /tmp/live-manifest
@@ -414,6 +420,7 @@ jobs:
           # Replay the accepted input for this UI refresh only. The moving branch
           # changed between builds 50989107730 and 50989857585 (five losses).
           if [ "$ASSETS_ONLY" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; then
+            test -d "$RUNNER_TEMP/accepted-overviews"
             source_ref=584efd8f663469ed75634677d1f2c1bc268087ce
             python - <<'PYTHON'
           import json, os
@@ -423,8 +430,6 @@ jobs:
           if marker['run'] != os.environ['PUBLISHED_RUN'] or marker['publicationGuard'] != 1:
               raise ValueError('Unverified input snapshot')
           PYTHON
-            mkdir "$RUNNER_TEMP/accepted-overviews"
-            cp public/records/company-overview-??.json "$RUNNER_TEMP/accepted-overviews/"
             gh api "repos/$GITHUB_REPOSITORY/contents/classification-state.json?ref=$source_ref" -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/company-input.json"
             echo "91afcd0ecf7b55ce5c3b770de2bd8050cad523726b4ea4187b78dc9dd888b2f4  $RUNNER_TEMP/company-input.json" | sha256sum --check -
           else
