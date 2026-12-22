@@ -144,3 +144,23 @@ class DailyFeatures(unittest.TestCase):
         self.assertEqual(pool[0]['kind'],'众筹追踪')
         self.assertEqual(a['facts'][0]['value'],1744)
         t.validate([a])
+
+    def test_constrained_draft_is_still_checked(self):
+        rows=t.candidates(sample(),DAY,{})[0]
+        for f in rows['facts']:f.update(description='在桌面上打印金属零件')
+        alt=t.compose(rows)
+        t.check_copy(alt,rows['facts'])
+        self.assertTrue(all(f['name'] in alt['comparison'] for f in rows['facts']))
+        self.assertIsNone(t.compose(dict(rows,key='other')))
+
+    def test_second_draft_cannot_bypass_review(self):
+        data=sample()
+        for p in data['products']:p['signals'][0]['summary']='用于金属 3D 打印的桌面工具'
+        data['products']=data['products'][:1]
+        f=data['products'][0]['signals'][0]
+        f.update(firstSeen='2026-12-21',history={'2026-12-21':1000,DAY:1744})
+        def reject(prompt,evidence,schema):
+            if 'index' in schema:return dict(DRAFT,index=0,lead='销量99999件')
+            self.assertNotIn('99999',evidence['draft']['lead'])
+            return {'grounded':False,'relevant':True,'safe':True}
+        self.assertEqual(t.edition(data,DAY,{},reject),(None,'独立审稿未通过'))

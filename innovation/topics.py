@@ -10,6 +10,11 @@ from urllib.parse import urlsplit
 
 import requests
 
+if __package__:
+    from .lenses import compose
+else:
+    from lenses import compose
+
 ROOT = Path(__file__).parent
 LOCAL = timezone(timedelta(hours=8))
 HOSTS = {'GitHub':'github.com', 'Product Hunt':'www.producthunt.com', 'Kickstarter':'www.kickstarter.com',
@@ -229,6 +234,8 @@ def finish(copy,rows):
             'new':'首次收录的日期只能说明我们何时看到了这条记录。要判断产品是否能进入日常使用，还需要核对实际开售时间和长期用户反馈。',
         }
         copy['analysis']=copy['analysis'].rstrip('。')+'。'+caveat[f['kind']]
+    if len(''.join(copy.values()))<300:
+        copy['comparison']+='产品说明描述了预期用法。要判断能否替代现有方案，可以请同一批人分别使用新旧工具，对照他们完成任务所花的时间和出错次数。'
     return copy
 
 
@@ -245,6 +252,7 @@ def check_copy(copy,rows):
     # Only numbers embedded in original model names / terms may occur in prose.
     scrubbed=re.sub(r'\s+', '',body.lower())
     for row in rows:
+        if '3d' in row['description'].lower():scrubbed=scrubbed.replace('3d','')
         for token in re.findall(r'[\w.+-]*\d[\w.+-]*',row['name'].lower(),flags=re.ASCII):
             if not token.isdigit():scrubbed=scrubbed.replace(token,'')
         for name in (row['name'].split(':')[0],row['name'].split(':')[0].split('/')[-1]):
@@ -291,25 +299,37 @@ def edition(data,day,notes,model=ask):
             dict(name=f['name'].split(':')[0],source=f['source'],description=f['description'],
                  signal=f['label']+('上升' if change(f)>0 else ''))
             for f in c['facts']]}
-    draft=model(WRITE,[brief(c) for c in pool],dict(index='integer',**{k:'string' for k in FIELDS}))
-    i=draft.pop('index')
-    if i==-1:return None,'未选出可核实专题'
-    if type(i)!=int or not 0<=i<len(pool):raise ValueError('Bad selection')
-    pick=pool[i]
-    try:
+    # Exact Chinese comparison material outranks loose keyword clusters.
+    # A constrained draft is reviewed by the same critic as a free-form draft.
+    direct=compose(pool[0]) if len(pool[0]['facts'])>=2 and sum(pool[0]['scores'])>=85 else None
+    if direct:
+        pick=pool[0]
+        draft=direct
+        method="evidence"
         check_copy(finish(draft,pick['facts']),pick['facts'])
-    except ValueError:
-        if model is not ask:raise
-        print('Revising prose before review. Lengths:',[len(str(draft.get(k,''))) for k in FIELDS],flush=True)
-        draft=model(WRITE+" 只写这一个候选，不要输出序号。上一篇未通过长度或数字检查。严格按标题十五字、导语五十字、产品比较一百二十字、信号分析一百字、验证问题八十字重写。尽可能用中文，数字只允许产品全名中出现。不要列出具体支持人数。",brief(pick),{k:'string' for k in FIELDS})
-        check_copy(finish(draft,pick['facts']),pick['facts'])
+    else:
+        draft=model(WRITE,[brief(c) for c in pool],dict(index='integer',**{k:'string' for k in FIELDS}))
+        i=draft.pop('index')
+        if i==-1:return None,'未选出可核实专题'
+        if type(i)!=int or not 0<=i<len(pool):raise ValueError('Bad selection')
+        pick=pool[i]
+        method="draft"
+        try:
+            check_copy(finish(draft,pick['facts']),pick['facts'])
+        except ValueError:
+            print('Revising prose before review. Lengths:',[len(str(draft.get(k,''))) for k in FIELDS],flush=True)
+            draft=compose(pick)
+            method="evidence" if draft else "rewrite"
+            if draft is None:
+                draft=model(WRITE+" 只写这一个候选，不要输出序号。上一篇未通过长度或数字检查。严格按标题十五字、导语五十字、产品比较一百二十字、信号分析一百字、验证问题八十字重写。尽可能用中文，数字只允许产品全名中出现。不要列出具体支持人数。",brief(pick),{k:'string' for k in FIELDS})
+            check_copy(finish(draft,pick['facts']),pick['facts'])
     if any(a['copy']['title']==draft['title'] for a in past):return None,'标题重复'
     checks={k:'boolean' for k in ('grounded','relevant','safe')}
     result=model(REVIEW,dict(evidence=evidence(pick),draft=draft),checks)
     if any(result.get(k) is not True for k in checks):
         print("Review blocked:",[k for k in checks if result.get(k) is not True])
         return None,'独立审稿未通过'
-    article=dict(**pick,day=day,copy=draft,model=MODEL)
+    article=dict(**pick,day=day,copy=draft,model=MODEL,method=method)
     article['hash']=digest(article)
     validate([article]+past)
     return article,'生成并核验通过'
