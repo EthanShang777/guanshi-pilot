@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: '10 6 * * *'
       timezone: Asia/Shanghai
+    - cron: '20 18 * * *'
+      timezone: Asia/Shanghai
   workflow_dispatch:
   push:
     branches: [main]
@@ -23,6 +25,7 @@ jobs:
           python -m pip install beautifulsoup4==4.14.3 requests==2.32.5
           python -m unittest discover -s innovation
           node --check innovation/app.js
+          node --check innovation/live.js
   collect:
     needs: validate
     if: github.ref == 'refs/heads/main' && github.event_name != 'push'
@@ -34,10 +37,33 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: |
           python -m pip install beautifulsoup4==4.14.3 requests==2.32.5
           python innovation/collect.py
+      - name: Translate new summaries offline
+        if: success()
+        run: |
+          if git diff --quiet -- innovation/catalog.json; then exit 0; fi
+          if ! (python -m pip install --disable-pip-version-check ctranslate2==4.9.4 sentencepiece==0.2.3 &&
+                curl -fsSL --max-time 140 --retry 1 https://argos-net.com/v1/translate-en_zh-1_9.argosmodel -o "$RUNNER_TEMP/zh.zip" &&
+                python innovation/translate.py "$RUNNER_TEMP/zh.zip"); then
+            echo "::warning::Translation unavailable. Original public text preserved."
+          fi
+      - name: Validate snapshots and report each source
+        run: |
           python -m unittest discover -s innovation
+          python - <<'PY'
+          import json, os
+          data = json.load(open('innovation/catalog.json'))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              for key, s in data['jobs'].items():
+                  result = s.get('kind','ok') if s['ok'] else '保留历史'
+                  print(key, s['attempt'], result, s.get('asOf'), file=report)
+          PY
       - name: Save discovery only for the next regular Pages publication
         run: |
           git config user.name "github-actions[bot]"
@@ -48,4 +74,3 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
-          python -c 'import json; d=json.load(open("innovation/catalog.json")); assert d["sources"]["CES"]["ok"],"Incomplete CES scan. Previous data retained."'

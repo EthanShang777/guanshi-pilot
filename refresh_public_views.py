@@ -57,3 +57,6 @@ else:
             coverage = json.loads((data / 'investor-evidence.json').read_text())['coverage']
             write_personal_index(data,coverage,basis['signals'])
 publish_workspace(OUT,page)
+
+from innovation.subpage import build as build_discovery
+build_discovery(OUT)

@@ -33,19 +33,9 @@ def link(data,records):
                           amount=r[6],investors=[v[0] for v in r[7]],count=r[8])
         p['companyId']=r[0]
 
-def publish(out,header):
-    data=json.loads((ROOT/'catalog.json').read_bytes())
-    link(data,out/'records')
-    covers=json.loads((ROOT/'covers.json').read_bytes())
-    for p in data['products']:
-        if p['id'] in covers:p['cover']=covers[p['id']]
-    assert len(data['products'])==len({p['id'] for p in data['products']})>0
-    html=(ROOT/'index.html').read_text().replace('<!--header-->',header.replace('href="innovation.html"', 'href="innovation.html" aria-current="page"'))
-    for suffix,body in [('js',(ROOT/'app.js').read_bytes()),('css',(ROOT/'style.css').read_bytes()),
-                        ('json',json.dumps(data,ensure_ascii=False,separators=(',',':')).encode())]:
-        filename='innovation.'+suffix
-        (out/filename).write_bytes(body)
-        html=html.replace(f'{filename}"',f'{filename}?v={hashlib.sha256(body).hexdigest()[:12]}"')
-    (out/'innovation.html').write_text(html)
-    print('Innovation:',len(data['products']),'products,',sum('archive' in p for p in data['products']),'linked')
-
+def publish(out,header=None):
+    if __package__:
+        from .subpage import build
+    else:
+        from subpage import build
+    build(out)

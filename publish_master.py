@@ -934,7 +934,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     published_deals = (deal for bucket in buckets.values() for deal in bucket.values() if 'key' in deal)
     publish_evidence(OUT,published_deals,rows=rows,identity_version=rules['version'],deal_redirects=deal_redirects)
     publish_workspace(OUT,page)
-    shutil.copyfile("innovation.html", OUT / "innovation.html")
+    from innovation.subpage import build as build_discovery
+    build_discovery(OUT)
     for p in Path('.').glob('research-company-*.html'):
         if not (OUT/p.name).exists():
             title=re.search(r'<h1>(.*?)</h1>',p.read_text()).group(1)

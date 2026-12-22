@@ -5,15 +5,17 @@ from xml.etree import ElementTree
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
 import re, json, hashlib, unicodedata, time
+import boards
 import requests
 from bs4 import BeautifulSoup
 
 BASE = Path(__file__).parent
 CAT = BASE / 'catalog.json'
-DAY = datetime.now(timezone(timedelta(hours=8))).date()
+LOCAL = timezone(timedelta(hours=8))
+SCHEDULE=json.loads((BASE/'schedule.json').read_text())
 CES = 'https://www.ces.tech/ces-innovation-awards/2027/'
 URLS = {'CES': CES, 'Kickstarter':'https://www.kickstarter.com/discover/advanced.json?category_id=16&sort=popularity',
-        'Indiegogo':'https://www.indiegogo.com/explore/tech-innovation',
+        'Indiegogo':'https://www.indiegogo.com/api/public/projects/getActiveCrowdfundingProjects',
         'Product Hunt':'https://www.producthunt.com/feed', 'GitHub':'https://github.com/trending',
         'Red Dot':'https://www.red-dot.org/search','iF':'https://ifdesign.com/en/winner-ranking/project/search'}
 FEATURES = {
@@ -109,23 +111,24 @@ def feed(src,s):
     if src=='Kickstarter':
         for r in json.loads(s)['projects']:
             yield row(src,r['name'],r['urls']['web']['project'],r['creator']['name'],r['photo']['full'],r['blurb'],
-                      [r['category']['name']],metric=f"{r['currency']} {r['pledged']:,.0f} · {r['backers_count']:,} 人支持",state=r['state'],area=r['country'])
+                      [r['category']['name']],metric=f"{r['currency']} {r['pledged']:,.0f} · {r['backers_count']:,} 人支持",state=r['state'],area=r['country'],currency=r['currency'],amount=r['pledged'],backers=r['backers_count'],goal=r.get('goal'),deadline=datetime.fromtimestamp(r['deadline'],timezone.utc).isoformat() if r.get('deadline') else '')
     elif src=='Indiegogo':
-        obj=json.JSONDecoder().raw_decode(s.split('App.Components.Search.SearchProjectsResults, ')[1])[0]
-        for r in obj['props']['result']['projects']['pagedItems']:
-            yield row(src,r['name'],r['relativeUrl'],r['creator']['name'],r['imageUrl'],r['shortDescription'],
-                      [(r.get('catalogCategory') or {}).get('name') or '科技众筹'],metric=f"{r['currencySymbol']}{r['fundsGathered']:,.0f} · {r['backersCount']:,} 人支持",state=r['phaseLabel'])
+        for r in json.loads(s):
+            title=r['projectName']
+            money=r['fundsGathered']
+            cur=r['currencyShortName']
+            n=r['backerCount']
+            url=r['projectHomeUrl'].replace('.com/projects/', '.com/en/projects/')
+            yield row(src,title,url,r['creatorName'],r.get('projectImageUrl'),r['shortDescription'],
+                      ['科技众筹'],metric=f"{cur} {money:,.0f} · {n:,} 人支持",state='众筹中',
+                      amount=money,currency=cur,backers=n,goal=r.get('campaignGoal'),
+                      started=r.get('campaignStartDate'),deadline=r.get('campaignEndDate'))
     elif src=='Product Hunt':
         for e in ElementTree.fromstring(s).findall('{*}entry'):
             body=soup(e.findtext('{*}content'))
             url=e.find('{*}link').get('href')
             org='Aina Computers, Inc.' if url=='https://www.producthunt.com/products/dune-4' and e.findtext('{*}title')=='Aina Ring' else ''
-            yield row(src,e.findtext('{*}title'),url,company=org,summary=body.p.get_text(' ',strip=True) if body.p else '',tags=['产品发布'])
-    elif src=='GitHub':
-        for a in soup(s).select('article.Box-row'):
-            href=a.h2.a['href']
-            stars=re.search(r'([\d,]+) stars? today',clean(a.text))
-            yield row(src,href.strip('/'),href,summary=a.p.text if a.p else '',tags=['开源项目'],metric='当日新增 '+stars[1]+' 星' if stars else '')
+            yield row(src,e.findtext('{*}title'),url,company=org,summary=body.p.get_text(' ',strip=True) if body.p else '',tags=['产品发布'],published=e.findtext('{*}published'),post=e.findtext('{*}id'))
     else:
         sel='article a[href*="/project/"]' if src=='Red Dot' else 'a[href*="/winner-ranking/project/"]'
         for a in soup(s).select(sel):
@@ -151,39 +154,96 @@ def merge(rows,previous):
         p['track']=next((t for t,pat in RULES if re.search(pat,phrase,re.I)), '开发工具' if s['source']=='GitHub' else '其他创新')
     return list(groups.values())
 
-def run(fetch=get,output=CAT,force=False):
-    data=json.loads(output.read_text()) if output.exists() else {'products':[],'sources':{}}
+TECH=re.compile(r'\b(?:robot\w*|smart\w*|wireless|power bank|wearable|portable|camera|ai|drone|solar|gadget|keyboard|3d print\w*|audio|headphones?|charger|battery|bluetooth|electronic\w*|headset|monitor|earbuds?|home automation|tracking|laptop|gaming|thermal|raspberry pi|sensor\w*|handheld|gps|projector|oled|mechanical|privacy|usb|ssd|nas)\b',re.I)
+
+EXCLUDE=re.compile(r'\b(?:album|live concert|studio recording|short film|feature film|film series|photo book|fund my film|horror film)\b',re.I)
+def update_row(item,prev,day):
+    item.update(firstSeen=prev.get('firstSeen',day),seen=day)
+    if prev.get('name')==item['name'] and prev.get('summary')==item['summary'] and prev.get('zh'):
+        item['zh']=prev['zh']
+    if 'backers' in item:
+        points=dict(prev.get('history',{}))
+        if not points and prev.get('seen'):
+            match=re.search(r'([\d,]+) 人支持',prev.get('metric',''))
+            if match:points[prev['seen']]=int(match[1].replace(',',''))
+        points[day]=int(item['backers'])
+        item['history']={d:points[d] for d in sorted(points)[-16:]}
+    return item
+
+def github_rows(data,fetch,now,week):
+    url=boards.WEEK if week else URLS['GitHub']
+    entries=list(boards.github(soup(fetch(url)),week))
+    rows=[row('GitHub',r['name'],r['url'],summary=r['summary'],tags=['开源项目'],
+              metric=('本周新增 ' if week else '当日新增 ')+f"{r['score']:,} 星") for r in entries]
+    boards.store(data,'week' if week else 'gh',now.date(),url,entries,now.isoformat())
+    return rows
+
+def run(fetch=get,output=CAT,now=None,force=False,only=None):
+    now=now or datetime.now(LOCAL).replace(microsecond=0)
+    day=str(now.date())
+    data=json.loads(output.read_text())
     old={s['url']:s for p in data['products'] for s in p['signals']}
-    allrows=[]
-    for src,url in URLS.items():
-        prior=[x for x in old.values() if x['source']==src]
-        status=data['sources'].get(src,{})
-        if src in ('Red Dot','iF') and DAY.weekday()!=0 and status.get('ok') and not force:
-            allrows.extend(prior)
-            continue
+    current=dict(old)
+    events=data.setdefault('jobs',{})
+    changed=False
+    for job,rule in SCHEDULE.items():
+        if only and job not in only:continue
+        prev=events.get(job,{})
+        if not force and not boards.due(rule,prev,now):continue
+        changed=True
+        event=dict(attempt=day,slot='pm' if now.hour>=16 else 'am',asOf=prev.get('asOf'),frequency=rule['frequency'])
+        events[job]=event
         try:
-            rows,stats=ces(fetch,old) if src=='CES' else (list(feed(src,fetch(url))),{})
-            if not rows:raise ValueError('empty feed')
-            for x in rows:
-                prev=old.get(x['url'],{})
-                x.update(firstSeen=prev.get('firstSeen',str(DAY)),seen=str(DAY))
-            current={x['url']:x for x in rows}
-            if src!='CES':
-                for x in prior:current.setdefault(x['url'],x)
-            elif len(current)<len(prior)*.9:raise ValueError('unusual decline')
-            allrows.extend(current.values())
-            status=dict(ok=True,asOf=str(DAY),count=len(current),**stats)
-        except Exception as e:
-            print(src,type(e).__name__,str(e)[:100])
-            allrows.extend(prior)
-            status=dict(status,ok=False,count=len(prior))
-        data['sources'][src]=status
-        print(src,status,flush=True)
-    if not any(r['url'].endswith('/agile-one/763555') for r in allrows):
-        allrows.append(row('iF','Agile ONE','https://ifdesign.com/en/winner-ranking/project/agile-one/763555','Agile Robots SE',summary='面向高负荷、重复性工作的协作人形机器人。',tags=['Robot','产品设计'],firstSeen='2026-12-18',seen='2026-12-18'))
-        data['sources']['iF']['count']+=1
-    data.update(version=1,checked=str(DAY),products=merge(allrows,data['products']))
-    if not data['sources']['CES']['count']:raise ValueError('no verified CES baseline')
+            if job=='PH Rank':
+                kind,observed=boards.hunt(data,fetch,soup,now)
+                event.update(ok=True,kind=kind,asOf=observed)
+                print(job, event,flush=True)
+                continue
+            src='GitHub' if job=='GitHub Weekly' else job
+            prior={u:s for u,s in old.items() if s['source']==src}
+            stats={}
+            if job=='CES':
+                rows,stats=ces(fetch,old)
+                if len(rows)<.9*len(prior):raise ValueError('Unusual CES decline')
+            elif src=='GitHub':
+                rows=github_rows(data,fetch,now,job=='GitHub Weekly')
+            else:
+                rows=list(feed(src,fetch(URLS[src])))
+            if src=='Indiegogo':
+                rows=[r for r in rows if r['url'] in old or (TECH.search(r['name']+' '+r['summary']) and not EXCLUDE.search(r['name']+' '+r['summary']))]
+            if not rows:raise ValueError('Empty feed')
+            batch={}
+            for r in rows:
+                u=r['url']
+                if u in batch:continue
+                if src=='Product Hunt' and u in old and old[u]['name']!=r['name'] and old[u].get('post')!=r.get('post'):
+                    # Product pages can host many launches. Do not overwrite old favorites.
+                    post=(r.get('post') or '').split('/')[-1]
+                    if post.isdigit():
+                        u=r['url']=u+'#launch-'+post
+                if job=='GitHub Weekly' and u in current:continue
+                if src in ('Kickstarter','Indiegogo') and (r['backers']<0 or r['amount']<0):raise ValueError('Invalid campaign value')
+                batch[u]=update_row(r,old.get(u,{}),day)
+            if src=='CES':
+                current={u:s for u,s in current.items() if s['source']!='CES'}
+            current.update(batch)
+            event.update(ok=True,asOf=day,observations=len(rows))
+            if job in URLS:
+                data['sources'][src]=dict(ok=True,asOf=day,**stats)
+        except Exception as exc:
+            event.update(ok=False,error=type(exc).__name__)
+            if job in URLS:
+                data['sources'][job]['ok']=False
+                event['asOf']=data['sources'][job].get('asOf')
+            print('::warning::'+job+' unavailable, preserving last successful data ('+type(exc).__name__+')')
+        print(job,event,flush=True)
+    if not changed:
+        print('No sources due')
+        return
+    for src in URLS:
+        data['sources'][src]['count']=sum(s['source']==src for s in current.values())
+    data.update(version=1,checked=day,updated=now.isoformat(),products=merge(list(current.values()),data['products']))
+    if not data['sources']['CES']['count']:raise ValueError('No verified CES baseline')
     tmp=output.with_suffix('.tmp')
     tmp.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
     tmp.replace(output)
