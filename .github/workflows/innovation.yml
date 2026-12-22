@@ -53,11 +53,19 @@ jobs:
                 python innovation/translate.py "$RUNNER_TEMP/zh.zip"); then
             echo "::warning::Translation unavailable. Original public text preserved."
           fi
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/feature-editor/engine.tar.gz
+            ${{ runner.temp }}/feature-editor/desk.gguf
+          key: discovery-qwen3-4b-7485fe6f-b13590
       - name: Select, write, review and archive one daily feature
-        timeout-minutes: 4
-        env:
-          OPENAI_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
-        run: python innovation/topics.py
+        timeout-minutes: 20
+        run: |
+          if ! bash innovation/desk.sh; then
+            echo "::warning::Editor unavailable. Keeping the verified archive."
+            echo "专题生成环境不可用，保留上一期" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Validate snapshots and report each source
         run: |
           python -m unittest discover -s innovation
