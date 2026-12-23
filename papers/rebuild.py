@@ -37,6 +37,8 @@ def one(w):
         if os.environ.get('REVIEW_MODE')=='audit':
             clean=json.loads((ROOT/'revisions'/(key+'.json')).read_bytes())
             data['original'].pop('sections')
+            if pages:
+                data['source']='\n'.join(f'[PDF page {i}] '+t for i,t in enumerate(pages,1))
             audit=ask(prompts.REVIEW,dict(data,deep=clean),4200)
             log['reviews'].append(audit)
             if all(audit.get(k) is True for k in CHECKS) and audit.get('issues')==[]:

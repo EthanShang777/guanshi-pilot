@@ -210,3 +210,17 @@ class DeepReading(unittest.TestCase):
             (f/'review.json').write_text(json.dumps(review))
             with self.assertRaisesRegex(ValueError,'review incomplete'):
                 stage(f,'123')
+
+    def test_editor_retries_one_overload_within_budget(self):
+        from papers import weekly
+        import urllib.error
+        busy=urllib.error.HTTPError('https://example.org/',503,'busy',{},None)
+        with patch.dict('os.environ',EDITOR_API_KEY='test-only'), patch.dict(weekly.LOG,usage=[]), \
+             patch('papers.weekly.time.sleep'), patch('papers.weekly.urllib.request.urlopen',side_effect=busy) as send:
+            with self.assertRaisesRegex(RuntimeError,'503'):
+                weekly.ask('test',{},100)
+            self.assertEqual(send.call_count,2)
+            self.assertEqual(len(weekly.LOG['usage']),2)
+            with patch.object(weekly,'MAX_REQUESTS',2), self.assertRaisesRegex(ValueError,'budget'):
+                weekly.ask('test',{},100)
+            self.assertEqual(send.call_count,2)

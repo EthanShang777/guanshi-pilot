@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from threading import Lock
 import sys
+import time
 import subprocess
 import urllib.error
 import urllib.request
@@ -25,6 +26,16 @@ LOCK=Lock()
 
 
 def ask(task, payload, limit):
+    for attempt in range(2):
+        try:
+            return request_editor(task,payload,limit)
+        except urllib.error.HTTPError as err:
+            if attempt or err.code not in (502,503,504):
+                raise RuntimeError('editor unavailable '+str(err.code)) from None
+            time.sleep(8)
+
+
+def request_editor(task, payload, limit):
     with LOCK:
         require(len(LOG['usage'])<MAX_REQUESTS,'edition request budget reached')
         usage_record={}
@@ -40,6 +51,8 @@ def ask(task, payload, limit):
         with urllib.request.urlopen(req,timeout=480) as res:
             result=json.load(res)
     except urllib.error.HTTPError as err:
+        if err.code in (502,503,504):
+            raise
         detail=err.read()
         try:
             error=json.loads(detail)['error']
