@@ -150,7 +150,8 @@ def finalize(state, queue, run, attempt, *, read_manifest=None):
     if (files, checks, web, browser) != (plan['files'], plan['checks'], plan['web'], load(state/'browser-scope.json')):
         raise ValueError('Original queue scope changed')
     git('fetch','--no-tags','origin','refs/heads/main')
-    if git('rev-parse','HEAD') != git('rev-parse','FETCH_HEAD'):
+    from main_scope import compatible
+    if not compatible(Path('.'), git('rev-parse','HEAD'), git('rev-parse','FETCH_HEAD'), 'recovery'):
         raise ValueError('Main advanced during recovery')
     apply_files(files, queue)
     # Archive alongside the exact payload so downstream readers never choose an older green run.
@@ -160,7 +161,8 @@ def finalize(state, queue, run, attempt, *, read_manifest=None):
     if git('diff','--cached','--name-only'):
         git('-c','user.name=github-actions[bot]','-c','user.email=41898282+github-actions[bot]@users.noreply.github.com',
             'commit','-m','Archive verified history after read-only recovery [skip ci]')
-        git('push','origin','HEAD:refs/heads/main')
+        from main_publish import publish
+        publish('recovery')
     else:
         print('Exact original data files already archived')
     verified['main'] = git('rev-parse','HEAD')

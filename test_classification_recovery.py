@@ -211,7 +211,9 @@ class Recovery(unittest.TestCase):
                 save(root/'state'/checkpoint.FILENAME,{deferred.KEY:self.previous})
                 state = deferred.save_ledger(self.state[deferred.KEY],root/'state',plan=self.plan)
                 self.assertEqual(load(root/'state'/checkpoint.FILENAME)[recovery.PENDING],self.plan)
-                git('commit','--allow-empty','-m','candidate')
+                save(Path(publish.DATA),self.value)
+                git('add',publish.DATA)
+                git('commit','-m','candidate')
                 candidate = git('rev-parse','HEAD')
                 for i,stale in enumerate(('main',checkpoint.BRANCH,None)):
                     remote = str(root/f'remote-{i}')
@@ -219,7 +221,7 @@ class Recovery(unittest.TestCase):
                     git('remote','set-url' if i else 'add','origin',remote)
                     git('push','origin',base+':refs/heads/main',base+':refs/heads/'+checkpoint.BRANCH)
                     if stale:
-                        other = git('commit-tree',base+'^{tree}','-p',base,'-m','other writer')
+                        other = git('commit-tree',state+'^{tree}','-p',base,'-m','other writer')
                         git('push','origin',other+':refs/heads/'+stale)
                         before = git('ls-remote','origin')
                         with self.assertRaises(RuntimeError):

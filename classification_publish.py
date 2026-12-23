@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
+CODE = ('main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
         'record_identity.py', 'issuer_review.py', 'issuer-reviews.json', 'financing_review.py', 'company-display-names.json', 'company-archive-groups.json', 'disclosure_linkage.py', 'recent_company.py',
         'industry_v2.py', 'industry-v2.txt', 'industry-terms.json', 'primary_review.py', 'sector_atlas.py', 'profile_business.py', 'profile_sources.py',
         'profile_subsectors.py', 'answer_work.py', 'answer-work.js', 'industry-layout.js', 'industry-layout.css', 'master-detail.js',
@@ -138,34 +138,15 @@ def dispatch_payload(run_id, queue_scope=None):
 
 
 def push_delivery(state_head):
-    from classification_checkpoint import BRANCH
+    from main_publish import publish as submit
     if not state_head:
         raise ValueError('Missing prepared classification checkpoint')
-    main = 'refs/heads/main'
-    state = 'refs/heads/' + BRANCH
-    head = command('git','rev-parse','HEAD').stdout.strip()
-    result = command('git','push','--atomic','origin',head+':'+main,state_head+':'+state,check=False)
-    if result.returncode:
-        # A dropped response is not grounds for another push or another dispatch.
-        heads = {ref:sha for sha,ref in (row.split() for row in
-                 command('git','ls-remote','origin',main,state).stdout.splitlines())}
-        if heads.get(main)!=head or heads.get(state)!=state_head:
-            raise RuntimeError('Atomic classification delivery not confirmed; no Pages request')
+    return submit('classification', state_head)
 
 
 def push_result():
-    expected=command('git','rev-parse','HEAD').stdout.strip()
-    previous=command('git','rev-parse','HEAD^').stdout.strip()
-    for prefix in ((),('-c','http.version=HTTP/1.1')):
-        pushed=command('git',*prefix,'push','origin','HEAD:main',check=False)
-        if not pushed.returncode:
-            return
-        remote=command('git','ls-remote','origin','refs/heads/main').stdout.split()
-        if remote and remote[0]==expected:
-            return
-        if not remote or remote[0]!=previous:
-            break
-    raise RuntimeError('Classification main fast-forward could not be confirmed; saved state will retry next run')
+    from main_publish import publish as submit
+    return submit('classification')
 
 
 def publish(output, repository):
@@ -178,6 +159,7 @@ def publish(output, repository):
     value = json.loads(path.read_text())
     if value.get('schemaVersion') != 1 or not isinstance(value.get('companies'), dict):
         raise ValueError('Invalid classification publication schema')
+    original_data = Path(DATA).read_bytes() if Path(DATA).exists() else None
     code = {name: Path(name).read_bytes() for name in CODE}
     command('git', 'fetch', '--no-tags', 'origin', 'main')
     command('git', 'checkout', '-B', 'classification-publish', 'origin/main')
@@ -185,7 +167,11 @@ def publish(output, repository):
         publication_report(output, value, 'checkpointed',
                            reason='Classification code changed during the batch; next run will revalidate')
         return
-    old = json.loads(Path(DATA).read_text()) if Path(DATA).is_file() else None
+    fresh_data = Path(DATA).read_bytes() if Path(DATA).exists() else None
+    if original_data != fresh_data:
+        publication_report(output,value,'checkpointed',reason='Classification data changed during scan; revalidate first')
+        return
+    old = json.loads(fresh_data) if fresh_data is not None else None
     from classification_deferred import active_ledger, unresolved, merge_dependencies, record_deferred, save_ledger
     from classification_recovery import PENDING
     directory=os.environ.get('CLASSIFICATION_STATE_DIR')
@@ -280,12 +266,15 @@ def publish(output, repository):
         command('git', 'add', '--', DATA)
         if command('git', 'diff', '--cached', '--name-only').stdout.splitlines() != [DATA]:
             raise ValueError('Classification publication may only change its result file')
-        command('git', 'commit', '-m', 'Update source-checked company classifications [skip ci]')
+        command('git', 'commit', '-m', 'Update source-checked company classifications [skip ci]',
+                '-m', 'Run: '+os.environ.get('GITHUB_RUN_ID','local'))
         # Fast-forward only. A concurrent data refresh cannot be overwritten.
-        if not plan:
-            push_result()
-    if plan:
-        push_delivery(save_ledger(ledger|next_ledger,plan=plan))
+        saved = push_delivery(save_ledger(ledger|next_ledger,plan=plan)) if plan else push_result()
+        if not saved:
+            publication_report(output,value,'checkpointed',reason='Identical classification already submitted',**scope_details)
+            return
+    elif plan:
+        raise ValueError('Deferred delivery requires a new reviewed classification commit')
     api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id,scope['fingerprint']))
     publication_report(output, value, 'publication_requested', snapshotRun=run_id,**scope_details)
     try:

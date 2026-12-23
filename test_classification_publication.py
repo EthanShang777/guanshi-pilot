@@ -175,16 +175,15 @@ class ClassificationHistoricalScope(unittest.TestCase):
             with self.assertRaises(ValueError):page_guard('after',scope['fingerprint'],root,receipt,'repo',None)
 
 class ScopedPushRetry(unittest.TestCase):
-    def test_retry_only_unchanged_parent(self):
-        from classification_publish import push_result
-        a,b,c='a'*40,'b'*40,'c'*40
-        def result(stdout='',code=0):return CompletedProcess([],code,stdout,'')
-        with patch('classification_publish.command',side_effect=[result(a),result(b),result(code=1),result(b+' refs/heads/main'),result()]) as git:
-            push_result()
-            self.assertEqual(git.call_args.args,('git','-c','http.version=HTTP/1.1','push','origin','HEAD:main'))
-        with patch('classification_publish.command',side_effect=[result(a),result(b),result(code=1),result(c+' refs/heads/main')]) as git:
-            with self.assertRaises(RuntimeError):push_result()
-            self.assertEqual(git.call_count,4)
+    def test_submit_only_classification_through_shared_writer(self):
+        from classification_publish import push_result, push_delivery
+        with patch('main_publish.publish',return_value=False) as submit:
+            self.assertFalse(push_result())
+            submit.assert_called_once_with('classification')
+            self.assertFalse(push_delivery('a'*40))
+            submit.assert_called_with('classification','a'*40)
+            with self.assertRaises(ValueError):
+                push_delivery('')
 
 class ScopeReadRetry(unittest.TestCase):
     def test_truncated_read_recovers(self):

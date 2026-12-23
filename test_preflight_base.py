@@ -67,7 +67,7 @@ class ReplayBase(unittest.TestCase):
                     for name in ('push_checkpoint.py','preflight_base.py'):
                         shutil.copy(self.script.with_name(name), folder/'history_worker')
                 command = self.workflow.read_text().split('- name: Append only to daily queue')[1].split('run: |')[1]
-                env = dict(os.environ, GITHUB_WORKSPACE=str(self.root), CHECKED_MAIN=main, CHECKED_QUEUE=queue,
+                env = dict(os.environ, PYTHONPATH=str(self.script.parents[1]), GITHUB_WORKSPACE=str(self.root), CHECKED_MAIN=main, CHECKED_QUEUE=queue,
                            RETRY=str(retry).lower(), GITHUB_SHA=self.original)
                 subprocess.run(['bash','-eo','pipefail','-c',command],cwd=self.root,env=env,check=True)
                 self.assertEqual(self.git(self.remote,'show',base.QUEUE+':ready/current'),main)
@@ -109,3 +109,14 @@ class ReplayBase(unittest.TestCase):
         new = self.move(base.WORKFLOW)
         with self.assertRaisesRegex(ValueError,'workflow changed'):
             base.isolate(self.root,self.original,new,self.queue)
+
+    def test_repeated_non_finance_advancement_preserves_tested_packet(self):
+        for path in ('papers/reader.js','papers/edition.py','research-index.json','innovation/catalog.json'):
+            self.commit(self.remote,path,'content')
+            self.assertEqual(base.select(self.root,self.original),(self.original,self.queue,False))
+            base.verify(self.root,self.original,self.queue)
+        self.commit(self.root/'queue','ready/test','payload')
+        base.verify(self.root,self.original,self.queue,committed=True)
+        self.commit(self.remote,'ledger.json','changed')
+        with self.assertRaisesRegex(ValueError,'again'):
+            base.verify(self.root,self.original,self.queue,committed=True)

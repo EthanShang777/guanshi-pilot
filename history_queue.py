@@ -433,7 +433,7 @@ def main():
     git('add', '--', *plan['files'])
     if git('diff', '--cached', '--name-only'):
         git('-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
-            'commit', '-m', 'Preserve verified history from scheduled financing update')
+            'commit', '-m', 'Preserve verified history from scheduled financing update [skip ci]')
         from main_publish import publish
         publish('history')
     verified['main'] = git('rev-parse', 'HEAD')

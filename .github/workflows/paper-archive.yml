@@ -91,17 +91,15 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Update Chinese report catalogue $GITHUB_RUN_ID [skip ci]"
           gh auth setup-git
-          git fetch origin main
-          git rebase origin/main
-          python -m unittest test_papers
-          git push origin HEAD:main
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          python3 main_publish.py paper-archive
   publish:
     needs: integrate
     if: needs.integrate.outputs.changed == 'true'
     permissions:
-      contents: read
+      contents: write
       actions: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/paper-publish.yml
+    uses: ./.github/workflows/daily.yml
+    with:
+      paper_views_only: true

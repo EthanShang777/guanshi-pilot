@@ -1,6 +1,11 @@
 name: Daily financing update
 run-name: ${{ (github.event_name == 'schedule' || inputs.automatic_day != '') && 'Guanshi automatic daily' || 'Daily financing update' }}
 on:
+  workflow_call:
+    inputs:
+      paper_views_only:
+        type: boolean
+        required: true
   push:
     branches: [main]
     paths:
@@ -130,7 +135,7 @@ on:
       timezone: 'Asia/Shanghai'
 permissions:
   actions: read
-  contents: write
+  contents: read
   pages: write
   id-token: write
 concurrency:
@@ -142,7 +147,9 @@ env:
   D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
 jobs:
   automatic:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.automatic_day != '' && github.ref == 'refs/heads/main')
+    if: >-
+      github.workflow == 'Daily financing update' && inputs.paper_views_only != true &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.automatic_day != '' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -162,12 +169,18 @@ jobs:
   update:
     needs: automatic
     if: >-
+      github.workflow == 'Daily financing update' && inputs.paper_views_only != true &&
       !cancelled() && (needs.automatic.outputs.proceed == 'true' ||
        (github.event_name != 'schedule' && inputs.automatic_day == '' && needs.automatic.result == 'skipped')) &&
       inputs.history_queue_check != true &&
       (github.event_name != 'issue_comment' ||
        (github.event.issue.number == 1 && !github.event.issue.pull_request &&
         github.event.comment.user.id == 110958536))
+    permissions:
+      contents: write
+      actions: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 55
     environment:
@@ -229,6 +242,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check automated writers and the sole Pages entry
+        run: python3 -m unittest test_main_concurrency.Contract
       - name: Select Dots input
         id: mode
         env:
@@ -284,7 +299,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add ledger.json
           if ! git diff --cached --quiet; then
-            git commit -m 'Refresh financing timeline from ChinaVenture'
+            git commit -m 'Refresh financing timeline from ChinaVenture [skip ci]'
             python main_publish.py ledger
           fi
       - name: Precheck frozen history and stage reviewed data
@@ -619,7 +634,7 @@ jobs:
           test -n "$MANIFEST_SHA"
           node site_acceptance.cjs
   history-queue-check:
-    if: github.event_name == 'workflow_dispatch' && inputs.history_queue_check
+    if: github.workflow == 'Daily financing update' && inputs.paper_views_only != true && github.event_name == 'workflow_dispatch' && inputs.history_queue_check
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -644,3 +659,53 @@ jobs:
         with:
           name: history-queue-check-${{ github.run_attempt }}
           path: ${{ runner.temp }}/history-receipt/
+  paper-views:
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    if: inputs.paper_views_only == true && github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve the accepted financing snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(python -m papers.release base)
+          test "$(gh run view "$run" --json conclusion --jq .conclusion)" = success
+          gh run download "$run" -n github-pages -D snapshot
+          mkdir public
+          tar -xf snapshot/artifact.tar -C public
+      - name: Verify the ledger and replace only the three reading views
+        run: |
+          python -m unittest test_papers test_publication_guard
+          python -m papers.release build
+          npm install --prefix "$RUNNER_TEMP/site-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
+          node papers/check.cjs
+      - name: Skip an edition already served by Pages
+        id: edition
+        run: python -m papers.release compare
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.edition.outputs.changed == 'true'
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        if: steps.edition.outputs.changed == 'true'
+      - name: Read back all three files and verify existing fixed records
+        run: |
+          python -m papers.release verify
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
+          export MANIFEST_SHA="$(sha256sum public/records/manifest.json | cut -d' ' -f1)"
+          node site_acceptance.cjs

@@ -51,14 +51,23 @@ def guard():
     print('Unchanged files',len(before),'companies',report['checked'],'financing events',finance['indexed'])
 
 
+def matches(attempt):
+    for name in sorted(VIEWS):
+        url='https://ethanshang777.github.io/guanshi-pilot/'+name+'?edition='+TAG+'-'+str(attempt)
+        response=subprocess.check_output(['curl','-sSL','--compressed','--max-time','30','--retry','2',
+                                          '--write-out',r'\n%{http_code}',url])
+        data,_,status=response.rpartition(b'\n')
+        if status==b'404':
+            return False
+        check(status==b'200','cannot confirm live reading view')
+        if data!=(OUT/name).read_bytes():
+            return False
+    return True
+
+
 def readback():
     for attempt in range(6):
-        for name in sorted(VIEWS):
-            url='https://ethanshang777.github.io/guanshi-pilot/'+name+'?edition='+TAG+'-'+str(attempt)
-            data=subprocess.check_output(['curl','-fsSL','--compressed','--max-time','30','--retry','2',url])
-            if data!=(OUT/name).read_bytes():
-                break
-        else:
+        if matches(attempt):
             check(accepted()==json.loads((OUT/'records/company-coverage.json').read_bytes()),'concurrent change')
             print('All three reading views match',TAG)
             return
@@ -69,6 +78,11 @@ def readback():
 if __name__=='__main__':
     if sys.argv[1]=='base':
         print(accepted()['run'])
+    elif sys.argv[1]=='compare':
+        changed = not matches('before')
+        check(accepted()==json.loads((OUT/'records/company-coverage.json').read_bytes()),'concurrent change')
+        with open(os.environ['GITHUB_OUTPUT'],'a') as output:
+            print('changed='+str(changed).lower(), file=output)
     elif sys.argv[1]=='build':
         guard()
     else:

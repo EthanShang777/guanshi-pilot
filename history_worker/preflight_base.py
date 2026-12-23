@@ -28,14 +28,20 @@ def select(root, original):
     main, queue = heads(root)
     if git(root/'queue', 'rev-parse', 'HEAD') != queue:
         raise ValueError('Queue changed during preflight, discard the staged packet')
-    return main, queue, main != original
+    from main_scope import compatible
+    if compatible(root, original, main):
+        # Retain the actual tested SHA in the packet, even if a view advanced.
+        return original, queue, False
+    return main, queue, True
 
 
 def verify(root, main, queue, *, committed=False):
     ref = 'HEAD^' if committed else 'HEAD'
     if (git(root, 'rev-parse', 'HEAD'), git(root/'queue', 'rev-parse', ref)) != (main, queue):
         raise ValueError('Local preflight checkout changed')
-    if heads(root) != (main, queue):
+    from main_scope import compatible
+    current, remote_queue = heads(root)
+    if remote_queue != queue or not compatible(root,main,current):
         raise ValueError('Preflight base changed again, no queue append')
 
 

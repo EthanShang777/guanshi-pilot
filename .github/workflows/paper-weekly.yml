@@ -115,17 +115,15 @@ jobs:
           git diff --cached --name-only | grep -Ex 'papers/editions/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+\.json'
           git commit -m "Publish reviewed research edition $SOURCE_RUN [skip ci]"
           gh auth setup-git
-          git fetch origin main
-          git rebase origin/main
-          python -m unittest test_papers
-          git push origin HEAD:main
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          python3 main_publish.py paper-weekly
   publish:
     needs: integrate
     if: always() && !cancelled() && needs.integrate.result == 'success' && needs.integrate.outputs.changed == 'true'
     permissions:
-      contents: read
+      contents: write
       actions: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/paper-publish.yml
+    uses: ./.github/workflows/daily.yml
+    with:
+      paper_views_only: true

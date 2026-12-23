@@ -115,9 +115,18 @@ class Cloud(unittest.TestCase):
             publish(self.data,self.prior,MONDAY)
             send.assert_not_called()
 
+    def test_concurrent_recovery_suppresses_dispatch(self):
+        with (patch('publish_research.today',return_value=MONDAY),
+              patch('publish_research.live',side_effect=[False,True]),
+              patch('publish_research.publication_base',return_value='123'),
+              patch('publish_research.command') as git,patch('publish_research.api') as send):
+            git.return_value.stdout='abc'
+            publish(self.data,self.prior,MONDAY)
+            send.assert_not_called()
+
     def test_restore_uses_only_checked_pages_artifact(self):
         with patch('publish_research.today',return_value=MONDAY),patch('publish_research.time.sleep'), \
-                patch('publish_research.live',side_effect=[False,True]), \
+                patch('publish_research.live',side_effect=[False,False,True]), \
                 patch('publish_research.publication_base',return_value='123'), \
                 patch('publish_research.command') as git,patch('publish_research.api') as send:
             git.return_value.stdout='abc'

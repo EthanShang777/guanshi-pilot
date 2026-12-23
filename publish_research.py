@@ -111,8 +111,12 @@ def publish(reports,issue,expected_day,*,saved_comment=False):
             if live(reports,issue):
                 return
     require(today()==expected_day,'midnight rollover, recheck on the next cycle')
-    require(command('git','ls-remote','origin','refs/heads/main').stdout.split()[0]
-            ==command('git','rev-parse','HEAD').stdout.strip(),'main advanced, retry on latest checkout')
+    from main_scope import compatible
+    remote = command('git','ls-remote','origin','refs/heads/main').stdout.split()[0]
+    checked = command('git','rev-parse','HEAD').stdout.strip()
+    require(compatible(Path('.'),checked,remote,'research'),'research inputs advanced, review latest checkout')
+    if live(reports,issue):
+        return
     print('Requesting serial refresh from',run,flush=True)
     api(f'repos/{REPO}/actions/workflows/daily.yml/dispatches', dispatch_payload(run))
     deadline=time.monotonic()+720

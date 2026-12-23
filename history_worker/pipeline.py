@@ -51,7 +51,8 @@ def prepare(queue, ranked=None):
     funds=sorted(k for k,d in docs.items() if d.get('status')=='balanced-table')
     fund_pending=any('institution-fund-lps.json' in e['files'] for e in entries)
     accepted=pilot_accepted(queue)
-    signature=q.digest([os.getenv('GITHUB_SHA'),DAILY_LIMIT,accepted,ids,sorted(busy),funds,fund_pending])
+    from main_scope import finance_key
+    signature=q.digest([finance_key(Path('.')),DAILY_LIMIT,accepted,ids,sorted(busy),funds,fund_pending])
     last=folder/'preflight-proof.json'
     checked=q.load(last) if last.exists() else {}
     same=checked.get('signature')==signature

@@ -173,9 +173,11 @@ def recover(directory, repository, get, release=''):
     def log(job):
         return delivery_log(base,job)
     verified=reconcile(state,value,run,repository,get,lru_cache(None)(lambda name:fetch(name,rid)),log)
+    from main_scope import compatible
     if (fetch('company-coverage.json',rid+'-final')!=marker or path.read_bytes()!=raw or
             remote_ref(directory,'refs/heads/'+BRANCH)!=git(directory,'rev-parse','HEAD').stdout.strip() or
-            get('repos/'+repository+'/commits/main')['sha']!=git('.','rev-parse','HEAD').stdout.strip()):
+            not compatible(Path('.'), git('.','rev-parse','HEAD').stdout.strip(),
+                           get('repos/'+repository+'/commits/main')['sha'], 'classification')):
         raise ValueError('State changed during confirmation')
     atomic_json(path,verified)
     checkpoint(directory)
