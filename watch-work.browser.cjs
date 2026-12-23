@@ -68,3 +68,17 @@ test('isolated browser query lifecycle, version replay, read state, preserved ju
     assert.equal(oldWatch.raw.tracking.lastSuccess,'2026-12-01T01:00:00Z');
   } finally {await browser.close();}
 });
+
+test('recent views omit retired routes and preserve the original entries',async()=>{
+  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+  try {
+    const page=await browser.newPage();
+    await page.route('http://localhost/**',r=>r.fulfill({contentType:'text/html',body:'<details open><summary>最近浏览</summary><div data-work-recent></div></details>'}));
+    await page.goto('http://localhost/guanshi-pilot/index.html');
+    const entries=['changes.html?signal=x','landscape.html?scope=ai','landscape-ai4s.html','reports.html','canvas.html','sectors.html'].map((path,i)=>({path,title:['历史复核','赛道画布','科学智能','研究周报','研究画布','赛道'][i]}));
+    await page.evaluate(rows=>localStorage.setItem('guanshi-work-recent-v1',JSON.stringify(rows)),entries);
+    await page.addScriptTag({path:path.join(__dirname,'investor-switch.js')});
+    assert.deepEqual(await page.locator('[data-work-recent] a').evaluateAll(as=>as.map(a=>a.firstChild.textContent)),['周报','画布','赛道']);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('guanshi-work-recent-v1'))),entries);
+  } finally {await browser.close();}
+});

@@ -30,7 +30,7 @@ async function verify(browser, width) {
     await page.waitForTimeout(600);
     metrics[name+'Shift']=await page.evaluate(()=>window.shiftSum);
   }
-  assert.equal(await page.locator('#funding-edition,.edition-financing,.work-switch').count(),0);
+  assert.equal(await page.locator('#funding-edition,.edition-financing,.work-switch,#flow-guide,.flow-shortcuts,#flow-funding header a').count(),0);
   await visit('institutions.html','#id-results article');
   assert((await page.locator('#id-results article').count())>0);
   await visit('index.html#today-tracking','#watch-reading .wr-subject');

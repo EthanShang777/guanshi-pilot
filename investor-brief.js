@@ -3,7 +3,6 @@
   const $=id=>document.getElementById(id);
   const leads=$('brief-leads');
   if(!leads)return;
-  const hot=$('ai-news');
   const items=[...leads.querySelectorAll('.brief-item')];
   const rail=[...($('watch-topics-data')?.content.querySelectorAll('[data-topic]')||[])];
   const el=(tag,text,cls)=>Object.assign(document.createElement(tag),{textContent:text||'',className:cls||''});
@@ -27,12 +26,6 @@
     })),
   });
   const nav=document.querySelector('.top nav');
-  const hero=document.querySelector('main>.hero');
-  const quick=el('nav','','flow-shortcuts');
-  quick.setAttribute('aria-label','今日快捷入口');
-  quick.append(link('最新融资','search.html'));
-  if(hot)quick.append(link('AI 热点','index.html#ai-news'));
-  if(hero)hero.append(quick);
   const followLink=nav.querySelector('a[href$="#today-tracking"]');
   const personal=$('brief-personal'),recent=$('watch-reading'),status=$('brief-status');
   let watches=[],updates=[],failed=[],week=[],judgments=[],ready=false,customized=false;
@@ -96,7 +89,6 @@
     for(const a of nav.querySelectorAll(':scope > a'))a.removeAttribute('aria-current');
     current.setAttribute('aria-current','page');
     if(location.hash==='#workbench-watch')$('workbench-watch').open=true;
-    quick.hidden=active;
     if(active)window.scrollTo(0,0);
     message('');
     paint();
@@ -140,7 +132,9 @@
     const row=rows.filter(r=>r.href&&r.date&&r.label).sort((a,b)=>b.date.localeCompare(a.date))[0];
     if(!row)return null;
     const p=el('p','','follow-proof');
-    p.append(el('time',row.date),link(row.label,row.href));
+    const proof=link(row.label,row.href);
+    investorEvidence.resolveCitation(proof,row.href);
+    p.append(el('time',row.date),proof);
     return p;
   }
 

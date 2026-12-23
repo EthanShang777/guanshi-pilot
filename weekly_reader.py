@@ -122,7 +122,7 @@ class Journal:
         t,w=r['topic'],r['week']
         archive='#archive' if directory else 'reports.html?read='+rid+'#archive'
         return (f'<aside class="wr-rail" aria-label="选择周报"><div class="wr-mast">'
-                f'<a class="wr-name" href="reports.html">周报</a>'
+                '<span class="wr-name">周报</span>'
                 f'<a class="wr-browse" href="{archive}" aria-label="搜索全部 {len(self.reports)} 篇周报">'
                 f'{self.icon("Search")}全部 {len(self.reports)} 篇</a></div>'
                 '<div class="wr-modes" aria-label="浏览方式">'

@@ -921,7 +921,7 @@
       const distinct=[...new Map(matches.map(v=>[v.href,v])).values()];
       researchBlock(host,distinct.slice(0,3));
     }
-    const foot=make('div',null,'flow-links');foot.append(anchor('全部融资检索','search.html'),anchor('公司比较','compare.html'));
+    const foot=make('div',null,'flow-links');foot.append(anchor('公司比较','compare.html'));
     host.append(foot);
   }
 
@@ -1349,7 +1349,7 @@
     const r=reports[id],bar=heading('研究专题',r.title,[r.backfilled?r.week+' 期':r.published||r.week,r.backfilled&&r.backfilled+' 补编',(r.start&&r.end)?r.start+' 至 '+r.end:''].filter(Boolean).join(' · '));
     actions(bar,'research',id,r.title,route('research',id),[anchor('阅读完整原文','report-'+id+'.html')]);
     const g=grid(),insight=card(g,'conclusion','核心结论'),evidence=card(g,'evidence','关键依据',false),linked=card(g,'objects','相关对象'),changes=card(g,'changes','最新变化',false);
-    paragraph(insight.body,summaryText(r.reading_lead||r.summary,2));footer(insight.body,'深入阅读','report-'+id+'.html');
+    paragraph(insight.body,summaryText(r.reading_lead||r.summary,2));
     for(const e of r.events.slice(0,3))fact(evidence.body,e.title,summaryText(e.summary));
     refs(evidence.h,r.events.slice(0,3).flatMap(e=>e.sources||[]));refs(insight.h,r.sources);
     for(const [key,label] of (related[id]||[]).slice(0,4))linked.body.append(rowLabel(anchor(label,route('company',key)),'公司'));

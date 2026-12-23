@@ -264,14 +264,6 @@ def build(root):
               #main:has(>p[role=status]:only-child){min-height:100vh}
               @media(max-width:1060px){#tabs:empty{min-height:calc(1lh + 16px)}}
             </style>'''
-        elif name == 'index':
-            extra += '''<style>
-              main>.hero:has(+ #investor-workbench):not(:has(.flow-shortcuts))::after{
-                content:" ";font-size:14px;line-height:1.55;padding:9px 0}
-              @media(max-width:760px){
-                main>.hero:has(+ #investor-workbench):not(:has(.flow-shortcuts))::after{padding:6px 0}
-              }
-            </style>'''
         charset = re.search(r'<meta charset="utf-8"\s*/?>', html, re.I)
         if not charset:
             raise ValueError('Missing charset: ' + name)

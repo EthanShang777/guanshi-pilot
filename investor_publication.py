@@ -1,6 +1,5 @@
 """Shared navigation and private workbench shells for the public Pages artifact."""
 from hashlib import sha256
-from html import escape
 from pathlib import Path
 import re
 import json
@@ -138,18 +137,10 @@ def publish_shell(out, page):
     page('lookup.html','查找公司与机构','发现与检索','<section id="investor-lookup" aria-label="搜索结果"></section>',with_find=False)
     page('compare.html','公司比较','研究','<section id="investor-compare" aria-label="公司比较"></section>',with_find=False)
     page('judgments.html','研究判断','研究','<section id="investor-judgments" aria-label="我的研究判断"></section>',with_find=False)
-    links = (
-        ('company-research.html','公司研究台','打开公司已有研究、资料缺口和证据。'),
-        ('compare.html','公司比较','选取多家公司，按统一字段比较和保存。'),
-        ('reports.html','周报','查看历期判断、覆盖区间与来源。'),
-        ('judgments.html','我的研究判断','保存待核问题、原有判断与下一步。'),
-    )
     page('research.html','研究','研究',
          '<nav class="task-links" aria-label="开始研究"><a class="task-button task-primary" href="company-research.html">查找公司研究</a>'
          '<a class="task-button" href="compare.html">开始比较</a><a class="task-button" href="judgments.html">记录研究判断</a></nav>'
-         '<div id="recent-research" aria-live="polite"></div>'
-         '<details class="research-directory"><summary>研究与证据目录</summary><ul>'+''.join(
-             f'<li><a href="{path}">{escape(title)}</a></li>' for path,title,_ in links)+'</ul></details>',with_find=False)
+         '<div id="recent-research" aria-live="polite"></div>',with_find=False)
     # Immutable revisions prevent an old object renderer from running against new markup.
     revisioned = ('investor-evidence.js','sector-filter.js','investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','investor-brief.js','investor-judgments.js','watch-work.js','capital-work.js','capital-work.css',
@@ -214,8 +205,11 @@ def publish_shell(out, page):
         html = HEADER.sub(lambda _: rebuilt,html,count=1)
         if re.fullmatch(r'index-\d+\.html',path.name):
             html = html.replace('href="index.html">上一页','href="discover.html">上一页')
-        if path.name == 'discover.html' and 'aria-label="发现工具"' not in html:
-            html = html.replace('</h1>', '</h1><nav class="task-links" aria-label="发现工具"><a href="search.html">融资交叉检索</a><a href="lookup.html">查找公司和机构</a></nav>',1)
+        if path.name == 'discover.html':
+            # Restored timelines already have a second link to the same search page.
+            html = html.replace('<a href="search.html">融资交叉检索</a>', '')
+            if 'aria-label="发现工具"' not in html:
+                html = html.replace('</h1>', '</h1><nav class="task-links" aria-label="发现工具"><a href="lookup.html">查找公司和机构</a></nav>',1)
         html = WORKFLOW_ASSET.sub(r'\1="\2?v=workflow1"', html)
         html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)

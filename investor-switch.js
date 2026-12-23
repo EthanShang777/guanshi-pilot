@@ -33,14 +33,19 @@
   }
   function draw(){
     if(!slot)return;
-    slot.closest('details').hidden=load().length===0;
+    // Keep saved history intact. Hide retired routes only when rendering the list.
+    const rows=load().filter(row=>!/\/(?:landscape(?:-[a-z0-9-]+)?|changes)\.html$/.test(new URL(row.path,directory).pathname));
+    slot.closest('details').hidden=!rows.length;
     slot.replaceChildren();
-    for(const row of load()){
+    for(const row of rows){
       const line=document.createElement('div'),a=document.createElement('a'),button=document.createElement('button');
       const label=describe(row);
-      a.href=row.path;a.textContent=row.title;
+      a.href=row.path;
+      const page=new URL(row.path,directory).pathname.split('/').pop();
+      a.textContent=page==='reports.html'&&row.title==='研究周报'?'周报':
+        page==='canvas.html'&&row.title==='研究画布'?'画布':row.title;
       if(label){const meta=document.createElement('small');meta.textContent=label;a.append(meta);}
-      button.type='button';button.textContent='×';button.setAttribute('aria-label','关闭 '+[row.title,label].filter(Boolean).join(' · '));
+      button.type='button';button.textContent='×';button.setAttribute('aria-label','关闭 '+[a.firstChild?.textContent,label].filter(Boolean).join(' · '));
       button.onclick=()=>{if(row.path===current())closed=row.path;save(load().filter(x=>x.path!==row.path));draw();};
       line.append(a,button);slot.append(line);
     }

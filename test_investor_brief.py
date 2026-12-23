@@ -100,7 +100,7 @@ class Brief(unittest.TestCase):
         self.assertNotIn('我的工作',menu)
         self.assertIn('href="institutions.html">机构',menu)
         page=Path('investor-workbench.html').read_text()
-        self.assertNotRegex(page, 'flow-guide|landscape|changes[.]html|历史复核|赛道画布')
+        self.assertNotRegex(page, '全部融资|flow-guide|landscape|changes[.]html|历史复核|赛道画布')
         self.assertIn('<dialog id="workbench-backup"',page)
         self.assertIn('index.html#workbench-backup',page)
         self.assertNotIn('funding-edition',page)
