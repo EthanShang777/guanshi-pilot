@@ -17,9 +17,14 @@ def ownership(pages,row):
     for p in valid:
         if p['strict'] and p['owner']=='official' and p['legal']:
             return p,'legal_owner'
-    # Do not override a failed legacy legal attestation on an identical owner quote.
-    if any(p.get('footer') and p['owner']=='official' for p in valid):return None,''
     if any(p.get('different') or p['owner']=='regulatory' for p in valid):
+        return None,''
+    # Legacy confirmation can reject legal punctuation or a foreign suffix.
+    # Require the same normalized full publisher on distinct first-party documents.
+    repeated=[p for p in valid if p.get('footer') and p['owner']=='official' and p['legal']]
+    if repeated:
+        if len({p['url'] for p in repeated})>=2 and len({p['hash'] for p in repeated})>=2:
+            return repeated[0],'legal_footer'
         return None,''
     for p in valid:
         if not p.get('corporate') or not p['legal']:continue

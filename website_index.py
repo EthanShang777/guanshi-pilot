@@ -519,7 +519,7 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
             checks.pop(k,None)
         known.setdefault(k,verified)
     lost=[k for k,item in old.items() if k in rows and k not in known and
-          item['identity']==keyhash(rows[k]) and allowed(rows[k])]
+          item['identity']==keyhash(rows[k]) and item.get('name',rows[k]['name'])==rows[k]['name'] and allowed(rows[k])]
     if lost:
         raise ValueError('Lost verified domains '+str(lost[:3]))
     posted=set()

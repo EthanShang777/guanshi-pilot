@@ -113,6 +113,14 @@ class Ownership(TestCase):
         self.assertIsNone(self.resolve(dict(self.page(NAME),icp=False)))
         self.assertIsNone(self.resolve(self.page('某某媒体',LEGAL+'是我司客户')))
 
+    def test_distinct_documents_for_normalized_legal_footer(self):
+        from site_cloud import resolve
+        p=dict(self.page(LEGAL),strict=False)
+        q=dict(p,url=URL+'about')
+        self.assertIsNone(resolve(K,ROW,[self.row],{HOST:[p,q]}))
+        self.assertTrue(resolve(K,ROW,[self.row],{HOST:[p,dict(q,hash='a'*64)]}))
+        self.assertIsNone(resolve(K,ROW,[self.row],{HOST:[p,dict(q,hash='a'*64,different=True)]}))
+
     def test_sibling_and_rival(self):
         from site_cloud import resolve
         for site,ok in [('cloud.'+HOST,True),('unrelated.org',False)]:
