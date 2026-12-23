@@ -75,11 +75,15 @@ scenes['rt2']=(s,v,lag=0)=>{
     if(!(i%5))a+=label(px,235,i+'',ink,16);
   }
   a+=label(535,235,'cm',ink,15);
-  if(offset)a+=path(`M${target} 143 v60`,gray,2)+label(280,264,'杯子向右移动 '+offset.toFixed(1)+' cm',teal,16);
+
   const slide=offset&&!quiet.matches?`<animateTransform attributeName="transform" type="translate" from="${-offset*scale} 0" to="0 0" dur=".85s" fill="freeze"/>`:'';
   a+=`<g transform="translate(${offset*scale} 0)"><g>`+slide+path(`M${target+16} 161 q24 0 11 13 h-10`,teal,4);
   a+=`<path d="M${target-22} 147 h44 l-6 55 h-32 Z" fill="${teal}"/>`;
   a+='</g></g>';
+  if(s===2){
+    a+=`<path d="M${target} 142 V204" stroke="${gray}" stroke-width="3" stroke-dasharray="5 3"/>`;
+    a+=label(280,264,'拍摄 '+v+' cm　→　执行 '+(v+offset).toFixed(1)+' cm',teal,17);
+  }
   a+=path('M45 65 H515',gray,8);
   const travel=s===2&&!quiet.matches?`<animateTransform attributeName="transform" type="translate" from="${280-grip} 0" to="0 0" dur=".85s" fill="freeze"/>`:'';
   a+='<g>'+travel+rect(grip-24,55,48,22,ink)+path(`M${grip} 78 V105 m-30 30 v-30 h60 v30`,blue,9)+'</g>';
@@ -92,7 +96,8 @@ scenes['rt2']=(s,v,lag=0)=>{
     }
     a+=label(side,181,'20 cm ÷ 256 ≈ 0.078 cm',ink,16);
   }
-  return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　${offset?'执行时位置偏差':'量化误差'} ${Math.abs(v+offset-x).toFixed(3)} cm`];
+  if(s===2)return [a,`第 ${bin} 格 · 量化误差 ${(Math.abs(v-x)*10).toFixed(3)} mm　执行总偏差 ${(Math.abs(v+offset-x)*10).toFixed(3)} mm`];
+  return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　量化误差 ${Math.abs(v+offset-x).toFixed(3)} cm`];
 };
 scenes['moe']=(s,v,replace=0)=>{
   const weights=[[.52,.26,.15,.07],[.08,.19,.25,.48],[.32,.11,.40,.17]][v];
