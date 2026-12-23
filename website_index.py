@@ -157,6 +157,11 @@ def directory_search(reader,name,until,detail):
     if domain in reader.paused or time.monotonic()>=until:
         detail['wikidata']='paused'
         return []
+    # Rate-limit across companies without delaying other providers behind this one.
+    if time.monotonic()<getattr(reader,'wiki_cooldown',0):
+        detail['wikidata']='paused'
+        return []
+    reader.wiki_cooldown=time.monotonic()+12
     def request(**params):
         # Called under the shared search lock, including both steps of an entity lookup.
         wait=max(0,getattr(reader,'next_wiki',0)-time.monotonic())
@@ -175,9 +180,12 @@ def directory_search(reader,name,until,detail):
                         language='zh' if re.search('[一-龥]',label) else 'en',limit=4)
         ids=[item['id'] for item in matches['search']
              if normalized_name(item.get('label'))==normalized_name(label)
+             and not re.search(r'\b(?:Python library|software library|Python package|software package|'
+                               r'computer program|Wikimedia disambiguation page)\b|消歧义页|软件包',
+                               item.get('description') or '',re.I)
              and re.fullmatch('Q[0-9]+',item.get('id',''))]
         if len(ids)!=1:
-            detail['wikidata']='no-exact-entity'
+            detail['wikidata']='ambiguous' if ids else 'no-exact-entity'
             return []
         claims=request(action='wbgetclaims',entity=ids[0],property='P856')
         sites=set()

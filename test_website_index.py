@@ -97,12 +97,20 @@ class Website(TestCase):
         f=Fetch()
         def data(url,**kwargs):
             if 'wbsearchentities' in url:
-                return url,{},'{"search":[{"label":"星河互联","id":"Q1234"}]}'.encode()
+                return url,{},'{"search":[{"label":"星河互联","id":"Q1234"},{"label":"星河互联","id":"Q55","description":"Python library"}]}'.encode()
             self.assertIn('property=P856',url)
             return url,{},b'{"claims":{"P856":[{"mainsnak":{"datavalue":{"value":"http://www.xinghe.example.com/"}}}]}}'
         f.raw=data
         self.assertEqual(directory_search(f,ROW['name'],time.monotonic()+5,{}),[URL])
+        detail={}
+        self.assertEqual(directory_search(f,ROW['name'],time.monotonic()+5,detail),[])
+        self.assertEqual(detail['wikidata'],'paused')
+        f.wiki_cooldown=0
         self.assertEqual(directory_search(f,'另一家公司',time.monotonic()+5,{}),[])
+        f.wiki_cooldown=0
+        f.raw=lambda *a,**kw: ('',{},b'{"search":[{"label":"ACME","id":"Q12"},{"label":"Acme","id":"Q3"}]}')
+        self.assertEqual(directory_search(f,'ACME',time.monotonic()+5,detail),[])
+        self.assertEqual(detail['wikidata'],'ambiguous')
 
     def test_backlog(self):
         rows={str(i):ROW for i in range(410)}
