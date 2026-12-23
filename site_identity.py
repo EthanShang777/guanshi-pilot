@@ -50,7 +50,9 @@ def evidence(row,doc,proof,full):
     if not full and re.fullmatch('[一-龥]{4,12}',mark):
         m=re.search(r'(?:copyright|©|版权所有)[\s©\d.:,-]{0,30}([一-龥()]{0,10}'+mark+r'[一-龥()]{0,15}(?:有限公司|股份公司|有限责任公司))',quote,re.I)
         if m:claim=sha256(clean(m[1]).encode()).hexdigest()
-    return dict(issuerClaim=claim,cn=cn,titleStarts=exact_title,registrationOnly=only_number,latinFooter=latin,
+    from site_operator import markers
+    extra=markers(row,doc,proof,legal,mark,full,cn)
+    return dict(**extra,issuerClaim=claim,cn=cn,titleStarts=exact_title,registrationOnly=only_number,latinFooter=latin,
                 selfIntro=declaration,policy=policy,operator=controller,
                 cnConflict=bool(cn and re.search('有限公司|有限责任公司|股份公司',quote) and legal not in clean(quote)))
 
@@ -81,14 +83,17 @@ class Head(HTMLParser):
         self.title=''
         self.meta=[]
         self.scripts=[]
+        self.canonical=''
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
         if tag=='title':self.intitle=True
         if tag=='meta' and (a.get('name') or a.get('property') or '').lower() in ('description','og:title','og:description','og:site_name'):
             self.meta.append((a.get('content') or '')[:600])
+        if tag=='link' and 'canonical' in (a.get('rel') or '').lower().split() and a.get('href'):
+            self.canonical=urljoin(self.base,a['href'])
         if tag=='script' and a.get('src'):
             u=urljoin(self.base,a['src'])
-            if host(u)==host(self.base) and re.search(r'/(?:app|index|main)[\w.-]*\.js$',u,re.I):
+            if host(u)==host(self.base) and re.search(r'/(?:app|index|main|footer|common|layout)[\w.-]*\.js$',u,re.I):
                 self.scripts.append(u)
     def handle_endtag(self,tag):
         if tag=='title':self.intitle=False
@@ -107,22 +112,31 @@ def shell(row,origin,reader,until):
     head.feed(s)
     a=owner(row)
     name=clean(row['name'])
-    if len(name)<3 or name not in clean(head.title):return
+    if len(name)<3 or (name not in clean(head.title) and clean(a) not in clean(head.title)):return
     clean_meta=clean(' '.join(head.meta))
     legal=clean(a)
     sig=dict(url=final,hash=sha256(raw).hexdigest(),full=True,brand=True,strict=False,
              legal=legal in clean_meta,owner='unresolved',title=legal in clean(head.title),about=False,
-             tail=False,corporate=False,copyright=False,shell=True,assetOwner=False)
+             tail=False,corporate=False,copyright=False,shell=True,assetOwner=False,
+             canonicalHome=bool(host(head.canonical)==host(final) and urlsplit(head.canonical).path in ('','/')),
+             metaIntro=any(clean(m).startswith(legal) for m in head.meta),
+             metaContact=bool(re.search('@'+re.escape(host(final).removeprefix('www.'))+r'(?![\w.-])',' '.join(head.meta),re.I)))
     for link in list(dict.fromkeys(head.scripts))[:2]:
         if time.monotonic()>=until:break
         target,_,asset=reader.raw(link,max_bytes=2400000,document=True)
         if target!=link:continue
         js=normalize('NFKC',asset.decode('utf-8','replace'))
+        js=re.sub(r'\\u([0-9a-fA-F]{4})',lambda m:chr(int(m[1],16)),js)
         registered=normalize('NFKC',a)
         # A full name in a customer array is not evidence. Require the exact
         # operator in a copyright literal as well as an ICP marker on the asset.
         exact=re.search(r'(?:©|版权所有|copyright)[\s©0-9.:,\-]{0,28}'+re.escape(registered)+r'(?![一-龥])|'+re.escape(registered)+r'\s*版权所有',js,re.I)
-        if exact and ICP.search(js) and (sig['title'] or sig['legal']):
+        # Some static bundles split the year and operator across text nodes.
+        declared=registered in js and bool(re.search(
+            r'(?:版权归属|网站运营主体|网站主办单位|版权所有)[\s:：]{0,8}'+re.escape(registered),js))
+        contact=bool(re.search('@'+re.escape(host(final).removeprefix('www.'))+r'(?![\w.-])',js,re.I))
+        if ((exact or declared) and ICP.search(js) and (sig['title'] or sig['legal'])
+                or sig['title'] and sig['metaIntro'] and registered in js and contact and ICP.search(js)):
             sig.update(assetOwner=True,legal=True,asset=link,assetHash=sha256(asset).hexdigest())
             break
     return sig
