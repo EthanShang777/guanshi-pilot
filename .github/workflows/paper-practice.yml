@@ -1,0 +1,100 @@
+name: Research contributions
+on:
+  schedule:
+    - cron: '30 13 * * 0'
+      timezone: Asia/Shanghai
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [preview, release]
+        default: preview
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: research-contributions
+  cancel-in-progress: false
+jobs:
+  search:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: papers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify recent public research and project contributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EDITOR_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
+          MODE: ${{ inputs.mode || 'release' }}
+        run: |
+          mkdir "$RUNNER_TEMP/evidence"
+          python -m papers.practice_scan "$RUNNER_TEMP/evidence" "$MODE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+      - id: check
+        run: |
+          if test -s "$RUNNER_TEMP/evidence/practice-updates.json"; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+  integrate:
+    needs: search
+    if: needs.search.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidence
+          path: ${{ runner.temp }}/evidence
+      - name: Revalidate the exact public fields and profile keys
+        run: |
+          cp "$RUNNER_TEMP/evidence/practice-updates.json" papers/practice-updates.json
+          python -m unittest test_papers
+      - id: save
+        if: github.event_name == 'schedule' || inputs.mode == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- papers/practice-updates.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update attributed technical work $GITHUB_RUN_ID [skip ci]"
+          gh auth setup-git
+          git fetch origin main
+          git rebase origin/main
+          python -m unittest test_papers
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: integrate
+    if: needs.integrate.outputs.changed == 'true'
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/paper-publish.yml

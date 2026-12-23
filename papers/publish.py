@@ -6,6 +6,7 @@ from pathlib import Path
 from hashlib import sha256
 from papers.edition import extend
 from .professional import apply
+from .practice import attach
 from datetime import datetime,timedelta,timezone
 
 ROOT = Path(__file__).parent
@@ -40,7 +41,9 @@ def catalog():
         if 'profile' in person or status not in ('background','founded','intent') or not url.startswith('https://'):
             raise ValueError(name)
         person['profile']=dict(status=status,org=org,fact=fact,title=title,url=url,checked='2026-12-23')
-    apply(people,datetime.now(timezone(timedelta(hours=8))).date())
+    today=datetime.now(timezone(timedelta(hours=8))).date()
+    apply(people,today)
+    attach(people,today)
     return dict(works=sorted(works, key=lambda w:w['date'], reverse=True), people=people)
 
 

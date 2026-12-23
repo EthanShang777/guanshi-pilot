@@ -16,6 +16,12 @@ function signal(p){
   if(profile.status==='intent')return '本人公开筹备';
   return '未见明确意向';
 }
+function contributions(p){
+  const records=p.practice||[];
+  if(!records.length)return '';
+  return '<div class="contributions">'+records.map(r=>
+    `<div><small>${esc(r.kind)}　${outside(r.url,r.project)} ${r.date?'<time>'+esc(r.date)+'</time>':''}</small><p>${esc(r.fact)}</p></div>`).join('')+'</div>';
+}
 function profileRow(p){
   return [p.profile,p.prior].map(profileFact).join("");
 }
@@ -34,7 +40,8 @@ $('#filters').innerHTML='<div class="tracks" role="group" aria-label="赛道">'+
   select('company','公司',fields.map(w=>w.company))+
   (talent?select('role','署名',['第一署名','第二署名','通讯作者',...(people.some(p=>p.equal)?['共同贡献']:[])])+
     select('signal','创业线索',people.map(signal))+
-    `<input id="lib-find" type="search" placeholder="姓名、拼音、公司或方向" aria-label="搜索人才" value="${esc(params.get('q')||'')}">`:
+    select('practice','实践',['有项目记录',...unique(people.flatMap(p=>(p.practice||[]).map(r=>r.kind)))])+
+    `<input id="lib-find" type="search" placeholder="姓名、拼音、公司或项目" aria-label="搜索人才" value="${esc(params.get('q')||'')}">`:
     select('topic','方向',works.map(w=>w.topic)));
 let timer,step,value,active,variant;
 const interventions={moe:['激活方式','共享 + 2 位','仅路由 3 位'],rt2:['杯子运动','静止','移动 200 ms','移动 500 ms']};
@@ -105,24 +112,27 @@ function renderPeople(){
   const query=fold(params.get('q')||'');
   const filtered=people.filter(p=>{
     const w=workFor(p), roleKey=params.get('role');
+    const practice=params.get('practice');
+    if(practice&&!(p.practice||[]).some(r=>practice==='有项目记录'||r.kind===practice))return false;
     return matches('signal',signal(p))&&matches('work',p.work)&&matches('company',w.company)&&matches('track',w.track)&&
       (!roleKey||(roleKey==='通讯作者'?p.corresponding:roleKey==='共同贡献'?p.equal:roleKey===role(p)||(p.work==='diffusion-policy'&&p.equal&&roleKey==='第一署名')))&&
-      fold([p.name,p.name.split(' ').reverse().join(''),p.zh,p.area,p.bio,w.name,p.profile?.org,p.profile?.fact].join(' ')).includes(query);
+      fold([p.name,p.name.split(' ').reverse().join(''),p.zh,p.area,p.bio,w.name,p.profile?.org,p.profile?.fact,...(p.practice||[]).map(r=>r.project+' '+r.fact)].join(' ')).includes(query);
   });
   const pin=params.get('person');
+  if(params.has('practice'))filtered.sort((a,b)=>(b.practice[0].date||'').localeCompare(a.practice[0].date||''));
   if(pin)filtered.sort((a,b)=>Number(b.name===pin)-Number(a.name===pin));
   const selected=works.find(w=>w.id===params.get('work'));
   if(!filtered.length){empty();return;}
   study.innerHTML=`<div class="people-info"><strong>${filtered.length} 位作者</strong>
   ${selected?`<button id="unpin">${esc(selected.name)} ×</button>`:''}
-  <span>公司按研究发布方筛选。仅将本人明确表态计为筹备。未见表态不等于没有计划，创办经历也不代表将再次创业。</span></div>`+
+  <span>公司按论文发布方筛选。项目关联不代表个人开发。筹备仅采信本人公开表态，未表态不代表没有计划。</span></div>`+
     filtered.map(p=>{
       const w=workFor(p);
       return `<section class="person"><div><h2>${esc(p.zh||p.name)}</h2>${p.zh?'<p>'+esc(p.name)+'</p>':''}
         <strong>${esc(p.area.replace(/^论文主题：/,''))}</strong><div class="signal" data-kind="${esc(p.profile?.status||'unknown')}">${signal(p)}</div></div>
         <div><div class="credits"><a href="papers.html?id=${w.id}">${esc(w.name)}</a> · ${role(p)}${p.equal&&p.work!=='diffusion-policy'?' · 共同贡献':''}　${outside(w.id==='rt2'?'https://arxiv.org/html/2307.15818v1#A1':w.source,w.id==='rt2'?'贡献附录':'核对署名')}</div>
         ${p.corresponding?`<p>通讯作者　${outside(p.corresponding[1],p.corresponding[0])}</p>`:''}
-        <p>${esc(p.bio)}</p>${profileRow(p)}<p class="ask">可追问　${esc(p.ask)}</p></div>
+        <p>${esc(p.bio)}</p>${profileRow(p)}${contributions(p)}<p class="ask">可追问　${esc(p.ask)}</p></div>
         <div class="sources">${p.links.filter(([,url])=>url!==p.profile?.url).map(([t,url])=>outside(url,t)).join('')}</div></section>`;
     }).join('');
   if($('#unpin'))$('#unpin').onclick=()=>filter('work','');

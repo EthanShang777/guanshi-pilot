@@ -103,3 +103,30 @@ class Papers(unittest.TestCase):
         with patch('papers.lookup.search',side_effect=[evidence,check]):
             with self.assertRaisesRegex(ValueError,'cross-check'):
                 lookup(dict(name='Example Person',work='example'),dict(title='Example',company='Example'))
+
+    def test_contribution_scope(self):
+        from papers.practice import validate
+        from datetime import date
+        people=catalog()['people']
+        p=next(p for p in people if p['name']=='Chenggang Zhao')
+        evidence=next(r for r in p['practice'] if r['kind']=='代码贡献')
+        today=date(2026,12,23)
+        validate(evidence,today,True)
+        for change in [dict(url='https://github.com.evil.invalid/a/b'),
+                       dict(url='https://github.com/a/b?token=abc'),dict(date=''),
+                       dict(date='2026-12-24'),dict(kind='公开动态'),
+                       dict(fact='近期可能出来创业'),dict(email='example')]:
+            with self.assertRaises(ValueError):
+                validate(dict(evidence,**change),today,True)
+        self.assertFalse(any(r['kind']=='代码贡献' for p in people if p['name']=='Damai Dai'
+                             for r in p.get('practice',[]) if 'knowledge-neurons' in r['url'] and '/pull/' not in r['url']))
+
+    def test_project_tracking(self):
+        from papers.practice_scan import merged
+        from datetime import date
+        data=[dict(author=dict(login='Example'),createdAt='2026-12-02',url='https://github.com/dev/project/pull/1'),
+              dict(author=dict(login='Unknown'),createdAt='2026-12-02',url='https://github.com/dev/project/pull/2'),
+              dict(author=dict(login='Example'),createdAt='2024-11-02',url='https://github.com/dev/project/pull/3')]
+        with patch('papers.practice_scan.TODAY',date(2026,12,23)),patch.dict('os.environ',GH_TOKEN='example'),patch('subprocess.check_output',return_value=json.dumps(data)):
+            rows=list(merged(dict(work='w',name='name'),'dev/project','Example'))
+            self.assertEqual([r['url'] for r in rows],[data[0]['url']])

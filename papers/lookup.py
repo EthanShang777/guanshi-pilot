@@ -17,7 +17,7 @@ def clean(url):
     return url.split('?')[0].split('#')[0].rstrip('/')
 
 
-def search(task,context):
+def search(task,context,check_url=public_link):
     req=urllib.request.Request('https://api.openai.com/v1/responses',method='POST',
         headers={'Content-Type':'application/json','Authorization':'Bearer '+os.environ['EDITOR_API_KEY']},
         data=json.dumps(dict(model=MODEL,store=False,instructions=RULES+task,input=json.dumps(context,ensure_ascii=False),
@@ -45,7 +45,7 @@ def search(task,context):
         return {}
     require(calls and clean(row['url']) in sources|citations,'missing search provenance')
     row['url']=clean(row['url'])
-    public_link(row['url'])
+    check_url(row['url'])
     return row
 
 
