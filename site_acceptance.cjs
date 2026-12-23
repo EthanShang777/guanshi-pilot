@@ -33,6 +33,8 @@ async function verify(browser, width) {
   assert.equal(await page.locator('#funding-edition,.edition-financing,.work-switch,#flow-guide,.flow-shortcuts,#flow-funding header a').count(),0);
   assert.equal(await page.locator('header.top nav a[href="papers.html"]').count(),1);
   await visit('papers.html?id=moe','#experiment text');
+  assert.match(await page.locator('#experiment').textContent(),/4 选 2 有 6 种组合/);
+  await page.click('[data-step="2"]');
   assert.match(await page.locator('#readout').innerText(),/5\.08/);
   await page.click('[data-pick="1"]');
   assert.match(await page.locator('#readout').innerText(),/8\.34/);
