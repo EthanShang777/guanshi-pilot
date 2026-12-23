@@ -1,0 +1,56 @@
+name: Research weekly editor
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Preview one selected paper or release the reviewed edition
+        options: [preview, release]
+        default: preview
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: weekly-editor
+  cancel-in-progress: false
+jobs:
+  edit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    outputs:
+      ready: ${{ steps.packet.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: papers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Load the latest daily inbox
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -w papers.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh run download "$id" -n paper-inbox -D "$RUNNER_TEMP/input"
+          echo "INBOX_RUN=$id" >> "$GITHUB_ENV"
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+      - name: Read, illustrate and independently review
+        env:
+          EDITOR_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
+          PAPER_OUTPUT: ${{ runner.temp }}/packet
+          MODE: ${{ inputs.mode || 'release' }}
+        run: python -m papers.weekly "$RUNNER_TEMP/input/inbox.json" "$MODE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weekly-review
+          path: ${{ runner.temp }}/packet
+          retention-days: 30
+      - id: packet
+        run: |
+          if [[ -s "$RUNNER_TEMP/packet/edition.json" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi

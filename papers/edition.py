@@ -60,12 +60,12 @@ def validate_work(w):
         text(title,6)
         text(body,260,26)
     n=0
-    for section in sequence(w['sections'],4):
-        title,*paragraphs=sequence(section,3)
+    for section in sequence(w['sections'],8):
+        title,*paragraphs=sequence(section,4)
         text(title,36)
         for p in paragraphs:
-            n+=len(text(p,420,55))
-    require(n>=900,'incomplete analysis')
+            n+=len(text(p,360,35))
+    require(n>=1800,'incomplete analysis')
     require(len(set(sequence(w['options'],2)))==2,'duplicate choices')
     for choice in w['options']:
         text(choice,9)
