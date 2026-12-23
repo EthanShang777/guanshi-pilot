@@ -26,7 +26,7 @@ function stop(){
   if($('#play'))$('#play').textContent=step===2?'重播':'播放';
 }
 function draw(){
-  const [svg,readout]=scenes[active.id](step,value);
+  const [svg,readout]=active.frames?illustrate(active.frames[step],value):scenes[active.id](step,value);
   $('#experiment').unpauseAnimations();
   $('#experiment').innerHTML=svg;
   $('#readout').textContent=readout;
@@ -35,6 +35,15 @@ function draw(){
   document.querySelectorAll('[data-pick]').forEach((el,i)=>el.setAttribute('aria-pressed',value===i));
   if($('#level'))$('#level').textContent=value+' '+active.unit;
   $('#play').textContent=timer?'暂停':step===2?'重播':'播放';
+}
+function studySection(w,[heading,...copy],i){
+  const t=w.table;
+  const comparison=t?.after===i?`<div class="benchmark"><table><caption>${esc(t.title)}</caption>
+  <thead><tr>${t.head.map(e=>'<th>'+esc(e)+'</th>').join('')}</tr></thead>
+  <tbody>${t.rows.map(row=>'<tr>'+row.map(e=>'<td>'+esc(e)+'</td>').join('')+'</tr>').join('')}</tbody></table>
+  <small>${esc(t.source)}</small></div>`:'';
+  return `<section id="part-${i}"><h2><span>${String(i+1).padStart(2,'0')}</span>${esc(heading)}</h2>
+  ${copy.map(t=>t.length<90&&t.includes(' = ')?'<p class="math">'+esc(t)+'</p>':'<p>'+esc(t)+'</p>').join('')}${comparison}</section>`;
 }
 function openStudy(w){
   active=w;step=0;value=w.range?w.range[2]:0;
@@ -48,7 +57,7 @@ function openStudy(w){
   <div id="readout" aria-live="polite"></div>
   <div class="knobs"><span>${esc(w.control)}</span>${w.range?`<input type="range" aria-label="${esc(w.control)}" min="${w.range[0]}" max="${w.range[1]}" value="${value}"><output id="level"></output>`:buttons(w.options,'pick')}</div></figure>
   <p id="explain" aria-live="polite"></p><p class="caveat">${esc(w.note)}</p>
-  ${w.sections.map(([h,...copy],i)=>`<section><h2><span>0${i+1}</span>${esc(h)}</h2>${copy.map(p=>'<p>'+esc(p)+'</p>').join('')}</section>`).join('')}
+  ${w.sections.map((section,i)=>studySection(w,section,i)).join('')}
   <details><summary>${esc(w.quiz[0])}</summary><p>${esc(w.quiz[1])}</p></details>
   ${authors.length?`<div class="authors"><a href="talent.html?work=${w.id}">相关人才 · ${authors.length} 人 →</a>
   <div>${authors.map(p=>`<a href="talent.html?work=${w.id}&amp;person=${encodeURIComponent(p.name)}">${esc(p.zh||p.name)}</a>`).join('')}</div></div>`:''}
@@ -65,7 +74,9 @@ function openStudy(w){
   draw();
 }
 function role(p){
+  if(p.work==='transformer')return '随机排序 · 第 '+p.position+' 位';
   if(p.work==='rt2')return '字母排序 · 第 '+p.position+' 位';
+  if(p.work==='diffusion-policy'&&p.equal)return '共同一作 · 第 '+p.position+' 位';
   return p.position===1?'第一署名':p.position===2?'第二署名':'第 '+p.position+' 署名';
 }
 function renderPeople(){
@@ -73,7 +84,7 @@ function renderPeople(){
   const filtered=people.filter(p=>{
     const w=workFor(p), roleKey=params.get('role');
     return matches('work',p.work)&&matches('company',w.company)&&matches('track',w.track)&&
-      (!roleKey||(roleKey==='通讯作者'?p.corresponding:roleKey==='共同贡献'?p.equal:roleKey===role(p)))&&
+      (!roleKey||(roleKey==='通讯作者'?p.corresponding:roleKey==='共同贡献'?p.equal:roleKey===role(p)||(p.work==='diffusion-policy'&&p.equal&&roleKey==='第一署名')))&&
       fold([p.name,p.name.split(' ').reverse().join(''),p.zh,p.area,p.bio,w.name].join(' ')).includes(query);
   });
   const pin=params.get('person');
@@ -87,8 +98,8 @@ function renderPeople(){
       const w=workFor(p);
       return `<section class="person"><div><h2>${esc(p.zh||p.name)}</h2>${p.zh?'<p>'+esc(p.name)+'</p>':''}
         <strong>${esc(p.area)}</strong></div>
-        <div><div class="credits"><a href="papers.html?id=${w.id}">${esc(w.name)}</a> · ${role(p)}${p.equal?' · 共同贡献':''}　${outside(w.id==='rt2'?'https://arxiv.org/html/2307.15818v1#A1':w.source,w.id==='rt2'?'贡献附录':'核对署名')}</div>
-        ${p.corresponding?`<p>另任通讯作者　${outside(p.corresponding[1],p.corresponding[0])}</p>`:''}
+        <div><div class="credits"><a href="papers.html?id=${w.id}">${esc(w.name)}</a> · ${role(p)}${p.equal&&p.work!=='diffusion-policy'?' · 共同贡献':''}　${outside(w.id==='rt2'?'https://arxiv.org/html/2307.15818v1#A1':w.source,w.id==='rt2'?'贡献附录':'核对署名')}</div>
+        ${p.corresponding?`<p>通讯作者　${outside(p.corresponding[1],p.corresponding[0])}</p>`:''}
         <p>${esc(p.bio)}</p><p class="ask">可追问　${esc(p.ask)}</p></div>
         <div class="sources">${p.links.map(([t,url])=>outside(url,t)).join('')}</div></section>`;
     }).join('');

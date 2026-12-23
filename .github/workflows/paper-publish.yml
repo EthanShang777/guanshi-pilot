@@ -1,0 +1,54 @@
+name: Publish verified research pages
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: daily-financing
+  cancel-in-progress: false
+  queue: max
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve the accepted financing snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(python -m papers.release base)
+          test "$(gh run view "$run" --json conclusion --jq .conclusion)" = success
+          gh run download "$run" -n github-pages -D snapshot
+          mkdir public
+          tar -xf snapshot/artifact.tar -C public
+      - name: Verify the ledger and replace only the two reading views
+        run: |
+          python -m unittest test_papers test_publication_guard
+          python -m papers.release build
+          npm install --prefix "$RUNNER_TEMP/site-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
+          node papers/check.cjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+      - name: Read back both files and verify existing fixed records
+        run: |
+          python -m papers.release verify
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
+          export MANIFEST_SHA="$(sha256sum public/records/manifest.json | cut -d' ' -f1)"
+          node site_acceptance.cjs

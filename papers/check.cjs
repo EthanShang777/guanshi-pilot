@@ -30,7 +30,10 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
     for(const link of await p.locator('#shelf a').evaluateAll(as=>as.map(a=>a.search))){
      await load('papers.html'+link);
      const read=p.locator('#readout'),before=await read.textContent();
-     await p.locator('[data-step="2"]').click();
+     for(const i of [0,1,2]){
+      await p.locator('[data-step="'+i+'"]').click();
+      assert(await p.locator('#experiment text').count()>0);
+     }
      if(await p.locator('.knobs input').count())await p.locator('.knobs input').press('End');
      else await p.locator('[data-pick="1"]').click();
      assert.notEqual(await read.textContent(),before);
@@ -41,15 +44,15 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
     }
     await p.locator('[data-track="具身"]').click();
     await p.selectOption('#lib-company',{label:'Figure'});
-    assert.equal(await p.locator('#shelf a').count(),1);
-    await p.selectOption('#lib-company',{label:'DeepSeek'});
+    assert((await p.locator('#shelf a').count())>=1);
+    await p.selectOption('#lib-topic',{label:'专家路由'});
     await p.locator('.none button').click();
     await p.selectOption('#lib-company',{label:'DeepSeek'});
     await p.locator('.authors a').first().click();
     await p.waitForSelector('#unpin');
     await p.locator('#unpin').click();
     await p.fill('#lib-find','dai damai');
-    assert.equal(await p.locator('.person h2').first().textContent(),'代达劢');
+    assert((await p.locator('.person h2').allTextContents()).includes('代达劢'));
     await p.fill('#lib-find','');
     await p.selectOption('#lib-role',{label:'通讯作者'});
     assert.match(await p.locator('.person').first().textContent(),/通讯作者/);

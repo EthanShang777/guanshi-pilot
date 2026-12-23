@@ -99,3 +99,79 @@ scenes['moe']=(s,v)=>{
   if(s===1)a+=label(467,223,'按得分排序',blue);
   return [a,'1 + 2 + '+top.map(i=>weights[i].toFixed(2)+' × '+(2*i+2)).join(' + ')+' = '+total.toFixed(2)];
 };
+
+// Cloud editions use a fixed drawing vocabulary. No external HTML, expressions or URLs.
+function illustrate(frame,choice){
+  const {values,caption,result}=frame.cases[choice];
+  const coords={
+    fork:[[81,134],[275,82],[275,194],[475,134]],
+    merge:[[86,78],[86,192],[284,135],[476,135]],
+    loop:[[142,79],[418,79],[418,194],[142,194]],
+    pipeline:[[77,85],[216,181],[348,85],[486,181]]
+  };
+  const edges={fork:[[0,1],[0,2],[1,3],[2,3]],merge:[[0,2],[1,2],[2,3]],
+      loop:[[0,1],[1,2],[2,3],[3,0]],pipeline:[[0,1],[1,2],[2,3]]};
+  let a=label(280,25,esc(caption),ink,19);
+  const peak=Math.max(...values);
+  const color=v=>v===peak?teal:v===0?gray:blue;
+  if(frame.kind==='scale'||frame.kind==='timeline'){
+    const time=frame.kind==='timeline';
+    frame.labels.forEach((t,i)=>{
+      const v=values[i],y=69+i*54,c=color(v),x=158+v*3.7;
+      a+=label(78,y,esc(t),ink)+rect(158,y-7,370,14,'#dce5f6');
+      if(time)a+=path(`M158 ${y} H${x}`,c,3,true)+dot(x,y,7,c);
+      else a+=rect(158,y-7,3.7*v,14,c)+path(`M158 ${y} H${x}`,'#ffffffa6',1,v>0);
+    });
+  }else{
+    const points=coords[frame.kind];
+    for(const [i,j] of edges[frame.kind]){
+      const [x,y]=points[i],[u,v]=points[j],weight=Math.min(values[i],values[j]);
+      const c=weight===0?gray:weight>=60?teal:blue;
+      a+=path(`M${x} ${y} L${u} ${v}`,c,1+weight/30,weight>0);
+    }
+    points.forEach(([x,y],i)=>{
+      const v=values[i],c=color(v);
+      a+=rect(x-61,y-27,122,54,'white',c,8)+label(x,y-3,esc(frame.labels[i]),ink,17);
+      a+=rect(x-49,y+14,98,4,'#e6edf8')+rect(x-49,y+14,.98*v,4,c);
+    });
+    a+=label(280,252,'色条表示相对强度 · 示意',ink,15);
+  }
+  return [a,result];
+}
+
+scenes['transformer']=(step,v)=>{
+  const scores=[2,0,v,-2],values=[2,1,8,0],ex=scores.map(x=>Math.exp(x/2));
+  const weights=ex.map(x=>x/ex.reduce((a,b)=>a+b)), contributions=weights.map((w,i)=>w*values[i]);
+  let a='';
+  for(let i=0;i<4;i++){
+    const x=73+i*138, c=i===2?teal:blue;
+    a+=path(`M280 58 Q${x} 80 ${x} 132`,c,step===0?2:1+9*weights[i],true);
+    a+=box(x,153,['小猫','追着','毛球','它'][i],c,107);
+    a+=label(x,199,['点积 '+scores[i],(weights[i]*100).toFixed(1)+'%','值 '+values[i]][step],c,19);
+    if(step===1)a+=rect(x-53,222,106,12,'#d7e1f6')+rect(x-53,222,106*weights[i],12,c);
+    if(step===2)a+=label(x,236,'贡献 '+contributions[i].toFixed(2),ink,17);
+    if(step===0)a+=label(x,236,'÷ 2 → '+scores[i]/2,ink);
+  }
+  a+=box(280,39,'“它”的查询',ink,156);
+  return [a,[`毛球的分数  ${v} ÷ √4 = ${v/2}`,`毛球分到 ${(weights[2]*100).toFixed(1)}% · 四项总和 100%`,
+    `加权读出  ${contributions.reduce((a,b)=>a+b).toFixed(3)} · 毛球贡献 ${contributions[2].toFixed(3)}`][step]];
+};
+scenes['diffusion-policy']=(s,v)=>{
+  const x=v/10,p=1/(1+Math.exp(-2*x/.36)),m=2*p-1;
+  const curve=z=>`M56 129 Q280 ${129-184*z} 504 129`;
+  let a=label(280,16,'上绕  +1',teal,16)+label(280,241,'下绕  −1',blue,16);
+  a+=rect(246,97,68,64,'#e0bba6','#a56239')+label(280,130,'障碍','#743b1a',16);
+  for(const sign of [-1,1])a+=path(curve(sign),sign===1?teal:blue,s===1?1+(sign===1?p:1-p)*7:2,s<2);
+  const z=s===0?0:s===1?x:m,c=Math.abs(z)<.36?'#b54622':ink;
+  if(s===2){
+    a+=`<path d="${curve(z)}" fill="none" stroke="${c}" stroke-dasharray="6 6" stroke-width="3"/>`;
+    const t=.34;
+    a+=path(`M56 129 Q${56+224*t} ${129-184*z*t} ${56+448*t} ${129-368*z*t*(1-t)}`,c,5,true);
+  }else a+=path(curve(z),c,3,true);
+  a+=dot(56,129,7,ink)+dot(504,129,7,ink)+label(53,155,'起点')+label(506,155,'目标');
+  if(s===0)a+=label(163,110,'平均路线',c);
+  if(s===2)a+=label(280,265,'实线执行 · 虚线暂缓',ink,15);
+  return [a,[`示范均值 0 · 待去噪偏移 x = ${x.toFixed(1)}`,
+    `上绕 ${(100*p).toFixed(1)}% · 下绕 ${(100-100*p).toFixed(1)}%`,
+    `条件均值 ${m.toFixed(3)} · ${Math.abs(z)*92*(1-(34/224)**2)<=32?'路径触及障碍':'中心线绕开障碍'}`][s]];
+};

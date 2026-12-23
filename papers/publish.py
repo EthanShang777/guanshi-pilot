@@ -4,6 +4,7 @@ import re
 from datetime import date
 from pathlib import Path
 from hashlib import sha256
+from papers.edition import extend
 
 ROOT = Path(__file__).parent
 
@@ -25,6 +26,7 @@ def catalog():
         if (p['work'] not in {w['id'] for w in works} or not p['links'] or p['position'] < 1
                 or not all(url.startswith('https://') for _, url in p['links'] + ([p['corresponding']] if p.get('corresponding') else []))):
             raise ValueError(p['name'])
+    extend(works,people)
     return dict(works=sorted(works, key=lambda w:w['date'], reverse=True), people=people)
 
 
