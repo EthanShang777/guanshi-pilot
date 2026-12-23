@@ -473,6 +473,8 @@
     if(headline)question=headline+'融资';
     const query=compact(question);
     if(['融资检索','融资交叉检索','融资事件','融资披露','融资'].includes(query))return {mode:'direct',options:[{href:'search.html'}]};
+    if(['人才','论文作者'].includes(query))return {mode:'direct',options:[{href:'talent.html'}]};
+    if(['论文','论文精选','研究论文'].includes(query))return {mode:'direct',options:[{href:'papers.html'}]};
     if(['周报','研究周报','全部周报'].includes(query))return {mode:'direct',options:[{href:'reports.html#archive'}]};
     const funding=await fundingIntent(question);
     if(funding)return funding;

@@ -41,6 +41,7 @@ def area_for(path):
 
 
 def header(area, search_version=''):
+    paper = ' aria-current="page"' if area == 'papers' else ''
     canvas = ' aria-current="page"' if area == 'canvas' else ''
     home = ' aria-current="page"' if area == 'home' else ''
     return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
@@ -49,7 +50,8 @@ def header(area, search_version=''):
             f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
-            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a><a href="reports.html">周报</a>'
+            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a>'
+            f'<a href="papers.html"{paper}>论文</a><a href="reports.html">周报</a>'
             f'<a href="canvas.html" aria-label="画布"{canvas}>画布</a><a href="index.html#today-tracking">我的关注</a></nav></header>')
 
 
@@ -151,6 +153,8 @@ def publish_shell(out, page):
     revision_pattern = re.compile(r'(src|href)="('+'|'.join(map(re.escape,versions))+r')(?:\?[^"]*)?"')
     for path in out.glob('*.html'):
         html = path.read_text()
+        if path.name in {'papers.html', 'talent.html'}:
+            continue
         if path.name == 'answer-work.html':
             html = re.sub(r'<nav class="aw-bar">.*?</nav>', '<header class="top"></header>', html, count=1, flags=re.S)
         if path.name=='deal.html':
@@ -214,6 +218,8 @@ def publish_shell(out, page):
         html = revision_pattern.sub(lambda m:f'{m[1]}="{m[2]}?v={versions[m[2]]}"', html)
         path.write_text(html)
 
+    from papers.publish import build
+    build(out)
 
 def publish_company_entry(out):
     from company_overview import publish as publish_overviews

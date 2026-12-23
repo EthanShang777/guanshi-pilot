@@ -1,0 +1,64 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE);
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2]!=='online';
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+  for(const width of [1366,390,320,375,760,761,830,1024]){
+   const p=await browser.newPage({viewport:{width,height:920},reducedMotion:width===375?'reduce':'no-preference'});
+   p.setDefaultTimeout(12000);
+   const errors=[];p.on('pageerror',e=>errors.push(e.message));
+   if(local)await p.route(base+'**',r=>{
+    const file=path.join('public',decodeURIComponent(new URL(r.request().url()).pathname).slice('/guanshi-pilot/'.length));
+    return fs.existsSync(file)?r.fulfill({path:file}):r.fulfill({status:404});
+   });
+   const fit=async name=>{
+    assert.equal(await p.evaluate(()=>Math.max(0,document.documentElement.scrollWidth-innerWidth)),0,name+' '+width);
+    assert.equal(await p.locator('header.top nav a[href="papers.html"]').count(),1,name);
+    assert.deepEqual(errors,[]);
+   };
+   const load=async name=>{
+    const response=await p.goto(base+name,{waitUntil:'domcontentloaded'});
+    assert(response.ok(),name);await fit(name);
+   };
+   const shot=async id=>{if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,id+width+'.png')});};
+   await load('papers.html');
+   await p.waitForSelector('#experiment text');
+   await shot('papers');
+   const count=await p.locator('#shelf a').count();assert(count>=5);
+   if([320,390,1366].includes(width)){
+    for(const link of await p.locator('#shelf a').evaluateAll(as=>as.map(a=>a.search))){
+     await load('papers.html'+link);
+     const read=p.locator('#readout'),before=await read.textContent();
+     await p.locator('[data-step="2"]').click();
+     if(await p.locator('.knobs input').count())await p.locator('.knobs input').press('End');
+     else await p.locator('[data-pick="1"]').click();
+     assert.notEqual(await read.textContent(),before);
+     await fit(link);
+     assert(await p.locator('#study section').count()>=4);
+     if(link.includes('moe'))await shot('moe');
+     await p.locator('summary').last().click();
+    }
+    await p.locator('[data-track="具身"]').click();
+    await p.selectOption('#lib-company',{label:'Figure'});
+    assert.equal(await p.locator('#shelf a').count(),1);
+    await p.selectOption('#lib-company',{label:'DeepSeek'});
+    await p.locator('.none button').click();
+    await p.selectOption('#lib-company',{label:'DeepSeek'});
+    await p.locator('.authors a').first().click();
+    await p.waitForSelector('#unpin');
+    await p.locator('#unpin').click();
+    await p.fill('#lib-find','dai damai');
+    assert.equal(await p.locator('.person h2').first().textContent(),'代达劢');
+    await p.fill('#lib-find','');
+    await p.selectOption('#lib-role',{label:'通讯作者'});
+    assert.match(await p.locator('.person').first().textContent(),/通讯作者/);
+   }
+   await load('talent.html');await shot('talent');
+   const people=await p.locator('.person').count();assert(people>=15);
+   for(const name of ['index','reports','innovation','canvas','sectors'])await load(name+'.html');
+   console.log(width,count,people,'OK');
+   await p.close();
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

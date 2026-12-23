@@ -31,6 +31,13 @@ async function verify(browser, width) {
     metrics[name+'Shift']=await page.evaluate(()=>window.shiftSum);
   }
   assert.equal(await page.locator('#funding-edition,.edition-financing,.work-switch,#flow-guide,.flow-shortcuts,#flow-funding header a').count(),0);
+  assert.equal(await page.locator('header.top nav a[href="papers.html"]').count(),1);
+  await visit('papers.html?id=moe','#experiment text');
+  assert.match(await page.locator('#readout').innerText(),/5\.08/);
+  await page.click('[data-pick="1"]');
+  assert.match(await page.locator('#readout').innerText(),/8\.34/);
+  await visit('talent.html?q=damai','.person h2');
+  assert.match(await page.locator('.person h2').first().innerText(),/代达劢/);
   await visit('institutions.html','#id-results article');
   assert((await page.locator('#id-results article').count())>0);
   await visit('index.html#today-tracking','#watch-reading .wr-subject');

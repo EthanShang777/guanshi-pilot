@@ -1,0 +1,36 @@
+name: Paper inbox
+on:
+  schedule:
+    - cron: '45 5 * * *'
+      timezone: Asia/Shanghai
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: papers-inbox
+  cancel-in-progress: false
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore previous research leads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list -w papers.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$previous" ]]; then
+            gh run download "$previous" -n paper-inbox -D "$RUNNER_TEMP" || echo "::warning::Prior inbox unavailable, rebuilding from sources"
+          fi
+      - name: Collect research leads
+        run: python3 papers/collect.py "$RUNNER_TEMP/inbox.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper-inbox
+          path: ${{ runner.temp }}/inbox.json
+          if-no-files-found: error
+          retention-days: 60

@@ -1,0 +1,55 @@
+"""Generate the two public reading views using only checked-in, reviewed content."""
+import json
+import re
+from datetime import date
+from pathlib import Path
+from hashlib import sha256
+
+ROOT = Path(__file__).parent
+
+
+def catalog():
+    works = []
+    scenes = (ROOT / 'scenes.js').read_text()
+    for file in sorted((ROOT / 'articles').glob('*.json')):
+        work = json.loads(file.read_text())
+        if (work['id'] != file.stem or not re.fullmatch('[a-z0-9-]+', file.stem)
+                or work['track'] not in ('AI', '具身') or not work['source'].startswith('https://')
+                or len(work['sections']) < 4 or len(work['steps']) != 3 or len(work['quiz']) != 2
+                or not (work.get('range') or work.get('options')) or f"scenes['{file.stem}']" not in scenes):
+            raise ValueError(file)
+        date.fromisoformat(work['date'])
+        works.append(work)
+    people = json.loads((ROOT / 'people.json').read_text())
+    for p in people:
+        if (p['work'] not in {w['id'] for w in works} or not p['links'] or p['position'] < 1
+                or not all(url.startswith('https://') for _, url in p['links'] + ([p['corresponding']] if p.get('corresponding') else []))):
+            raise ValueError(p['name'])
+    return dict(works=sorted(works, key=lambda w:w['date'], reverse=True), people=people)
+
+
+def build(out):
+    from investor_publication import header
+    def rev(name):
+        return sha256((out / name).read_bytes()).hexdigest()[:12]
+    data = json.dumps(catalog(), ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    styles = (ROOT / 'reader.css').read_text()
+    js = (ROOT / 'scenes.js').read_text() + '\n' + (ROOT / 'reader.js').read_text()
+    for mode, label in [('papers', '论文'), ('talent', '人才')]:
+        tabs = ''.join(f'<a href="{name}.html"' + (' aria-current="page"' if name == mode else '') +
+                       f'>{text}</a>' for name,text in [('papers','论文'),('talent','人才')])
+        page = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>{label} · 观势</title>
+<link rel="stylesheet" href="investor-desk.css?v={rev('investor-desk.css')}">
+<link rel="stylesheet" href="desk-flow.css?v={rev('desk-flow.css')}"><style>{styles}</style>
+<script defer src="answer-work.js?v={rev('answer-work.js')}"></script></head>
+<body>{header('papers',rev('records/answer-version.json'))}
+<main id="library" data-view="{mode}">
+<div class="lib-tools"><nav aria-label="论文栏目">{tabs}</nav><div id="filters"></div></div>
+<div id="reading"><aside><nav aria-label="论文目录" id="shelf"></nav></aside><article id="study"></article></div>
+<noscript>请启用 JavaScript 查看论文交互与作者资料。</noscript></main>
+<script type="application/json" id="edition">{data}</script><script>(()=>{{"use strict";
+{js}
+}})()</script></body></html>"""
+        (out / (mode + '.html')).write_text(page)
