@@ -120,7 +120,8 @@ def confirm(k,row,page,url,directory=False):
 class Reader(SharedFetcher):
     def __init__(self):
         super().__init__()
-        self.timeout=5
+        self.timeout=7
+        self.max_bytes=2_500_000
         self.gates=defaultdict(lambda:BoundedSemaphore(2))
         self.search_lock=Lock()
         self.failures=Counter()

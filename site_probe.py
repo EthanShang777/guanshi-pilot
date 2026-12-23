@@ -10,7 +10,7 @@ from site_search import collect
 def norm(s):
     return re.sub(r'[^a-z0-9一-龥]','',normalize('NFKC',s).lower())
 def short(s):
-    return re.sub(r'(?i)[, ]+(inc\.?|corporation|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab|s\.r\.l\.|b\.v\.)$','',s).strip()
+    return re.sub(r'(?i)[, ]+(inc\.?|corporation|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab|s\.r\.l\.|b\.?v\.?|sa|incorporated|sarl|oy|ag)$','',s).strip()
 def key(u):
     return host(u).removeprefix('www.')
 def identity(x):
@@ -54,12 +54,15 @@ def signals(k,row,url,doc):
         identityLine=full and any(norm(line).startswith(legal) for line in t.splitlines() if line.strip()),
         legalRole=full and bool(re.search(r'(?:operatedby|ownedby|providedby|网站运营主体|运营方|版权所有|copyright)'+re.escape(legal),norm(t))),
         corporate=bool(re.search('关于|联系|产品|方案|隐私|公司|技术|加入我们|company|about|contact|solutions|products|careers|privacy|terms',t,re.I)))
+    from site_identity import evidence
+    out.update(evidence(row,dict(doc,finalUrl=final),proof,full))
     return out
 
 def failure(status):
     return dict(status=status,strict=False,legal=False,full=False,brand=False,about=False)
 
 def verify(k,row,hosts,reader,until):
+    from site_identity import more_links,shell
     out={}
     for h in hosts:
         if time.monotonic()>until:break
@@ -79,20 +82,20 @@ def verify(k,row,hosts,reader,until):
                     break
                 checks.append(found)
                 if found['strict']:break
-                if url!=urls[-1] or len(urls)>2:continue
-                links=[]
-                for link in page.get('links',[]):
-                    u=link['url'].split('#')[0]
-                    if key(u)!=key(origin) or u in urls or u==page.get('finalUrl'):continue
-                    text=link.get('text','').strip()
-                    if re.fullmatch('关于.{0,12}|公司简介|公司介绍|企业介绍|公司概况|联系我们|隐私政策|法律声明|About( Us)?|Our Company|Privacy( Policy)?|Terms( of (Service|Use))?|Legal( Notice)?|Imprint|Contact( Us)?',text,re.I):
-                        links.append(u)
-                urls.extend(list(dict.fromkeys(links))[:2])
-                if not links:break
+                if len(urls)<5:
+                    urls.extend(more_links(page,origin,urls)[:5-len(urls)])
             except (FetchError,ValueError,OSError,UnicodeError) as exc:
                 reason=next((x for x in ['HTTP 403','HTTP 429','HTTP 404','paused','insufficient','time limit','size limit','connection failed','redirect','format','public address'] if x in str(exc)),type(exc).__name__)
                 checks.append(failure(reason))
                 if reason in ('HTTP 403','HTTP 429','paused'):break
+                if reason=='insufficient' and url in (origin,home(url)):
+                    try:
+                        extra=shell(row,url,reader,until)
+                        if extra:
+                            checks.append(extra)
+                            if extra['assetOwner']:break
+                    except (FetchError,ValueError,OSError,UnicodeError):
+                        pass
                 if url==origin and company_home(h):
                     urls.append('https://'+('' if h.startswith('www.') else 'www.')+key(origin)+'/')
     return out
