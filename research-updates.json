@@ -1268,5 +1268,73 @@
     "kind": "update",
     "dotsComment": 7943283899,
     "discovery": "https://aihot.news/items/nw891htt58rjw9nmhkl8q2rpp"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-21-ai-applications",
+    "evidence": "Wachtell Lipton 经过数月试点后部署 Legora",
+    "question": "AI 能生成可编辑的游戏资产，能省下多少轮返工？",
+    "read": "上期以 Legora 从律所试点转入正式部署为例，区分上线与持续产出。OpenAI 12 月 21 日展示了 GPT‑Ada 参与制作的两款 Unreal 游戏原型：其中一个案例让美术师能独立修改角色的眉毛、眼睑和嘴部，而不必从头生成角色。证据推进到可局部修改的交付物，但仍只是小团队展示，未说明外部工作室持续使用后的返工率、成本或付费。",
+    "check": "让外部工作室在同一版本的现有项目中各做三轮表情和动作修改，比较保留原绑定的通过率、每个获准合入资产的总工时及四周后重复使用率。",
+    "sources": [
+      {
+        "title": "OpenAI：两款游戏原型与可编辑的角色工作流",
+        "date": "2026-12-21",
+        "url": "https://openai.com/da-DK/index/next-generation-game-development/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "游戏开发",
+          "可编辑资产",
+          "工作流验收"
+        ],
+        "text": "真正值钱的不是一分钟出图，而是修改时不破坏已经通过验收的部分，并且下一轮仍能复用。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-21-ai-applications",
+        "state": "open",
+        "why": "游戏原型说明资产可局部修改，仍缺外部团队重复使用和单位交付成本数据"
+      }
+    ],
+    "edition": "2026-12-22",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-infra",
+    "report": "2026-12-21-ai-infra",
+    "evidence": "Cloudflare 披露约 79 亿美元分批 CPU 合同",
+    "question": "端侧推理少占多少内存，取决于权重算不算进去？",
+    "read": "上期区分已交付算力与技术优化，也提醒不能把单项提速当成整体降本。Desert Ant Labs 12 月 21 日披露，Ant Kernels 在同一台 Mac mini 上与 MLX 比较，计入映射权重后，总内存最多低 33%，但所测 Gemma 4 反而高 5% 至 9%。这给端侧替代增加了可量化的边界，但属于厂商自测，不能折算为云端调用降幅。",
+    "check": "用同一设备、量化精度、上下文和输出质量复测，把权重、冷启动、续航及失败回退都计入，再核每个合格任务的总成本。",
+    "sources": [
+      {
+        "title": "Desert Ant Labs：Ant Kernels 的总内存与运行时测试",
+        "date": "2026-12-21",
+        "url": "https://desertant.com/blog/ant-kernels/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "端侧推理",
+          "总内存",
+          "云端回退"
+        ],
+        "text": "低应用活跃内存不等于低总内存；要看更多设备上的合格任务能否真正留在端侧。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-21-ai-infra",
+        "state": "support",
+        "why": "计入权重后内存优势随模型变化，支持按完整负载核算算力收益"
+      }
+    ],
+    "edition": "2026-12-22",
+    "kind": "daily"
   }
 ]
