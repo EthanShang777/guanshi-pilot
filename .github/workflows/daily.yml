@@ -344,7 +344,9 @@ jobs:
           mkdir public
           tar -xf snapshot/artifact.tar -C public
           # Save the accepted files before publish_company_entry rebuilds the overview shards.
-          if [ "${{ inputs.institution_assets_only }}" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; then
+          # UI-only replay. Preserve and check every original introduction and institution brand.
+          if { [ "${{ inputs.institution_assets_only }}" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; } ||
+             { [ "$PUBLISHED_RUN" = 51260076087 ] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "${{ inputs.institution_assets_only }}" != true ]; }; then
             mkdir "$RUNNER_TEMP/accepted-overviews"
             cp public/records/company-overview-??.json "$RUNNER_TEMP/accepted-overviews/"
           fi
@@ -422,13 +424,23 @@ jobs:
         env:
           PUBLISHED_RUN: ${{ inputs.published_run }}
           ASSETS_ONLY: ${{ inputs.institution_assets_only }}
+          CLASSIFICATION_QUEUE: ${{ inputs.classification_queue }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Replay the accepted input for this UI refresh only. The moving branch
-          # changed between builds 50989107730 and 50989857585 (five losses).
-          if [ "$ASSETS_ONLY" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; then
+          # The classifier advanced between 51260076087 and 51261542357. Pin only
+          # the original, verified UI snapshot. Daily and classification jobs stay live.
+          if { [ "$ASSETS_ONLY" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; } ||
+             { [ "$PUBLISHED_RUN" = 51260076087 ] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "$ASSETS_ONLY" != true ]; }; then
             test -d "$RUNNER_TEMP/accepted-overviews"
-            source_ref=584efd8f663469ed75634677d1f2c1bc268087ce
+            case "$PUBLISHED_RUN" in
+              50989107730)
+                source_ref=584efd8f663469ed75634677d1f2c1bc268087ce
+                digest=91afcd0ecf7b55ce5c3b770de2bd8050cad523726b4ea4187b78dc9dd888b2f4 ;;
+              51260076087)
+                source_ref=6416ef76c2c844725e0c38d8df795d6a9c451b7f
+                digest=d5098e6fd646a2561ec0a1bf729db75aeb6eb53cd10026433f7ce20354391a64 ;;
+              *) exit 1 ;;
+            esac
             python - <<'PYTHON'
           import json, os
           from pathlib import Path
@@ -438,7 +450,7 @@ jobs:
               raise ValueError('Unverified input snapshot')
           PYTHON
             gh api "repos/$GITHUB_REPOSITORY/contents/classification-state.json?ref=$source_ref" -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/company-input.json"
-            echo "91afcd0ecf7b55ce5c3b770de2bd8050cad523726b4ea4187b78dc9dd888b2f4  $RUNNER_TEMP/company-input.json" | sha256sum --check -
+            echo "$digest  $RUNNER_TEMP/company-input.json" | sha256sum --check -
           else
             git fetch --no-tags --depth=1 origin refs/heads/codex/company-classification-state
             git rev-parse FETCH_HEAD
