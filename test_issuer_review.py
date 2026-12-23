@@ -92,3 +92,17 @@ class IssuerChecks(TestCase):
         changed['one']['round']='B轮'
         with self.assertRaisesRegex(ValueError,'Recheck disclosure pairs'):
             project(changed,{k:label},[g])
+
+    def test_new_disclosures_link_only_the_two_reviewed_issuers(self):
+        labels = json.loads(Path('company-display-names.json').read_bytes())
+        for key, flash, name, count in (
+            ('92322100bac1bf63c133b35f', '90389', '迈科科技', 2),
+            ('46c178c68bd0f415748e41cf', '90386', '赛炜科技', 9),
+        ):
+            group, = [g for g in reviews() if g['canonical']==key]
+            raw = 'cv:flash:'+flash
+            self.assertEqual(group['archives'], {stable_id('company',raw):[stable_id('event',raw)]})
+            self.assertEqual(len(group['financings']),count)
+            self.assertNotIn('duplicate',group)
+            self.assertIn(name,[labels[key]['name'], *labels[key]['aliases']])
+            self.assertIn(stable_id('event',raw),group['financings'])
