@@ -20,7 +20,7 @@ scenes['oversight']=(s,v)=>{
   }
   a+=path('M148 144 H216',teal,2,true)+path('M342 144 H400',s===2?blue:gray,2,s===2);
   a+=box(475,144,s===2?'能复述吗？':'1 次异议',s===2?blue:ink,134);
-  if(s===0)a+=rect(365,6,190,265,'#f5f8ffbb');
+  if(s===0)a+=path('M19 51 H146 V235 H19 Z',blue,2,true);
   if(s===1)a+=path('M217 51 H346 V235 H217 Z',teal,2,true);
   a+=label(85,256,'10 项')+label(281,256,v+' 项可见',teal)+label(475,256,s===2?'理解率未知':'10%',blue);
   return [a,`披露 ${v*10}% · 未披露 ${10-v} 项 · 异议 1 / 10`];

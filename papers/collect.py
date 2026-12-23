@@ -7,6 +7,7 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 import json
+import os
 import re
 import subprocess
 import sys
@@ -139,7 +140,12 @@ def report_links(repo):
 
 def scan(name):
     try:
-        rows = list(parse(name, fetch(SOURCES[name])))
+        cache = Path(os.environ.get('DEEPSEEK_REPOS', ''))
+        if name == 'DeepSeek GitHub' and cache.is_file():
+            raw = cache.read_text()
+        else:
+            raw = fetch(SOURCES[name])
+        rows = list(parse(name, raw))
         if name == 'DeepSeek GitHub':
             # Follow first-party README links only. A citation alone is not authorship.
             repos = sorted(rows, key=lambda r: r.get('updated') or '', reverse=True)
@@ -197,7 +203,8 @@ def enrich(row):
             row['title'] = page.title
         if page.dates and not row['published'] and re.fullmatch('20[0-9]{2}-[01][0-9]-[0-3][0-9]', page.dates[0]):
             row['published'] = page.dates[0]
-        row['byline'] = [dict(position=i, name=name) for i, name in enumerate(page.authors, 1)]
+        names = [n for author in page.authors for n in re.split(' and ',author) if n.strip()]
+        row['byline'] = [dict(position=i, name=name.strip()) for i, name in enumerate(names, 1)]
     except (ValueError, subprocess.CalledProcessError, OSError, TypeError):
         row['byline'] = None
 
@@ -209,7 +216,7 @@ def enrich_recent(data):
         fresh = [r for r in data['candidates'] if r['company'] == company
                  and r['last_seen'] == data['day'] and r.get('byline') is None
                  and r['kind'] in ('research', 'report-link') and not r['url'].lower().endswith('.pdf')]
-        batch.extend(fresh[:5])
+        batch.extend(fresh[:10 if company == 'Anthropic' else 5])
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(enrich, batch))
     print('Bylines collected:', sum(bool(r.get('byline')) for r in data['candidates']))

@@ -26,7 +26,14 @@ jobs:
           if [[ -n "$previous" ]]; then
             gh run download "$previous" -n paper-inbox -D "$RUNNER_TEMP" || echo "::warning::Prior inbox unavailable, rebuilding from sources"
           fi
+      - name: Read public DeepSeek repository index with the runner's GitHub quota
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api 'orgs/deepseek-ai/repos?per_page=60&sort=updated' > "$RUNNER_TEMP/repos.tmp" && mv "$RUNNER_TEMP/repos.tmp" "$RUNNER_TEMP/repos.json" || echo "::warning::Using public repository lookup"
       - name: Collect research leads
+        env:
+          DEEPSEEK_REPOS: ${{ runner.temp }}/repos.json
         run: python3 papers/collect.py "$RUNNER_TEMP/inbox.json"
       - uses: actions/upload-artifact@v4
         with:
