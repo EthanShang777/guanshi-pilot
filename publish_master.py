@@ -196,7 +196,10 @@ from financing_history import reconcile_history
 
 def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     from investor_today import roles_for
+    from copy import deepcopy
+    from record_identity import snapshot_revision
     rules = reviewed_rules() if identity_rules is None else identity_rules
+    revision = snapshot_revision(rules)
     institution_facts = tuple(institution_facts)
     observations = [json.loads(row[-1]) for row in institution_facts]
     issuer_basis = {}
@@ -229,7 +232,8 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     reviewed_names_path = Path('company-display-names.json')
     reviewed_names = json.loads(reviewed_names_path.read_text()) if reviewed_names_path.is_file() else {}
     company_registrations = reviewed_company_registrations()
-    reviewed_names.update({stable_id('company', rule['id']): rule for rule in rules['companies']})
+    # Archive names are derived labels. Never append them to the cached source rules.
+    reviewed_names.update({stable_id('company', rule['id']): deepcopy(rule) for rule in rules['companies']})
     if identity_rules is None:
         archive_groups = json.loads(Path('company-archive-groups.json').read_text())
         active_rows, archive_redirects = reconcile_archives(active_rows, archive_groups, reviewed_names)
@@ -746,7 +750,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     inferred_redirects = {old: current for old, current in institution_redirects.items()
                           if old not in institutions}
     institution_redirects = flatten(inferred_redirects | redirects.get('institution', {}), institutions.keys())
-    dump(data/'identity.json', {'version': rules['version'], 'company': company_redirects,
+    if snapshot_revision(rules) != revision:
+        raise ValueError('Reviewed identity rules changed during projection')
+    dump(data/'identity.json', {**revision, 'company': company_redirects,
         'institution': institution_redirects, 'deal': deal_redirects,
         'names': {
             'company': {key: companies[key]['name'] for key in sorted(set(company_redirects.values()))},

@@ -208,11 +208,14 @@ def publish(output, repository):
     # A classification-only refresh cannot migrate company or deal IDs.
     # Leave both the public baseline and deferred ledger intact until the
     # normal full snapshot has published the reviewed identity version.
-    version = json.loads(code['historical-financing/reviewed-identities.json'])['version']
-    live_version = live_records('records/identity.json').get('version')
-    if live_version != version:
+    from record_identity import compatible_snapshot, snapshot_revision
+    rules = json.loads(code['historical-financing/reviewed-identities.json'])
+    identity = live_records('records/identity.json')
+    if not compatible_snapshot(identity, rules):
         publication_report(output, value, 'checkpointed', reason='Waiting for matching public identity version',
-                           requiredIdentity=version, publicIdentity=live_version)
+                           requiredIdentity=rules['version'], publicIdentity=identity.get('version'),
+                           requiredReviewHash=snapshot_revision(rules)['reviewHash'],
+                           publicReviewHash=identity.get('reviewHash'))
         return
     scope = queue_scope(repository,api)
     candidate=value

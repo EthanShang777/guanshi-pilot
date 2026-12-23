@@ -14,6 +14,10 @@ manifest = json.loads((data / 'manifest.json').read_text())
 if manifest.get('taxonomyVersion') != 1:
     raise ValueError('The current Pages artifact predates the shared taxonomy. Run the full financing snapshot first.')
 
+from record_identity import compatible_snapshot, reviewed_rules
+if not compatible_snapshot(json.loads((data / 'identity.json').read_bytes()), reviewed_rules()):
+    raise ValueError('Restored financing rules differ. Wait for a verified full snapshot.')
+
 from snapshot_identities import refresh_snapshot_identities
 from company_names import refresh_snapshot
 refresh_snapshot_identities(data)

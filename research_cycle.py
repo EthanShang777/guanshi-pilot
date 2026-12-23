@@ -180,12 +180,12 @@ def live_reader():
 def publication_base():
     """Read-only. Do not trigger the rebuild branch or interfere with another deployment."""
     from classification_publish import accepted_snapshot, api
-    from record_identity import reviewed_rules
+    from record_identity import compatible_snapshot, reviewed_rules
     repo = "EthanShang777/guanshi-pilot"
     rows = api(f"repos/{repo}/actions/workflows/daily.yml/runs?branch=main&per_page=30")
     require(not any(r['status']!='completed' for r in rows['workflow_runs']),"daily publication in progress")
     live = live_reader()
-    require(json.loads(live("records/identity.json"))['version']==reviewed_rules()['version'],
+    require(compatible_snapshot(json.loads(live("records/identity.json")), reviewed_rules()),
             "identity version differs, wait for a verified full snapshot")
     return accepted_snapshot(repo)
 

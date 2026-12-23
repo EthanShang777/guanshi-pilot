@@ -16,6 +16,16 @@ def reviewed_rules():
     return json.loads(RULES.read_text())
 
 
+def snapshot_revision(rules):
+    """Only the full financing projection can attest to the applied rule set."""
+    encoded = json.dumps(rules, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
+    return {'version': rules['version'], 'reviewHash': sha256(encoded).hexdigest()}
+
+
+def compatible_snapshot(identity, rules):
+    return all(identity.get(k) == v for k, v in snapshot_revision(rules).items())
+
+
 def stable_id(kind, key):
     return sha256((kind + key).encode()).hexdigest()[:24]
 

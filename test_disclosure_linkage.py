@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from disclosure_linkage import candidates, check_reviewed
 from financing_history import reconcile_history
+from record_identity import snapshot_revision, compatible_snapshot
 from record_identity import event_decision, normalize_rows, reviewed_rules, stable_id
 with patch.dict(os.environ, ACCOUNT='offline'):
     from sync_financing import daily_row, match_status, sync_reviewed_observation
@@ -31,11 +32,41 @@ class Linkage(unittest.TestCase):
             scope.assert_not_called()
             api.assert_not_called()
             self.assertEqual([c.args[1] for c in git.call_args_list],['fetch','checkout'])
-            live.return_value={'version':reviewed_rules()['version']}
+            revision=snapshot_revision(reviewed_rules())
+            for stale in ({'version':revision['version']},dict(revision,reviewHash='0'*64)):
+                live.return_value=stale
+                delivery.publish(output,'EthanShang777/guanshi-pilot')
+                receipt=json.loads((Path(folder)/'publication-report.json').read_text())
+                self.assertEqual(receipt['status'],'checkpointed')
+                scope.assert_not_called()
+                api.assert_not_called()
+            live.return_value=revision
             scope.side_effect=RuntimeError('entered normal scope check')
             with self.assertRaisesRegex(RuntimeError,'normal scope check'):
                 delivery.publish(output,'EthanShang777/guanshi-pilot')
             api.assert_not_called()
+
+    def test_rule_content_and_version_both_must_match(self):
+        rules=reviewed_rules()
+        marker=snapshot_revision(rules)
+        reordered=dict(reversed(list(rules.items())))
+        self.assertTrue(compatible_snapshot(marker,reordered))
+        self.assertFalse(compatible_snapshot(marker,dict(rules,scopeReviews=rules['scopeReviews'][1:])))
+        self.assertFalse(compatible_snapshot(dict(marker,version=rules['version']-1),rules))
+
+    def test_research_only_uses_a_verified_compatible_snapshot(self):
+        import research_cycle
+        revision=snapshot_revision(reviewed_rules())
+        with patch('classification_publish.api',return_value={'workflow_runs':[]}), \
+                patch('classification_publish.accepted_snapshot',return_value='123') as accept, \
+                patch('research_cycle.live_reader') as read:
+            for stale in ({'version':revision['version']},dict(revision,reviewHash='0'*64)):
+                read.return_value.return_value=json.dumps(stale)
+                with self.assertRaisesRegex(ValueError,'identity version differs'):
+                    research_cycle.publication_base()
+                accept.assert_not_called()
+            read.return_value.return_value=json.dumps(revision)
+            self.assertEqual(research_cycle.publication_base(),'123')
 
     def setUp(self):
         self.primary='public:historical-disclosure:f4efe1b6085cb2634a81db'

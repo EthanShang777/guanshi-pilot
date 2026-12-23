@@ -1,6 +1,7 @@
 """Offline replay of deferred delivery, recovery and pre-commit rejection."""
 import base64
 from copy import deepcopy
+from record_identity import snapshot_revision
 import json
 import os
 from pathlib import Path
@@ -175,11 +176,11 @@ class Recovery(unittest.TestCase):
         out = self.path.parent/'result.json'
         save(old,dict(self.value,companies={},publicationScope={'heldCompanies':[self.one]}))
         save(out,dict(schemaVersion=1,companies=self.value['companies']))
-        version = load(Path('historical-financing/reviewed-identities.json'))['version']
+        identity = snapshot_revision(load(Path('historical-financing/reviewed-identities.json')))
         with (patch.object(publish,'DATA',str(old)),patch.object(publish,'command') as command,
               patch.object(publish,'api') as api,patch.object(publish,'already_published',return_value=True),
               patch.object(publish,'accepted_snapshot',return_value='11'),
-              patch('classification_scope.live_records',return_value={'version':version}),
+              patch('classification_scope.live_records',return_value=identity),
               patch('classification_scope.queue_scope',return_value=dict(versions=0,fingerprint=self.scope)),
               patch('release_order.blocked',return_value=None),
               patch.object(deferred,'active_ledger',return_value=self.previous),
@@ -246,10 +247,10 @@ class Recovery(unittest.TestCase):
         out = self.path.parent/'candidate.json'
         save(old,self.value)
         save(out,{k:v for k,v in self.value.items() if k!='publicationScope'})
-        version = load(Path('historical-financing/reviewed-identities.json'))['version']
+        identity = snapshot_revision(load(Path('historical-financing/reviewed-identities.json')))
         with (patch.object(publish,'DATA',str(old)),patch.object(publish,'command'),
               patch.object(publish,'api') as api, patch.object(publish,'already_published',return_value=True),
-              patch('classification_scope.live_records',return_value={'version':version}),
+              patch('classification_scope.live_records',return_value=identity),
               patch('classification_scope.queue_scope',return_value=dict(versions=0,entries=[],refs=[],fingerprint=self.scope)),
               patch('release_order.blocked',return_value=None),
               patch.object(deferred,'active_ledger',return_value=self.keep),
