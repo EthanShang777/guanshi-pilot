@@ -179,7 +179,14 @@ def publish_canvas(root):
     target.mkdir(exist_ok=True)
     for name in ('studio.js', 'studio.css', 'sql-wasm.wasm', 'studio.js.LEGAL.txt', 'LICENSE.txt'):
         shutil.copyfile(assets / name, target / name)
-    shutil.copyfile(assets / 'canvas.html', root / 'canvas.html')
+    from investor_publication import header
+    version = root / 'records/answer-version.json'
+    shell = header('canvas', digest(version.read_bytes()) if version.exists() else '')
+    lookup = root / 'answer-work.js'
+    if lookup.exists():
+        shell += f'<script defer src="answer-work.js?v={digest(lookup.read_bytes())}"></script>'
+    template = (assets / 'canvas.html').read_text()
+    (root / 'canvas.html').write_text(template.replace('<!--guanshi-header-->', shell))
 
 
 def build(root):

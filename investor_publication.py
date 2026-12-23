@@ -42,6 +42,7 @@ def area_for(path):
 
 
 def header(area, search_version=''):
+    canvas = ' aria-current="page"' if area == 'canvas' else ''
     home = ' aria-current="page"' if area == 'home' else ''
     return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
@@ -50,7 +51,7 @@ def header(area, search_version=''):
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
             '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a><a href="reports.html">研究周报</a>'
-            '<a href="canvas.html" aria-label="研究画布"><span>研究</span>画布</a><a href="index.html#today-tracking">我的关注</a></nav></header>')
+            f'<a href="canvas.html" aria-label="研究画布"{canvas}><span>研究</span>画布</a><a href="index.html#today-tracking">我的关注</a></nav></header>')
 
 
 

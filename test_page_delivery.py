@@ -100,6 +100,10 @@ class Delivery(unittest.TestCase):
                 self.assertEqual(page.read_text().count('<a href="canvas.html"'), 1)
             canvas = (self.site/'canvas.html').read_text()
             self.assertNotIn('<iframe', canvas)
+            self.assertEqual(canvas.count('data-investor-shell="1"'), 1)
+            self.assertEqual(canvas.count('aria-current="page"'), 1)
+            self.assertIn('href="canvas.html" aria-label="研究画布" aria-current="page"', canvas)
+            self.assertIn('id="site-query"', canvas)
             for name in ('studio.js','studio.css'):
                 path = self.site/'canvas'/name
                 self.assertIn('canvas/'+name+'?v='+delivery.digest(path.read_bytes()), canvas)

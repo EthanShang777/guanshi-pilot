@@ -32,13 +32,13 @@ export function saveLayoutPreferences(storage, value) {
 
 // Fit a saved preference to the current window without overwriting it. Reopening
 // a pane or widening the window restores the user's preferred dimensions.
-export function fitStudioLayout(width, preferences, { sidebarOpen = true, chatOpen = true } = {}) {
+export function fitStudioLayout(width, preferences, { sidebarOpen = true, chatOpen = true, viewportWidth = width } = {}) {
   const total = finite(width) ? Math.max(0, Math.round(width)) : 1280;
   const preferred = layoutPreferences(preferences);
-  const desktop = total >= DESKTOP_MIN;
+  const desktop = (finite(viewportWidth) ? viewportWidth : total) >= DESKTOP_MIN;
   const firstDivider = desktop && sidebarOpen ? 1 : 0;
   const secondDivider = desktop && chatOpen ? 1 : 0;
-  const sidebar = desktop && sidebarOpen ? preferred.sidebar ?? 220 : RAIL_WIDTH;
+  const sidebar = !desktop ? 0 : sidebarOpen ? preferred.sidebar ?? 220 : RAIL_WIDTH;
   const remaining = Math.max(0, total - sidebar - firstDivider - secondDivider);
   const researchMax = Math.max(RESEARCH_MIN, remaining - CANVAS_MIN);
   const research = chatOpen ? Math.round(clamp(preferred.research ?? clamp(total * .36, 420, 640), RESEARCH_MIN, researchMax)) : 0;

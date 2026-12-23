@@ -720,7 +720,7 @@ export default function ResearchPanel({ open, board, chosen, externalRequest, bl
 
   return <aside id="research-panel" className={`conversation-panel ${open ? 'is-open' : ''} ${dropTarget ? 'is-file-drop' : ''}`} hidden={!open} aria-label="AI 研究对话" onDragEnter={enterFiles} onDragLeave={leaveFiles} onDragOver={event => { if (dragFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = blocked || anyBusy ? 'none' : 'copy'; } }} onDrop={dropFiles}>
     {dropTarget && <div className="attachment-drop-target" aria-hidden="true"><Upload size={26} strokeWidth={1.4} /><strong>{blocked || anyBusy ? '完成当前操作后再添加材料' : '松开，添加到这张画布'}</strong><span>{dropTarget.title}</span></div>}
-    <header className="conversation-header"><h2>研究</h2><div className="conversation-header-tools">
+    <header className="conversation-header"><h2>AI 研究</h2><div className="conversation-header-tools">
       {checking && <span className="conversation-connecting" role="status"><LoaderCircle size={14} className="spin" /><span>连接中</span></span>}
       <DismissibleDetails className="conversation-settings"><summary aria-label="研究设置" title="研究设置"><SlidersHorizontal size={17} /></summary><div className="conversation-settings-content"><div className="research-connection-state"><span>{status?.configured ? <Check size={14} /> : <AlertCircle size={14} />}{status?.configured ? '已连接' : '等待连接'}</span><button type="button" aria-label="刷新研究服务与记录" title="刷新连接与对话记录" onClick={refreshAll} disabled={checking || conversation.loading}><RefreshCw size={14} className={checking ? 'spin' : ''} /></button></div><dl>{status?.researchProfile?.label && <><dt>默认视角</dt><dd>{status.researchProfile.label}</dd></>}<dt>讨论</dt><dd>{modelLabel(status?.discussionModel || activeModel)}</dd><dt>提炼</dt><dd>{modelLabel(status?.extractionModel)}</dd><dt>推理</dt><dd>{reasoningLabel(status?.reasoningEffort)}</dd></dl>{status?.configured && <button type="button" disabled={anyBusy} onClick={() => { disconnect(); refreshStatus(); }}>在本机停用 AI</button>}</div></DismissibleDetails>
       {onToggleReading && <button type="button" className={`icon-button research-reading-toggle ${readingFocus ? 'active' : ''}`} aria-label={readingFocus ? '退出专注阅读' : '专注阅读'} title={readingFocus ? '退出专注阅读' : '专注阅读'} aria-pressed={readingFocus} onClick={onToggleReading}>{readingFocus ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}
@@ -729,11 +729,10 @@ export default function ResearchPanel({ open, board, chosen, externalRequest, bl
 
     <div className="conversation-scroll" ref={listRef} onScroll={rememberReadingPosition}>
       {!status?.configured && !checking && <div className="conversation-setup">
-        <h3>启用 AI 研究</h3>
-        <p>{statusError || '在此浏览器启用一次，即可对话、提炼和生成逻辑图。'}</p>
+        <p>{statusError || '在本机启用后，可对话、提炼材料和生成逻辑图。'}</p>
         <input ref={activationInput} type="file" hidden aria-label="观势研究启用文件" accept=".canvas-access" onChange={enableResearch} />
         <button type="button" disabled={activating} onClick={() => activationInput.current.click()}>
-          <Upload size={14}/>{activating ? '正在验证…' : '选择启用文件'}
+          <Upload size={14}/>{activating ? '正在验证…' : '选择文件启用 AI'}
         </button>
       </div>}
       {conversation.error && <div className="conversation-notice" role="alert"><span>{conversation.error}</span><button onClick={() => refreshHistory(board.id)}>重新载入</button></div>}

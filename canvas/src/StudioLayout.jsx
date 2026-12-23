@@ -11,7 +11,7 @@ export default function StudioLayout({ ref, sidebar, research, children, sidebar
   const [width, setWidth] = useState(() => window.innerWidth);
   const [preferences, setPreferences] = useState(() => readLayoutPreferences(browserStorage()));
   const [dragging, setDragging] = useState(null);
-  const fitted = fitStudioLayout(width, preferences, { sidebarOpen, chatOpen });
+  const fitted = fitStudioLayout(width, preferences, { sidebarOpen, chatOpen, viewportWidth: window.innerWidth });
   const stateRef = useRef({ preferences, fitted });
   stateRef.current = { preferences, fitted };
 

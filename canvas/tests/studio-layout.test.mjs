@@ -58,15 +58,15 @@ test('temporary window constraints and collapsed panes never overwrite preferred
   assert.deepEqual(readLayoutPreferences(storage), preferences);
 });
 
-test('narrow screens reserve only the board rail and disable draggable dividers', () => {
+test('narrow screens use the full canvas and disable draggable dividers', () => {
   const preferences = Object.freeze({ sidebar: 300, research: 900 });
   for (const width of [320, 540, 768, 1080, 1120]) {
     for (const sidebarOpen of [false, true]) {
       const layout = fitStudioLayout(width, preferences, { sidebarOpen, chatOpen: true });
       assert.equal(layout.desktop, false);
-      assert.equal(layout.sidebar, 48);
+      assert.equal(layout.sidebar, 0);
       assert.equal(layout.firstDivider + layout.secondDivider, 0);
-      assert.equal(layout.canvas, width - 48, 'overlay research must not consume the mobile canvas track');
+      assert.equal(layout.canvas, width, 'overlay research must not consume the mobile canvas track');
       assert.deepEqual(resizeStudioPane('sidebar', 360, preferences, layout), preferences);
       assert.deepEqual(resizeStudioPane('research', 500, preferences, layout), preferences);
     }
@@ -154,4 +154,10 @@ test('keyboard resizing reaches bounds, supports larger Shift steps, and ignores
   assert.ok(keyboardPaneWidth('ArrowRight', middle, min, max, true) > keyboardPaneWidth('ArrowRight', middle, min, max));
   assert.ok(keyboardPaneWidth('ArrowLeft', middle, min, max, true) < keyboardPaneWidth('ArrowLeft', middle, min, max));
   for (const key of ['Tab', 'Escape', 'Delete', ' ', 'n', 'Enter']) assert.equal(keyboardPaneWidth(key, middle, min, max), null);
+});
+
+test('desktop breakpoint follows the page viewport while panels fit inside the site margins', () => {
+  const options = { viewportWidth: 1121, sidebarOpen: true, chatOpen: true };
+  const layout = fitStudioLayout(1052, { sidebar: 360, research: 740 }, options);
+  assertDesktopFits(1052, layout, options);
 });

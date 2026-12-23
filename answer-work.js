@@ -537,6 +537,15 @@
           const li=document.createElement('li'),a=document.createElement('a'),meta=document.createElement('small');
           a.href=href||(kind==='institution'?'institution.html?id='+id:route(kind,id));a.textContent=name;
           meta.textContent=[kindLabels[kind],context].filter(Boolean).join(' · ');a.append(meta);li.append(a);list.append(li);
+          if(id && form.hasAttribute('data-add-source')){
+            const add=document.createElement('button');
+            add.type='button';add.textContent='加入画布';add.setAttribute('aria-label','将'+name+'加入画布');
+            add.onclick=()=>{
+              const event=new CustomEvent('guanshi-add-source',{cancelable:true,detail:{name,context:meta.textContent,href:a.href}});
+              if(!form.dispatchEvent(event)){input.value='';close();}
+            };
+            li.append(add);
+          }
         }
         offset+=page.length;
         if(offset>=options.length)return;

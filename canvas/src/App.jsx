@@ -1,7 +1,7 @@
 import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Handle, Position, NodeResizer, MiniMap, SelectionMode, MarkerType, useUpdateNodeInternals } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowUp, ArrowUpRight, ArrowRight, Plus, Minus, PanelRight, PanelLeft, X, Search, ChevronDown, Check, HardDrive, CloudOff, LoaderCircle, Undo2, Redo2, MousePointer2, Hand, Type, StickyNote, Quote, CircleHelp, BookOpen, Frame, Scan, Copy, Trash2, Group, Ungroup, LayoutGrid, ExternalLink, Download, Upload, Sparkles, Link2, Layers3, RotateCcw, Maximize2, CornerDownLeft, FileText, Command, MoreHorizontal, Coins } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, ArrowRight, Plus, Minus, PanelRight, PanelLeft, FolderOpen, MessageSquare, X, Search, ChevronDown, Check, HardDrive, CloudOff, LoaderCircle, Undo2, Redo2, MousePointer2, Hand, Type, StickyNote, Quote, CircleHelp, BookOpen, Frame, Scan, Copy, Trash2, Group, Ungroup, LayoutGrid, ExternalLink, Download, Upload, Sparkles, Link2, Layers3, RotateCcw, Maximize2, CornerDownLeft, FileText, Command, MoreHorizontal, Coins } from 'lucide-react';
 import { listBoards, getBoard, saveBoard, manageBoard } from './api.js';
 import { requestFullscreen, exportResearchFile, openResearchSource } from './bridge.js';
 import { KINDS, uid, emptyBoard, makeNode, fitNodeText, cleanBoard, absolutePosition, nodeBounds, addCandidate, isCandidateAccepted, withCandidateIdentity, removeNodes, duplicateNodes, groupNodes, ungroupNodes, arrangeSelection, validateImport, demoBoard } from './canvasState.js';
@@ -153,7 +153,7 @@ function Studio() {
   const [query, setQuery] = useState('');
   const [prompt, setPrompt] = useState('');
   const [sending, setSending] = useState(false);
-  const [chatOpen, setChatOpen] = useState(() => window.innerWidth > 760);
+  const [chatOpen, setChatOpen] = useState(() => window.matchMedia('(min-width: 1121px)').matches);
   const [readingFocus, setReadingFocus] = useState(false);
   const layoutRef = useRef(null);
   const [chatRequest, setChatRequest] = useState(null);
@@ -560,6 +560,49 @@ function Studio() {
     setSelectedIds([node.id]); setSelectedEdge(null); setEditId(node.id); setInsertMenu(false); setTool('select');
   }, [mutate, centerPosition]);
 
+  useEffect(() => {
+    const form = document.querySelector('[data-investor-shell] .site-lookup');
+    if (!form) return;
+    const addSource = event => {
+      if (editingBlocked() || loadError) { notify('请先完成画布加载或同步。'); return; }
+      const { name, context, href } = event.detail;
+      if (!safeUrl(href) || new URL(href).origin !== location.origin) return;
+      event.preventDefault();
+      setReadingFocus(false); setGraphView('canvas'); setDrawer(null);
+      if (window.innerWidth <= 1120) { setSidebarOpen(false); setChatOpen(false); }
+      const nodes = boardRef.current.nodes;
+      const existing = nodes.find(n => n.data.sourceUrl === href);
+      const position = centerPosition();
+      if (!existing && nodes.length) {
+        // Keep the visible row of source cards readable when adding several results.
+        const row = nodes.map(n => nodeBounds([n], nodes))
+          .filter(box => box.y < position.y + 220 && box.y + box.height > position.y - 20)
+          .sort((a, b) => a.x - b.x);
+        for (const box of row) {
+          if (box.x > position.x + 320) break;
+          position.x = Math.max(position.x, box.x + box.width + 24);
+        }
+      }
+      const node = existing || makeNode('source', position, {
+        text: [name, context].filter(Boolean).join('\n'), sourceTitle: name, sourceUrl: href,
+      });
+      const select = b => ({ ...b, nodes: (existing ? b.nodes : [...b.nodes, node]).map(n => ({ ...n, selected: n.id === node.id })) });
+      if (existing) update(select); else mutate(select);
+      setEditId(null); setSelectedIds([node.id]); setSelectedEdge(null);
+      const box = nodeBounds([node], nodes);
+      requestAnimationFrame(() => {
+        const view = canvasRef.current;
+        if (!view) return;
+        const zoom = Math.max(.25, Math.min(1, (view.clientWidth - 28) / box.width, (view.clientHeight - 200) / box.height));
+        flowRef.current?.setCenter(box.x + box.width / 2, box.y + box.height / 2 + (chatOpen && window.innerWidth > 1120 ? 0 : 42 / zoom), { zoom, duration: 200 });
+      });
+      if (existing) notify('已定位到已有材料');
+    };
+    form.dataset.addSource = '';
+    form.addEventListener('guanshi-add-source', addSource);
+    return () => { delete form.dataset.addSource; form.removeEventListener('guanshi-add-source', addSource); };
+  }, [centerPosition, chatOpen, editingBlocked, loadError, mutate, notify, update]);
+
   const deleteSelection = useCallback(() => {
     const ids = boardRef.current.nodes.filter(n => n.selected).map(n => n.id);
     const edgeIds = boardRef.current.edges.filter(e => e.selected).map(e => e.id);
@@ -589,7 +632,7 @@ function Studio() {
 
   useEffect(() => {
     const down = event => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || editingBlocked() || event.target?.closest?.('[data-board-manager]')) return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || editingBlocked() || event.target?.closest?.('[data-board-manager], [data-investor-shell]')) return;
       const typing = event.target instanceof HTMLElement && (event.target.matches('input, textarea, select') || event.target.isContentEditable);
       const mod = event.metaKey || event.ctrlKey;
       if (event.target?.closest?.('[aria-modal="true"]') && !event.target?.closest?.('.search-modal')) return;
@@ -735,7 +778,7 @@ function Studio() {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) { notify('请选择小于 5 MB 的画布 JSON。'); return; }
-    try { const imported = validateImport(JSON.parse(await file.text())); if (await openFreshBoard(imported)) notify('已导入为一张新画布。'); }
+    try { const imported = validateImport(JSON.parse(await file.text())); if (await openFreshBoard(imported)) { if (window.innerWidth <= 1120) setSidebarOpen(false); notify('已导入为一张新画布。'); } }
     catch (error) { notify(error.message || '导入失败，请检查文件格式。'); }
   };
 
@@ -757,19 +800,27 @@ function Studio() {
   const managementLocked = Boolean(workflow || managementPending);
 
   return <div className={`studio ${showOverview ? 'is-graph-overview' : ''} ${drawer ? 'has-drawer' : ''} ${chatOpen ? 'has-conversation' : ''} ${sidebarOpen ? 'has-board-sidebar' : 'has-board-rail'}`}>
-    <header className="topbar">
-      <a className="brand" href="index.html" title="返回观势" aria-label="返回观势首页"><span className="desk-mark" aria-hidden="true" /><span className="brand-name">观势</span></a>
+    <div className="topbar" role="group" aria-label="当前画布">
+      <IconButton className="compact-boards" label={sidebarOpen ? '关闭画布列表' : '展开画布管理'} aria-expanded={sidebarOpen} aria-controls="board-manager" onClick={() => { setReadingFocus(false); setSidebarOpen(v => !v); }}><FolderOpen size={19} /></IconButton>
       <div className="board-switcher" data-board-manager>
         <button ref={boardMenuTrigger} className={`board-title-button ${boardMenu ? 'active' : ''}`} aria-expanded={boardMenu} aria-controls="board-options" disabled={managementLocked || loading} onClick={() => setBoardMenu(v => !v)}><span>{board.title}</span><ChevronDown size={14} /></button>
         {boardMenu && <div ref={boardMenuRef} id="board-options" className="board-popover" data-dismissible-layer role="dialog" aria-label="画布选项"><div className="board-popover-heading"><span>画布选项</span><IconButton label="关闭画布菜单" onClick={() => setBoardMenu(false)}><X size={14} /></IconButton></div><input className="board-rename" maxLength={240} aria-label="画布标题" key={board.id} defaultValue={board.title} placeholder="为这次研究命名" onFocus={pushHistory} onChange={e => { const title = e.target.value.trim(); if (title && title !== boardRef.current.title) mutate(b => ({ ...b, title }), false); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
           <textarea className="board-question" maxLength={4000} aria-label="这次研究要回答什么？" key={`${board.id}-question`} defaultValue={board.question} placeholder="这次研究要回答什么？" rows={2} onFocus={pushHistory} onChange={e => { const question = e.target.value; if (question !== boardRef.current.question) mutate(b => ({ ...b, question }), false); }} />
         </div>}
       </div>
-      <div className="topbar-actions"><button className="save-state" data-status={saveStatus} aria-label={saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中' : saveStatus === 'conflict' ? '存在冲突' : saveStatus === 'error' ? '待重试' : '未保存'} onClick={() => { if (saveStatus === 'error') flushRef.current(); }} title={saveError || (saveStatus === 'saved' ? '画布自动保存在当前浏览器，可导出 JSON 备份' : '保存状态')}>
+      <button className="save-state" disabled={saveStatus !== 'error'} data-status={saveStatus} aria-label={saveStatus === 'saved' ? '已保存' : saveStatus === 'saving' ? '保存中' : saveStatus === 'conflict' ? '存在冲突' : saveStatus === 'error' ? '待重试' : '未保存'} onClick={() => { if (saveStatus === 'error') flushRef.current(); }} title={saveError || (saveStatus === 'saved' ? '画布自动保存在当前浏览器，可导出 JSON 备份' : '保存状态')}>
         {saveStatus === 'saving' ? <LoaderCircle size={14} className="spin" /> : ['error', 'conflict'].includes(saveStatus) ? <CloudOff size={14} /> : <HardDrive size={14} />}<span>{saveStatus === 'saved' ? '本机已保存' : saveStatus === 'saving' ? '保存中' : saveStatus === 'conflict' ? '存在冲突' : saveStatus === 'error' ? '待重试' : '未保存'}</span></button>
-        <span className="topbar-separator" />{<IconButton label={chatOpen ? '收起研究对话' : '展开研究对话'} className={chatOpen ? 'active' : ''} onClick={() => { setReadingFocus(false); setChatOpen(value => !value); }}><PanelLeft size={17} /></IconButton>}<IconButton label="搜索画布 · ⌘K" onClick={() => setSearchOpen(true)}><Search size={17} /></IconButton><WorkspaceOptions onResetLayout={() => { setReadingFocus(false); setSidebarOpen(window.matchMedia('(min-width: 1121px)').matches); setChatOpen(window.innerWidth > 760); layoutRef.current?.reset(); }} onUsage={() => setUsageOpen(true)} onExport={exportBoard} onFullscreen={() => requestFullscreen().catch(() => notify('当前环境暂不支持全屏，可在独立页面打开。'))} onHelp={() => setHelpOpen(true)} onDemo={() => newBoard(true)} /><button className={`drawer-toggle ${drawer ? 'active' : ''}`} aria-label={currentCandidates.length ? `待收录 ${currentCandidates.length}` : '研究细节'} title={currentCandidates.length ? '待收录内容' : '研究细节'} onClick={() => { setReadingFocus(false); setDrawer(drawer ? null : currentCandidates.length ? 'candidates' : 'details'); }}><PanelRight size={16} />{currentCandidates.length > 0 && <span>待收录 {currentCandidates.length}</span>}</button>
+      <div className="topbar-actions">
+        {!chatOpen && <IconButton label="展开研究对话" className="open-research" aria-controls="research-panel" onClick={() => { setSidebarOpen(v => window.innerWidth > 1120 && v); setDrawer(null); setChatOpen(true); }}><MessageSquare size={17} /><span>AI 研究</span></IconButton>}
+        <IconButton label="搜索画布 · ⌘K" onClick={() => { setReadingFocus(false); if (window.innerWidth <= 1120) { setChatOpen(false); setSidebarOpen(false); } setSearchOpen(true); }}><Search size={17} /><span>查找卡片</span></IconButton>
+        <button className={`drawer-toggle ${drawer ? 'active' : ''}`} aria-expanded={Boolean(drawer)} aria-label={currentCandidates.length ? `待收录 ${currentCandidates.length}` : '研究细节'} title={currentCandidates.length ? '待收录内容' : '研究细节'} onClick={() => {
+          setReadingFocus(false);
+          if (window.innerWidth <= 1120) { setChatOpen(false); setSidebarOpen(false); }
+          setDrawer(drawer ? null : currentCandidates.length ? 'candidates' : 'details');
+        }}><PanelRight size={17} /><span>{currentCandidates.length ? `待收录 ${currentCandidates.length}` : '详情'}</span>{currentCandidates.length > 0 && <b>{currentCandidates.length}</b>}</button>
+        <WorkspaceOptions onResetLayout={() => { setReadingFocus(false); setSidebarOpen(window.matchMedia('(min-width: 1121px)').matches); setChatOpen(window.matchMedia('(min-width: 1121px)').matches); layoutRef.current?.reset(); }} onUsage={() => setUsageOpen(true)} onExport={exportBoard} onFullscreen={() => requestFullscreen().catch(() => notify('当前环境暂不支持全屏，可在独立页面打开。'))} onHelp={() => setHelpOpen(true)} onDemo={() => newBoard(true)} />
       </div>
-    </header>
+    </div>
 
     <StudioLayout ref={layoutRef} sidebarOpen={sidebarOpen} chatOpen={chatOpen} readingFocus={readingFocus && chatOpen}
     sidebar={<BoardSidebar open={sidebarOpen} onToggle={setSidebarOpen} boards={displayedBoards} trash={trashList} currentId={board.id} loading={directoryLoading} busy={Boolean(workflow) || loading} pending={managementPending} error={managementError} researchBoardId={researchBoardId} onSelect={loadBoard} onNew={newBoard} onManage={runManagement} onRetry={() => runManagement(null, null, null, true)} onRefresh={refreshDirectory} onImport={() => fileRef.current?.click()} onDismissError={() => setManagementError('')} />}
@@ -805,19 +856,19 @@ function Studio() {
         </ReactFlow>
       </NodeActions.Provider>
 
-      {!loading && !loadError && board.nodes.length === 0 && <section className="empty-state"><h1>从一个想法开始</h1><button className="empty-add-button" onClick={() => insertNode('insight')}><Plus size={17} />写下想法</button></section>}
+      {!loading && !loadError && board.nodes.length === 0 && <section className="empty-state"><h1>从一个想法开始</h1><p>也可以从上方搜索结果加入研究材料</p><button className="empty-add-button" onClick={() => insertNode('insight')}><Plus size={17} />写下想法</button></section>}
       {loading && <div className="loading-overlay"><LoaderCircle className="spin" size={22} /><span>正在打开研究空间</span></div>}
       {managementLocked && <div className="board-management-lock" role="status">{workflow ? <><LoaderCircle size={20} className="spin" /><span>{workflow}</span></> : <><CloudOff size={20} /><span>上次画布操作的结果待确认</span><button onClick={() => runManagement(null, null, null, true)}>重试并确认结果</button></>}</div>}
       {loadError && <div className="error-panel"><CloudOff size={26} /><h2>画布暂时未能打开</h2><p>{loadError}</p><button className="primary-button" onClick={() => loadBoard(requestedBoardRef.current, true)}>重新连接</button></div>}
 
-      <nav className="tool-dock" aria-label="画布工具"><IconButton label="选择与框选 · V" className={tool === 'select' ? 'active' : ''} onClick={() => setTool('select')}><MousePointer2 size={19} /></IconButton><IconButton label="拖动画布 · H / 按住空格" className={tool === 'hand' ? 'active' : ''} onClick={() => setTool('hand')}><Hand size={19} /></IconButton><span className="dock-divider" /><IconButton ref={insertMenuTrigger} label="添加内容" aria-expanded={insertMenu} aria-controls="insert-options" className={`add-tool ${insertMenu ? 'active' : ''}`} onClick={() => setInsertMenu(v => !v)}><Plus size={21} /></IconButton><span className="dock-divider" /><IconButton label="撤销 · ⌘Z" disabled={!pastRef.current.length} onClick={undo}><Undo2 size={18} /></IconButton><IconButton label="重做 · ⇧⌘Z" disabled={!futureRef.current.length} onClick={redo}><Redo2 size={18} /></IconButton></nav>
+      <nav className="tool-dock" aria-label="画布工具"><IconButton label="选择与框选 · V" aria-pressed={tool === 'select'} className={tool === 'select' ? 'active' : ''} onClick={() => setTool('select')}><MousePointer2 size={19} /></IconButton><IconButton label="拖动画布 · H / 按住空格" aria-pressed={tool === 'hand'} className={tool === 'hand' ? 'active' : ''} onClick={() => setTool('hand')}><Hand size={19} /></IconButton><span className="dock-divider" /><IconButton ref={insertMenuTrigger} label="添加内容" aria-expanded={insertMenu} aria-controls="insert-options" className={`add-tool ${insertMenu ? 'active' : ''}`} onClick={() => setInsertMenu(v => !v)}><Plus size={21} /></IconButton><span className="dock-divider" /><IconButton label="撤销 · ⌘Z" disabled={!pastRef.current.length} onClick={undo}><Undo2 size={18} /></IconButton><IconButton label="重做 · ⇧⌘Z" disabled={!futureRef.current.length} onClick={redo}><Redo2 size={18} /></IconButton></nav>
 
       {insertMenu && <div ref={insertMenuRef} id="insert-options" className="insert-popover" data-dismissible-layer role="group" aria-label="添加内容类型">{Object.entries(KINDS).map(([kind, spec]) => { const Icon = kindIcons[kind]; return <button key={kind} onClick={() => insertNode(kind)}><span className={`insert-icon kind-${kind}`}><Icon size={17} /></span><span><strong>{spec.label}</strong></span></button>; })}</div>}
 
       {(saveStatus === 'error' || saveStatus === 'conflict') && <div className="save-banner"><CloudOff size={16} /><span>{saveError}</span><button onClick={saveStatus === 'conflict' ? saveCopy : () => flushRef.current()}>{saveStatus === 'conflict' ? '另存为副本' : '重试保存'}</button>{saveStatus === 'error' && <button onClick={exportBoard}>导出备份</button>}</div>}
       {recovery && <div className="save-banner recovery-banner"><RotateCcw size={16} /><span>找到尚未同步的编辑，可恢复为独立副本。</span><button onClick={() => openFreshBoard({ ...recovery, id: uid('board'), title: `${recovery.title} · 恢复`, revision: 0, updatedAt: '' })}>恢复副本</button><IconButton label="稍后处理" onClick={() => setRecovery(null)}><X size={14} /></IconButton></div>}
 
-      <div className="viewport-controls"><IconButton label="缩小" onClick={() => flow?.zoomOut({ duration: 200 })}><Minus size={16} /></IconButton><button className="zoom-value" onClick={() => flow?.zoomTo(1, { duration: 250 })}>{Math.round(zoom * 100)}%</button><IconButton label="放大" onClick={() => flow?.zoomIn({ duration: 200 })}><Plus size={16} /></IconButton><span /><IconButton label="查看全部 · F" onClick={() => { setGraphView('auto'); flow?.fitView({ padding: '12%', duration: 400, maxZoom: 1.1 }); }}><Scan size={17} /></IconButton><IconButton label="切换小地图" className={mapVisible ? 'active' : ''} onClick={() => setMapVisible(v => !v)}><Layers3 size={16} /></IconButton></div>
+      <div className="viewport-controls"><IconButton label="缩小" onClick={() => flow?.zoomOut({ duration: 200 })}><Minus size={16} /></IconButton><button className="zoom-value" title="恢复到 100%" onClick={() => flow?.zoomTo(1, { duration: 250 })}>{Math.round(zoom * 100)}%</button><IconButton label="放大" onClick={() => flow?.zoomIn({ duration: 200 })}><Plus size={16} /></IconButton><span /><IconButton label="查看全部 · F" onClick={() => { setGraphView('auto'); flow?.fitView({ padding: '12%', duration: 400, maxZoom: 1.1 }); }}><Scan size={17} /></IconButton><IconButton label="切换小地图" className={mapVisible ? 'active' : ''} onClick={() => setMapVisible(v => !v)}><Layers3 size={16} /></IconButton></div>
 
       {!loading && !loadError && <div className={`research-composer ${hasSelection ? 'with-selection' : ''}`}>
         {hasSelection && <div className="selection-bar"><span className="selection-count"><span />已选 {chosen.length} 项</span><div className="selection-tools"><IconButton label="查看依据与备注" onClick={() => setDrawer('details')}><FileText size={15} /></IconButton><IconButton label="复制所选 · ⌘D" onClick={duplicateSelection}><Copy size={15} /></IconButton><IconButton label="成组 · ⌘G" onClick={groupSelection}><Group size={16} /></IconButton><IconButton label="解除分组 · ⇧⌘G" onClick={ungroupSelection}><Ungroup size={16} /></IconButton><IconButton label="仅整理选区" disabled={chosen.length < 2} onClick={arrange}><LayoutGrid size={15} /></IconButton><IconButton label="删除所选" className="danger-button" onClick={deleteSelection}><Trash2 size={15} /></IconButton></div></div>}
