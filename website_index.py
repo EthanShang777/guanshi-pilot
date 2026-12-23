@@ -484,6 +484,10 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
                 known[k]=verified
         elif site:=product_url(row):
             known[k]=dict(url=site,method='product',source=site,identity=keyhash(row))
+    imported=0
+    if review is None:
+        from site_batch import import_batches
+        imported=import_batches(rows,known,HERE/'website-batches',checks)
     control={}
     if not scan_live:
         runs={}
@@ -532,7 +536,7 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
         return dict(total=len(keys),verified=len(keys&known.keys()),attempted=len(keys&(known.keys()|checks.keys())),
                     pending=len(keys-known.keys()),held=sum(not allowed(rows[k]) for k in keys-known.keys()))
     result=dict(run=run,asOf=day.isoformat(),verified=len(known),shards=shards,
-                scanLive=scan_live,control=control,providers=dict(Counter(p+'-'+s for r in runs.values()
+                scanLive=scan_live,imported=imported,control=control,providers=dict(Counter(p+'-'+s for r in runs.values()
                     for p,s in r.get('providers',{}).items() if s!='paused')),
                 recent=counts(set(recent)),history=counts(set(rows)-set(recent)),
                 channels=dict(Counter(v['method'] for v in known.values())),
@@ -554,7 +558,7 @@ def verify(root,run):
         if live(name,run)!=local:
             raise ValueError('Website shard readback failed '+name)
         for k,fact in local['facts'].items():
-            if fact['method'] in ('review','search','profile','directory','issuer','disclosure','wikidata'):
+            if fact['method'] in ('review','search','profile','directory','issuer','disclosure','wikidata','search_batch'):
                 samples.setdefault(fact['method'],(k,fact))
     for method,(k,fact) in samples.items():
         profile=live('company-overview-'+k[:2]+'.json',run)[k]

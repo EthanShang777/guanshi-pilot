@@ -13,6 +13,7 @@ on:
       - 'official_discovery.py'
       - 'website_index.py'
       - 'website-review.json'
+      - 'website-batches/*.json'
       - 'recent_company.py'
       - 'page_delivery.py'
       - 'sector-exploded.webp'
@@ -346,7 +347,7 @@ jobs:
           # Save the accepted files before publish_company_entry rebuilds the overview shards.
           # UI-only replay. Preserve and check every original introduction and institution brand.
           if { [ "${{ inputs.institution_assets_only }}" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; } ||
-             { [ "$PUBLISHED_RUN" = 51260076087 ] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "${{ inputs.institution_assets_only }}" != true ]; }; then
+             { [[ "$PUBLISHED_RUN" = 51260076087 || "$PUBLISHED_RUN" = 51262671903 ]] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "${{ inputs.institution_assets_only }}" != true ]; }; then
             mkdir "$RUNNER_TEMP/accepted-overviews"
             cp public/records/company-overview-??.json "$RUNNER_TEMP/accepted-overviews/"
           fi
@@ -428,15 +429,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The classifier advanced between 51260076087 and 51261542357. Pin only
-          # the original, verified UI snapshot. Daily and classification jobs stay live.
+          # the accepted original and its verified UI replay. Daily jobs stay live.
           if { [ "$ASSETS_ONLY" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; } ||
-             { [ "$PUBLISHED_RUN" = 51260076087 ] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "$ASSETS_ONLY" != true ]; }; then
+             { [[ "$PUBLISHED_RUN" = 51260076087 || "$PUBLISHED_RUN" = 51262671903 ]] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "$ASSETS_ONLY" != true ]; }; then
             test -d "$RUNNER_TEMP/accepted-overviews"
             case "$PUBLISHED_RUN" in
               50989107730)
                 source_ref=584efd8f663469ed75634677d1f2c1bc268087ce
                 digest=91afcd0ecf7b55ce5c3b770de2bd8050cad523726b4ea4187b78dc9dd888b2f4 ;;
-              51260076087)
+              51260076087|51262671903)
                 source_ref=6416ef76c2c844725e0c38d8df795d6a9c451b7f
                 digest=d5098e6fd646a2561ec0a1bf729db75aeb6eb53cd10026433f7ce20354391a64 ;;
               *) exit 1 ;;
@@ -467,7 +468,7 @@ jobs:
         env:
           CHECK_WEBSITES: ${{ steps.full_snapshot.outcome == 'success' && inputs.resume_pages_run == '' && inputs.published_run == '' && inputs.classification_queue == '' && steps.mode.outputs.dots != 'true' && github.run_attempt == '1' }}
         run: |
-          python3 -m unittest test_website_index
+          python3 -m unittest test_website_index test_site_discovery
           python3 website_index.py "$RUNNER_TEMP/company-input.json"
       - name: Verify frozen historical records stayed unchanged
         if: inputs.classification_queue != ''

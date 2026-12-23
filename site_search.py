@@ -37,11 +37,14 @@ class Results(HTMLParser):
 def query(row,engine):
     name=row['name']
     legal=row['legal'] or name
+    if engine=='so-legal':
+        return (legal.removesuffix('连续')+' 官方网站' if re.search('[一-龥]',legal) else '"'+legal+'"')
     if re.search('[一-龥]',legal):
         return (name if engine=='so' else legal.removesuffix('连续'))+' 官网'
     return re.sub(r'(?i)[, ]+(inc\.?|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab)$','',name).strip()+' official website'
 def search(name,engine):
     q=query(name,engine)
+    engine=engine.split('-')[0]
     u=ENGINES[engine]+quote(q)
     r=subprocess.run(['curl','-q','--silent','--show-error','--proto','=https','-A','Guanshi-ProductResearch/1.0','--max-time','10','--max-filesize','1500000','--compressed','-w','\n%{http_code}',u],capture_output=True,timeout=14)
     b,_,status=r.stdout.rpartition(b'\n')
@@ -50,7 +53,7 @@ def search(name,engine):
     s=b.decode('utf-8','replace')
     if 'anomaly-modal' not in s:parser.feed(s)
     return dict(query=q,status='ok' if parser.rows else 'empty',pages=parser.rows[:12])
-def collect(names,folder):
+def collect(names,folder,engines=None):
     folder.mkdir(exist_ok=True,parents=True)
     def lane(engine):
         path=folder/(engine+'.jsonl')
@@ -66,6 +69,6 @@ def collect(names,folder):
                 failures=failures+1 if not result['pages'] else 0
                 if failures>=5 or result['status'] in ('403','429','202'):break
                 time.sleep(max(0,1.2-(time.monotonic()-start)))
-    with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(lane,ENGINES))
+    with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(lane,engines or ENGINES))
 if __name__=='__main__':
-    collect(json.loads(Path(sys.argv[1]).read_bytes()),Path(sys.argv[2]))
+    collect(json.loads(Path(sys.argv[1]).read_bytes()),Path(sys.argv[2]),sys.argv[3:] or None)
