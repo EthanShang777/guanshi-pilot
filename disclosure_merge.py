@@ -34,7 +34,29 @@ def reports():
         except ValueError:print('::warning::Bad supplemental receipt')
     yield scan()
 
-def merge(state,held,feeds,today,lookup=index_names):
+def corroborate(event,rows):
+    """One unique same-day match, same explicit price, two original investors.
+    Do not let additions from one source qualify another.
+    """
+    from disclosure_terms import pinned
+    if (event.get('first_close') or pinned(event) or not event.get('amount_display')
+            or not re.fullmatch(r'(?:PRE-?)?[A-H][0-9+]*轮|(?:天使|种子)[+]*轮',event['round'])):
+        return
+    anchors=set(event['investors']).difference(event.get('investorSources',{}))
+    for row in rows:
+        explicit=row.get('currentInvestors',[])
+        if (row['url'] not in event['sources'] or row['amount']!=event['amount_display']
+                or not isinstance(explicit,list) or not all(isinstance(n,str) and n for n in explicit)
+                or not set(explicit)<=set(row['investors'])
+                or len(anchors.intersection(explicit))<2):
+            continue
+        for name in explicit:
+            if (name not in event['investors'] and name!=event['company']
+                    and not any(name in other or other in name for other in event['investors'])):
+                event['investors'].append(name)
+                event.setdefault('investorSources',{})[name]=row['url']
+
+def merge(state,held,feeds,today,lookup=index_names,*,fresh=()):
     events=state['events']
     for e in events:
         if e['id'] in REVIEWED and e['day']=='2026-12-14' and e['company']==REVIEWED[e['id']][0]:
@@ -71,9 +93,12 @@ def merge(state,held,feeds,today,lookup=index_names):
             for r in rows:
                 amount=e.get('amount_display','')
                 if amount and r['amount'] and r['amount']!=amount:continue
-                if (set(e['investors'])&set(r['investors']) or
+                anchors=set(e['investors']).difference(e.get('investorSources',{}))
+                if (anchors.intersection(r['investors']) or
                     (amount and amount==r['amount'] and e['id'] in REVIEWED)):
                     e['sources'].append(r['url'])
+            if e['id'] in fresh:
+                corroborate(e,rows)
             continue
         if prior or len({r['source'] for r in rows})<2 or len(amounts)!=1:continue
         amount=next(iter(amounts))

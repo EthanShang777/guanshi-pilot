@@ -7,6 +7,7 @@ import re
 import subprocess
 from datetime import date, timedelta
 from pathlib import Path
+from disclosure_terms import financing_amount, investors, pinned
 
 BASE = "https://www.chinaventure.com.cn"
 STATE = Path("ledger.json")
@@ -55,7 +56,7 @@ def scan(state):
     retry = []
     for event in state.get('events', []):
         if (not str(event['id']).isdigit() or event.get('first_close')
-                or (event.get('investors') and event.get('amount_display'))
+                or (event.get('investors') and event.get('amount_display')) or pinned(event)
                 or not 0 < (date.fromisoformat(cutoff)-date.fromisoformat(event['day'])).days <= 14):
             continue
         path = "/flash/" + event["day"].replace("-","") + "-" + str(event["id"]) + ".html"
@@ -87,25 +88,6 @@ def registered_name(company, body):
     return ''
 
 
-def investors(body):
-    # Historical rounds and advisers are outside this disclosure's investor list.
-    body = re.split(r'(?:此前|早前|过往|历史上|上一轮融资|上轮投资方|历轮投资方|本轮财务顾问)', body, maxsplit=1)[0]
-    body = re.sub(r'等(?:知名)?(?:投资机构|产业资本|机构)?(?=与产业资本|等|联合投资|投资|[，。])', '', body)
-    names = []
-    groups = re.findall(r'(?:新增)?(?:投资方|投资机构|参投方)(?:包括|包含|为|有)\s*[：:]?\s*([^，。；]+)',body)
-    pattern = r'(?:由|，)([^，。；]{1,100}?)(?:独家直投|独家投资|联合领投|联合投资|共同投资|领投|跟投|投资)(?=[，。；\s]|$)'
-    groups.extend(re.findall(pattern,body))
-    for group in groups:
-        group = re.sub(r'^(?:(?:本轮|本次)(?:融资|交割)?)?由','',group).split('等')[0].split('与产业资本')[0]
-        group = re.sub(r'（简称[“"].*?[”"]）','',group)
-        for name in re.split(r'、|以及|(?<=资本)和|(?<=基金)和|(?<=投资)和',group):
-            name = name.strip()
-            if re.search(r'财务顾问|未披露|未透露|不便透露|未公布|暂未|^FA$',name):
-                continue
-            if name not in {'产业资本','产业投资方','机构投资者','老股东'} and re.fullmatch(r'[\w·（）/－-]{2,30}',name) and not re.search(r'多家|本轮|本次|公司宣布|包括|等|担任|天使轮|分别由',name):
-                names.append(name)
-    return list(dict.fromkeys(names))
-
 # Public display names matched to the primary sectors in the local V2 timeline.
 COMPANY_SECTORS = {
     "数字光芯": "芯片与算力", "森木磊石": "工业制造", "昂拓生物": "医疗健康",
@@ -128,43 +110,6 @@ def article_body(raw):
     if not match or not clean(match[1]):
         raise ValueError("投中快讯正文结构异常")
     return clean(match[1])
-
-
-MONEY = r'(?:人民币)?(?:超过|突破|近|约|超|逾)?(?:[\d,]+(?:\.\d+)?|数千|数百|数十|数|千|百)?(?:亿|万)(?:美元|港元|欧元|元人民币|元)'
-STAGE = r'(?:(?:Pre-?)?[A-H][0-9+＋]*轮|种子[+＋]*轮|天使[+＋]*轮|战略|新一轮)'
-AMOUNT_PATTERNS = [
-    rf'(?:完成了?|获得|再获|获)(?:总金额)?(?:{STAGE}的?)?(?P<amount>{MONEY})(?:的)?(?:{STAGE})?(?:融资|投资)',
-    rf'(?:本轮融资(?:金额|规模)?|融资金额|融资规模|本次交割)(?:约为|为|达)?(?P<amount>{MONEY})',
-    rf'(?:完成了?){STAGE}融资(?P<amount>{MONEY})资金交割',
-]
-
-
-def financing_amount(title, body):
-    normalized = lambda text: re.sub(r'\s+', '', text)
-    # A series total requires explicit attribution; leave it for reviewed entry.
-    if re.search(r'累计|连续|[两二三多]轮融资|轮(?:和|及|、).*轮|系列融资|轮及|[A-Z][+＋]*/[A-Z]', normalized(title)):
-        if not re.search(r'完成新一轮', normalized(body)):
-            return ''
-    if re.search(r'首批交割|首次交割|首关', normalized(body)):
-        return ''
-    for text in (body, title):
-        results = set()
-        for sentence in re.split(r'[。！？；\n]', normalized(text)):
-            if re.search(r'此前|曾于|曾获|此前已|去年|上一轮|上轮|历史上|此前曾|计划融资|拟融资|拟完成|目标融资|寻求融资', sentence):
-                continue
-            for clause in re.split('[，；]', sentence):
-                if re.search(r'累计|合计|估值|系列融资|两轮|三轮|多轮|轮及|轮和|分别|首关|首批交割|首次交割|拟融资|计划|意向|目标|预计|拟募|不超过', clause):
-                    continue
-                for pattern in AMOUNT_PATTERNS:
-                    for match in re.finditer(pattern, clause, re.I):
-                        amount = match['amount']
-                        if amount and amount not in {'万元','万美元','万港元','万欧元'}:
-                            results.add(amount)
-        if results:
-            return results.pop() if len(results) == 1 else ''
-        if text==body and re.search(r'首批交割|首次交割|系列融资|合计|两轮融资|三轮融资', normalized(body)):
-            return ''
-    return ''
 
 
 def apply(state, rows):
@@ -202,6 +147,13 @@ def apply(state, rows):
             continue
         amount = financing_amount(title, body)
         if existing:
+            if pinned(existing):
+                # Preserve the exact inputs required by the reviewed publication.
+                amount,parties='',[]
+            elif url in existing['sources'] and existing['investors']:
+                # The retry window may fill an empty field. A new parser must
+                # not append a second spelling of an already recorded party.
+                parties=[]
             if amount and not existing.get("amount_display"):
                 existing["amount_display"] = amount
             if existing.get("sector","待归类")=="待归类":
@@ -515,17 +467,21 @@ if __name__=='__main__':
     args=parser.parse_args()
     state=json.loads(STATE.read_text())
     from disclosure_merge import split,merge,reports,ZONE,datetime
+    previous_ids={e['id'] for e in state['events']}
     scanned=scan(state)
     rows,held=split(scanned)
     today=datetime.now(ZONE).date()
     feeds=list(reports())
     apply(state,rows)
     state["through"]=max([state["through"]]+[r[1] for r in scanned])
-    merge(state,held,feeds,today)
+    fresh={e['id'] for e in state['events']}-previous_ids
+    merge(state,held,feeds,today,fresh=fresh)
     snapshot=json.dumps(state,ensure_ascii=False,indent=2)+'\n'
     if args.replay_check:
         apply(state,rows)
-        merge(state,held,feeds,today)
+        merge(state,held,feeds,today,fresh=fresh)
         assert snapshot==json.dumps(state,ensure_ascii=False,indent=2)+'\n','重复运行改变了总账'
+    from disclosure_terms import check_intake
+    check_intake(state['events'],rows,fresh)
     if not args.ingest_only:render(state['events'])
     STATE.write_text(snapshot)

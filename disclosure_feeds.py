@@ -54,7 +54,8 @@ def parse(key, data):
             yield day(stamp[1]),link,text(title),text(body[1])
 
 def observation(key,when,url,title,body):
-    from update import COMPANY, investors, financing_amount
+    from update import COMPANY
+    from disclosure_terms import roles, financing_amount, mixed
     if not re.fullmatch(LINK[key],url) or '融资' not in title:return
     date.fromisoformat(when)
     title=title.strip('“”「」 ')
@@ -67,10 +68,16 @@ def observation(key,when,url,title,body):
     if key=='jiemian' and (full:=re.search(r'^(?:\d+月\d+日，)?([\w·]{2,25})宣布完成',body)):
         if full[1].startswith(name):name=full[1]
     review=bool(MULTI.search(title) or re.search(r'拟|计划|寻求|传闻|或将|累计|基金设立|周报|半年内',title.split('，')[0]))
-    actors=[x for x in investors(body) if not re.search('某|旗下|投资方|本轮|财务顾问',x)]
+    names,explicit=roles(body)
+    actors=[x for x in names if not re.search('某|旗下|投资方|本轮|财务顾问',x)]
     from daily_profile import extract
     row = dict(day=when,url=url,company=name,stage=stage,amount=financing_amount(title.split('，')[0],body),
                 investors=actors,review=review,source=key)
+    # Reuse only explicit participation in the current report. Old artifacts
+    # without this proof are still eligible for source linking, never enrichment.
+    if (not review and stage and STAGE.search(title) and name in body and row['amount']
+            and not mixed(body) and not MULTI.search(body) and not re.search(r'此前|上一轮|累计|曾经|财务顾问.*追加',body)):
+        row['currentInvestors']=[x for x in explicit if x in actors]
     if not review and (hint := extract(name,'',body)):
         row['profileHint']=hint
     return row
