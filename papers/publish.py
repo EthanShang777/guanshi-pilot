@@ -27,6 +27,14 @@ def catalog():
                 or not all(url.startswith('https://') for _, url in p['links'] + ([p['corresponding']] if p.get('corresponding') else []))):
             raise ValueError(p['name'])
     extend(works,people)
+    roster={(p['work'],p['name']):p for p in people}
+    for work,name,status,org,fact,title,url in json.loads((ROOT/'profiles.json').read_text()):
+        if work.startswith('paper-') and work not in {w['id'] for w in works}:
+            continue
+        person=roster[work,name]
+        if 'profile' in person or status not in ('background','founded','intent') or not url.startswith('https://'):
+            raise ValueError(name)
+        person['profile']=dict(status=status,org=org,fact=fact,title=title,url=url,checked='2026-12-23')
     return dict(works=sorted(works, key=lambda w:w['date'], reverse=True), people=people)
 
 

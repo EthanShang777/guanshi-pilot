@@ -115,3 +115,13 @@
  #study table{font-size:13px}
  #study :is(th,td){padding:9px 3px}
 }
+#study .signal{color:var(--dim);font-size:14px;margin-top:8px}
+#study .signal[data-kind=founded],#study .signal[data-kind=intent]{color:var(--tone);font-weight:650}
+#study .profile-fact{border-left:2px solid #a1b8ee;margin:13px 0;padding-left:14px;font-size:15px;line-height:1.8;color:#233956}
+#study .profile-fact small{display:block;color:var(--dim);margin-top:4px}
+#library[data-view=talent] .people-info span{font-size:13px}
+@media(max-width:760px){
+ #library[data-view=talent] #filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #library[data-view=talent] .tracks button{flex:1}
+ #library[data-view=talent] .person strong,#study .signal{display:inline-block;margin:4px 12px 8px 0}
+}

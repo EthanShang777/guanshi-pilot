@@ -9,6 +9,19 @@ const params=new URLSearchParams(location.search);
 const matches=(key,val)=>!params.get(key)||params.get(key)===val;
 const fold=t=>t.toLowerCase().replace(/[\s.·-]+/g,'');
 const current=()=>params.get('id')||location.hash.slice(1);
+function signal(p){
+  const profile=p.profile;
+  if(!profile)return '待补资料';
+  if(profile.status==='founded')return '已有创办经历';
+  if(profile.status==='intent')return '本人公开筹备';
+  return '未见明确意向';
+}
+function profileRow(p){
+  const r=p.profile;
+  if(!r)return '';
+  return `<div class="profile-fact"><b>${esc(r.org)}</b> · ${esc(r.fact)}
+     <small>${outside(r.url,r.title)}　核对于 ${esc(r.checked)}</small></div>`;
+}
 const fields=talent?people.map(workFor):works;
 function select(key,title,values){
   return `<select id="lib-${key}" aria-label="${title}"><option value="">全部${title}</option>`+
@@ -18,7 +31,8 @@ $('#filters').innerHTML='<div class="tracks" role="group" aria-label="赛道">'+
   `<button data-track="${t}">${t||'全部'}</button>`).join('')+'</div>'+
   select('company','公司',fields.map(w=>w.company))+
   (talent?select('role','署名',['第一署名','第二署名','通讯作者',...(people.some(p=>p.equal)?['共同贡献']:[])])+
-    `<input id="lib-find" type="search" placeholder="中文名、拼音或研究方向" aria-label="搜索人才" value="${esc(params.get('q')||'')}">`:
+    select('signal','创业线索',people.map(signal))+
+    `<input id="lib-find" type="search" placeholder="姓名、拼音、公司或方向" aria-label="搜索人才" value="${esc(params.get('q')||'')}">`:
     select('topic','方向',works.map(w=>w.topic)));
 let timer,step,value,active;
 function stop(){
@@ -50,7 +64,7 @@ function openStudy(w){
   document.title=w.name+' · 论文 · 观势';
   const authors=people.filter(p=>p.work===w.id).sort((a,b)=>a.position-b.position);
   const buttons=(items,key)=>items.map((t,i)=>`<button data-${key}="${i}">${esc(t)}</button>`).join('');
-  study.innerHTML=`<div class="byline"><span>${esc(w.company)}　·　${w.date}　·　${esc(w.type)}</span>${outside(w.source,'阅读原文')}</div>
+  study.innerHTML=`<div class="byline"><span>${esc(w.company)}　·　${w.frames?'机构收录 ':''}${w.date}　·　${esc(w.type)}</span>${outside(w.source,'阅读原文')}</div>
   <h1>${esc(w.question)}</h1><p class="lead">${esc(w.intro)}</p>
   <figure><div class="sequence">${buttons(w.steps.map((t,i)=>(i+1)+' '+t[0]),'step')}<button id="play">播放</button></div>
   <svg viewBox="0 0 560 278" id="experiment" role="img" aria-label="${esc(w.name+' · '+w.topic)}"></svg>
@@ -84,9 +98,9 @@ function renderPeople(){
   const query=fold(params.get('q')||'');
   const filtered=people.filter(p=>{
     const w=workFor(p), roleKey=params.get('role');
-    return matches('work',p.work)&&matches('company',w.company)&&matches('track',w.track)&&
+    return matches('signal',signal(p))&&matches('work',p.work)&&matches('company',w.company)&&matches('track',w.track)&&
       (!roleKey||(roleKey==='通讯作者'?p.corresponding:roleKey==='共同贡献'?p.equal:roleKey===role(p)||(p.work==='diffusion-policy'&&p.equal&&roleKey==='第一署名')))&&
-      fold([p.name,p.name.split(' ').reverse().join(''),p.zh,p.area,p.bio,w.name].join(' ')).includes(query);
+      fold([p.name,p.name.split(' ').reverse().join(''),p.zh,p.area,p.bio,w.name,p.profile?.org,p.profile?.fact].join(' ')).includes(query);
   });
   const pin=params.get('person');
   if(pin)filtered.sort((a,b)=>Number(b.name===pin)-Number(a.name===pin));
@@ -94,15 +108,15 @@ function renderPeople(){
   if(!filtered.length){empty();return;}
   study.innerHTML=`<div class="people-info"><strong>${filtered.length} 位作者</strong>
   ${selected?`<button id="unpin">${esc(selected.name)} ×</button>`:''}
-  <span>公司按研究发布方筛选。署名与贡献以原文为准，不代表现任职务。</span></div>`+
+  <span>公司按研究发布方筛选。仅将本人明确表态计为筹备。未见表态不等于没有计划，创办经历也不代表将再次创业。</span></div>`+
     filtered.map(p=>{
       const w=workFor(p);
       return `<section class="person"><div><h2>${esc(p.zh||p.name)}</h2>${p.zh?'<p>'+esc(p.name)+'</p>':''}
-        <strong>${esc(p.area)}</strong></div>
+        <strong>${esc(p.area.replace(/^论文主题：/,''))}</strong><div class="signal" data-kind="${esc(p.profile?.status||'unknown')}">${signal(p)}</div></div>
         <div><div class="credits"><a href="papers.html?id=${w.id}">${esc(w.name)}</a> · ${role(p)}${p.equal&&p.work!=='diffusion-policy'?' · 共同贡献':''}　${outside(w.id==='rt2'?'https://arxiv.org/html/2307.15818v1#A1':w.source,w.id==='rt2'?'贡献附录':'核对署名')}</div>
         ${p.corresponding?`<p>通讯作者　${outside(p.corresponding[1],p.corresponding[0])}</p>`:''}
-        <p>${esc(p.bio)}</p><p class="ask">可追问　${esc(p.ask)}</p></div>
-        <div class="sources">${p.links.map(([t,url])=>outside(url,t)).join('')}</div></section>`;
+        <p>${esc(p.bio)}</p>${profileRow(p)}<p class="ask">可追问　${esc(p.ask)}</p></div>
+        <div class="sources">${p.links.filter(([,url])=>url!==p.profile?.url).map(([t,url])=>outside(url,t)).join('')}</div></section>`;
     }).join('');
   if($('#unpin'))$('#unpin').onclick=()=>filter('work','');
 }

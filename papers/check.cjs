@@ -48,6 +48,7 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
     await p.selectOption('#lib-topic',{label:'专家路由'});
     await p.locator('.none button').click();
     await p.selectOption('#lib-company',{label:'DeepSeek'});
+    await load('papers.html?id=moe');
     await p.locator('.authors a').first().click();
     await p.waitForSelector('#unpin');
     await p.locator('#unpin').click();

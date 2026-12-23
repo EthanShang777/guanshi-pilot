@@ -1,5 +1,8 @@
 name: Research weekly editor
 on:
+  schedule:
+    - cron: '30 10 * * 0'
+      timezone: Asia/Shanghai
   workflow_dispatch:
     inputs:
       mode:
@@ -19,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   edit:
-    if: github.ref == 'refs/heads/main' && inputs.review_run == ''
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.review_run == '')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -116,7 +119,7 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
   publish:
     needs: integrate
-    if: needs.integrate.outputs.changed == 'true'
+    if: always() && !cancelled() && needs.integrate.result == 'success' && needs.integrate.outputs.changed == 'true'
     permissions:
       contents: read
       actions: read
