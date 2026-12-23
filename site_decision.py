@@ -10,7 +10,7 @@ def predict(rows,proofs):
     ranked=[]
     for row in rows:
         host=row['host']
-        pages=evidence.get(host) or []
+        pages=[p for p in evidence.get(host) or [] if not p.get('status')]
         official=next((p for p in pages if p['strict']),None)
         # Independent reinforcement: full legal owner within site identity, never snippet-only.
         bound=next((p for p in pages if not p.get('indexed') and p['full'] and p['owner']!='third_party' and p['legal']

@@ -30,7 +30,28 @@ def signals(k,row,url,doc):
              full=full,legal=full and legal in norm(t),tail=full and legal in norm(t[-1000:]),
              title=full and legal in title,brand=len(b)>=3 and b in title,owner=proof['kind'],
              copyright=bool(re.search('©|copyright|版权',t[-1400:],re.I)),about=bool(re.search('关于我们|联系我们|公司介绍|关于公司|关于企业|公司简介|About Us|Contact Us|产品中心|解决方案|Our Products|Our Company|Our team|Privacy Policy',t,re.I)))
+    # Distinguish the publisher, a named customer, and an abbreviated brand footer.
+    tail=t[-2200:]
+    q=norm(proof.get('ownerQuote',''))
+    brand=source_ownership(dict(companyId=k,name=short(row['name']),registeredName=a),doc,final)
+    label=norm(key(final).split('.')[0])
+    out.update(
+        footer=full and legal in q,
+        brandOwner=brand['kind']=='official' or (len(b)>=4 and b in q),
+        different=bool(proof['kind']=='third_party' and
+            (proof.get('method')=='publisher' or re.search(r'有限公司|有限责任公司|股份公司|\b(?:Inc|Ltd|LLC|GmbH|Corporation|Limited)\b',proof.get('ownerQuote',''),re.I)) and legal not in q),
+        brandTail=len(b)>=4 and b in norm(tail),
+        domainName=len(b)>=4 and b==label,
+        contact=bool(re.search('@'+re.escape(key(final))+r'(?![\w.-])',t,re.I)),
+        icp=bool(re.search(r'ICP\s*备\s*\d{6,}',tail,re.I)),
+        identityLine=full and any(norm(line).startswith(legal) for line in t.splitlines() if line.strip()),
+        legalRole=full and bool(re.search(r'(?:operatedby|ownedby|providedby|网站运营主体|运营方|版权所有|copyright)'+re.escape(legal),norm(t))),
+        corporate=bool(re.search('关于|联系|产品|方案|隐私|公司|技术|加入我们|company|about|contact|solutions|products|careers|privacy|terms',t,re.I)))
     return out
+
+def failure(status):
+    return dict(status=status,strict=False,legal=False,full=False,brand=False,about=False)
+
 def verify(k,row,hosts,reader,until):
     out={}
     for h in hosts:
@@ -38,21 +59,35 @@ def verify(k,row,hosts,reader,until):
         origin='https://'+h+'/'
         if not host(origin):continue
         checks=out[h]=[]
+        from site_batch import company_home
         urls=[origin]
         for url in urls:
             if time.monotonic()>until:break
             try:
                 page=reader.page(url,datetime.now(timezone.utc))
                 found=signals(k,row,url,page)
-                if found:checks.append(found)
-                if not found or found['strict'] or url!=origin:break
+                if not found:
+                    reason='redirect' if key(page.get('finalUrl') or url)!=key(url) else ('short' if len(page['text'])<55 else 'blocked')
+                    checks.append(failure(reason))
+                    break
+                checks.append(found)
+                if found['strict']:break
+                if url!=urls[-1] or len(urls)>2:continue
+                links=[]
                 for link in page.get('links',[]):
-                    if (key(link['url'])==key(origin) and link['url']!=origin and
-                        re.fullmatch('关于我们|公司简介|公司介绍|企业介绍|公司概况|关于公司|About( Us)?|Our Company|Privacy Policy|Legal Notice|Imprint',link.get('text','').strip(),re.I)):
-                        urls.append(link['url'])
-                        break
-            except (FetchError,ValueError,OSError,UnicodeError):
-                continue
+                    u=link['url'].split('#')[0]
+                    if key(u)!=key(origin) or u in urls or u==page.get('finalUrl'):continue
+                    text=link.get('text','').strip()
+                    if re.fullmatch('关于.{0,12}|公司简介|公司介绍|企业介绍|公司概况|联系我们|隐私政策|法律声明|About( Us)?|Our Company|Privacy( Policy)?|Terms( of (Service|Use))?|Legal( Notice)?|Imprint|Contact( Us)?',text,re.I):
+                        links.append(u)
+                urls.extend(list(dict.fromkeys(links))[:2])
+                if not links:break
+            except (FetchError,ValueError,OSError,UnicodeError) as exc:
+                reason=next((x for x in ['HTTP 403','HTTP 429','HTTP 404','paused','insufficient','time limit','size limit','connection failed','redirect','format','public address'] if x in str(exc)),type(exc).__name__)
+                checks.append(failure(reason))
+                if reason in ('HTTP 403','HTTP 429','paused'):break
+                if url==origin and company_home(h):
+                    urls.append('https://'+('' if h.startswith('www.') else 'www.')+key(origin)+'/')
     return out
 
 def decode(s):
