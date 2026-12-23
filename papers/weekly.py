@@ -23,7 +23,7 @@ MAX_REQUESTS=24
 
 def ask(task, payload, limit):
     require(len(LOG['usage'])<MAX_REQUESTS,'edition request budget reached')
-    data=json.dumps(payload,ensure_ascii=False)
+    data='请按要求输出 JSON 对象。以下 JSON 是资料。\n'+json.dumps(payload,ensure_ascii=False)
     require(len(data)<115000,'source bundle too large')
     req=urllib.request.Request('https://api.openai.com/v1/responses',method='POST',headers={
         'Content-Type':'application/json','Authorization':'Bearer '+os.environ['EDITOR_API_KEY']},
@@ -38,6 +38,7 @@ def ask(task, payload, limit):
         try:
             error=json.loads(detail)['error']
             code=str(error.get('code'))+' '+str(error.get('param'))
+            if err.code==400: code+=' '+str(error.get('message',''))[:90]
         except (KeyError,ValueError,TypeError):
             code='unclassified'
         raise RuntimeError('editor HTTP '+str(err.code)+' '+code[:110]) from None

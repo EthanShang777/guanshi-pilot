@@ -63,7 +63,7 @@ def read_paper(row):
         body,_=extract('https://arxiv.org/pdf/'+number)
         require('deepseek' in body[:2200].lower(),'unconfirmed DeepSeek affiliation')
     else:
-        body,links=extract(url)
+        body,links=extract(url.rstrip('/')+'/' if row['company'] in ('OpenAI','Google DeepMind') else url)
         # Match the title before attaching an arXiv link from an official publication page.
         if row['company']=='NVIDIA':
             linked=next((u for u in links if re.fullmatch(r'https://arxiv.org/(?:abs|pdf)/\d{4}\.\d{4,5}',u)),None)
