@@ -16,6 +16,7 @@ PROVIDERS = (
     ('ddg','https://html.duckduckgo.com/html/?','q'),
     ('sogou','https://www.sogou.com/web?','query'),
     ('bing','https://www.bing.com/search?format=rss&setlang=zh-CN&cc=cn&','q'),
+    ('so','https://www.so.com/s?','q'),
 )
 FAILURES = (FetchError, OSError, ValueError, TimeoutError)
 EXCLUDED = ('duckduckgo.com','baidu.com','shuidi.cn','shuididp.cn','aiqicha.com',
@@ -33,6 +34,10 @@ class Results(HTMLParser):
         a = dict(attrs)
         if self.provider=='ddg' and tag=='a' and 'result__a' in (a.get('class') or '').split():
             self.add(a.get('href') or '')
+        if self.provider=='so' and tag=='a' and a.get('data-mdurl'):
+            url=a['data-mdurl']
+            if not re.search(r'//(?:[a-z0-9-]+\.)*(?:360\.com|360kan\.com|360\.cn)/',url):
+                self.add(url)
         if self.provider=='sogou' and 'result_list' in (a.get('class') or '').split() and a.get('data-url'):
             self.add(a['data-url'])
 

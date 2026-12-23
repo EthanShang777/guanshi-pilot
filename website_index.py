@@ -1,0 +1,449 @@
+"""Publish checked homepages independently of business and classification decisions."""
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone, timedelta
+from hashlib import sha256
+from pathlib import Path
+from threading import Lock, BoundedSemaphore
+from contextlib import ExitStack
+from unicodedata import normalize
+from urllib.parse import urlsplit
+import json
+import os
+import re
+import sys
+import time
+
+from business_queue import SharedFetcher
+from classification_worker import FetchError, source_ownership, source_urls
+from daily_profile import read, write, identity_conflict, today, LEGAL
+from official_discovery import EXCLUDED, PROVIDERS, destinations
+from profile_evidence import KR, normalized_name
+from profile_sources import SINA, issuer
+from recent_company import safe_lead
+
+HERE = Path(__file__).parent
+MARKER = 'website-progress.json'
+BLOCK = EXCLUDED + ('qcc.com','qcc.cn','qichacha.com','tianyancha.com','linkedin.com',
+    'pedaily.cn','36kr.com','chinaventure.com.cn','eastmoney.com','sina.com.cn',
+    'weibo.com','qq.com','sohu.com','163.com','zhihu.com','cninfo.com.cn','sse.com.cn',
+    'szse.cn','businesswire.com','prnewswire.com','globenewswire.com','pitchbook.com',
+    'github.com','youtube.com','facebook.com','techcrunch.com','wikipedia.org',
+    'reuters.com','qimingpian.com','stockstar.com','chinamoney.com.cn','bloomberg.com',
+    'hkexnews.hk','jrj.com.cn','vbdata.cn','jiemian.com','bjnews.com.cn','yicai.com',
+    'jingdata.com.cn','nbd.com.cn','elsewhere.news','sina.cn','cs.com.cn','stcn.com','cls.cn',
+    'leju.com','lejucaijing.com','sccyzxjj.com','sdholding.com','itjuzi.com','36kr.cn','thepaper.cn','baike.com','bilibili.com','apple.com')
+DOMAIN = re.compile(r'(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,24}')
+MAX_SECONDS = 155
+
+
+def host(url):
+    try:
+        u = urlsplit(url)
+        h = u.hostname or ''
+        if (u.scheme == 'https' and u.netloc == h and DOMAIN.fullmatch(h) and
+                not u.query and not u.fragment and safe_lead(url) and
+                not any(h==x or h.endswith('.'+x) for x in BLOCK)):
+            return h
+    except (ValueError,TypeError):
+        pass
+    return ''
+
+
+def home(url):
+    h = host(url)
+    return 'https://'+h+'/' if h else ''
+
+
+def owner(row):
+    return row.get('registeredName') or row['name']
+
+
+def keyhash(row):
+    return sha256(owner(row).encode()).hexdigest()[:20]
+
+
+def allowed(row):
+    return not (row.get('redirect') or row.get('namesakes') or row.get('legalCandidates')
+                or row.get('identityCandidates') or identity_conflict(row))
+
+
+def product_url(row):
+    c = row.get('classification') or {}
+    if c.get('status') not in ('verified','multi_business') or not allowed(row):
+        return ''
+    refs = {v for p in c.get('products',[]) if p.get('factsVerified') for v in p.get('evidenceRefs',[])}
+    sites = {}
+    for e in c.get('evidence',[]):
+        h = host(e.get('url','').split('?')[0].split('#')[0])
+        if (h and not h.startswith(('blog.','news.','docs.','support.')) and
+                e.get('sourceKind')=='official_product' and e.get('id') in refs):
+            sites[h.removeprefix('www.')] = 'https://'+h+'/'
+    return next(iter(sites.values())) if len(sites)==1 else ''
+
+
+def declared_site(legal,code,page):
+    if not issuer(legal,code,page):
+        return ''
+    matches = re.findall(r'(?<!披露)公司网址:\s*((?:https?://)?[A-Za-z0-9.-]+/?)\s',
+                         normalize('NFKC',page['text'])+' ')
+    if len(matches)!=1:
+        return ''
+    return home('https://'+matches[0].split('://')[-1].lower())
+
+
+def confirm(k,row,page,url,directory=False):
+    """Search rank, snippets and a company named in a third-party page never prove ownership."""
+    final = page.get('finalUrl') or url
+    if not home(final) or host(final).removeprefix('www.')!=host(url).removeprefix('www.'):
+        return
+    text = page.get('text','')
+    if not allowed(row) or len(text)<60 or re.search(
+            '域名出售|网站已过期|域名停靠|域名已过期|domain (is )?for sale|buy this domain|just a moment|captcha',text[:700],re.I):
+        return
+    legal = owner(row)
+    if not LEGAL.fullmatch(legal) and not re.search(r'\b(?:Inc\.?|Ltd\.?|Limited|LLC|GmbH|Corp\.?|Corporation|AB|SAS|B\.V\.)$',legal,re.I):
+        return
+    proof = source_ownership(dict(companyId=k,name=legal,registeredName=legal),page,final)
+    exact = normalized_name(legal) in normalized_name(proof.get('ownerQuote') or '')
+    if proof['kind']=='official' and exact:
+        return home(final)
+    # Two independent sources: a named issuer field and a matching site title.
+    if directory and proof['kind']!='third_party':
+        title = normalized_name(text.strip().splitlines()[0])
+        short=normalized_name(row['name'])
+        if (normalized_name(legal) in normalized_name(text[-1200:]) and
+                (normalized_name(legal) in title or (len(short)>=4 and short in title))):
+            return home(final)
+
+
+class Reader(SharedFetcher):
+    def __init__(self):
+        super().__init__()
+        self.timeout=5
+        self.gates=defaultdict(lambda:BoundedSemaphore(2))
+        self.search_lock=Lock()
+        self.failures=Counter()
+        self.sina_lock=Lock()
+        self.next_sina=0
+
+    def _request(self,url,*args):
+        h=urlsplit(url).hostname
+        with self.gates[h]:
+            if h in self.paused:
+                raise FetchError('paused')
+            if h=='vip.stock.finance.sina.com.cn':
+                with self.sina_lock:
+                    time.sleep(max(0,self.next_sina-time.monotonic()))
+                    self.next_sina=time.monotonic()+0.7
+            result=super()._request(url,*args)
+            if result[0] in (429,403):
+                self.paused.add(h)
+            return result
+
+
+def leads(row,profile):
+    urls=[*profile.get('sources',[]),*source_urls(row)]
+    for field in ('officialWebsite','websiteUrl','website'):
+        if row.get(field):
+            urls.insert(0,row[field])
+    return list(dict.fromkeys(u for u in urls if host(u)))
+
+
+def scan(k,row,profile,code,kr,reader,until,search):
+    checked=[]
+    status={'pages':0}
+    def get(url):
+        if time.monotonic()>=until:
+            return
+        try:
+            status['pages']+=1
+            return reader.page(url,datetime.now(timezone.utc))
+        except (ValueError,OSError,FetchError,UnicodeError):
+            status['failed']=status.get('failed',0)+1
+            return
+    def examine(urls,method,reference=''):
+        for url in urls:
+            if not home(url):
+                continue
+            for loc in dict.fromkeys([home(url),url]):
+                if loc in checked or len(checked)>=5:
+                    continue
+                checked.append(loc)
+                doc=get(loc)
+                if doc and (site:=confirm(k,row,doc,loc,bool(reference))):
+                    return dict(url=site,method=method,source=reference or loc,
+                                digest=sha256(doc['text'].encode()).hexdigest())
+    found=None
+    if kr:
+        found=examine([kr[0]],'directory',kr[1])
+    if not found and code and re.fullmatch('[036][0-9]{5}',code):
+        ref=SINA.format(code)
+        page=get(ref)
+        if page and (url:=declared_site(owner(row),code,page)):
+            found=examine([url],'issuer',ref)
+    if not found:
+        found=examine(leads(row,profile)[:2],'profile')
+    if not found and search:
+        # A disclosure can lead to an issuer homepage, never attest ownership by itself.
+        for ref in profile.get('sources',[])[:2]:
+            if not safe_lead(ref) or host(ref):
+                continue
+            if urlsplit(ref).hostname not in ('www.businesswire.com','www.globenewswire.com',
+                    'www.prnewswire.com','36kr.com','www.36kr.com','news.pedaily.cn','www.chinaventure.com.cn'):
+                continue
+            article=get(ref)
+            if not article or normalized_name(owner(row)) not in normalized_name(article['text']):
+                continue
+            links=[link['url'] for link in article.get('links',[]) if host(link['url']) and
+                   re.search(r'官网|官方网站|visit|website|https?://|www\.',link.get('text',''),re.I)]
+            found=examine(links[:2],'disclosure')
+            if found:
+                break
+    if not found and search and time.monotonic()<until:
+        details={}
+        with reader.search_lock:
+            urls=destinations(reader,owner(row),row['name'],until,details)
+            for provider,state in details['providers'].items():
+                if state=='unavailable':
+                    reader.failures[provider]+=1
+                    if reader.failures[provider]>=3:
+                        reader.paused.add(next(urlsplit(u).hostname for p,u,_ in PROVIDERS if p==provider))
+        status.update(providers=details['providers'],search=details['search'])
+        found=examine(urls[:3],'search')
+    if (not status['pages'] and status.get('providers') and
+            set(status['providers'].values())=={'paused'}):
+        status['skipped']=True
+    if time.monotonic()>=until and not found:
+        status['timeout']=True
+    return found,status
+
+
+def directory(state,rows):
+    known={}
+    for bucket in ('profileChecks','subsectorChecks'):
+        for ref,item in state.get(bucket,{}).items():
+            k=item.get('id')
+            fact=item.get('fact') or {}
+            if k in rows and KR.fullmatch(ref) and item.get('legal')==owner(rows[k]) and fact.get('url')==ref:
+                url=home(re.sub('^http://','https://',fact.get('website') or ''))
+                if url:
+                    known[k]=(url,ref)
+    return known
+
+
+def previous(root,run):
+    """Replay the last accepted checkpoint. New publishers must not lose the history cursor."""
+    from publication_guard import live
+    if (root/MARKER).exists() and os.environ.get('GITHUB_ACTIONS')!='true':
+        manifest=read(root/MARKER)
+        load=lambda f:read(root/f)
+    elif os.environ.get('GITHUB_ACTIONS')=='true':
+        marker=live('company-coverage.json',run)
+        if not marker.get('websiteIndex'):
+            return {},{}
+        manifest=live(MARKER,run)
+        if marker['run']!=manifest['run'] or marker.get('publicationGuard')!=1:
+            raise ValueError('Website baseline does not match accepted publication')
+        load=lambda f:live(f,run)
+    else:
+        return {},{}
+    facts={}
+    for name in manifest['shards']:
+        if not re.fullmatch(r'website-[0-9a-f]\.json',name):
+            raise ValueError('Unknown website shard')
+        values=load(name)
+        if values['run']!=manifest['run']:
+            raise ValueError('Partial website baseline')
+        facts.update(values['facts'])
+    if len(facts)!=manifest['verified']:
+        raise ValueError('Incomplete official site baseline')
+    return facts,manifest.get('checks',{})
+
+
+def schedule(rows,known,recent,checks,profiles,codes,kr,day):
+    """New disclosures take priority. Historical first passes precede their own retries."""
+    new,backlog=[],[]
+    for k,row in rows.items():
+        if k in known or not allowed(row):
+            continue
+        last=checks.get(k)
+        if last and last[1]==keyhash(row):
+            wait=3 if k in recent else 30
+            if last[0]>(day-timedelta(days=wait)).isoformat():
+                continue
+        if k in recent:
+            new.append((bool(last),-int(recent[k]['latest'].replace('-','')),k))
+        else:
+            tier=0 if k in kr or leads(row,profiles.get(k,{})) else 1 if k in codes else 2
+            backlog.append((bool(last),tier,k not in kr,k))
+    groups=defaultdict(list)
+    for retried,tier,_,k in sorted(backlog):
+        groups[tier].append(k)
+    # Reserve capacity for the long tail even while there are known domain leads.
+    result=[v[-1] for v in sorted(new)[:120]]
+    for i in range(100):
+        for tier in (0,1,2):
+            if i<len(groups[tier]):
+                result.append(groups[tier][i])
+    return result
+
+
+def run_batch(rows,known,recent,checks,profiles,state,day,reader,seconds):
+    codes=state.get('sourceDirectory',{}).get('tickers',{})
+    kr=directory(state,rows)
+    order=schedule(rows,known,recent,checks,profiles,codes,kr,day)
+    until=time.monotonic()+seconds
+    def job(k):
+        if time.monotonic()>=until:
+            return k,None,{'timeout':True}
+        try:
+            result,detail=scan(k,rows[k],profiles.get(k,{}),codes.get(k),kr.get(k),reader,until,
+                               k in recent or (k not in codes and k not in kr and not leads(rows[k],profiles.get(k,{}))))
+            return k,result,detail
+        except (ValueError,FetchError,OSError,UnicodeError):
+            return k,None,{'error':True}
+    runs={}
+    with ExitStack() as stack:
+        # A blocked search endpoint cannot starve issuer or historical lookups.
+        pools=[stack.enter_context(ThreadPoolExecutor(max_workers=2)) for _ in range(4)]
+        futures=[]
+        for k in order:
+            lane=0 if k in recent else 1 if k in kr or k in codes else 2 if leads(rows[k],profiles.get(k,{})) else 3
+            futures.append(pools[lane].submit(job,k))
+        for future in futures:
+            k,item,detail=future.result()
+            if detail.get('timeout') or detail.get('skipped'):
+                continue
+            if item:
+                known[k]=dict(item,identity=keyhash(rows[k]),checked=day.isoformat())
+            if item:
+                status='confirmed'
+            elif (detail.get('error') or detail.get('search')=='unavailable' or
+                  (detail.get('failed') and detail.get('failed')==detail.get('pages') and not detail.get('search'))):
+                status='unavailable'
+            else:
+                status='unconfirmed'
+            checks[k]=[day.isoformat(),keyhash(rows[k]),status]
+            runs[k]=dict(detail,result=item['method'] if item else status)
+    return runs
+
+
+def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None):
+    rows={k:r for f in root.glob('company-??.json') for k,r in read(f).items() if not r.get('redirect')}
+    audit=read(root/'recent-financing-company-audit.json')
+    recent=audit['items']
+    profiles=read(root/'financing-profiles.json')
+    coverage=read(root/'company-coverage.json')
+    if audit['run']!=run or coverage['run']!=run or len(rows)!=coverage['companies']:
+        raise ValueError('Website inventory mismatch')
+    old,checks=previous(root,run)
+    day=today()
+    checks={k:v for k,v in checks.items() if k in rows and v[1]==keyhash(rows[k])}
+    reviewed=read(HERE/'website-review.json') if review is None else review
+    known={}
+    backup={}
+    for k,row in rows.items():
+        prior=old.get(k,{})
+        if prior.get('identity')==keyhash(row) and host(prior.get('url','')) and allowed(row):
+            known[k]=prior
+        profile=profiles.get(k,{})
+        site=profile.get('website')
+        entry=reviewed.get(k)
+        if site and site in profile.get('sources',[]) and host(site):
+            known[k]=dict(url=site,method='financing',source=site,identity=keyhash(row))
+        elif entry and entry['owner']==owner(row) and entry['name']==row['name'] and allowed(row):
+            if not host(entry['url']) or not host(entry['source']):
+                raise ValueError('Unverified website source '+k)
+            if entry.get('probe'):
+                profiles[k]=dict(profile,sources=[entry['url'],*profile.get('sources',[])])
+                continue
+            verified=dict(url=entry['url'],method='review',source=entry['source'],
+                          identity=keyhash(row),checked=entry['checked'])
+            # Let the ordinary scanner independently resolve original source links.
+            if (scan_live and k not in known and k in recent and LEGAL.fullmatch(owner(row))
+                    and entry['url'] in {home(u) for u in leads(row,profile)}):
+                backup[k]=verified
+            elif k not in known or known[k]['url']!=verified['url']:
+                known[k]=verified
+        elif site:=product_url(row):
+            known[k]=dict(url=site,method='product',source=site,identity=keyhash(row))
+    if not scan_live:
+        runs={}
+    else:
+        runs=run_batch(rows,known,recent,checks,profiles,state,day,reader or Reader(),seconds)
+    for k,verified in backup.items():
+        if k in known and known[k]['url']!=verified['url']:
+            runs[k]['result']='conflicting-domain'
+            known.pop(k)
+            checks.pop(k,None)
+        known.setdefault(k,verified)
+    lost=[k for k,item in old.items() if k in rows and k not in known and
+          item['identity']==keyhash(rows[k]) and allowed(rows[k])]
+    if lost:
+        raise ValueError('Lost verified domains '+str(lost[:3]))
+    posted=set()
+    for f in root.glob('company-overview-??.json'):
+        shard=read(f)
+        dirty=False
+        for k,info in shard.items():
+            if not isinstance(info,dict):
+                continue
+            item=known.get(k)
+            if item:
+                posted.add(k)
+                info['officialSite']={field:item[field] for field in ('url','source','method')}
+                dirty=True
+            elif info.pop('officialSite',None):
+                dirty=True
+        if dirty:
+            write(f,shard)
+    if posted!=set(known):
+        raise ValueError('Website profile linkage mismatch')
+    shards=[]
+    for prefix in '0123456789abcdef':
+        file='website-'+prefix+'.json'
+        write(root/file,dict(run=run,facts={k:v for k,v in known.items() if k.startswith(prefix)}))
+        shards.append(file)
+    def counts(keys):
+        return dict(total=len(keys),verified=len(keys&known.keys()),attempted=len(keys&(known.keys()|checks.keys())),
+                    pending=len(keys-known.keys()),held=sum(not allowed(rows[k]) for k in keys-known.keys()))
+    result=dict(run=run,asOf=day.isoformat(),verified=len(known),shards=shards,
+                scanLive=scan_live,providers=dict(Counter(p+'-'+s for r in runs.values()
+                    for p,s in r.get('providers',{}).items() if s!='paused')),
+                recent=counts(set(recent)),history=counts(set(rows)-set(recent)),
+                channels=dict(Counter(v['method'] for v in known.values())),
+                automatic=dict(Counter(v['result'] for v in runs.values())),runs=runs,checks=checks)
+    write(root/MARKER,result)
+    write(root/'company-coverage.json',dict(coverage,websiteIndex=1))
+    print('Website readout',json.dumps({k:v for k,v in result.items() if k not in ('runs','checks','shards')}))
+    return result
+
+
+def verify(root,run):
+    from publication_guard import live
+    report=read(root/MARKER)
+    if report['run']!=run or live(MARKER,run)!=report:
+        raise ValueError('Website checkpoint readback failed')
+    samples={}
+    for name in report['shards']:
+        local=read(root/name)
+        if live(name,run)!=local:
+            raise ValueError('Website shard readback failed '+name)
+        for k,fact in local['facts'].items():
+            if fact['method'] in ('review','search','profile','directory','issuer','disclosure'):
+                samples.setdefault(fact['method'],(k,fact))
+    for method,(k,fact) in samples.items():
+        profile=live('company-overview-'+k[:2]+'.json',run)[k]
+        if profile['officialSite']['url']!=fact['url']:
+            raise ValueError('Website missing on published profile '+k)
+        print('Website profile checked',method,k,host(fact['url']))
+
+
+if __name__=='__main__':
+    root=Path('public/records')
+    run=os.environ['GITHUB_RUN_ID']
+    if sys.argv[1]=='verify':
+        verify(root,run)
+    else:
+        project(root,read(Path(sys.argv[1])),run,os.environ.get('CHECK_WEBSITES')=='true')

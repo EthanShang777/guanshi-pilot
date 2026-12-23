@@ -11,6 +11,8 @@ on:
       - 'daily-profile-review.json'
       - 'daily_source_profiles.py'
       - 'official_discovery.py'
+      - 'website_index.py'
+      - 'website-review.json'
       - 'recent_company.py'
       - 'page_delivery.py'
       - 'sector-exploded.webp'
@@ -448,6 +450,13 @@ jobs:
         run: |
           python3 -m unittest test_recent_company test_official_discovery test_daily_profile
           TZ=Asia/Shanghai python3 recent_company.py
+      - name: Project verified websites and continue the historical queue
+        if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
+        env:
+          CHECK_WEBSITES: ${{ steps.full_snapshot.outcome == 'success' && inputs.resume_pages_run == '' && inputs.published_run == '' && inputs.classification_queue == '' && steps.mode.outputs.dots != 'true' && github.run_attempt == '1' }}
+        run: |
+          python3 -m unittest test_website_index
+          python3 website_index.py "$RUNNER_TEMP/company-input.json"
       - name: Verify frozen historical records stayed unchanged
         if: inputs.classification_queue != ''
         env:
@@ -585,6 +594,9 @@ jobs:
             sleep 12
           done
           exit 1
+      - name: Verify official sites on Pages
+        if: success() && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
+        run: python3 website_index.py verify
       - name: Verify the deployed website at three widths
         if: success() && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
         run: |

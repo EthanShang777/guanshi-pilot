@@ -670,6 +670,7 @@
     if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}
   }
   function companyWebsite(row,info){
+    if(info?.officialSite?.url)return info.officialSite.url;
     const profile=info?.financingProfile;
     if(profile?.website&&profile.sources?.includes(profile.website))return profile.website;
     const c=row.classification;
@@ -990,6 +991,8 @@
     }
     if(row.registration)identity.append(anchor(row.registration.creditCode,row.registration.source));
     for(const href of row.nameSources||[])identity.append(anchor('名称来源',href));
+    const official=info?.officialSite;
+    if(official?.source&&official.source!==official.url)identity.append(anchor('官网依据',official.source));
     if(primary?.[5])identity.append(anchor('产品分类来源',primary[5]));
     if(primary)paragraph(identity,'分类依据 · '+primary[4]+'　原档案 · '+row.sourceIndustry);
     if(row.subsector?.url)identity.append(anchor('细分赛道来源',row.subsector.url));

@@ -62,7 +62,7 @@ class Discovery(TestCase):
     def test_fallback_after_rate_limit(self):
         f=Fetch({NEWS:LEGAL+'（简称“星河互联”）\n'+LEGAL+'专注于高速互联芯片研发。'},fail=True)
         item=self.check(f)
-        self.assertEqual(f.calls,['search']*3+[NEWS])
+        self.assertEqual(f.calls,['search']*4+[NEWS])
         self.assertIn('html.duckduckgo.com',f.paused)
         self.assertEqual(item['sources'],[NEWS])
         self.assertNotIn('website',item)
