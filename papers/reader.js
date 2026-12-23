@@ -36,19 +36,21 @@ $('#filters').innerHTML='<div class="tracks" role="group" aria-label="赛道">'+
     select('signal','创业线索',people.map(signal))+
     `<input id="lib-find" type="search" placeholder="姓名、拼音、公司或方向" aria-label="搜索人才" value="${esc(params.get('q')||'')}">`:
     select('topic','方向',works.map(w=>w.topic)));
-let timer,step,value,active;
+let timer,step,value,active,variant;
+const interventions={moe:['激活方式','共享 + 2 位','仅路由 3 位'],rt2:['杯子运动','静止','移动 200 ms','移动 500 ms']};
 function stop(){
   clearInterval(timer);timer=null;
   if($('#play'))$('#play').textContent=step===2?'重播':'播放';
 }
 function draw(){
-  const [svg,readout]=active.frames?illustrate(active.frames[step],value):scenes[active.id](step,value);
+  const [svg,readout]=active.frames?illustrate(active.frames[step],value):scenes[active.id](step,value,variant);
   $('#experiment').unpauseAnimations();
   $('#experiment').innerHTML=svg;
   $('#readout').textContent=readout;
   $('#explain').textContent=active.steps[step][1];
   document.querySelectorAll('[data-step]').forEach((el,i)=>el.setAttribute('aria-pressed',step===i));
   document.querySelectorAll('[data-pick]').forEach((el,i)=>el.setAttribute('aria-pressed',value===i));
+  document.querySelectorAll('[data-variant]').forEach((el,i)=>el.setAttribute('aria-pressed',variant===i));
   if($('#level'))$('#level').textContent=value+' '+active.unit;
   $('#play').textContent=timer?'暂停':step===2?'重播':'播放';
 }
@@ -62,7 +64,8 @@ function studySection(w,[heading,...copy],i){
   ${copy.map(t=>t.length<90&&t.includes(' = ')?'<p class="math">'+esc(t)+'</p>':'<p>'+esc(t)+'</p>').join('')}${comparison}</section>`;
 }
 function openStudy(w){
-  active=w;step=0;value=w.range?w.range[2]:0;
+  active=w;step=0;variant=0;
+  const intervention=interventions[w.id];value=w.range?w.range[2]:0;
   document.title=w.name+' · 论文 · 观势';
   const authors=people.filter(p=>p.work===w.id).sort((a,b)=>a.position-b.position);
   const buttons=(items,key)=>items.map((t,i)=>`<button data-${key}="${i}">${esc(t)}</button>`).join('');
@@ -71,13 +74,14 @@ function openStudy(w){
   <figure><div class="sequence">${buttons(w.steps.map((t,i)=>(i+1)+' '+t[0]),'step')}<button id="play">播放</button></div>
   <svg viewBox="0 0 560 278" id="experiment" role="img" aria-label="${esc(w.name+' · '+w.topic)}"></svg>
   <div id="readout" aria-live="polite"></div>
-  <div class="knobs"><span>${esc(w.control)}</span>${w.range?`<input type="range" aria-label="${esc(w.control)}" min="${w.range[0]}" max="${w.range[1]}" value="${value}"><output id="level"></output>`:buttons(w.options,'pick')}</div></figure>
+  <div class="knobs"><span>${esc(w.control)}</span>${w.range?`<input type="range" aria-label="${esc(w.control)}" min="${w.range[0]}" max="${w.range[1]}" value="${value}"><output id="level"></output>`:buttons(w.options,'pick')}</div>
+  ${intervention?`<div class="knobs"><span>${intervention[0]}</span>${buttons(intervention.slice(1),'variant')}</div>`:''}</figure>
   <p id="explain" aria-live="polite"></p><p class="caveat">${esc(w.note)}</p>
   ${w.sections.map((section,i)=>studySection(w,section,i)).join('')}
   <details><summary>${esc(w.quiz[0])}</summary><p>${esc(w.quiz[1])}</p></details>
   ${authors.length?`<div class="authors"><a href="talent.html?work=${w.id}">相关人才 · ${authors.length} 人 →</a>
   <div>${authors.map(p=>`<a href="talent.html?work=${w.id}&amp;person=${encodeURIComponent(p.name)}">${esc(p.zh||p.name)}</a>`).join('')}</div></div>`:''}
-  <footer>${outside(w.source,w.title)}<br>${esc(w.ref)} ${w.extra?outside(w.extra,'团队解读'):''}</footer>`;
+  <footer>${outside(w.source,w.title)}<br>${esc(w.ref)} ${w.extra?outside(w.extra,'团队解读'):''} ${w.preprint?outside(w.preprint.url,'预印本首发 '+w.preprint.date):''}</footer>`;
   $('#play').onclick=()=>{
     if(timer){stop();$('#experiment').pauseAnimations();return;}
     if(step===2)step=0;
@@ -86,6 +90,7 @@ function openStudy(w){
   };
   study.querySelectorAll('[data-step]').forEach((b,i)=>b.onclick=()=>{stop();step=i;draw();});
   study.querySelectorAll('[data-pick]').forEach((b,i)=>b.onclick=()=>{stop();value=i;draw();});
+  study.querySelectorAll('[data-variant]').forEach((b,i)=>b.onclick=()=>{stop();variant=i;step=2;draw();});
   if(w.range)study.querySelector('input').oninput=e=>{stop();value=+e.target.value;draw();};
   draw();
 }
@@ -123,6 +128,7 @@ function renderPeople(){
   if($('#unpin'))$('#unpin').onclick=()=>filter('work','');
 }
 function empty(){
+  shelf.innerHTML='';
   document.title=(talent?'人才':'论文')+' · 观势';
   shelf.innerHTML='';
   study.innerHTML='<div class="none">没有符合条件的'+(talent?'已核实作者':'论文')+'。<button>清除筛选</button></div>';
@@ -141,8 +147,8 @@ function render(){
   }).join('');
   openStudy(activeWork);
   const here=shelf.querySelector('[aria-current]');
-  shelf.scrollLeft=Math.max(0,here.offsetLeft-shelf.offsetLeft-12);
-  shelf.scrollTop=Math.max(0,here.offsetTop-shelf.offsetTop-12);
+  shelf.scrollLeft=Math.max(0,here.offsetLeft);
+  shelf.scrollTop=Math.max(0,here.offsetTop);
 }
 function filter(key,v){
   if(v)params.set(key,v);else params.delete(key);

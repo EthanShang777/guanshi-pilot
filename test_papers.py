@@ -37,3 +37,69 @@ class Papers(unittest.TestCase):
         for w in data['works']:
             self.assertTrue(all(len(s)>=3 for s in w['sections']))
         self.assertTrue(all(p['links'] and p['bio'] for p in data['people']))
+
+    def test_limits_and_priority(self):
+        from papers.edition import extend,ROOT,PRIORITY
+        from copy import deepcopy
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        packet=json.loads((ROOT/'editions/2026-12-23-51268304398.json').read_bytes())
+        def add(company,host,track='AI'):
+            item=deepcopy(packet['items'][0])
+            i=len(packet['items'])
+            item['article'].update(id='paper-'+str(i).zfill(16),title='Study '+str(i),company=company,
+                                   source='https://'+host+'/research/'+str(i),track=track)
+            item['people']=[]
+            packet['items'].append(item)
+        self.assertEqual(PRIORITY,{'DeepSeek','OpenAI','Anthropic'})
+        for _ in range(3):
+            add('OpenAI','openai.com')
+            add('Anthropic','www.anthropic.com')
+            add('DeepSeek','github.com/deepseek-ai')
+        add('Figure','www.figure.ai','具身')
+        with TemporaryDirectory() as tmp:
+            f=Path(tmp)/'packet.json'
+            f.write_text(json.dumps(packet))
+            self.assertEqual(len(extend([],[],[f])),2)
+            add('NVIDIA','research.nvidia.com')
+            f.write_text(json.dumps(packet))
+            with self.assertRaisesRegex(ValueError,'weekly limit'):
+                extend([],[],[f])
+
+    def test_stale_and_untrusted(self):
+        from datetime import date
+        from papers.sources import recent
+        from papers.edition import valid_source
+        with self.assertRaisesRegex(ValueError,'stale'):
+            list(recent({'day':'2026-12-20'},[],date(2026,12,23)))
+        self.assertFalse(valid_source('OpenAI','https://openai.com.evil.invalid/x'))
+        self.assertFalse(valid_source('DeepSeek','https://github.com/unrelated/x'))
+        self.assertFalse(valid_source('Anthropic','https://www.anthropic.com/x?access=secret'))
+
+    def test_evidence_and_expiry(self):
+        from papers.professional import validate,apply
+        from datetime import date
+        record=dict(work='example',name='Example Person',status='intent',org='Example',
+                    fact='本人宣布正在筹备成立一家新公司。',title='公开原帖',
+                    url='https://www.linkedin.com/posts/example-123',checked='2026-12-23',announced='2026-12-01')
+        validate(record)
+        for change in [dict(announced='2025-12-23'),dict(fact='关注创业信息'),dict(status='background',announced=''),
+                       dict(url='https://www.linkedin.com/messaging/123'),
+                       dict(url='https://x.com/abc/status/123?token=123'),dict(url='javascript:alert(1)')]:
+            with self.assertRaises(ValueError):
+                validate(dict(record,**change))
+        with patch('papers.professional.FILE') as mock:
+            mock.read_text.return_value=json.dumps([record])
+            p=dict(work='example',name='Example Person')
+            apply([p],date(2027,3,10))
+            self.assertNotIn('profile',p)
+            apply([p],date(2026,12,23))
+            self.assertEqual(p['profile'],record)
+
+    def test_lookup_requires_identical_source(self):
+        from papers.lookup import lookup
+        evidence=dict(url='https://example.edu/researcher',status='background',org='Example',fact='从事机器人研究。',announced='')
+        check=dict(verified=True,status='background',announced='',url='https://other.edu/researcher')
+        with patch('papers.lookup.search',side_effect=[evidence,check]):
+            with self.assertRaisesRegex(ValueError,'cross-check'):
+                lookup(dict(name='Example Person',work='example'),dict(title='Example',company='Example'))

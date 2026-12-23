@@ -39,7 +39,19 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
      assert.notEqual(await read.textContent(),before);
      await fit(link);
      assert(await p.locator('#study section').count()>=4);
-     if(link.includes('moe'))await shot('moe');
+     if(link.includes('moe')){
+      await p.locator('[data-pick="0"]').click();
+      assert.match(await read.innerText(),/5\.08/);
+      await p.locator('[data-variant="1"]').click();
+      assert.match(await read.innerText(),/3\.98/);
+      await shot('moe');
+     }
+     if(link.includes('rt2')){
+      for(let i=0;i<4;i++)await p.locator('.knobs input').press('ArrowLeft');
+      await p.locator('[data-variant="2"]').click();
+      assert.match(await read.innerText(),/2\.023/);
+      await shot('rt2');
+     }
      await p.locator('summary').last().click();
     }
     await p.locator('[data-track="具身"]').click();

@@ -115,6 +115,9 @@ jobs:
           git diff --cached --name-only | grep -Ex 'papers/editions/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+\.json'
           git commit -m "Publish reviewed research edition $SOURCE_RUN [skip ci]"
           gh auth setup-git
+          git fetch origin main
+          git rebase origin/main
+          python -m unittest test_papers
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
   publish:

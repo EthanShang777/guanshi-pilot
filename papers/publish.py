@@ -29,6 +29,9 @@ def catalog():
                 or not all(url.startswith('https://') for _, url in p['links'] + ([p['corresponding']] if p.get('corresponding') else []))):
             raise ValueError(p['name'])
     extend(works,people)
+    for w in works:
+        if w['id']=='paper-6f16340ca6b081b4':
+            w['preprint']=dict(date='2026-05-21',url='https://arxiv.org/abs/2605.22791')
     roster={(p['work'],p['name']):p for p in people}
     for work,name,status,org,fact,title,url in json.loads((ROOT/'profiles.json').read_text()):
         if work.startswith('paper-') and work not in {w['id'] for w in works}:

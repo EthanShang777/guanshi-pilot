@@ -56,18 +56,23 @@ scenes['helix']=(s,v)=>{
   if(s>0)a+=path('M44 193 H516',blue,1.5,true);
   return [a,`教学假设 · 无重试 · 0.95 的 ${v} 次方 ≈ ${(100*rate).toFixed(1)}%`];
 };
-scenes['rt2']=(s,v)=>{
+scenes['rt2']=(s,v,lag=0)=>{
   const bin=Math.min(255,Math.floor((v+10)*256/20)),x=(bin+.5)*20/256-10;
-  const target=280+v*21, grip=280+(s===2?x*21:0);
+  const offset=s===2?[0,.8,2][lag]:0, scale=18;
+  const target=280+v*scale, grip=280+(s===2?x*scale:0);
   let a=label(280,28,['相机观察 · 靠近杯子','动作词元  '+bin,'下一帧 · 重新观察'][s],blue,20);
   a+=path('M50 204 H510',gray);
   for(let i=-10;i<=10;i++){
-    const px=280+i*21;
+    const px=280+i*scale;
     a+=path(`M${px} 204 v${i%5?5:12}`,gray);
     if(!(i%5))a+=label(px,235,i+'',ink,16);
   }
-  a+=label(535,235,'cm',ink,15)+path(`M${target+16} 161 q24 0 11 13 h-10`,teal,4);
+  a+=label(535,235,'cm',ink,15);
+  if(offset)a+=path(`M${target} 143 v60`,gray,2)+label(280,264,'杯子向右移动 '+offset.toFixed(1)+' cm',teal,16);
+  const slide=offset&&!quiet.matches?`<animateTransform attributeName="transform" type="translate" from="${-offset*scale} 0" to="0 0" dur=".85s" fill="freeze"/>`:'';
+  a+=`<g transform="translate(${offset*scale} 0)"><g>`+slide+path(`M${target+16} 161 q24 0 11 13 h-10`,teal,4);
   a+=`<path d="M${target-22} 147 h44 l-6 55 h-32 Z" fill="${teal}"/>`;
+  a+='</g></g>';
   a+=path('M45 65 H515',gray,8);
   const travel=s===2&&!quiet.matches?`<animateTransform attributeName="transform" type="translate" from="${280-grip} 0" to="0 0" dur=".85s" fill="freeze"/>`:'';
   a+='<g>'+travel+rect(grip-24,55,48,22,ink)+path(`M${grip} 78 V105 m-30 30 v-30 h60 v30`,blue,9)+'</g>';
@@ -80,24 +85,24 @@ scenes['rt2']=(s,v)=>{
     }
     a+=label(side,181,'20 cm ÷ 256 ≈ 0.078 cm',ink,16);
   }
-  return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　绝对误差 ${Math.abs(v-x).toFixed(3)} cm`];
+  return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　位置误差 ${Math.abs(v+offset-x).toFixed(3)} cm`];
 };
-scenes['moe']=(s,v)=>{
+scenes['moe']=(s,v,replace=0)=>{
   const weights=[[.52,.26,.15,.07],[.08,.19,.25,.48],[.32,.11,.40,.17]][v];
-  const top=[0,1,2,3].sort((a,b)=>weights[b]-weights[a]).slice(0,2);
-  const total=top.reduce((sum,i)=>sum+weights[i]*(2*i+2),3);
+  const top=[0,1,2,3].sort((a,b)=>weights[b]-weights[a]).slice(0,replace?3:2);
+  const total=top.reduce((sum,i)=>sum+weights[i]*(2*i+2),replace?1:3);
   let a='';
   for(let i=-1;i<4;i++){
-    const x=60+(i+1)*110, c=i===-1?teal:top.includes(i)?blue:gray;
+    const x=60+(i+1)*110, c=i===-1?(replace?gray:teal):top.includes(i)?blue:gray;
     a+=path(`M280 50 C280 78 ${x} 66 ${x} 109`,c,2,c!==gray);
     if(c!==gray)a+=path(`M${x} 151 C${x} 204 280 185 280 225`,c,2,s===2);
     a+=box(x,130,i===-1?'共享':'专家 '+(i+1),c,92);
-    a+=rect(x-32,156,64,24,'#f5f8ff')+label(x,168,i===-1?'常开':weights[i].toFixed(2),c===gray?'#536278':c);
+    a+=rect(x-32,156,64,24,'#f5f8ff')+label(x,168,i===-1?(replace?'关闭':'常开'):weights[i].toFixed(2),c===gray?'#536278':c);
   }
   a+=box(280,29,['河岸','利率','涨潮'][v],ink,112)+box(280,242,'输出  '+total.toFixed(2),blue,148);
-  if(s===0)a+=label(467,223,'4 选 2',blue);
+  if(s===0)a+=label(467,223,replace?'4 选 3':'4 选 2',blue);
   if(s===1)a+=label(467,223,'按得分排序',blue);
-  return [a,'1 + 2 + '+top.map(i=>weights[i].toFixed(2)+' × '+(2*i+2)).join(' + ')+' = '+total.toFixed(2)];
+  return [a,(replace?'1 + ':'1 + 2 + ')+top.map(i=>weights[i].toFixed(2)+' × '+(2*i+2)).join(' + ')+' = '+total.toFixed(2)];
 };
 
 // Cloud editions use a fixed drawing vocabulary. No external HTML, expressions or URLs.
