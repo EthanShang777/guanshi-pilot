@@ -122,10 +122,8 @@ def run(data,mode):
         fact,info=scan(k,row,{},None,None,reader,until,True)
         return k,dict(fact=fact,info=info)
     if mode=='cloud':
-        from site_cloud import discover,resolve
-        output=discover({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,until)
-        output['facts']={k:resolve(k,identity(data[k]),output['ranking'][k],output['proofs'][k]) for k in data}
-        return output
+        from site_cloud import discover
+        return discover({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,until)
     if mode=='engines':
         from site_search import ENGINES,search
         from site_rank import domain

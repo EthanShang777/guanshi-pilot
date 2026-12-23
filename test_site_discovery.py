@@ -89,3 +89,56 @@ class Discovery(TestCase):
             decode(base64.b64encode(zlib.compress(json.dumps(bad).encode())))
         with self.assertRaises(ValueError):
             decode(base64.b64encode(zlib.compress(b'x'*220000)))
+
+class Ownership(TestCase):
+    def setUp(self):
+        self.row=rank(NAMES,[('one',{K:{'pages':[PAGE]}}),('two',{K:{'pages':[PAGE]}})])[K][0]
+
+    def page(self,footer,body='',url=URL):
+        return signals(K,ROW,url,dict(text=NAME+'官网\n关于我们 联系我们 产品中心\n'+body+
+                                     '\n高速通信技术研究与开发，提供完整的高速光通信解决方案。\n浙ICP备12345678号\n© 2026 '+footer))
+
+    def resolve(self,p):
+        from site_cloud import resolve
+        return resolve(K,ROW,[self.row],{HOST:[p]})
+
+    def test_evidence_types(self):
+        self.assertEqual(self.resolve(self.page(LEGAL))['basis'],'legal_owner')
+        self.assertEqual(self.resolve(self.page(NAME))['basis'],'brand_home')
+        self.assertTrue(self.resolve(self.page(NAME,LEGAL+'成立于北京'))['basis'].startswith('legal'))
+        self.assertIsNone(self.resolve(dict(self.page(LEGAL),indexed=True)))
+        self.assertIsNone(self.resolve(self.page('星河通信资讯网')))
+        self.assertIsNone(self.resolve(self.page('第三方传媒有限公司',LEGAL+'是我司客户')))
+        self.assertIsNone(self.resolve(dict(self.page(NAME),icp=False)))
+        self.assertIsNone(self.resolve(self.page('某某媒体',LEGAL+'是我司客户')))
+
+    def test_sibling_and_rival(self):
+        from site_cloud import resolve
+        for site,ok in [('cloud.'+HOST,True),('unrelated.org',False)]:
+            ranks=[self.row,dict(self.row,host=site,score=7)]
+            proof={HOST:[self.page(LEGAL)],site:[self.page(LEGAL,url='https://'+site+'/')]}
+            self.assertEqual(bool(resolve(K,ROW,ranks,proof)),ok)
+            self.assertIsNone(resolve(K,ROW,ranks,{HOST:proof[HOST]}))
+            self.assertIsNone(resolve(K,dict(ROW,namesakes=['another']),ranks,proof))
+
+    def test_rate_limit_stops_channel(self):
+        from site_cloud import Channel
+        from unittest.mock import patch
+        import time
+        engine=Channel('japan')
+        with patch('site_cloud.search',return_value=dict(status='429',pages=[])) as search:
+            for status in ['429','paused']:
+                self.assertEqual(engine.lookup(NAMES[K],time.monotonic()+10)['status'],status)
+            self.assertEqual(search.call_count,1)
+
+    def test_production_lookup(self):
+        import time
+        from unittest.mock import Mock
+        from website_index import scan
+        reader=Mock()
+        reader.indexes.lookup.return_value=[('one',{K:dict(status='ok',pages=[PAGE])})]
+        reader.page.return_value=dict(text=LEGAL+'\n公司简介 研发科技通信产品和技术。'*4+'\n© '+LEGAL)
+        item,detail=scan(K,ROW,{},None,None,reader,time.monotonic()+10,True)
+        self.assertEqual(item['method'],'public_index')
+        self.assertEqual(item['url'],URL)
+        self.assertEqual(detail['providers'],{'one':'ok'})

@@ -6,7 +6,7 @@ import time
 
 from site_rank import rank
 from site_probe import verify, identity
-from site_search import search
+from site_search import search, query
 from site_decision import predict,accepted
 from website_index import host,home,owner,allowed
 
@@ -18,14 +18,14 @@ class Channel:
         self.failed=0
         self.paused=False
 
-    def lookup(self, row, until):
+    def lookup(self, row, until, variant=None):
         with self.lock:
             if self.paused or max(time.monotonic(),self.next)>=until:
                 return dict(status='paused' if self.paused else 'timeout',pages=[])
             time.sleep(max(0,self.next-time.monotonic()))
             self.next=time.monotonic()+1.6
             try:
-                result=search(row,self.engine)
+                result=search(row,variant or self.engine)
             except (ValueError,OSError,TimeoutExpired):
                 result=dict(status='error',pages=[])
             self.failed=0 if result['pages'] else self.failed+1
@@ -42,6 +42,10 @@ class Indexes:
         for c in self.channels:
             result=c.lookup(row,until)
             results.append((c.engine,{k:result}))
+        if (query(row,'japan')!=query(row,'japan-legal')
+                and not shortlist({k:row},results)[k]):
+            retry=self.channels[0].lookup(row,until,'japan-legal')
+            results.append(('japan-legal',{k:retry}))
         return results
 
 def shortlist(names,streams):
@@ -52,24 +56,22 @@ def shortlist(names,streams):
     return results
 
 def discover(names,reader,until):
-    channels=Indexes().channels
-    def lane(channel):
-        found={}
-        for k,row in names.items():
-            result=channel.lookup(row,until)
-            if result['status'] in ('paused','timeout'):break
-            found[k]=result
-        return channel.engine,found
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        streams=list(pool.map(lane,channels))
-    ranking=shortlist(names,streams)
-    def check(k):
-        hosts=[h['host'] for h in ranking[k]]
-        return k,verify(k,identity([names[k]['name'],names[k]['legal']]),hosts,reader,until)
+    from website_index import scan
+    reader.indexes=Indexes()
+    reader.receipts={}
+    def job(k):
+        row=identity([names[k]['name'],names[k]['legal']])
+        fact,info=scan(k,row,{},None,None,reader,until,True)
+        return k,(fact,info)
     with ThreadPoolExecutor(max_workers=12) as pool:
-        proofs=dict(pool.map(check,names))
-    return dict(status={tag:{k:r['status'] for k,r in records.items()} for tag,records in streams},
-                ranking=ranking,proofs=proofs)
+        rows=dict(pool.map(job,names))
+    status={}
+    for k,(_,info) in rows.items():
+        for tag,state in info.get('providers',{}).items():
+            status.setdefault(tag,{})[k]=state
+    return dict(status=status,facts={k:v[0] for k,v in rows.items()},
+                ranking={k:reader.receipts[k][0] for k in names},
+                proofs={k:reader.receipts[k][1] for k in names})
 
 def resolve(k,row,ranking,proofs):
     if not allowed(row) or set(proofs)!={x['host'] for x in ranking}:
@@ -90,6 +92,8 @@ def lookup(k,row,reader,until):
     ranking=shortlist({k:name},streams)[k]
     sites=[v['host'] for v in ranking]
     proofs=verify(k,row,sites,reader,until)
+    if isinstance(getattr(reader,'receipts',None),dict):
+        reader.receipts[k]=(ranking,proofs)
     detail=dict(providers=statuses,search='results' if sites else
                 'empty' if 'ok' in statuses.values() else 'unavailable',
                 pages=sum(len(group) for group in proofs.values()),candidates=len(sites))

@@ -302,6 +302,12 @@ def scan(k,row,profile,code,kr,reader,until,search):
         from site_cloud import lookup
         found,detail=lookup(k,row,reader,until)
         detail['pages']+=status['pages']
+        if not found and not detail['candidates'] and time.monotonic()<until:
+            with reader.search_lock:
+                wiki=directory_search(reader,row['name'],until,detail['providers'])
+            if wiki:
+                found=examine(wiki,'wikidata')
+                detail.update(search='results',pages=status['pages'])
         return found,detail
     if not found and search and time.monotonic()<until:
         details={}
