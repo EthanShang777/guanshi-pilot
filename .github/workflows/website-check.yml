@@ -1,0 +1,37 @@
+name: Verify public company website lookup
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  lookup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+            /*.json
+            /*.txt
+          sparse-checkout-cone-mode: false
+      - name: Check public directory lookup and website ownership without publishing
+        run: |
+          python3 -m unittest test_website_index test_official_discovery
+          python3 - <<'PY'
+          import os, time
+          from publication_guard import live
+          from website_index import Reader, probe_search, scan
+          reader = Reader()
+          control = probe_search(reader)
+          print('Public directory control', control, flush=True)
+          key = '06f384e0396bf370695f067a'
+          run = os.environ['GITHUB_RUN_ID']
+          row = live('company-06.json', run)[key]
+          links = live('recent-financing-company-audit.json', run)['items'].get(key, {}).get('sourceLeads', [])
+          item, status = scan(key, row, {'sources': links}, None, None, reader, time.monotonic()+40, False)
+          print('Independent company lookup', key, (item or {}).get('url'), status)
+          if not control['domainMatched'] or not item or item['url'] != 'https://www.xycmat.com.cn/':
+              raise SystemExit('Public search or ownership control did not pass')
+          PY
