@@ -180,3 +180,66 @@ scenes['diffusion-policy']=(s,v)=>{
     `上绕 ${(100*p).toFixed(1)}% · 下绕 ${(100-100*p).toFixed(1)}%`,
     `条件均值 ${m.toFixed(3)} · ${Math.abs(z)*92*(1-(34/224)**2)<=32?'路径触及障碍':'中心线绕开障碍'}`][s]];
 };
+
+scenes['j-space']=(s,v)=>{
+  const [question,before,after,rate,n]=[
+    ['这段文字用的是什么语言？','西班牙语','法语',100,8],
+    ['用这门语言怎么说「你好」？','Hola','Bonjour',100,4],
+    ['请接着写下去','用西语续写','用西语续写',13,8],
+    ['中途换过语言吗？','是','是',13,8]
+  ][v];
+  const swapped=s>0, changed=before!==after;
+  let a=label(280,24,question,ink,21);
+  for(let i=0;i<6;i++)a+=rect(107+58*i,51,53,9,v===3&&i===3?teal:blue);
+  a+=label(280,81,v===3?'西语段落中插入一句法语':'西班牙语段落',ink,16);
+  const mid=swapped?'法语':'西班牙语';
+  for(const [i,y] of [141,226].entries()){
+    const c=i&&swapped?teal:blue;
+    a+=label(55,y,i?'实验组':'对照组',ink,18);
+    a+=box(177,y,i?mid:'西班牙语',c,132);
+    a+=path('M246 '+y+' H359',c,2,s===2);
+    if(s===2)a+=box(438,y,i?after:before,i&&changed?teal:blue,146);
+    else a+=rect(365,y-21,146,42,'#fff',gray)+label(438,y,'？',ink,22);
+  }
+  if(s===1)a+=path('M113 174 Q177 200 241 174',teal,2,true);
+  a+=label(303,184,s===0?'读出相同':s===1?'交换坐标':changed?'跟随交换':'行为保留',ink,17);
+  return [a,s===2?'整组 · 回答跟随交换 '+rate+'%（n='+n+'）':question+'　·　'+(s?'只改内部坐标':'观察语言方向')];
+};
+
+function coordinateLab(){
+  const slider=$('#swap-strength');
+  const update=()=>{
+    const alpha=Number(slider.value)/10, p=2-alpha, q=1+alpha;
+    const x=p+.6*q, y=.8*q;
+    const coords=(...v)=>'('+v.map(n=>Number(n.toFixed(2))).join(', ')+')';
+    $('#swap-number').textContent='α = '+alpha.toFixed(1);
+    $('#swap-data').textContent='坐标 '+coords(p,q)+'　→　h′ '+coords(x,y,3);
+    const pos=(u,v)=>[38+91*u,254-91*v];
+    const [cx,cy]=pos(x,y),[ax,ay]=pos(p,0);
+    const line=(a,b,c,w=2)=>path('M'+a.join(' ')+' L'+b.join(' '),c,w);
+    $('#swap-plane').innerHTML=
+      line(pos(0,0),pos(3.3,0),gray)+line(pos(0,0),pos(1.92,2.56),gray)+
+      label(351,252,'A',blue)+label(215,14,'B',teal)+
+      line(pos(2.6,.8),pos(1.8,2.4),gray)+
+      line(pos(0,0),[ax,ay],blue,5)+line([ax,ay],[cx,cy],teal,5)+
+      [0,1,2].map(i=>dot(...pos(2.6-.4*i,.8+.8*i),4,ink)).join('')+
+      dot(cx,cy,8,blue)+label(415,72,'平面外的分量',ink,19)+
+      label(415,116,'3',teal,38)+label(415,166,alpha===0?'原始状态':alpha===1?'恰好对调':alpha===2?'双倍干预':alpha<1?'交换途中':'越过终点',ink,19);
+  };
+  slider.oninput=update;update();
+}
+
+function reflectionLab(){
+  const buttons=[...document.querySelectorAll('[data-benchmark]')];
+  function update(i){
+    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+    // Integer hundredths keep differences aligned with the rounded figure labels.
+    const [base,trained,goneBase,goneTrained]=i?[38,5,48,23]:[25,7,25,22];
+    const fmt=n=>(n/100).toFixed(2);
+    const bar=(text,n,c)=>'<div class="jbar"><span>'+text+'</span><div><div style="width:'+n+'%;background:'+c+'"></div></div><b>'+fmt(n)+'</b></div>';
+    const pair=(name,b,t)=>'<strong>'+name+'　·　差距 '+fmt(b-t)+'</strong>'+bar('基线',b,ink)+bar('训练版',t,teal);
+    $('#score-bars').innerHTML=pair('保留方向',base,trained)+pair('消融后',goneBase,goneTrained)+
+      '<p>训练优势缩小 '+fmt(base-trained-goneBase+goneTrained)+'　·　'+(i?'100 个情境，63 个候选词':'27 份记录，176 个候选词')+'</p>';
+  }
+  buttons.forEach((b,i)=>b.onclick=()=>update(i));update(0);
+}

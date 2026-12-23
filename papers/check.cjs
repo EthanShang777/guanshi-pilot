@@ -34,11 +34,27 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
       await p.locator('[data-step="'+i+'"]').click();
       assert(await p.locator('#experiment text').count()>0);
      }
-     if(await p.locator('.knobs input').count())await p.locator('.knobs input').press('End');
+     if(await p.locator('figure:has(#experiment) .knobs input').count())await p.locator('figure:has(#experiment) .knobs input').press('End');
      else await p.locator('[data-pick="1"]').click();
      assert.notEqual(await read.textContent(),before);
      await fit(link);
      assert(await p.locator('#study section').count()>=4);
+     if(link.includes('j-space')){
+      for(let i=0;i<4;i++){
+       await p.locator('[data-pick="'+i+'"]').click();
+       assert((await read.innerText()).includes(['100%（n=8）','100%（n=4）','13%（n=8）','13%（n=8）'][i]));
+      }
+      assert.equal(await p.locator('.benchmark table').count(),3);
+      assert.equal(await p.locator('.citations').count(),13);
+      if(process.env.SHOTS)await p.locator('figure').first().screenshot({path:path.join(process.env.SHOTS,'language'+width+'.png')});
+      const slider=p.locator('#swap-strength');
+      for(let i=0;i<10;i++)await slider.press('ArrowRight');
+      assert.match(await p.locator('#swap-data').innerText(),/2.2, 1.6, 3/);
+      assert.match(await p.locator('#score-bars').innerText(),/0.15/);
+      await p.locator('[data-benchmark="1"]').click();
+      assert.match(await p.locator('#score-bars').innerText(),/0.08/);
+      if(process.env.SHOTS)for(let i=0;i<2;i++)await p.locator('.jlab').nth(i).screenshot({path:path.join(process.env.SHOTS,'lab'+i+'-'+width+'.png')});
+     }
      if(link.includes('moe')){
       await p.locator('[data-pick="0"]').click();
       assert.match(await read.innerText(),/5\.08/);
@@ -47,7 +63,7 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
       await shot('moe');
      }
      if(link.includes('rt2')){
-      for(let i=0;i<4;i++)await p.locator('.knobs input').press('ArrowLeft');
+      for(let i=0;i<4;i++)await p.locator('figure:has(#experiment) .knobs input').press('ArrowLeft');
       await p.locator('[data-variant="2"]').click();
       assert.match(await read.innerText(),/2\.023/);
       await shot('rt2');
@@ -73,6 +89,9 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
    await load('briefings.html');
    assert.deepEqual(await p.locator('.lib-tools nav a').allTextContents(),['论文','报告','人才']);
    await p.selectOption('#report-kind','');
+   await p.fill('#report-q','global workspace');
+   assert.equal(await p.locator('.entry a[href="papers.html?id=j-space"]').count(),1);
+   await fit('reports-j-space');
    await p.fill('#report-q','Undercurrents');
    assert(await p.locator('.entry').count()>=1);
    assert.match(await p.locator('.entry .read-primary').first().getAttribute('href'),/translate.google.com/);

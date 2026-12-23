@@ -9,6 +9,7 @@ function href(fields){
   return '?'+copy.toString();
 }
 const detailLink=r=>'briefings.html'+href({id:r.key});
+const analysisLink=r=>r.url==='https://www.anthropic.com/research/global-workspace'?'<a href="papers.html?id=j-space">J-space 交互解读</a>':'';
 const hasWeb=r=>!r.url.endsWith('.pdf')&&!(r.company==='Anthropic'&&r.kind==='系统卡');
 const translated=r=>'https://translate.google.com/translate?sl=auto&tl=zh-CN&u='+encodeURIComponent(r.url);
 const dateLabel=r=>(r.updated?'更新于 ':'')+r.date;
@@ -41,7 +42,7 @@ function list(){
    (pages?match.slice((n-1)*pageSize,n*pageSize).map(r=>{
     const target=esc(detailLink(r));
     return '<section class="entry"><div class="meta"><strong>'+esc(r.company)+'</strong><time>'+esc(dateLabel(r))+'</time><small>'+esc(r.kind+(r.topic===r.kind?'':' · '+r.topic))+'</small></div><div><h2><a href="'+target+'">'+esc(r.zh)+'</a></h2><p>'+esc(r.guide)+'</p></div><div class="actions">'+
-     (hasWeb(r)?link(translated(r),'中文阅读','read-primary'):'<a href="'+target+'" class="read-primary">在线阅读</a>')+
+     analysisLink(r)+(hasWeb(r)?link(translated(r),'中文阅读','read-primary'):'<a href="'+target+'" class="read-primary">在线阅读</a>')+
      (r.pdf&&hasWeb(r)?'<a href="'+target+'">原版 PDF</a>':'')+link(r.url,'官方原文')+'</div></section>';
    }).join(''):'<div class="none">没有符合条件的报告。<a href="briefings.html?kind=">查看全部</a></div>')+
    (pages>1?'<div class="pagination">'+(n>1?'<a href="'+esc(href({page:n-1}))+'">上一页</a>':'')+n+' / '+pages+(n<pages?'<a href="'+esc(href({page:n+1}))+'">下一页</a>':'')+'</div>':'');
@@ -51,7 +52,7 @@ function detail(r){
   view.innerHTML='<div class="report-detail"><a class="report-back" href="briefings.html'+esc(href({id:null}))+'">← 报告目录</a>'+
     '<div class="byline">'+esc([r.company,dateLabel(r),r.kind].join('　·　'))+'</div><h1>'+esc(r.zh)+'</h1><p class="report-title" lang="en">'+esc(r.title)+'</p>'+
     '<p class="lead">'+esc(r.guide)+'</p><div class="report-actions">'+
-    (hasWeb(r)?link(translated(r),'中文阅读全文','read-primary'):'')+
+    analysisLink(r)+(hasWeb(r)?link(translated(r),'中文阅读全文','read-primary'):'')+
     (r.pdf?'<button id="pdf-cn">按页翻译</button>'+link(r.pdf,'原版 PDF'):'')+
     (r.pdf!==r.url?link(r.url,'官方原文'):'')+'</div>'+
     '<div class="report-note">AI 中文导读。'+(hasWeb(r)?'中文网页由 Google 翻译打开。':'')+(r.pdf?'按页翻译需浏览器支持本地翻译，首次使用可能需下载语言包。':'')+'</div>'+

@@ -62,13 +62,21 @@ function draw(){
   $('#play').textContent=timer?'暂停':step===2?'重播':'播放';
 }
 function studySection(w,[heading,...copy],i){
-  const t=w.table;
+  const t=w.tables?.find(table=>table.after===i)||w.table;
+  const refs=w.references?.[i];
+  const links=refs?'<div class="citations">'+refs.map(([name,url])=>outside(url,name)).join('')+'</div>':'';
+  const lab=w.id==='j-space'&&i===3?`<figure class="jlab"><svg id="swap-plane" role="img" aria-label="A 与 B 方向上的分量随交换强度变化" viewBox="0 0 530 278"></svg>
+    <output id="swap-data" for="swap-strength"></output><label class="knobs"><span id="swap-number"></span>
+    <input id="swap-strength" type="range" min="0" max="20" value="0" aria-label="交换强度，单位为十分之一"></label></figure>`
+    :w.id==='j-space'&&i===10?`<figure class="jlab"><div class="tracks"><button data-benchmark="0">伪造缺陷</button><button data-benchmark="1">隐藏指令</button></div>
+    <div id="score-bars" aria-live="polite"></div><small>图 49、50 的模型评审均分，每例采样 5 次。量程 0 到 1，越低越诚实。差距按图中取整后的分数相减，并非出错率。</small></figure>`:'';
+
   const comparison=t?.after===i?`<div class="benchmark"><table><caption>${esc(t.title)}</caption>
   <thead><tr>${t.head.map(e=>'<th>'+esc(e)+'</th>').join('')}</tr></thead>
   <tbody>${t.rows.map(row=>'<tr>'+row.map(e=>'<td>'+esc(e)+'</td>').join('')+'</tr>').join('')}</tbody></table>
   <small>${esc(t.source)}</small></div>`:'';
   return `<section id="part-${i}"><h2><span>${String(i+1).padStart(2,'0')}</span>${esc(heading)}</h2>
-  ${copy.map(t=>t.length<90&&t.includes(' = ')?'<p class="math">'+esc(t)+'</p>':'<p>'+esc(t)+'</p>').join('')}${comparison}</section>`;
+  ${copy.map((t,j)=>(j===copy.length-1?lab:'')+(t.length<90&&t.includes(' = ')?'<p class="math">'+esc(t)+'</p>':'<p>'+esc(t)+'</p>')).join('')}${comparison}${links}</section>`;
 }
 function openStudy(w){
   active=w;step=0;variant=0;
@@ -84,11 +92,14 @@ function openStudy(w){
   <div class="knobs"><span>${esc(w.control)}</span>${w.range?`<input type="range" aria-label="${esc(w.control)}" min="${w.range[0]}" max="${w.range[1]}" value="${value}"><output id="level"></output>`:buttons(w.options,'pick')}</div>
   ${intervention?`<div class="knobs"><span>${intervention[0]}</span>${buttons(intervention.slice(1),'variant')}</div>`:''}</figure>
   <p id="explain" aria-live="polite"></p><p class="caveat">${esc(w.note)}</p>
+  ${w.references?`<details class="contents"><summary>跳到章节 · ${w.sections.length} 节</summary><nav>${w.sections.map(([h],i)=>`<a href="?id=${w.id}#part-${i}">${String(i+1).padStart(2,'0')}　${esc(h)}</a>`).join('')}</nav></details>`:''}
   ${w.sections.map((section,i)=>studySection(w,section,i)).join('')}
   <details><summary>${esc(w.quiz[0])}</summary><p>${esc(w.quiz[1])}</p></details>
   ${authors.length?`<div class="authors"><a href="talent.html?work=${w.id}">相关人才 · ${authors.length} 人 →</a>
   <div>${authors.map(p=>`<a href="talent.html?work=${w.id}&amp;person=${encodeURIComponent(p.name)}">${esc(p.zh||p.name)}</a>`).join('')}</div></div>`:''}
   <footer>${outside(w.source,w.title)}<br>${esc(w.ref)} ${w.extra?outside(w.extra,'团队解读'):''} ${w.preprint?outside(w.preprint.url,'预印本首发 '+w.preprint.date):''}</footer>`;
+  if($('#swap-strength'))coordinateLab();
+  if($('#score-bars'))reflectionLab();
   $('#play').onclick=()=>{
     if(timer){stop();$('#experiment').pauseAnimations();return;}
     if(step===2)step=0;
