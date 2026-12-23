@@ -239,3 +239,70 @@ class IndependentIdentity(TestCase):
             ranks=[row,dict(row,host=h)]
             self.assertEqual(bool(accepted(predict(ranks,{HOST:[primary],h:[issue]}))),expected)
             self.assertFalse(accepted(predict(ranks,{HOST:[primary],h:[issue,dict(issue,url=url+'contact')]})))
+
+class OperatorEvidence(TestCase):
+    def test_first_party_definition(self):
+        from site_decision import ownership
+        row=dict(name='Sunbeam Labs',registeredName='Sunbeam Labs, Inc.')
+        text='Terms of service\nSunbeam Labs, Inc. (“Sunbeam”, “us” or “we”) provides products and services. Contact support@sunbeam.example.com.'
+        url='https://sunbeam.example.com/terms-of-service'
+        p=signals(K,row,url,dict(text=text))
+        self.assertTrue(p['publisherDefinition'])
+        self.assertEqual(ownership([p],{})[1],'legal_definition')
+        self.assertFalse(ownership([dict(p,different=True)],{})[1])
+        q=signals(K,row,url,dict(text=text.replace('Sunbeam Labs, Inc.', 'Vendor: Sunbeam Labs, Inc.')))
+        self.assertFalse(q['publisherDefinition'])
+        self.assertFalse(ownership([q],{})[1])
+
+    def test_legal_name_on_two_sections(self):
+        from site_decision import ownership
+        main=LEGAL+'\n关于我们\n'+'研发光通信技术。'*8+'\n© Xinghe Co., Ltd.\n京ICP备12345678号'
+        p=signals(K,ROW,URL,dict(text=main))
+        q=signals(K,ROW,URL+'contact',dict(text=main.replace('关于我们','联系方式')))
+        self.assertEqual(ownership([p,q],{})[1],'legal_sections')
+        self.assertFalse(ownership([p,dict(q,cnConflict=True)],{})[1])
+        self.assertFalse(ownership([p,dict(q,hash=p['hash'])],{})[1])
+
+    def test_hourly_order_and_cooldown(self):
+        from unittest.mock import patch
+        import site_hourly
+        data={format(i,'024x'):[NAME,LEGAL,[]] for i in range(152)}
+        clock=[100]
+        def wait(seconds):clock[0]+=seconds
+        def probe(names,reader,until):
+            if clock[0]==100:
+                reader.indexes.channels[1].paused=True
+                reader.paused.add(HOST)
+            else:
+                self.assertTrue(reader.indexes.channels[1].paused)
+                self.assertIn(HOST,reader.paused)
+            return dict(proofs={k:{} for k in names},facts={k:None for k in names},ranking={k:[] for k in names})
+        with TemporaryDirectory() as tmp,patch('site_hourly.discover',side_effect=probe),patch('site_hourly.time.monotonic',side_effect=lambda:clock[0]),patch('site_hourly.time.sleep',side_effect=wait),patch('builtins.print'):
+            folder=Path(tmp)
+            for i in range(1,7):
+                site_hourly.measure(data,i,folder)
+                receipt=json.loads((folder/f'group-{i}.json').read_text())
+                self.assertEqual(len(receipt['ranking']),30 if i<6 else 2)
+                if i>1:self.assertEqual(receipt['gap'],3600)
+            with self.assertRaises(ValueError):
+                site_hourly.measure(data,2,folder)
+            with self.assertRaises(ValueError):
+                site_hourly.measure(dict(data,**{K:[NAME,LEGAL,[HOST]]}),1,folder)
+
+    def test_conflicting_parent_and_copied_sections(self):
+        from site_operator import match_operator
+        u=dict(legal=True,corporate=True,cn=True,icp=True,isHome=True,brand=True,
+               contact=True,translatedCopyright=True,owner='third_party',url=URL,hash='a',different=True)
+        c=dict(u,isHome=False,contactPage=True,url=URL+'contact',hash='b')
+        self.assertEqual(match_operator([u,c])[1],'legal_sections')
+        self.assertFalse(match_operator([u,dict(c,hash='a')])[1])
+        self.assertFalse(match_operator([u,dict(c,cnConflict=True)])[1])
+        self.assertFalse(match_operator([u,dict(c,translatedCopyright=False)])[1])
+
+    def test_canonical_not_enough_to_accept_a_shell(self):
+        from site_decision import ownership
+        u=dict(legal=True,full=True,brand=True,strict=False,title=True,owner='unresolved',
+               shell=True,hash='a',url=URL,canonicalHome=True,metaIntro=True)
+        self.assertFalse(ownership([u],{})[1])
+        self.assertEqual(ownership([dict(u,metaSelf=True)],{})[1],'legal_metadata')
+        self.assertFalse(ownership([dict(u,metaSelf=True,canonicalHome=False)],{})[1])

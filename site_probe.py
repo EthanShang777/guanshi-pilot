@@ -49,7 +49,7 @@ def signals(k,row,url,doc):
             (proof.get('method')=='publisher' or re.search(r'有限公司|有限责任公司|股份公司|\b(?:Inc|Ltd|LLC|GmbH|Corporation|Limited)\b',proof.get('ownerQuote',''),re.I)) and legal not in q),
         brandTail=len(b)>=4 and b in norm(tail),
         domainName=len(b)>=4 and b==label,
-        contact=bool(re.search('@'+re.escape(key(final))+r'(?![\w.-])',t,re.I)),
+        contact=bool(re.search('@'+re.escape(key(final))+r'(?![\w-]|\.[\w-])',t,re.I)),
         icp=bool(re.search(r'ICP\s*备\s*\d{6,}',tail,re.I)),
         identityLine=full and any(norm(line).startswith(legal) for line in t.splitlines() if line.strip()),
         legalRole=full and bool(re.search(r'(?:operatedby|ownedby|providedby|网站运营主体|运营方|版权所有|copyright)'+re.escape(legal),norm(t))),

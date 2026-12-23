@@ -11,7 +11,7 @@ def company_home(h):
     d=h.removeprefix('www.')
     return bool(re.fullmatch(r'[a-z0-9-]+\.(?:[a-z]{2,24}|(?:com|net|org)\.cn|co\.(?:uk|jp|kr)|com\.(?:au|hk|tw))',d))
 
-BASES=('legal_owner','legal_intro','legal_footer','legal_brand','legal_operator','legal_title','legal_asset','issuer_join')
+BASES=('legal_owner','legal_intro','legal_footer','legal_brand','legal_operator','legal_title','legal_asset','issuer_join','legal_definition','legal_sections','legal_metadata')
 
 def ownership(pages,row):
     # Only first-party documents qualify. Search metadata never replaces an owner claim.
@@ -19,6 +19,9 @@ def ownership(pages,row):
     for p in valid:
         if p['strict'] and p['owner']=='official' and p['legal']:
             return p,'legal_owner'
+    from site_operator import match_operator
+    operator,basis=match_operator(valid)
+    if operator:return operator,basis
     if any(p['owner']=='regulatory' or p.get('cnConflict') for p in valid):
         return None,''
     claims={p['issuerClaim'] for p in valid if p.get('issuerClaim')}
@@ -36,6 +39,9 @@ def ownership(pages,row):
             if (p.get('assetOwner') and p.get('assetHash') and p.get('asset')
                     and p['brand'] and p['legal']):
                 return p,'legal_asset'
+            if (p.get('canonicalHome') and p.get('title') and p.get('legal') and p.get('brand')
+                    and p.get('metaIntro') and (p.get('metaSelf') or p.get('metaContact') or p.get('metaHome'))):
+                return p,'legal_metadata'
             continue
         if not p['legal']:continue
         if p.get('operator') and p.get('policy') and p.get('corporate') and not p.get('different'):

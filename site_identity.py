@@ -120,7 +120,9 @@ def shell(row,origin,reader,until):
              tail=False,corporate=False,copyright=False,shell=True,assetOwner=False,
              canonicalHome=bool(host(head.canonical)==host(final) and urlsplit(head.canonical).path in ('','/')),
              metaIntro=any(clean(m).startswith(legal) for m in head.meta),
-             metaContact=bool(re.search('@'+re.escape(host(final).removeprefix('www.'))+r'(?![\w.-])',' '.join(head.meta),re.I)))
+             metaSelf=any(re.match(re.escape(normalize('NFKC',a))+r'\s*(?:\([^)]{0,60}\))?\s*(?:是|致力于|专注于|成立于|创立于|主营)',normalize('NFKC',m).strip()) for m in head.meta),
+             metaHome=any(host(final).removeprefix('www.') in m.lower() for m in head.meta),
+             metaContact=bool(re.search('@'+re.escape(host(final).removeprefix('www.'))+r'(?![\w-]|\.[\w-])',' '.join(head.meta),re.I)))
     for link in list(dict.fromkeys(head.scripts))[:2]:
         if time.monotonic()>=until:break
         target,_,asset=reader.raw(link,max_bytes=2400000,document=True)
@@ -134,7 +136,7 @@ def shell(row,origin,reader,until):
         # Some static bundles split the year and operator across text nodes.
         declared=registered in js and bool(re.search(
             r'(?:版权归属|网站运营主体|网站主办单位|版权所有)[\s:：]{0,8}'+re.escape(registered),js))
-        contact=bool(re.search('@'+re.escape(host(final).removeprefix('www.'))+r'(?![\w.-])',js,re.I))
+        contact=bool(re.search('@'+re.escape(host(final).removeprefix('www.'))+r'(?![\w-]|\.[\w-])',js,re.I))
         if ((exact or declared) and ICP.search(js) and (sig['title'] or sig['legal'])
                 or sig['title'] and sig['metaIntro'] and registered in js and contact and ICP.search(js)):
             sig.update(assetOwner=True,legal=True,asset=link,assetHash=sha256(asset).hexdigest())
