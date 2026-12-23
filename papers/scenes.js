@@ -67,12 +67,17 @@ scenes['rt2']=(s,v,lag=0)=>{
   const bin=Math.min(255,Math.floor((v+10)*256/20)),x=(bin+.5)*20/256-10;
   const offset=s===2?[0,.8,2][lag]:0, scale=18;
   const target=280+v*scale, grip=280+(s===2?x*scale:0);
-  let a=label(280,28,['相机观察 · 靠近杯子','动作词元  '+bin,'执行时刻 · 对照位置'][s],blue,20);
+  let a=label(280,28,['相机观察 · 靠近杯子','动作词元  '+bin,'执行时刻 · 动作编码范围 −10 至 +10 cm'][s],blue,20);
   a+=path('M50 204 H510',gray);
   for(let i=-10;i<=10;i++){
     const px=280+i*scale;
     a+=path(`M${px} 204 v${i%5?5:12}`,gray);
     if(!(i%5))a+=label(px,235,i+'',ink,16);
+  }
+  if(s===2){
+    const end=280+10*scale;
+    a+=path(`M${end} 204 h${scale*2} v12 m-${scale} -12 v5`,teal);
+    a+=label(end+scale*2,235,'12',teal,16);
   }
   a+=label(535,235,'cm',ink,15);
 

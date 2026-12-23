@@ -53,7 +53,7 @@ function draw(){
   const [svg,readout]=active.frames?illustrate(active.frames[step],value):scenes[active.id](step,value,variant);
   $('#experiment').unpauseAnimations();
   $('#experiment').innerHTML=svg;
-  $('#readout').textContent=readout;
+  $('#readout').textContent=String(readout).replace(/(\d) (mm|cm)\b/g,'$1\u00a0$2');
   $('#explain').textContent=active.steps[step][1];
   document.querySelectorAll('[data-step]').forEach((el,i)=>el.setAttribute('aria-pressed',step===i));
   document.querySelectorAll('[data-pick]').forEach((el,i)=>el.setAttribute('aria-pressed',value===i));
