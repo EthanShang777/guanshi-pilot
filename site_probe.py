@@ -35,7 +35,14 @@ def signals(k,row,url,doc):
     q=norm(proof.get('ownerQuote',''))
     brand=source_ownership(dict(companyId=k,name=short(row['name']),registeredName=a),doc,final)
     label=norm(key(final).split('.')[0])
+    # Match a complete publisher token, never a prefix of e.g. "X News".
+    phrase=normalize('NFKC',proof.get('ownerQuote','')).casefold()
+    token=r'[\W_]*'.join(map(re.escape,b))
+    publisher=bool(len(b)>=4 and re.search(
+        r'(?:©|copyright|版权所有|operated by|owned by)[\W_\d]*(?:all rights reserved to\s+)?'+token+
+        r'(?=$|[\W_]|all rights reserved|版权所有|[京沪浙粤苏]ICP)',phrase,re.I))
     out.update(
+        brandClaim=publisher or brand.get('method')=='publisher' and brand['kind']=='official',
         footer=full and legal in q,
         brandOwner=brand['kind']=='official' or (len(b)>=4 and b in q),
         different=bool(proof['kind']=='third_party' and
@@ -59,7 +66,7 @@ def verify(k,row,hosts,reader,until):
         origin='https://'+h+'/'
         if not host(origin):continue
         checks=out[h]=[]
-        from site_batch import company_home
+        from site_decision import company_home
         urls=[origin]
         for url in urls:
             if time.monotonic()>until:break
@@ -115,8 +122,10 @@ def run(data,mode):
         fact,info=scan(k,row,{},None,None,reader,until,True)
         return k,dict(fact=fact,info=info)
     if mode=='cloud':
-        from site_cloud import discover
-        return discover({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,until)
+        from site_cloud import discover,resolve
+        output=discover({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,until)
+        output['facts']={k:resolve(k,identity(data[k]),output['ranking'][k],output['proofs'][k]) for k in data}
+        return output
     if mode=='engines':
         from site_search import ENGINES,search
         from site_rank import domain

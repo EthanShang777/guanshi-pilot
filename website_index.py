@@ -298,6 +298,11 @@ def scan(k,row,profile,code,kr,reader,until,search):
             found=examine(article_sites(row,article)[:2],'disclosure')
             if found:
                 break
+    if not found and search and time.monotonic()<until and getattr(reader,'indexes',None):
+        from site_cloud import lookup
+        found,detail=lookup(k,row,reader,until)
+        detail['pages']+=status['pages']
+        return found,detail
     if not found and search and time.monotonic()<until:
         details={}
         with reader.search_lock:
@@ -457,7 +462,7 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
     backup={}
     for k,row in rows.items():
         prior=old.get(k,{})
-        if prior.get('identity')==keyhash(row) and host(prior.get('url','')) and allowed(row):
+        if prior.get('identity')==keyhash(row) and host(prior.get('url','')) and allowed(row) and prior.get('name',row['name'])==row['name']:
             known[k]=prior
         profile=profiles.get(k,{})
         site=profile.get('website')
@@ -493,7 +498,9 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
         runs={}
     else:
         if reader is None:
+            from site_cloud import Indexes
             reader=Reader()
+            reader.indexes=Indexes()
             control=probe_search(reader)
         runs=run_batch(rows,known,recent,checks,profiles,state,day,reader,seconds)
     for k,digest in probes.items():
@@ -558,7 +565,7 @@ def verify(root,run):
         if live(name,run)!=local:
             raise ValueError('Website shard readback failed '+name)
         for k,fact in local['facts'].items():
-            if fact['method'] in ('review','search','profile','directory','issuer','disclosure','wikidata','search_batch'):
+            if fact['method'] in ('review','search','profile','directory','issuer','disclosure','wikidata','search_batch','public_index'):
                 samples.setdefault(fact['method'],(k,fact))
     for method,(k,fact) in samples.items():
         profile=live('company-overview-'+k[:2]+'.json',run)[k]

@@ -8,7 +8,7 @@ import re
 import subprocess
 import zlib
 
-from site_decision import batch
+from site_decision import batch,company_home,accepted
 from site_probe import decode,identity
 from site_rank import rank,sources
 from website_index import allowed,host,home,keyhash,read,today
@@ -41,12 +41,6 @@ def dispatch(root):
     payload=json.dumps(dict(mode='check',batch=packed)).encode()
     subprocess.run(['gh','workflow','run','website-probe.yml','--ref','main','--json'],input=payload,check=True)
 
-def company_home(h):
-    # An issuer-owned shop, course, or order portal is not a corporate home page.
-    # Unrecognised suffixes or regional sub-sites stay in the review list.
-    d=h.removeprefix('www.')
-    return bool(re.fullmatch(r'[a-z0-9-]+\.(?:[a-z]{2,24}|(?:com|net|org)\.cn|co\.(?:uk|jp|kr)|com\.(?:au|hk|tw))',d))
-
 def compile_batch(root,run):
     if not re.fullmatch('[0-9]{8,15}',run):raise ValueError('Require a public run ID')
     names=read(root/'names.json')
@@ -62,12 +56,10 @@ def compile_batch(root,run):
     write(root/'predictions.json',predictions)
     facts={}
     for k,x in predictions.items():
-        hit=x['confirmed']
-        if not hit or x['ambiguous'] or not hit['strict'] or x['top'][0]!=hit['host']:
+        hit=accepted(x)
+        if not hit:
             continue
         proof=hit['proof']
-        if proof['owner']!='official' or not proof['legal'] or proof.get('indexed'):
-            continue
         h=host(proof['url'])
         if not h or h.removeprefix('www.')!=hit['host'].removeprefix('www.'):
             raise ValueError('Inconsistent origin')
@@ -76,7 +68,7 @@ def compile_batch(root,run):
         if not re.fullmatch('[a-f0-9]{64}',proof['hash']):
             raise ValueError('Missing page digest')
         facts[k]=dict(identity=keyhash(identity([names[k]['name'],names[k]['legal']])),
-                      method='search_batch',url=home(proof['url']),source=proof['url'],
+                      method='search_batch',basis=hit['basis'],name=names[k]['name'],url=home(proof['url']),source=proof['url'],
                       checked=today().isoformat(),digest=proof['hash'])
     checked=today().isoformat()
     attempted={k:keyhash(identity([names[k]['name'],names[k]['legal']])) for k in names}
@@ -107,6 +99,8 @@ def import_batches(records,known,folder,checks=None):
                 or date.fromisoformat(item['checked'])>today()):
                 raise ValueError('Incomplete website proof '+k)
             if k in known or k not in records or not allowed(records[k]) or keyhash(records[k])!=item['identity']:
+                continue
+            if item.get('name',records[k].get('name'))!=records[k].get('name'):
                 continue
             known[k]=dict(item,batch=path.stem)
             added+=1
