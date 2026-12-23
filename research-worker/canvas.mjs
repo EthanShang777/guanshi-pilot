@@ -25,8 +25,9 @@ export async function canvas(req, env) {
   if (!size || size > 19*1024*1024) return fail(413,'input_too_large');
   if (!(await env.LIMIT.limit({key:'canvas'})).success ||
       !(await env.GLOBAL.limit({key:'site'})).success) return fail(429,'rate_limit_exceeded');
+  const data = await req.json().catch(()=>null);
+  if (!data) return fail(400,'invalid_json');
   try {
-    const data = await req.json();
     if (!Array.isArray(data.input) || typeof data.instructions !== 'string' ||
         data.model !== 'gpt-6.3-astra' || !Array.isArray(data.tools) || data.tools.length > 2 ||
         !data.tools.every(t=>t.type==='web_search' || (t.type==='function' &&
@@ -40,14 +41,15 @@ export async function canvas(req, env) {
       } : {})
     };
     const response = await fetch('https://api.openai.com/v1/responses',{
-      method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify(body), signal:req.signal, redirect:'error'
+      method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY.trim(),'Content-Type':'application/json'},
+      body:JSON.stringify(body), redirect:'manual'
     });
+    if (response.status >= 300 && response.status < 400) return fail(502,'unexpected_redirect');
     if (!response.ok) {
       const detail = await response.json().catch(()=>null);
-      return fail(response.status, detail?.error?.code || 'upstream');
+      return fail(response.status, detail?.error?.code || 'model_http_error');
     }
     if (!response.headers.get('Content-Type')?.includes('text/event-stream')) return fail(502,'invalid_stream');
     return new Response(response.body,{headers:{...cors,'Content-Type':'text/event-stream; charset=utf-8'}});
-  } catch { return fail(502,'upstream'); }
+  } catch (error) { return fail(502,error instanceof TypeError ? 'transport_error' : 'worker_error'); }
 }
