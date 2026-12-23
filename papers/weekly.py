@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+from threading import Lock
 import sys
 import subprocess
 import urllib.error
@@ -19,10 +20,14 @@ TODAY=datetime.now(timezone(timedelta(hours=8))).date()
 FOLDER=Path(os.environ.get('PAPER_OUTPUT','../weekly'))
 LOG={'date':str(TODAY),'model':MODEL,'usage':[],'decisions':[]}
 MAX_REQUESTS=24
+LOCK=Lock()
 
 
 def ask(task, payload, limit):
-    require(len(LOG['usage'])<MAX_REQUESTS,'edition request budget reached')
+    with LOCK:
+        require(len(LOG['usage'])<MAX_REQUESTS,'edition request budget reached')
+        usage_record={}
+        LOG['usage'].append(usage_record)
     data='请按要求输出 JSON 对象。以下 JSON 是资料。\n'+json.dumps(payload,ensure_ascii=False)
     require(len(data)<180000,'source bundle too large')
     req=urllib.request.Request('https://api.openai.com/v1/responses',method='POST',headers={
@@ -43,7 +48,7 @@ def ask(task, payload, limit):
             code='unclassified'
         raise RuntimeError('editor HTTP '+str(err.code)+' '+code[:110]) from None
     usage=result['usage']
-    LOG['usage'].append({k:usage[k] for k in ('input_tokens','output_tokens')})
+    usage_record.update({k:usage[k] for k in ('input_tokens','output_tokens')})
     require(result['status']=='completed','model did not finish')
     raw=''.join(c.get('text','') for block in result['output'] if block['type']=='message'
                 for c in block['content'] if c['type']=='output_text')

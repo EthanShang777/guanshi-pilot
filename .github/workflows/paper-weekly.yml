@@ -9,11 +9,11 @@ on:
         type: choice
         description: Preview one selected paper or release the reviewed edition
         options: [preview, release, rebuild]
+        default: preview
       rebuild_id:
         description: Existing article IDs for review only, comma-separated
         type: string
         default: all
-        default: preview
       review_run:
         description: Optional successful preview from today to reuse without another model charge
         type: string
