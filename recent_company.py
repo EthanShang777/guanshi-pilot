@@ -22,6 +22,7 @@ import time
 BASE = 'https://ethanshang777.github.io/guanshi-pilot/records/'
 ID = re.compile(r'[a-f0-9]{24}')
 SOURCES = {
+    'finance.eastmoney.com': r'/a/\d{14,22}\.html',
     'www.chinaventure.com.cn': r'/(?:flash/\d{8}-\d+|news/\d+-\d{8}-\d+)\.html',
     'm.chinaventure.com.cn': r'/news/\d+-\d{8}-\d+\.html',
     'm.pedaily.cn': r'/(?:first/\d+\.shtml|news/\d+)',
@@ -105,7 +106,7 @@ class Article(HTMLParser):
             if tag in ('script','style','nav','footer','aside','noscript') and not self.skip:self.skip=self.depth
             if not self.skip and tag in ('p','br','div'):
                 self.parts.append('\n')
-        elif tag=='article' or tag in ('div','section','main') and (a.get('id') in ('news-content','article-content') or
+        elif tag=='article' or tag in ('div','section','main') and (a.get('id') in ('news-content','article-content','ContentBody') or
                 set((a.get('class') or '').split()) & {'fastinfo_slice_pc','news-content','article-content','article-body','kr-rich-text-wrapper','article-detail-content','release-body','article__content','article-text','article_content','articleContent'}):
             self.depth = 1
     def handle_endtag(self, tag):
@@ -328,6 +329,8 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         urls={u:r[0] for r,d in events for u in d.get('sources',[]) if allowed(u)}
         eligible=not (company.get('namesakes') or company.get('legalCandidates') or (company.get('classification') or {}).get('status')=='identity_conflict')
         existing=prior.get(cid,{})
+        if reviewed.get(cid,{}).get('eventOnly'):
+            existing=reviewed[cid]
         if (existing.get('name')==name and existing.get('registeredName','')==registered
                 and trusted(existing,cid) and existing.get('url') in urls and existing.get('eventId')==urls[existing['url']] and (existing.get('text') or existing.get('declaredName')) and re.fullmatch('[a-f0-9]{64}',existing.get('hash',''))):
             fact=existing
@@ -365,11 +368,12 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
             facts[cid]=fact
         if fact and not has_business:
             info['recentBusiness']={k:fact[k] for k in ('text','url','declaredName','eventId') if fact.get(k)}
+            eligible=eligible and not fact.get('eventOnly')
             info['recentBusiness']['eventOnly']=not eligible
             if fact.get('evidenceUrl'):info['recentBusiness']['url']=fact['evidenceUrl']
         if reviewed_profile.get('business') and not has_business and not (fact and fact.get('text') and eligible):
-            source=reviewed_profile['sources'][0]
-            info['recentBusiness']={**info.get('recentBusiness',{}),'eventId':reviewed_profile['businessEvent'],
+            source=reviewed_profile.get('businessSource') or reviewed_profile['sources'][0]
+            info['recentBusiness']={'eventId':reviewed_profile['businessEvent'],
                                     'url':source,'text':reviewed_profile['business'],'eventOnly':False}
         # Publish bounded, already public source leads even if this pass had
         # no extractable description; the existing verifier owns source triage.
@@ -411,7 +415,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         intro=info.get('intro') or {}
         if not ((company.get('research') or {}).get('fields',{}).get('business') or (briefs.get(cid) or {}).get('business') or intro.get('title') or intro.get('terms')):
             info['recentBusiness']={k:fact[k] for k in ('text','url','declaredName','eventId') if fact.get(k)}
-            info['recentBusiness']['eventOnly']=bool(company.get('namesakes') or company.get('legalCandidates') or (company.get('classification') or {}).get('status')=='identity_conflict')
+            info['recentBusiness']['eventOnly']=bool(fact.get('eventOnly') or company.get('namesakes') or company.get('legalCandidates') or (company.get('classification') or {}).get('status')=='identity_conflict')
             if fact.get('evidenceUrl'):info['recentBusiness']['url']=fact['evidenceUrl']
         facts[cid]=fact
     for cid,profile in profiles.items():
@@ -426,7 +430,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
             if tuple(path[2:4])==(PATHS[profile['code']][1],profile['leaf']) and path[0]==PATHS[profile['code']][0]:
                 info['intro']=dict(title=edit['title'],url=edit['url'])
         if profile.get('business') and cid not in grouped and not (info.get('recentBusiness') or {}).get('text'):
-            info['recentBusiness']=dict(text=profile['business'],url=profile['sources'][0],
+            info['recentBusiness']=dict(text=profile['business'],url=profile.get('businessSource') or profile['sources'][0],
                                         eventId=profile['businessEvent'],eventOnly=False)
     for shard,data in cache.items():
         if shard.startswith('company-overview-'):

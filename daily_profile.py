@@ -30,7 +30,7 @@ RULES = (
 )
 # Allow precise disclosed products. Generic class names only establish a parent.
 PRODUCTS = {
-    '01.01':'射频芯片 模拟芯片 显示驱动芯片 量子芯片',
+    '01.01':'射频芯片 模拟芯片 显示驱动芯片 量子芯片 高速互联芯片 光电互联芯片',
     '01.02':'先进封装 晶圆代工', '01.03':'晶圆检测设备 薄膜沉积设备',
     '02.01':'量子计算机 中性原子量子计算机 离子阱量子计算机 离子阱量子计算', '03.03':'光学传感器 光模块',
     '04.01':'智能眼镜 智能戒指', '05.01':'多模态大模型 世界模型',
@@ -116,6 +116,10 @@ def extract(name, legal, text):
         match=re.match('^'+subject+r'(?:的)?总部(?:位于|设在|设于)(?:中国)?('+'|'.join(REGIONS)+r')(?:市|[，、 ]|$)',s)
         if match and match[1] in PROVINCES:
             areas.add(match[1]+'市')
+        if (re.match('^'+subject+'设计芯片',s) and not BLOCK.search(s)
+                and re.search('电互联与光互联连接.{0,45}交换芯片',s)):
+            classes.add('01.01')
+            products.add('光电互联芯片')
     hint={}
     if len(areas)==1:
         hint.update(area=areas.pop(),basis='披露总部')
@@ -131,6 +135,18 @@ def allowed_source(url):
 def today():
     return datetime.now(timezone(timedelta(hours=8))).date()
 
+def identity_conflict(company):
+    product=company.get('classification') or {}
+    return product.get('status')=='identity_conflict' and product.get('reason') not in (
+        '当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。',
+        '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。')
+
+def linked(review, urls):
+    from hashlib import sha256
+    if review.get('linkedSourceHash'):
+        return any(sha256(url.encode()).hexdigest()==review['linkedSourceHash'] for url in urls)
+    return review.get('linkedSource') in urls
+
 def review_hint(row, company, review, cues):
     eid,name,_,day=row[:4]
     key=row[11].partition('=')[2]
@@ -140,19 +156,18 @@ def review_hint(row, company, review, cues):
         raise ValueError('Profile event mismatch '+eid)
     if review and (review['company']!=key or review['name'] not in names or review.get('day')!=day):
         return {'pending':'主体绑定变化'}
-    if review.get('linkedSource') and review['linkedSource'] not in event[5]:
+    if (review.get('linkedSource') or review.get('linkedSourceHash')) and not linked(review,event[5]):
         return {'pending':'融资来源变化'}
     if review.get('hold'):
         return {'pending':review['reason']}
     # A product-source rejection is not evidence that the event belongs to a
     # different company. Require the reviewed event, date, ID and name in this case.
-    product=company.get('classification') or {}
-    rejected=product.get('status')=='identity_conflict'
-    if rejected and product.get('reason') not in (
-            '当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。',
-            '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。'):
+    if identity_conflict(company):
         return {'pending':'主体冲突'}
     item={k:v for k,v in review.items() if k not in ('company','name','day','reason')}
+    if item.get('website') and (item['website'] not in item.get('sources',[])
+            or not re.fullmatch(r'https://[a-zA-Z0-9.-]+/(?:[\w./-]*)',item['website'])):
+        raise ValueError('Unverified website '+eid)
     if item.get('reviewedRoot'):
         urls=item.get('sectorSources') or []
         if (len(set(urls))<2 or not set(urls)<=set(item.get('sources',[])) or not item.get('leaf')):
@@ -193,7 +208,7 @@ def review_hint(row, company, review, cues):
             if item['code']==code and len(leaves)==1:
                 leaf=leaves.pop()
                 item.setdefault('leaf',leaf)
-                if not review and leaf in evidence:
+                if (not review or review.get('event')==eid and not review.get('business')) and leaf in evidence:
                     item['business']='主营方向为'+leaf+'。'
                     item['sources']=[evidence[leaf],*item.get('sources',[])]
     if not item.get('area') and not company.get('legalCandidates'):
@@ -209,7 +224,8 @@ def project(records):
     from recent_company import recent_rows
     review=read(HERE/'daily-profile-review.json')
     from daily_source_profiles import prepare
-    renamed=prepare(records,review)
+    checks={}
+    renamed=prepare(records,review,checks)
     ledger=read(HERE/'ledger.json')['events']
     cues={url:e for e in ledger for url in e.get('sources',[]) if e.get('profileHints') or e.get('registered_name')}
     manifest=read(records/'manifest.json')
@@ -253,6 +269,8 @@ def project(records):
                 for field in ('area','business','code'):
                     if p.get(field) and field not in chosen:
                         chosen[field]=p[field]
+                        if field=='business':
+                            chosen['businessSource']=p['sources'][0]
                         if field=='area':
                             chosen.update(location(p[field],p['basis']))
                             if p.get('legal'):chosen['legal']=p['legal']
@@ -264,9 +282,16 @@ def project(records):
                                     chosen[name]=p[name]
                         chosen.setdefault('sources',[]).extend(p.get('sources',[]))
                         chosen[field+'Event']=row[0]
-            if chosen:
+            for field in ('website','disclosedLegal'):
+                values={h[field] for _,h in items if h.get(field)}
+                if len(values)==1:
+                    chosen[field]=values.pop()
+                    for _,h in items:
+                        if h.get(field):
+                            chosen.setdefault('sources',[]).extend(h.get('sources',[]))
+            if chosen or any(h.get('displayName') for _,h in items):
                 for event, hint in items:
-                    if hint.get('event')==event[0] and hint.get('business')==chosen.get('business'):
+                    if hint.get('event')==event[0] and (not hint.get('business') or hint['business']==chosen.get('business')):
                         chosen['sourceCard']=review[event[0]]
                         break
                 chosen['sources']=list(dict.fromkeys(chosen.get('sources',[])))
@@ -285,6 +310,8 @@ def project(records):
                     changes[row[0]]=(key,area,chosen.get('country',''))
                     row[10]=area
         if dirty:write(file,companies)
+    for key,check in checks.items():
+        profiles.setdefault(key,{})['officialCheck']=check
     write(records/'financing-profiles.json',profiles)
     if not changes and not renamed:
         return

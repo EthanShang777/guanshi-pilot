@@ -7,7 +7,7 @@ import time
 
 from profile_evidence import PE, direct_page, distinctive, key_name
 from company_names import refresh_snapshot
-from daily_profile import LEGAL, read, extract, today
+from daily_profile import LEGAL, read, extract, today, linked, identity_conflict
 from recent_company import recent_rows
 
 
@@ -32,11 +32,14 @@ def profile_card(name, url, page):
 
 def eligible(company):
     return not (company.get('redirect') or company.get('namesakes') or company.get('legalCandidates')
-                or (company.get('classification') or {}).get('status') == 'identity_conflict')
+                or identity_conflict(company))
 
 
-def prepare(records, reviews):
+def prepare(records, reviews, checks):
     """Normal full publication alone may read new issuer cards. UI refreshes only replay."""
+    from official_discovery import discover
+    from hashlib import sha256
+    from datetime import timedelta
     from business_queue import SharedFetcher
     from classification_worker import FetchError
     from publication_guard import live
@@ -53,7 +56,9 @@ def prepare(records, reviews):
     current = {row[0]:row[11].partition('=')[2] for row in rows}
     for key, value in prior.items():
         if card := value.get('sourceCard'):
-            if key == card['company'] and PE.fullmatch(card['linkedSource']):
+            if key == card['company'] and (PE.fullmatch(card.get('linkedSource','')) or
+                    (card.get('method') in ('official','corroborated-site','disclosure')
+                     and re.fullmatch('[0-9a-f]{64}',card.get('contentHash','')) and card.get('linkedSourceHash'))):
                 reviews.setdefault(card['event'],card)
     owners = defaultdict(set)
     for index in read(records/'company-lookup.json'):
@@ -69,32 +74,75 @@ def prepare(records, reviews):
     count = 0
     seen = set()
     fetcher = SharedFetcher()
-    until = time.monotonic()+40
-    for row in (rows if full else ()):
-        if count>=12 or time.monotonic()>=until:
-            break
-        eid = row[0]
+    fetcher.timeout = 4
+    until = time.monotonic()+45
+    cutoff = (today()-timedelta(days=3)).isoformat()
+    for row in rows:
+        eid, name = row[:2]
         key = current[eid]
-        if eid in reviews or key in seen or key in manual or not LEGAL.fullmatch(row[1]):
+        if key in seen:
+            continue
+        seen.add(key)
+        previous = prior.get(key,{}).get('officialCheck',{})
+        if previous.get('event')==eid:
+            checks[key]=previous
+        if not full or count>=8 or time.monotonic()>=until:
+            continue
+        review = reviews.get(eid,{})
+        if (review.get('hold') or key in manual
+                or review and not review.get('event') and any(review.get(f) for f in ('business','code','displayName'))
+                or review.get('business') and review.get('displayName')
+                or checks.get(key,{}).get('day','')>cutoff):
             continue
         company = get(key)
-        if not company or not eligible(company) or company['name']!=row[1]:
+        if not company or not eligible(company) or company['name']!=name:
             continue
-        links = {u for e in company['events'] if e[0]=='deal.html?id='+eid for u in e[5] if PE.fullmatch(u)}
-        if len(links)!=1:
+        if not LEGAL.fullmatch(name) and (review.get('business') or prior.get(key,{}).get('business')
+                or (company.get('research') or {}).get('fields',{}).get('business')):
             continue
-        url, = links
-        seen.add(key)
+        matches=[e for e in company['events'] if e[0]=='deal.html?id='+eid and e[1]==row[3]]
+        if len(matches)!=1 or not matches[0][5]:
+            continue
+        links = matches[0][5]
         count += 1
-        try:
-            card = profile_card(company['name'],url,fetcher.page(url,datetime.now(timezone.utc)))
-        except (FetchError, OSError, ValueError):
-            continue
+        check = checks[key] = dict(event=eid,day=today().isoformat())
+        card = discover(fetcher,key,company,links,until,check)
         if card:
-            reviews[eid] = dict(card, event=eid, company=key, day=row[3])
+            pin=next((u for u in card['sources'] if u in links),links[0])
+            card['linkedSourceHash']=sha256(pin.encode()).hexdigest()
+        pe = {u for u in links if PE.fullmatch(u)}
+        if len(pe)==1 and LEGAL.fullmatch(name) and time.monotonic()<until and (
+                not card or not card.get('business') or not card.get('displayName')):
+            url, = pe
+            try:
+                extra = profile_card(name,url,fetcher.page(url,datetime.now(timezone.utc)))
+            except (FetchError, OSError, ValueError):
+                extra = None
+            if extra and not card:
+                card = extra
+            elif extra and card and card.get('displayName',extra['displayName'])==extra['displayName']:
+                if not card.get('business'):
+                    extra['sources'].extend(card['sources'])
+                    if card.get('website'):
+                        extra['website']=card['website']
+                    card=extra
+                else:
+                    card.update(displayName=extra['displayName'],linkedSourceHash=sha256(url.encode()).hexdigest())
+                    card['sources'].append(url)
+        if card and not review.get('reason') and not (review.get('business') and not card.get('business')):
+            reviews[eid] = dict(card,event=eid,company=key,day=row[3])
+            check['result']=card.get('method','issuer-card')
+        else:
+            check['result']='unresolved'
+    if count:
+        print('Official site checks',count,'search',dict(Counter(c['search'] for c in checks.values())),
+              'result',dict(Counter(c['result'] for c in checks.values())))
     labels = {}
     proposed = Counter(key_name(v['displayName']) for v in reviews.values() if v.get('displayName'))
     for eid, review in reviews.items():
+        if review.get('event') and not eligible(get(review['company']) or {'redirect':True}):
+            reviews[eid]=dict(company=review['company'],name=review['name'],day=review['day'],hold=True,reason='公司身份待复核')
+            continue
         if not review.get('displayName'):
             continue
         key, brand, legal = review['company'], review['displayName'], review['name']
@@ -104,7 +152,7 @@ def prepare(records, reviews):
                 reviews[eid] = dict(company=key,name=legal,day=review['day'],hold=True,reason='公司身份待复核')
             continue
         matches = [e for e in company['events'] if e[0]=='deal.html?id='+eid]
-        if (len(matches)!=1 or matches[0][1]!=review['day'] or review['linkedSource'] not in matches[0][5]
+        if (len(matches)!=1 or matches[0][1]!=review['day'] or not linked(review,matches[0][5])
                 or (company.get('registeredName') or company['name'])!=legal
                 or company['name'] not in (brand,legal) or not distinctive(brand,legal)
                 or proposed[key_name(brand)]!=1 or owners[key_name(brand)]-{legal,brand}):

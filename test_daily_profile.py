@@ -43,7 +43,7 @@ class DailyProfileTests(TestCase):
     def test_review(self):
         review=json.loads(Path(__file__).with_name('daily-profile-review.json').read_bytes())
         # The two identical Shengwu profiles now follow one verified round.
-        self.assertEqual(len(review),261)
+        self.assertEqual(len(review),273)
         self.assertNotIn('55343ed1b0e29fdd525c2240',review)
         self.assertEqual(review['aa4170601b5430b07a9539e6']['company'],'6f3d166982d79bb49f4bf97c')
         for eid,item in review.items():

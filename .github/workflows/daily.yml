@@ -7,6 +7,11 @@ on:
       - 'historical-financing/*.csv'
       - 'historical-financing/*.json'
       - 'publish_master.py'
+      - 'daily_profile.py'
+      - 'daily-profile-review.json'
+      - 'daily_source_profiles.py'
+      - 'official_discovery.py'
+      - 'recent_company.py'
       - 'page_delivery.py'
       - 'sector-exploded.webp'
       - 'fund_master.py'
@@ -441,7 +446,7 @@ jobs:
       - name: Verify and enrich recent financing company links
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
         run: |
-          python3 -m unittest test_recent_company
+          python3 -m unittest test_recent_company test_official_discovery test_daily_profile
           TZ=Asia/Shanghai python3 recent_company.py
       - name: Verify frozen historical records stayed unchanged
         if: inputs.classification_queue != ''

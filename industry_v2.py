@@ -150,6 +150,12 @@ def level_receipt(companies,tax,primary):
 # A broad directory label can appear when a legal name first gains an alias.
 # Keep these event-bound paths only while the exact, reviewed source still applies.
 EVENT_PATHS = {
+    '1ef5587af386ec44388bbde2': (
+        'fb76c96784cae8b73380c524', '辽宁希泰科技有限公司', '希泰科技',
+        ('industrial','生产设备',''), '08.03', '焊接波纹管', 'https://www.weldedbellows.cn/'),
+    '13ec52a1714c9842a2b4aca5': (
+        '0827bfcadf6928bec77e8ab0', '华科冷芯（上海）动力科技有限公司', '华科冷芯',
+        ('industrial','生产设备',''), '08.03', '液冷微型泵', 'https://www.sxvca.org.cn/newsinfo/11222011.html'),
     '3b79c6a056f4034f35efd5fb': (
         '1ef7940d2e9dddd0e9a1685f', '沂普光电（福建）有限公司', '沂普光电',
         ('devices','待细分',''), '08.02', '光学仪器', 'https://m.pedaily.cn/vc/company/33415.html'),

@@ -669,6 +669,23 @@
     if(!location.hash)return;const target=document.getElementById(location.hash.slice(1));
     if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}
   }
+  function companyWebsite(row,info){
+    const profile=info?.financingProfile;
+    if(profile?.website&&profile.sources?.includes(profile.website))return profile.website;
+    const c=row.classification;
+    if(!['verified','multi_business'].includes(c?.status)||row.namesakes?.length||row.legalCandidates?.length)return;
+    const refs=new Set((c.products||[]).filter(p=>p.factsVerified).flatMap(p=>p.evidenceRefs||[]));
+    const sites=new Map();
+    for(const e of c.evidence||[]){
+      if(e.sourceKind!=='official_product'||!refs.has(e.id))continue;
+      try{
+        const url=new URL(e.url);
+        if(url.protocol!=='https:'||url.username||url.password||url.port||/^(blog|news|docs|support)\./i.test(url.hostname))continue;
+        sites.set(url.hostname.replace(/^www\./,''),url.origin+'/');
+      }catch{}
+    }
+    if(sites.size===1)return sites.values().next().value;
+  }
   function companyHeader(bar,row,primary,info,financing){
     const head=bar.parentElement, identity=head.querySelector('.object-identity');
     const path=make('nav',null,'co-path');
@@ -682,9 +699,19 @@
       }
     }else path.append(make('span',primary?'主业待核':row.primary||'公司档案'));
     identity.prepend(path);
-    const disclosedName=(!row.registeredName&&!info?.recentBusiness?.eventOnly&&info?.recentBusiness?.declaredName)?'融资披露主体 '+info.recentBusiness.declaredName:'';
+    const legal=info?.financingProfile?.disclosedLegal||(!info?.recentBusiness?.eventOnly&&info?.recentBusiness?.declaredName);
+    const disclosedName=!row.registeredName&&legal&&legal!==row.name?'融资披露主体 '+legal:'';
     const meta=[row.registeredName!==row.name&&row.registeredName,disclosedName,row.location&&info?.financingProfile?.area===row.location&&info.financingProfile.basis!=='公开披露'?row.location+'（'+info.financingProfile.basis+'）':row.location].filter(Boolean);
-    if(meta.length)identity.append(make('p',meta.join('　·　'),'co-legal'));
+    const line=make('p',meta.join('　·　'),'co-legal');
+    const site=companyWebsite(row,info);
+    if(site&&/^https:\/\/[a-zA-Z0-9.-]+\//.test(site)){
+      const domain=new URL(site).hostname.replace(/^www\./,'');
+      const link=anchor('官网 '+domain+' ↗',site);
+      link.target='_blank';link.rel='noopener noreferrer';
+      if(meta.length)line.append('　·　');
+      line.append(link);
+    }
+    if(line.childNodes.length&&line.textContent)identity.append(line);
     if(!financing.length)return;
     const latest=financing.find(e=>e[1])||financing[0];
     const [href,day,stage,amount]=latest;
