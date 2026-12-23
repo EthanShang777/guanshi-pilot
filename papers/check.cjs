@@ -108,9 +108,18 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
      }
      if(link.includes('rt2')){
       for(let i=0;i<4;i++)await p.locator('figure:has(#experiment) .knobs input').press('ArrowLeft');
-      await p.locator('[data-variant="2"]').click();
-      assert.match(await read.innerText(),/2\.023/);
+      const target=p.locator('figure:has(#experiment) .knobs input');
+      assert.equal(await target.inputValue(),'6');
+      for(const [i,moved] of [0,0.8,2].entries()){
+       await p.locator('[data-variant="'+i+'"]').click();
+       const mm=((6+moved-5.9765625)*10).toFixed(3);
+       assert.equal((await read.innerText()).replace(/\s+/g,' '),'第 204 格 · 量化误差 0.234 mm 执行总偏差 '+mm+' mm');
+      }
       await shot('rt2');
+      await target.press('End');
+      assert.match(await read.innerText(),/第 255 格/);
+      const ticks=await p.locator('#experiment text').allTextContents();
+      assert(ticks.includes('12')&&ticks.includes('拍摄 10 cm　→　执行 12.0 cm'));
      }
      await p.locator('summary').last().click();
     }
