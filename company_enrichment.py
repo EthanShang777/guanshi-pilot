@@ -127,6 +127,28 @@ def held_product_headline(key, row, task, sources):
             and bound_headline(key,row,task,sources))
 
 
+def requeued_display_name(key, row, task, sources, decision):
+    """An unchanged display name can outlive a product-only recheck.
+    This only qualifies a prior statement for comparison, never a new one.
+    """
+    old=row.get('classification') or {}
+    current=task.get('result') or {}
+    company=task.get('company') or {}
+    legal=row.get('registeredName') or ''
+    name=row.get('name')
+    applied=row.get('profileEvidence') or {}
+    if decision or applied:
+        if not (decision.get('legal')==legal and decision.get('name')==applied.get('name')==name
+                and same_profile_proof(applied,decision)):
+            return False
+    return (task.get('status')==current.get('status')=='queued'
+            and old.get('status')=='identity_conflict' and old.get('companyId')==key
+            and name and name==old.get('name')==current.get('name')==company.get('name')
+            and LEGAL.fullmatch(legal) and not current.get('products')
+            and bound_headline(key,row,task,sources)
+            and product_source_gap(dict(task,result=old),row,key=key,decision=decision))
+
+
 def accepted_intros(keys, read):
     # Only a guarded release can attest a previously displayed headline.
     marker = read('company-coverage.json')
@@ -150,7 +172,7 @@ def accepted_intros(keys, read):
     return prior
 
 
-def evidence(state, rows, prior=None):
+def evidence(state, rows, prior=None, *, recheck=None):
     # Compare a source binding with today's company, not with an old display alias.
     names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
     repeated = Counter(normalized_name(n) for n in names.values())
@@ -194,10 +216,24 @@ def evidence(state, rows, prior=None):
                   and not public.get('products'))
         if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_gap)
-                or task.get('active') is False
-                or (public.get('status') == 'identity_conflict' and not same_gap
-                    and not held_product_headline(k,row,task,sources)
-                    and not requeued_gap(k,row,task,sources,state.get('profileDecisions',{}).get(k,{})))):
+                or task.get('active') is False):
+            yield k,'identity',None
+            continue
+        decision=state.get('profileDecisions',{}).get(k,{})
+        if (public.get('status')=='identity_conflict' and not same_gap
+                and not held_product_headline(k,row,task,sources)
+                and not requeued_gap(k,row,task,sources,decision)):
+            if k not in pending and requeued_display_name(k,row,task,sources,decision):
+                if recheck is not None:
+                    recheck.add(k)
+                accepted=(prior or {}).get(k) or {}
+                url,title=accepted.get('url'),accepted.get('title')
+                # Pool admission checked the current legal name, ID, URL and source hash.
+                if (url in sources and PROFILE.fullmatch(url) and clean(title,True)
+                        and title==sources[url][0]):
+                    terms=[t for t in accepted.get('terms',[]) if clean(t) and t in sources[url][1]]
+                    yield k,'retained',dict(title=title,url=url,terms=terms,hash=sources[url][2])
+                    continue
             yield k,'identity',None
             continue
         # A named issuer's own statement does not approve or depend on a taxonomy path.
@@ -276,11 +312,12 @@ def project(records, state, audit=None, *, prior=None):
     if len(rows)!=read('manifest')['companies'] or not brands:
         raise ValueError('Incomplete release')
     briefs = read('answer-briefs')
-    candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows)}
+    recheck = set()
+    candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows,recheck=recheck)}
     conflicts = {k for k,(reason,_) in candidates.items() if reason=='conflict'}
     retained = []
-    if conflicts and prior is not None:
-        approved = prior(conflicts)
+    if (conflicts or recheck) and prior is not None:
+        approved = prior(conflicts | recheck)
         if approved:
             for k,reason,obj in evidence(state,rows,approved):
                 if reason=='retained':

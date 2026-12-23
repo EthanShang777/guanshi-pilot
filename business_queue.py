@@ -352,6 +352,33 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     rows={}
     for shard in fetcher.shards.values():
         rows.update({k:r for k,r in shard.items() if k in current and not r.get('redirect')})
+    frozen=set(protected)
+    # Reviewed alternatives must not depend on which profiles a product scan
+    # happened to open. Read only missing public profile shards through the
+    # existing shared cache. Never request the article again or guess a binding.
+    needed=(REVIEWED.keys() & target_ids & current) - proofs.keys() - rows.keys() - frozen
+    by_prefix=defaultdict(list)
+    for k in sorted(needed):
+        if (tasks.get(k,{}).get('active') is not False
+                and inventory[k]['name']==REVIEWED[k]['name']
+                and not inventory[k].get('identityCandidates')):
+            by_prefix[k[:2]].append(k)
+    # Bound the extra public reads, rotating past unavailable prefixes.
+    prefixes=sorted(by_prefix)
+    offset=int(now.timestamp()//3600) % max(1,len(prefixes))
+    for prefix in (prefixes[offset:]+prefixes[:offset])[:4]:
+        keys=by_prefix[prefix]
+        url=urljoin(w.DEFAULT_BASE,'records/company-'+prefix+'.json')
+        try:
+            shard=fetcher.json(url)
+        except w.FetchError:
+            stats['reviewProfileErrors']+=1
+            continue
+        for k in keys:
+            row=shard.get(k)
+            if row and not row.get('redirect') and reviewed_source(k,row):
+                rows[k]=row
+                stats['reviewProfilesLoaded']+=1
     # Some industry index shards omit legal names. Never drop a public binding
     # or retry the same URL just because this pass loaded a different shard.
     bindings=queue.setdefault('bindings',{})
@@ -383,7 +410,6 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     cache=shared_keys(state,names)
     pending=set(state.get('primaryReviewPending',[]))
     previous_cache=set(cache)
-    frozen=set(protected)
     blocked=set()
     for k in current:
         row=rows.get(k,{})
@@ -395,7 +421,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 or (row.get('classification') or {}).get('status')=='identity_conflict'):
             blocked.add(k)
     for k,row in rows.items():
-        if k not in target_ids or k in blocked or k in cache or k in proofs:
+        if k not in target_ids or k in blocked or k in cache or k in proofs or tasks.get(k,{}).get('active') is False:
             continue
         fields=(row.get('research') or {}).get('fields',{})
         if fields.get('business'):

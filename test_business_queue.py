@@ -278,3 +278,34 @@ class AdditionalBusinessSources(TestCase):
             self.assertEqual(first['newRecords'],1)
             self.assertEqual(run()['newRecords'],0)
             self.assertEqual(set(state['businessQueue']['facts']),{k})
+
+    def test_missing_reviewed_shard_uses_cached_public_profile_only(self):
+        k,item=next(iter(b.REVIEWED.items()))
+        row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']],events=[])
+        state=dict(companies={},businessQueue={'scan':{'next':'2027'}})
+        inv={k:dict(row,companyId=k)}
+        f=b.SharedFetcher()
+        with TemporaryDirectory() as d, patch.object(f,'page',side_effect=AssertionError), patch.object(
+                w.PublicFetcher,'json',return_value={k:row}) as read, patch.object(b,'cohort',return_value={k}):
+            def run(**kw):
+                return b.run(state,inv,f,Path(d),NOW,**kw)
+            self.assertEqual(run(protected={k})['newRecords'],0)
+            read.assert_not_called()
+            report=run()
+            self.assertEqual(report['stats']['reviewProfilesLoaded'],1)
+            self.assertEqual(report['stats']['reviewedReused'],1)
+            self.assertNotIn('attempted',report['stats'])
+            self.assertEqual(run()['newRecords'],0)
+            read.assert_called_once_with(b.urljoin(w.DEFAULT_BASE,'records/company-'+k[:2]+'.json'))
+
+    def test_review_profile_unavailable_or_wrong_anchor_never_adopts(self):
+        k,item=next(iter(b.REVIEWED.items()))
+        inv={k:dict(companyId=k,name=item['name'])}
+        for reply in [w.FetchError('offline'),{k:dict(name=item['name'],registeredName=item['legal'])}]:
+            state=dict(companies={},businessQueue={'scan':{'next':'2027'}})
+            f=b.SharedFetcher()
+            with TemporaryDirectory() as d, patch.object(f,'page',side_effect=AssertionError), patch.object(
+                    f,'json',side_effect=[reply]), patch.object(b,'cohort',return_value={k}):
+                report=b.run(state,inv,f,Path(d),NOW)
+                self.assertEqual(report['newRecords'],0)
+                self.assertNotIn(k,state['businessQueue']['facts'])

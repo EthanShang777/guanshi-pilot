@@ -1,3 +1,4 @@
+import unittest.mock
 import unittest
 from company_enrichment import evidence, relations, clean
 
@@ -138,6 +139,37 @@ class IndependentHeadline(unittest.TestCase):
             (self.task['result'],'companyId','other'),(public['diagnostics']['counts'],'ambiguousMatches',1)]:
             with self.subTest(field=field),patch.dict(obj,{field:value}):
                 self.assertEqual(self.check(),'identity')
+
+    def test_requeued_alias_requires_exact_accepted_text_and_source(self):
+        self.task['result']['name']='测试'
+        old=self.row['classification']
+        old['name']='测试'
+        title=self.fact['headline']
+        url=self.fact['url']
+        accepted={'title':title,'url':url,'terms':['光学玻璃','陈旧产品']}
+        self.fact['objects']=['光学玻璃']
+        def verdict(prior):
+            return next(evidence(self.state,{'k':self.row},{'k':prior}))[1:]
+        self.assertEqual(self.check(),'identity')
+        kind,obj=verdict(accepted)
+        self.assertEqual((kind,obj['title'],obj['terms']),('retained',title,['光学玻璃']))
+        for wrong in (dict(accepted,title='不同介绍'),dict(accepted,url=url+'x'),{}):
+            self.assertEqual(verdict(wrong),('identity',None))
+        for obj,field,val in [(self.row,'namesakes',['other']),(self.row,'legalCandidates',['other']),
+                (self.task['company'],'registeredName','另一主体'),(self.task['result'],'name','不同简称'),
+                (self.task['result'],'products',[{}]),(self.task['result'],'companyId','other'),
+                (self.task,'active',False),(self.state,'primaryReviewPending',['k']),
+                (self.row['profileEvidence'],'proof',[]),(old,'reason','主体重名'),
+                (old,'companyId','other'),(old,'products',[{}]),
+                (old['diagnostics']['counts'],'ambiguousMatches',1)]:
+            with self.subTest(field=field), unittest.mock.patch.dict(obj,{field:val}):
+                self.assertEqual(verdict(accepted),('identity',None))
+        # A registered company without a profile rename still needs the same
+        # owner ID, current bound source and the accepted exact headline.
+        self.row.pop('profileEvidence')
+        self.state['profileDecisions']={}
+        self.assertEqual(verdict(accepted)[0],'retained')
+        self.assertEqual(self.check(),'identity')
 
     def test_primary_review_pending_keeps_only_bound_business(self):
         del self.row['classification']
