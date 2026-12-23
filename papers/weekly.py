@@ -122,8 +122,10 @@ def prepare(row,track,body,entry,pages=()):
     evidence=dict(company=row['company'],date=row['published'],title=row['title'],track=track,
                   byline=names,contributors=bool(row.get('contributors')),source=body)
     feedback=[]
+    previous=None
     for turn in range(2):
-        draft=ask(prompts.DRAFT,dict(evidence,fix=feedback),23000)
+        draft=ask(prompts.DRAFT,dict(evidence,fix=feedback,previous=previous),23000)
+        previous=draft
         if draft.get('skip'):
             entry.update(status='declined',reason=str(draft['skip'])[:250])
             return

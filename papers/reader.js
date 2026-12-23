@@ -235,13 +235,14 @@ function sensitivityLab(l){
 function pairLab(c){
   const buttons=[...document.querySelectorAll('[data-pair]')];
   const limit=Math.max(...c.rows.flatMap(([,a,b])=>[a,b]),Number.MIN_VALUE);
-  const bar=(v,j)=>`<div class="jpair"><span>${esc(c.labels[j])}</span><b>${fmtNumber(v)}${esc(c.unit)}</b></div>
+  const bar=(v,j,labels)=>`<div class="jpair"><span>${esc(labels[j])}</span><b>${fmtNumber(v)}${esc(c.unit)}</b></div>
     <div class="pairbar"><div style="width:${v/limit*100}%;background:${j?teal:blue}"></div></div>`;
   function show(i){
     const [,a,b,comment]=c.rows[i];
     buttons.forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
     const unit=['%','％'].includes(c.unit)?' 个百分点':c.unit;
-    $('#pairs').innerHTML=bar(a,0)+bar(b,1)+`<strong>后者减前者　${b>a?'+':''}${fmtNumber(b-a)}${esc(unit)}</strong><p>${esc(comment)}</p>`;
+    const labels=active.id==='oversight'?[['全体尝试题（含最重要题）','最重要题'],['任职年限最短组','任职年限最长组']][i]:c.labels;
+    $('#pairs').innerHTML=bar(a,0,labels)+bar(b,1,labels)+`<strong>后者减前者　${b>a?'+':''}${fmtNumber(b-a)}${esc(unit)}</strong><p>${esc(comment)}</p>`;
   }
   buttons.forEach((el,j)=>el.onclick=()=>show(j));show(0);
 }

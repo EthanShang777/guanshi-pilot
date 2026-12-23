@@ -9,6 +9,7 @@ from .edition import require, ROOT
 import os,json
 from hashlib import sha256
 
+CLASSICS={'rt2':'2307.15818','transformer':'1706.03762','diffusion-policy':'2303.04137'}
 FOCUS={
 'oversight':'披露、察觉、异议、理解四个分母，选择偏差与猜测基线，设计有成本约束的监督实验。',
 'helix':'从训练起点到入户盲评，任务内相关性、失败恢复、分布外和预算公平性。不能反推每户分布。',
@@ -22,13 +23,17 @@ def one(w):
     key=w['id']
     log={'id':key,'version':VERSION,'reviews':[],'status':'held'}
     try:
-        body,pages=full_source(dict(url=w['source'],company=w['company']),w.get('preprint',{}).get('url'))
+        primary=w.get('preprint',{}).get('url')
+        if key in CLASSICS:
+            primary='https://arxiv.org/abs/'+CLASSICS[key]
+            require(w['source']==primary,'classic source changed')
+        body,pages=full_source(dict(url=w['source'],company=w['company']),primary)
         require(2400<len(body)<139000,'paper length '+str(len(body)))
         log.update(source_sha256=sha256(body.encode()).hexdigest(),length=len(body))
         data=dict(source=body,focus=FOCUS[key],original={k:v for k,v in w.items() if k not in ('references','pointers','lab','comparison','tables')})
         scene=(ROOT/'scenes.js').read_text()
         start="scenes['"+key+"']="
-        data.update(existing=True,scene=(scene.split(start,1)[1].split("\n};",1)[0] if start in scene else "original.frames"))
+        data.update(existing=True,scene=(start+scene.split(start,1)[1].split("\n};",1)[0]+"\n};" if start in scene else "original.frames"))
         if os.environ.get('REVIEW_MODE')=='audit':
             clean=json.loads((ROOT/'revisions'/(key+'.json')).read_bytes())
             data['original'].pop('sections')

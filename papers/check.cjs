@@ -75,7 +75,31 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
        await p.locator('.'+key).screenshot({path:path.join(process.env.SHOTS,id+key+width+'.png')});
       }
      }
+     if(link.includes('oversight')){
+      for(const key of ['Home','End']){
+       await p.locator('figure:has(#experiment) input').press(key);
+       for(const i of [0,1,2]){
+        await p.locator('[data-step="'+i+'"]').click();
+        assert.match(await read.innerText(),/异议 1 .* 10/);
+       }
+       assert.match(await p.locator('#experiment').textContent(),/理解率未知/);
+      }
+     }
+     if(link.includes('helix')){
+      for(const [j,term] of ['实测','少一件','教学假设'].entries()){
+       await p.locator('[data-step="'+j+'"]').click();
+       assert((await read.innerText()).includes(term));
+      }
+     }
      if(link.includes('moe')){
+      for(const [j,expected] of [['5.08','3.98'],['8.34','7.10'],['6.04','5.40']].entries()){
+       await p.locator('[data-pick="'+j+'"]').click();
+       for(let n=0;n<2;n++){
+        await p.locator('[data-variant="'+n+'"]').click();
+        assert((await read.innerText()).endsWith(expected[n]));
+       }
+      }
+      await p.locator('[data-variant="0"]').click();
       await p.locator('[data-pick="0"]').click();
       assert.match(await read.innerText(),/5\.08/);
       await p.locator('[data-variant="1"]').click();

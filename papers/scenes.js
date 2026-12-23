@@ -54,7 +54,7 @@ scenes['helix']=(s,v)=>{
   }
   if(s===2)a+=label(280,252,`全程通过的概率  ${(100*rate).toFixed(1)}%`,teal,19);
   if(s>0)a+=path('M44 193 H516',blue,1.5,true);
-  return [a,`教学假设 · 无重试 · 0.95 的 ${v} 次方 ≈ ${(100*rate).toFixed(1)}%`];
+  return [a,s===0?'实测 · 跨任务的整项通过率，与下方玩具数量无关':s===1?`收拾 ${v} 件 · 少一件就未通过`:`教学假设 · 无重试 · 0.95 的 ${v} 次方 ≈ ${(100*rate).toFixed(1)}%`];
 };
 scenes['rt2']=(s,v,lag=0)=>{
   const bin=Math.min(255,Math.floor((v+10)*256/20)),x=(bin+.5)*20/256-10;
