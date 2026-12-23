@@ -10,12 +10,29 @@ ENGINES={'ddg':'https://html.duckduckgo.com/html/?q=','so':'https://www.so.com/s
 ENGINES.update(clearbit='https://autocomplete.clearbit.com/v1/companies/suggest?query=',
                yahoo='https://search.yahoo.com/search?p=',bing='https://www.bing.com/search?q=',
                baidu='https://www.baidu.com/s?wd=',brave='https://search.brave.com/search?q=',
+               naver='https://search.naver.com/search.naver?query=',
+               google='https://www.google.com/search?q=',
+               japan='https://search.yahoo.co.jp/search?p=',
+               yandex='https://yandex.com/search/?text=',
+               toutiao='https://so.toutiao.com/search?keyword=',
                mojeek='https://www.mojeek.com/search?q=')
 
 def outbound(engine,attrs):
     from urllib.parse import unquote
     import base64
     link=attrs.get('href') or ''
+    if engine in ('naver','japan','google','yandex','toutiao'):
+        try:
+            if engine=='google' and link.startswith('/url?'):
+                link=parse_qs(urlsplit(link).query).get('q',[''])[0]
+            if engine=='toutiao':
+                link=attrs.get('data-url') or link
+                if 'url=' in link:
+                    link=parse_qs(urlsplit(link).query).get('url',[''])[0]
+            if link.startswith(('https://','http://')) and not re.search(r'naver|yahoo|google|yandex|toutiao|bytedance|gstatic|line\.me|lycorp|daum\.net|nid\.cc',urlsplit(link).hostname or ''):
+                return link
+        except ValueError:pass
+        return ''
     if engine=='baidu':
         return attrs.get('mu') or ''
     if engine=='yahoo':
@@ -64,6 +81,8 @@ class Results(HTMLParser):
 def query(row,engine):
     name=row['name']
     legal=row['legal'] or name
+    if engine in ('naver','google','japan','bing','yandex','toutiao'):
+        return '"'+query(row,'clearbit')+'"'
     if engine=='clearbit':
         return re.sub(r'(?i)[, ]+(inc\.?|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab|b\.v\.)$','',name).strip()
     if engine=='so-legal':
@@ -75,9 +94,17 @@ def search(name,engine):
     q=query(name,engine)
     engine=engine.split('-')[0]
     u=ENGINES[engine]+quote(q)
-    r=subprocess.run(['curl','-q','--silent','--show-error','--proto','=https','-A','Guanshi-ProductResearch/1.0','--max-time','10','--max-filesize','1500000','--compressed','-w','\n%{http_code}',u],capture_output=True,timeout=14)
+    r=subprocess.run(['curl','-q','--silent','--show-error','--proto','=https','-A','Guanshi-ProductResearch/1.0','--max-time','10','--max-filesize','1500000','--compressed','-w','\n%{redirect_url}\n%{http_code}',u],capture_output=True,timeout=14)
     b,_,status=r.stdout.rpartition(b'\n')
-    if status!=b'200':return dict(query=q,status=status.decode(),pages=[])
+    b,_,redirect=b.rpartition(b'\n')
+    if status!=b'200':
+        detail=''
+        if redirect:
+            try:
+                u=urlsplit(redirect.decode('utf8','replace'))
+                detail=(u.hostname or '')+re.sub('[^a-zA-Z/._-]','',u.path)[:35]
+            except ValueError:pass
+        return dict(query=q,status=status.decode(),pages=[],redirect=detail)
     parser=Results(engine)
     s=b.decode('utf-8','replace')
     if re.search('anomaly-modal|<title>[^<]*(captcha|人机验证|安全验证|访问验证|unusual traffic)',s,re.I):

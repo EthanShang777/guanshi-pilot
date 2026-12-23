@@ -126,12 +126,12 @@ def run(data,mode):
                 start=time.monotonic()
                 try:v=search(dict(name=entry[0],legal=entry[1]),engine)
                 except (OSError,ValueError,TimeoutError,subprocess.TimeoutExpired):v=dict(status='error',pages=[])
-                out[k]=dict(status=v['status'],sites=list(dict.fromkeys(domain(r[1]) for r in v['pages'] if domain(r[1]))))
+                out[k]=dict(status=v['status'],redirect=v.get('redirect'),sites=list(dict.fromkeys(domain(r[1]) for r in v['pages'] if domain(r[1]))))
                 bad=bad+1 if not v['pages'] else 0
                 if bad>=5 or v['status'] in ('403','429','202','challenge','302'):break
                 time.sleep(max(0,1.2-(time.monotonic()-start)))
             return engine,out
-        with ThreadPoolExecutor(max_workers=6) as pool:return dict(pool.map(lane,ENGINES))
+        with ThreadPoolExecutor(max_workers=6) as pool:return dict(pool.map(lane,['naver','google','japan','yandex','toutiao','bing','so','sogou','baidu']))
     with ThreadPoolExecutor(max_workers=10 if mode=='check' else 3) as pool:
         return dict(pool.map(job,data))
 
