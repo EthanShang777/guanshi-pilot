@@ -17,6 +17,8 @@ class Channel:
         self.next=0
         self.failed=0
         self.paused=False
+        self.retry_at=None
+        self.limits=0
 
     def lookup(self, row, until, variant=None):
         with self.lock:
@@ -31,7 +33,20 @@ class Channel:
             self.failed=0 if result['pages'] else self.failed+1
             if self.failed>=5 or result['status'] in ('302','202','403','429','challenge'):
                 self.paused=True
+                if result['status']=='429':
+                    self.limits+=1
+                    wait=result.get('retry','')
+                    # Non-numeric Retry-After (e.g. HTTP date) stays paused.
+                    if self.limits==1 and (not wait or (wait.isdecimal() and len(wait)<=8)):
+                        self.retry_at=time.monotonic()+max(120,int(wait or 0))
+
             return result
+
+    def resume_after_cooldown(self):
+        if self.retry_at is not None and time.monotonic()>=self.retry_at:
+            self.retry_at=None
+            self.failed=0
+            self.paused=False
 
 class Indexes:
     def __init__(self):
@@ -57,7 +72,8 @@ def shortlist(names,streams):
 
 def discover(names,reader,until):
     from website_index import scan
-    reader.indexes=Indexes()
+    if not getattr(reader,'indexes',None):
+        reader.indexes=Indexes()
     reader.receipts={}
     def job(k):
         row=identity([names[k]['name'],names[k]['legal']])
@@ -102,3 +118,32 @@ def lookup(k,row,reader,until):
     if sites and all(p.get('status') for docs in proofs.values() for p in docs):
         detail['search']='unavailable'
     return resolve(k,row,ranking,proofs),detail
+
+
+def spaced(names,reader,until,size=31,gap=60):
+    """One runner and one client per provider. Don't reset blocked channels between groups."""
+    from collections import Counter
+    from datetime import datetime, timezone
+    if len(names)>186:
+        raise ValueError('At most six groups per run')
+    reader.indexes=Indexes()
+    out=dict(status={},facts={},ranking={},proofs={},groups=[])
+    keys=list(names)
+    for i in range(0,len(keys),size):
+        end=time.monotonic()
+        if i:
+            time.sleep(gap)
+            for c in reader.indexes.channels:c.resume_after_cooldown()
+        start=time.monotonic()
+        if start>=until:raise TimeoutError('Incomplete paced run')
+        group=keys[i:i+size]
+        info=dict(keys=group,started=datetime.now(timezone.utc).isoformat(),
+                  gap=round(start-end,2) if i else 0)
+        part=discover({k:names[k] for k in group},reader,until)
+        for name in ('ranking','proofs','facts'):out[name].update(part[name])
+        for tag,v in part['status'].items():out['status'].setdefault(tag,{}).update(v)
+        info.update(seconds=round(time.monotonic()-start,2),
+                    providers={tag:dict(Counter(v.values())) for tag,v in part['status'].items()})
+        out['groups'].append(info)
+        print('Group',len(out['groups']),len(group),info['providers'],flush=True)
+    return out

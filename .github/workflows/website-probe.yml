@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [baseline, engines, check, cloud]
+        options: [baseline, engines, check, cloud, spaced]
         required: true
       batch:
         description: Public company names and optional candidate hostnames only
@@ -16,7 +16,7 @@ jobs:
   probe:
     if: github.ref == 'refs/heads/main' && github.actor_id == '110958536'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
         with:

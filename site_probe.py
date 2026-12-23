@@ -121,6 +121,9 @@ def run(data,mode):
             return k,verify(k,row,data[k][2],reader,until)
         fact,info=scan(k,row,{},None,None,reader,until,True)
         return k,dict(fact=fact,info=info)
+    if mode=='spaced':
+        from site_cloud import spaced
+        return spaced({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,time.monotonic()+1300)
     if mode=='cloud':
         from site_cloud import discover
         return discover({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,until)
@@ -148,7 +151,7 @@ def run(data,mode):
 if __name__=='__main__':
     data=decode(os.environ['BATCH'])
     mode=os.environ['PROBE_MODE']
-    if mode not in ('check','baseline','engines','cloud'):raise ValueError('unknown mode')
+    if mode not in ('check','baseline','engines','cloud','spaced'):raise ValueError('unknown mode')
     if mode!='check' and any(x[2] for x in data.values()):raise ValueError('name-only mode')
     output=run(data,mode)
     Path('probe.json').write_text(json.dumps(output,ensure_ascii=False))

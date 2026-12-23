@@ -98,9 +98,10 @@ def search(name,engine):
     return fetch(q,engine,u)
 
 def fetch(q,engine,u,redirected=False):
-    r=subprocess.run(['curl','-q','--silent','--show-error','--proto','=https','-A','Guanshi-ProductResearch/1.0','--max-time','10','--max-filesize','1500000','--compressed','-w','\n%{redirect_url}\n%{http_code}',u],capture_output=True,timeout=14)
+    r=subprocess.run(['curl','-q','--silent','--show-error','--proto','=https','-A','Guanshi-ProductResearch/1.0','--max-time','10','--max-filesize','1500000','--compressed','-w','\n%header{retry-after}\n%{redirect_url}\n%{http_code}',u],capture_output=True,timeout=14)
     b,_,status=r.stdout.rpartition(b'\n')
     b,_,redirect=b.rpartition(b'\n')
+    b,_,retry=b.rpartition(b'\n')
     if status!=b'200':
         detail=''
         if redirect:
@@ -111,7 +112,7 @@ def fetch(q,engine,u,redirected=False):
                     return fetch(q,engine,u.geturl(),True)
                 detail=(u.hostname or '')+re.sub('[^a-zA-Z/._-]','',u.path)[:35]
             except ValueError:pass
-        return dict(query=q,status=status.decode(),pages=[],redirect=detail)
+        return dict(query=q,status=status.decode(),pages=[],redirect=detail,retry=retry.decode('ascii','replace').strip())
     parser=Results(engine)
     s=b.decode('utf-8','replace')
     if re.search('anomaly-modal|<title>[^<]*(captcha|人机验证|安全验证|访问验证|unusual traffic)',s,re.I):
