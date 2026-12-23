@@ -59,7 +59,10 @@ def prepare(records, reviews, checks):
             if key == card['company'] and (PE.fullmatch(card.get('linkedSource','')) or
                     (card.get('method') in ('official','corroborated-site','disclosure')
                      and re.fullmatch('[0-9a-f]{64}',card.get('contentHash','')) and card.get('linkedSourceHash'))):
-                reviews.setdefault(card['event'],card)
+                existing=reviews.get(card['event'],{})
+                if not existing or (set(existing)=={'company','name','day'} and
+                                    all(card.get(f)==value for f,value in existing.items())):
+                    reviews[card['event']]=card
     owners = defaultdict(set)
     for index in read(records/'company-lookup.json'):
         for name in [index[0], *index[1]]:
@@ -84,7 +87,7 @@ def prepare(records, reviews, checks):
             continue
         seen.add(key)
         previous = prior.get(key,{}).get('officialCheck',{})
-        if previous.get('event')==eid:
+        if previous.get('event')==eid and ('providers' in previous or previous.get('search')!='unavailable'):
             checks[key]=previous
         if not full or count>=8 or time.monotonic()>=until:
             continue

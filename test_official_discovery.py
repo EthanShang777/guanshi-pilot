@@ -62,11 +62,29 @@ class Discovery(TestCase):
     def test_fallback_after_rate_limit(self):
         f=Fetch({NEWS:LEGAL+'（简称“星河互联”）\n'+LEGAL+'专注于高速互联芯片研发。'},fail=True)
         item=self.check(f)
-        self.assertEqual(f.calls,['search',NEWS])
+        self.assertEqual(f.calls,['search']*3+[NEWS])
         self.assertIn('html.duckduckgo.com',f.paused)
         self.assertEqual(item['sources'],[NEWS])
         self.assertNotIn('website',item)
         self.assertEqual(item['displayName'],'星河互联')
+
+    def test_independent_search_indexes_and_exclusions(self):
+        f=Fetch({SITE:LEGAL+'专注于高速互联芯片研发。\n© '+LEGAL})
+        def raw(url,**opts):
+            if 'duckduckgo.com' in url:
+                raise FetchError('source HTTP 202')
+            if 'sogou.com' in url:
+                return url,{},b'<div class="result_list" data-url="https://www.qcc.com/firm/abc"></div>'
+            return url,{},f'<rss><channel><item><title>{LEGAL}</title><link>{SITE}</link></item></channel></rss>'.encode()
+        f.raw=raw
+        audit={}
+        result=discover(f,'cid',dict(name=LEGAL),[NEWS],time.monotonic()+4,audit)
+        self.assertEqual(result['website'],SITE)
+        self.assertEqual(audit['providers'],{'ddg':'202','sogou':'no-candidates','bing':'candidates'})
+        self.assertEqual(f.calls,[SITE])
+        parser=Results('sogou')
+        parser.feed(f'<div class="result_list" data-url="{SITE}"></div>')
+        self.assertEqual(parser.urls,[SITE])
 
     def test_safe_destinations_only(self):
         results=Results()

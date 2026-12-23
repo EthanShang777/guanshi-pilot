@@ -12,22 +12,32 @@ from daily_profile import LEGAL, extract, allowed_source
 from profile_evidence import distinctive, PE
 from recent_company import allowed, safe_lead
 
-SEARCH = 'https://html.duckduckgo.com/html/?'
+PROVIDERS = (
+    ('ddg','https://html.duckduckgo.com/html/?','q'),
+    ('sogou','https://www.sogou.com/web?','query'),
+    ('bing','https://www.bing.com/search?format=rss&setlang=zh-CN&cc=cn&','q'),
+)
 FAILURES = (FetchError, OSError, ValueError, TimeoutError)
 EXCLUDED = ('duckduckgo.com','baidu.com','shuidi.cn','shuididp.cn','aiqicha.com',
-            'qixin.com','liepin.com','zhipin.com','pitchhub.36kr.com','crunchbase.com')
+            'sogou.com','so.com','bing.com','qichamao.com','qibook.com','qixin.com','liepin.com','zhipin.com','pitchhub.36kr.com','crunchbase.com')
 
 
 class Results(HTMLParser):
-    def __init__(self):
+    def __init__(self,provider='ddg'):
         super().__init__()
+        self.provider=provider
+        self.matched=False
         self.urls = []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if tag != 'a' or 'result__a' not in (a.get('class') or '').split():
-            return
-        url = a.get('href') or ''
+        if self.provider=='ddg' and tag=='a' and 'result__a' in (a.get('class') or '').split():
+            self.add(a.get('href') or '')
+        if self.provider=='sogou' and 'result_list' in (a.get('class') or '').split() and a.get('data-url'):
+            self.add(a['data-url'])
+
+    def add(self,url):
+        self.matched=True
         try:
             parts = urlsplit(url)
             if parts.hostname in ('duckduckgo.com','www.duckduckgo.com') and parts.path == '/l/':
@@ -42,6 +52,49 @@ class Results(HTMLParser):
                 self.urls.append(url)
         except ValueError:
             return
+
+
+def destinations(fetcher,legal,name,until,audit):
+    """Each independent index can fail closed without suppressing later evidence reads."""
+    from xml.etree import ElementTree as ET
+    audit.update(search='unavailable',pages=0,providers={})
+    for provider,endpoint,param in PROVIDERS:
+        host=urlsplit(endpoint).hostname
+        if time.monotonic()>=until:
+            break
+        if host in fetcher.paused:
+            audit['providers'][provider]='paused'
+            continue
+        result=Results(provider)
+        try:
+            query='"'+legal+'" 官网' if provider=='bing' else legal+' 官网'
+            _,_,body=fetcher.raw(endpoint+urlencode({param:query}),max_bytes=900000,static_json=True)
+            if provider=='bing':
+                if re.search(br'<!\s*(DOCTYPE|ENTITY)',body,re.I):
+                    raise ValueError('unsupported feed')
+                feed=ET.fromstring(body)
+                for item in feed.findall('./channel/item'):
+                    result.matched=True
+                    title=item.findtext('title') or ''
+                    if name in title or legal in title:
+                        result.add(item.findtext('link') or '')
+            elif b'anomaly-modal' not in body:
+                result.feed(body.decode('utf-8','replace'))
+            if not result.matched:
+                audit['providers'][provider]='no-readable-results'
+                fetcher.paused.add(host)
+                continue
+            audit['providers'][provider]='candidates' if result.urls else 'no-candidates'
+            if result.urls:
+                audit['search']='results'
+                return result.urls
+            audit['search']='empty'
+        except FAILURES+(ET.ParseError,) as exc:
+            code=re.search(r'HTTP (\d{3})',str(exc))
+            audit['providers'][provider]=code[1] if code else 'unavailable'
+            if code and code[1] in ('403','429','202'):
+                fetcher.paused.add(host)
+    return []
 
 
 def alias(legal, text, *, disclosure=False):
@@ -65,20 +118,7 @@ def discover(fetcher, key, company, links, until, audit):
     legal = company.get('registeredName') or name
     # For a bare short name, a search hit alone cannot identify the issuer.
     bound = bool(LEGAL.fullmatch(legal) or re.search(r' (?:Inc\.|Ltd\.|Corporation)$',legal))
-    results = Results()
-    audit.update(search='unavailable', pages=0)
-    if 'html.duckduckgo.com' not in fetcher.paused:
-        try:
-            _, _, body = fetcher.raw(SEARCH+urlencode({'q':legal+' 官网'}),max_bytes=400000,static_json=True)
-            results.feed(body.decode('utf-8','replace'))
-            if b'anomaly-modal' in body:
-                results.urls.clear()
-                fetcher.paused.add('html.duckduckgo.com')
-            else:
-                audit['search'] = 'results' if results.urls else 'empty'
-        except FAILURES as exc:
-            if re.search('403|429|202',str(exc)):
-                fetcher.paused.add('html.duckduckgo.com')
+    results = destinations(fetcher,legal,name,until,audit)
 
     def read(url):
         if time.monotonic() >= until or audit['pages']>=5:
@@ -93,7 +133,7 @@ def discover(fetcher, key, company, links, until, audit):
             pass
 
     direct = [u for u in links if safe_lead(u) and allowed_source(u) and not urlsplit(u).query]
-    sites = list(dict.fromkeys(u for u in results.urls+direct if not allowed(u) and not PE.fullmatch(u)))
+    sites = list(dict.fromkeys(u for u in results+direct if not allowed(u) and not PE.fullmatch(u)))
     candidates = []
     fallback = None
     for index in range(2):
