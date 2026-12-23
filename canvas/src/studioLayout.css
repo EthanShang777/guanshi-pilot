@@ -1,0 +1,43 @@
+/* Pane dimensions are personal view preferences, independent of board geometry. */
+.studio-splitter{position:relative;grid-row:1;min-height:0;background:#e7eaee;cursor:col-resize;touch-action:none;z-index:40;outline:none}
+/* Extend into the next pane so the preceding pane's scrollbar stays usable. */
+.studio-splitter::before{content:"";position:absolute;inset:0 -9px 0 0;cursor:col-resize}
+.studio-splitter>span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:36px;width:3px;border-radius:3px;background:#8096ac;opacity:0;transition:opacity .15s;pointer-events:none}
+.studio-splitter:hover,.studio-splitter:focus-visible,.studio-splitter.is-dragging{background:#9bb0c4}
+.studio-splitter:hover>span,.studio-splitter:focus-visible>span,.studio-splitter.is-dragging>span{opacity:1}
+.studio-splitter:focus-visible{box-shadow:0 0 0 2px #9bb0c438}
+.sidebar-splitter{grid-column:2}
+.research-splitter{grid-column:4}
+.studio-layout.is-resizing,.studio-layout.is-resizing *{cursor:col-resize!important;user-select:none!important}
+.studio-layout .conversation-scroll{overflow-anchor:none}
+.studio-layout .conversation-turn{max-width:800px;margin-inline:auto}
+.studio-layout .conversation-header-tools{flex-shrink:0}
+.studio-layout .research-reading-toggle[aria-pressed=true]{background:#edf2f7;color:#4b6682}
+
+@media(min-width:1121px){
+  .studio-body.studio-layout{display:grid;grid-template-columns:var(--sidebar-width) var(--sidebar-divider) var(--research-width) var(--research-divider) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .studio-layout>.board-sidebar{grid-column:1;grid-row:1;width:auto;min-width:0;border-right:0}
+  .studio-layout>.conversation-panel{grid-column:3;grid-row:1;position:relative;left:auto;top:auto;bottom:auto;width:auto;min-width:0;max-width:none;border-right:0;box-shadow:none}
+  .studio-layout>.workspace{grid-column:5;grid-row:1;min-width:0}
+}
+
+/* The canvas keeps its grid track and viewport while the reader overlays it. */
+.studio-body.studio-layout.is-reading-focus>.conversation-panel{position:absolute;grid-column:1 / -1;grid-row:1;inset:0;z-index:44;width:100%;max-width:none;box-shadow:none;border-right:0}
+.studio-layout.is-reading-focus>.board-sidebar,.studio-layout.is-reading-focus>.board-sidebar-scrim,.studio-layout.is-reading-focus>.workspace,.studio-layout.is-reading-focus>.studio-splitter{visibility:hidden;pointer-events:none}
+.studio-layout.is-reading-focus .conversation-header{padding-inline:max(22px,calc((100% - 800px) / 2));flex-shrink:0}
+.studio-layout.is-reading-focus .conversation-header h2{font-size:16px}
+.studio-layout.is-reading-focus .conversation-scroll{padding-inline:max(22px,calc((100% - 800px) / 2));padding-top:30px}
+.studio-layout.is-reading-focus .conversation-compose{padding-inline:max(16px,calc((100% - 816px) / 2))}
+.studio-layout.is-reading-focus .conversation-compose textarea{height:56px;min-height:56px}
+
+@media(max-width:1120px){
+  .studio-layout>.conversation-panel{position:absolute;top:0;bottom:0;left:48px;width:min(520px,calc(100% - 48px));max-width:none;box-shadow:18px 0 65px #2c44631b;z-index:32}
+  .studio-layout>.studio-splitter{display:none}
+}
+@media(max-width:540px){
+  .studio-layout>.conversation-panel{width:calc(100% - 48px)}
+  .studio-layout.is-reading-focus .conversation-header{padding-inline:16px}
+  .studio-layout.is-reading-focus .conversation-scroll{padding:20px 18px}
+  .studio-layout.is-reading-focus .conversation-compose{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){.studio-splitter>span{transition:none}}

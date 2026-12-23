@@ -173,8 +173,18 @@ def startup(name, html, root, out, revision):
       """ + action + """})();</script>"""
 
 
+def publish_canvas(root):
+    assets = Path(__file__).with_name('canvas') / 'assets'
+    target = root / 'canvas'
+    target.mkdir(exist_ok=True)
+    for name in ('studio.js', 'studio.css', 'sql-wasm.wasm', 'studio.js.LEGAL.txt', 'LICENSE.txt'):
+        shutil.copyfile(assets / name, target / name)
+    shutil.copyfile(assets / 'canvas.html', root / 'canvas.html')
+
+
 def build(root):
     restore(root)
+    publish_canvas(root)
     out = root / 'delivery'
     out.mkdir(exist_ok=True)
     revision = portfolios(root / 'records', out)
@@ -204,6 +214,24 @@ def build(root):
                 raise ValueError('Unsafe inline CSS: ' + match[1])
             return wrap(match[0], '<style>' + css + '</style>')
         html = CSS.sub(inline, html)
+        # Snapshots can predate the canvas. Restore must reproduce the original header.
+        nav = re.search(r'<nav aria-label="工作导航">.*?</nav>', html, re.S)
+        if nav:
+            if 'href="canvas.html"' not in nav[0]:
+                tab = '<a href="canvas.html" aria-label="研究画布"><span>研究</span>画布</a>'
+                anchor = nav[0].index('<a href="index.html#today-tracking"')
+                pos = nav.start() + anchor
+                html = html[:pos] + wrap('', tab) + html[pos:]
+            extra += """<style>
+            @media(max-width:760px){
+              body .top[data-investor-shell] nav[aria-label="工作导航"]{display:flex;gap:4px;flex-wrap:nowrap;justify-content:space-between}
+            }
+            @media(max-width:385px){
+              body .top[data-investor-shell] nav a[href="canvas.html"] span{display:none}
+            }
+            @media(max-width:365px){
+              body .top[data-investor-shell] nav[aria-label="工作导航"]>a{font-size:12px;padding-inline:0}
+            }</style>"""
         if name == 'search':
             setup, marker, _ = (root / 'master-search.js').read_text().partition('// End synchronous form setup')
             if marker and '</script' not in setup.lower():

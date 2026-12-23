@@ -87,6 +87,26 @@ class Delivery(unittest.TestCase):
         self.save('primary-a', dict(a=['a','新行业']))
         self.assertNotEqual(version,delivery.portfolios(self.records,self.out))
 
+    def test_canvas_delivery_on_old_and_new_navigation(self):
+        self.save('industry-taxonomy', {})
+        (self.site/'sector-filter.js').write_text('const taxonomy = {"directions":{}};')
+        page = self.site/'index.html'
+        for tab in ('', '<a href="canvas.html">研究画布</a>'):
+            source = ('<meta charset="utf-8"><nav aria-label="工作导航">' + tab +
+                      '<a href="index.html#today-tracking">我的关注</a></nav>')
+            page.write_text(source)
+            for _ in range(2):
+                delivery.build(self.site)
+                self.assertEqual(page.read_text().count('<a href="canvas.html"'), 1)
+            canvas = (self.site/'canvas.html').read_text()
+            self.assertNotIn('<iframe', canvas)
+            for name in ('studio.js','studio.css'):
+                path = self.site/'canvas'/name
+                self.assertIn('canvas/'+name+'?v='+delivery.digest(path.read_bytes()), canvas)
+            self.assertEqual((self.site/'canvas/sql-wasm.wasm').read_bytes()[:4], bytes([0])+b'asm')
+            delivery.restore(self.site)
+            self.assertEqual(page.read_text(), source)
+
     def test_repeat_restore_and_update(self):
         self.save('industry-taxonomy', {})
         (self.site/'sector-filter.js').write_text('const taxonomy = {"directions":{}};')
