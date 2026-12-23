@@ -91,14 +91,51 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
         run: GITHUB_SHA="$(git rev-parse HEAD)" python3 history_worker/fund_packet.py stage queue "$RUNNER_TEMP/replay-funds.json"
+      - name: Check for a second main change before any append
+        id: replacement
+        if: github.event_name == 'schedule' || inputs.enqueue
+        env:
+          CHECKED_MAIN: ${{ steps.base.outputs.main }}
+          CHECKED_QUEUE: ${{ steps.base.outputs.queue }}
+          RETRY: ${{ steps.base.outputs.retry }}
+        run: python3 history_worker/preflight_base.py select-replacement
+      - uses: actions/checkout@v4
+        if: steps.replacement.outputs.retry == 'true'
+        with:
+          ref: ${{ steps.replacement.outputs.main }}
+          path: replacement
+          fetch-depth: 64
+          persist-credentials: false
+      - name: Recompute once more from an isolated read-only snapshot
+        if: steps.replacement.outputs.retry == 'true'
+        env:
+          CHECKED_MAIN: ${{ steps.base.outputs.main }}
+          CHECKED_QUEUE: ${{ steps.base.outputs.queue }}
+          REPLACEMENT_MAIN: ${{ steps.replacement.outputs.main }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: |
+          python3 history_worker/preflight_base.py isolate-replacement
+          cd replacement
+          ACCOUNT=offline python3 -m unittest test_finance_batch test_qcc_packet test_verified_financing test_queue_concurrency test_projection_guard test_preflight_base
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          python3 history_worker/finance_batch.py queue
+          env -u CF_TOKEN -u ACCOUNT python3 history_worker/fund_packet.py verify queue "$RUNNER_TEMP/replacement-funds.json"
+          python3 history_worker/fund_packet.py stage queue "$RUNNER_TEMP/replacement-funds.json"
       - name: Append only to daily queue
         if: github.event_name == 'schedule' || inputs.enqueue
         env:
           CHECKED_MAIN: ${{ steps.base.outputs.main }}
           CHECKED_QUEUE: ${{ steps.base.outputs.queue }}
           RETRY: ${{ steps.base.outputs.retry }}
+          REPLACEMENT: ${{ steps.replacement.outputs.retry }}
+          REPLACEMENT_MAIN: ${{ steps.replacement.outputs.main }}
         run: |
-          if [[ "$RETRY" == true ]]; then cd replay; fi
+          if [[ "${REPLACEMENT:-false}" == true ]]; then
+            cd replacement
+            export CHECKED_MAIN="$REPLACEMENT_MAIN"
+          elif [[ "$RETRY" == true ]]; then cd replay; fi
           python3 "$GITHUB_WORKSPACE/history_worker/preflight_base.py" verify
           git -C queue add -- ready blobs
           if [[ -f queue/preparation/preflight-plan.json ]]; then

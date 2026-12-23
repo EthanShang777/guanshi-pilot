@@ -39,8 +39,8 @@ def verify(root, main, queue, *, committed=False):
         raise ValueError('Preflight base changed again, no queue append')
 
 
-def isolate(root, original, main, queue):
-    target = root/'replay'
+def isolate(root, original, main, queue, target=None):
+    target = target or root/'replay'
     if main == original or git(target, 'rev-parse', 'HEAD') != main:
         raise ValueError('Wrong retry checkout')
     subprocess.run(['git','merge-base','--is-ancestor',original,main],cwd=target,check=True)
@@ -61,6 +61,17 @@ if __name__ == '__main__':
             print('main='+main, 'queue='+queue, 'retry='+str(retry).lower(), sep='\n', file=out)
     elif sys.argv[1:] == ['isolate']:
         isolate(root, original, os.environ['CHECKED_MAIN'], os.environ['CHECKED_QUEUE'])
+    elif sys.argv[1:] == ['select-replacement']:
+        checked = os.environ['CHECKED_MAIN']
+        folder = root/'replay' if os.environ['RETRY'] == 'true' else root
+        main, queue, retry = select(folder, checked)
+        if queue != os.environ['CHECKED_QUEUE']:
+            raise ValueError('Queue changed during preflight')
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+            print('main='+main, 'retry='+str(retry).lower(), sep='\n', file=out)
+    elif sys.argv[1:] == ['isolate-replacement']:
+        isolate(root, os.environ['CHECKED_MAIN'], os.environ['REPLACEMENT_MAIN'],
+                os.environ['CHECKED_QUEUE'], root/'replacement')
     elif sys.argv[1:] in (['verify'], ['committed']):
         verify(root, os.environ['CHECKED_MAIN'], os.environ['CHECKED_QUEUE'],
                committed=sys.argv[1]=='committed')

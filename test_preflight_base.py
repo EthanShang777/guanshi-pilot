@@ -84,6 +84,21 @@ class ReplayBase(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'again'):
             base.verify(self.root/'replay', new, self.queue)
 
+    def test_second_replacement_has_clean_queue_and_exact_base(self):
+        first = self.move()
+        base.isolate(self.root, self.original, first, self.queue)
+        (self.root/'replay/queue/ready/obsolete').write_text('discard')
+        latest = self.commit(self.remote, 'paper.css', 'second change')
+        self.git(self.root, 'clone', '-q', '--depth=64', self.remote.as_uri(), 'replacement')
+        self.assertEqual(base.select(self.root/'replay', first), (latest, self.queue, True))
+        dest = self.root/'replacement'
+        base.isolate(self.root, first, latest, self.queue, dest)
+        self.assertFalse((dest/'queue/ready/obsolete').exists())
+        base.verify(dest, latest, self.queue)
+        self.commit(self.remote, 'paper.css', 'third change')
+        with self.assertRaisesRegex(ValueError,'again'):
+            base.verify(dest, latest, self.queue)
+
     def test_queue_change_is_blocking(self):
         self.git(self.remote,'checkout','-q',base.QUEUE[11:])
         self.commit(self.remote,'ready/other','another producer')
