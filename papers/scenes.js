@@ -28,13 +28,13 @@ scenes['oversight']=(s,v)=>{
 scenes['claude-rct']=(s,v)=>{
   let a=box(280,33,'入组 1,208 人',ink,166);
   const c=v?teal:gray,d=v?gray:teal;
-  a+=path('M270 55 Q270 85 103 104',c,2,!!v)+path('M300 55 Q300 76 370 85',blue,2,true);
+  a+=path('M270 55 C270 103 103 70 103 160',c,2,!!v)+path('M300 55 Q300 76 370 85',blue,2,true);
   a+=box(370,102,'随机分配 960 人',blue,184);
   a+=path('M355 123 L283 166',d,2,!v)+path('M400 123 L458 166',blue,2,true);
   a+=box(103,181,'早期使用 248',c,150)+box(283,181,'获赠 400',d)+box(458,181,'对照 560',blue);
-  a+=path(`M${v?103:283} 207 v13 H458 v-13`,teal);
-  a+=label(v?278:370,250,s===2?(v?'投稿或公开更多 · 观察相关':'未检出显著增加'):(v?'存在自选择差异':'来自同一次随机分配'),teal);
-  return [a,v?'主动使用者 vs 对照组　·　两组的起点可能不同':'获赠组 vs 对照组　·　新项目相对多 14%，交付差异未达显著'];
+  if(s>0)a+=path(`M${v?103:283} 207 v13 H458 v-13`,teal,2,true);
+  a+=label(s===0||v?278:370,250,s===0?'248 + 400 + 560 = 1,208':s===2?(v?'投稿或公开更多 · 观察相关':'未检出显著增加'):(v?'存在自选择差异':'来自同一次随机分配'),teal);
+  return [a,v?'主动使用者 vs 对照组　·　两组的起点可能不同':'新项目多 14% · 投稿或公开数量未显著增加'];
 };
 scenes['helix']=(s,v)=>{
   const rate=Math.pow(.95,v);
@@ -45,10 +45,16 @@ scenes['helix']=(s,v)=>{
     const x=left+i*32;
     a+=rect(x-11,158,22,23,i%2?blue:teal,'none',4)+dot(x-5,154,3,i%2?blue:teal)+dot(x+5,154,3,i%2?blue:teal);
   }
-  a+=rect(43,211,474,13,'#dbe3f4')+rect(43,211,474*rate,13,teal);
-  a+=label(280,252,`全程通过的概率  ${(100*rate).toFixed(1)}%`,teal,19);
+  if(s===2){
+    a+=rect(43,211,474,13,'#dbe3f4')+rect(43,211,474*rate,13,teal);
+  }else if(s===1){
+    a+=label(280,223,'逐个收拾 · 不能漏掉任何一件',teal,18);
+  }else{
+    a+=box(135,222,'实测成功 9%',ink,162)+box(425,222,'实测成功 56%',blue,162);
+  }
+  if(s===2)a+=label(280,252,`全程通过的概率  ${(100*rate).toFixed(1)}%`,teal,19);
   if(s>0)a+=path('M44 193 H516',blue,1.5,true);
-  return [a,`假设独立且不能重试　·　0.95 的 ${v} 次方 ≈ ${(100*rate).toFixed(1)}%`];
+  return [a,`教学假设 · 无重试 · 0.95 的 ${v} 次方 ≈ ${(100*rate).toFixed(1)}%`];
 };
 scenes['rt2']=(s,v)=>{
   const bin=Math.min(255,Math.floor((v+10)*256/20)),x=(bin+.5)*20/256-10;
@@ -66,6 +72,14 @@ scenes['rt2']=(s,v)=>{
   const travel=s===2&&!quiet.matches?`<animateTransform attributeName="transform" type="translate" from="${280-grip} 0" to="0 0" dur=".85s" fill="freeze"/>`:'';
   a+='<g>'+travel+rect(grip-24,55,48,22,ink)+path(`M${grip} 78 V105 m-30 30 v-30 h60 v30`,blue,9)+'</g>';
   if(s<2)a+=path(`M280 142 H${target}`,blue,2,true);
+  if(s===1){
+    const side=target>280?136:424;
+    for(let i=-2;i<=2;i++){
+      if(bin+i<0||bin+i>255)continue;
+      a+=rect(side+i*34-16,118,32,44,i===0?blue:'#d4e0f8')+label(side+i*34,140,bin+i,i===0?'white':ink,15);
+    }
+    a+=label(side,181,'20 cm ÷ 256 ≈ 0.078 cm',ink,16);
+  }
   return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　绝对误差 ${Math.abs(v-x).toFixed(3)} cm`];
 };
 scenes['moe']=(s,v)=>{
