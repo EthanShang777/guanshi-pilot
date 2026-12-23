@@ -198,3 +198,33 @@ class FinancingReviewTests(unittest.TestCase):
             save('search-2024',[])
             self.assertFalse(audit(root,{})['errors'])
             self.assertEqual(audit(root,{})['indexed'],0)
+
+    def test_reviewed_daily_disclosures_keep_their_original_scope(self):
+        from issuer_review import reviews
+        from sync_financing import daily_row
+        root=Path(__file__).parent
+        events={v['id']:v for v in json.loads((root/'ledger.json').read_bytes())['events']}
+        rules=json.loads((root/'historical-financing/reviewed-identities.json').read_bytes())
+        specs={s['reports'][0]['id']:s for s in rules['scopeReviews']}
+        for flash,amount,count in [('90385','未单列',2),('90386','6亿元人民币',16),
+                                   ('90387','2亿元人民币',3),('90388','数千万元',4),('90389','亿元级',12)]:
+            raw=daily_row(events[flash])
+            key=raw['event_id']
+            event=stable_id('event',key)
+            spec=specs[event]
+            self.assertEqual(len(spec['reports']),1)
+            active={key:raw}
+            self.assertEqual(project_reviews(active,[spec]),{})
+            self.assertEqual(active[key]['observations'],[raw])
+            decision=active[key]['identityDecision']
+            self.assertEqual(decision['fields'].get('amount',raw['amount']),amount)
+            self.assertEqual(len(set(spec['verifiedInvestors'])),count)
+            if flash=='90385':
+                self.assertEqual(spec['verifiedInvestors'],['鲁信创投','福广鸿泽'])
+            if flash in ('90386','90389'):
+                group,=[g for g in reviews() if g['canonical']==spec['publishedOwner']]
+                self.assertEqual(group['archives'][spec['owner']],[event])
+                self.assertEqual(decision['archiveOwners'][event],spec['owner'])
+            for diff in [dict(amount='新增披露'),dict(investors_json='[{"name":"另一机构"}]'),dict(company_id='other')]:
+                with self.assertRaisesRegex(ValueError,'input changed'):
+                    project_reviews({key:dict(raw,**diff)},[spec])

@@ -323,7 +323,12 @@ def audit(root, rules):
             problem('review_missing',key)
             continue
         deal=record('deal',key)
-        owner=spec['owner']
+        original_owner=spec['owner']
+        owner=spec.get('publishedOwner',original_owner)
+        if owner!=original_owner and (
+                identity.get('company',{}).get(original_owner)!=owner
+                or record('company',original_owner).get('redirect')!=owner):
+            problem('review_issuer_redirect',key,original_owner)
         targets=['deal.html?id='+p['id'] for p in spec['reports']]
         co='company.html?id='+owner
         expected_fields=list(spec['reports'][0]['signature'])
@@ -342,7 +347,7 @@ def audit(root, rules):
             old=pin['id']
             raw=rep['raw']
             actors=[p['rawName'] for p in deal.get('participation', []) if p.get('observationId')==old]
-            if (rep.get('companyId')!=pin.get('misfiledOwner',owner) or rep['id']!=old or sorted(actors)!=sorted(pin['investors'])
+            if (rep.get('companyId')!=pin.get('misfiledOwner',original_owner) or rep['id']!=old or sorted(actors)!=sorted(pin['investors'])
                     or [raw.get(f) or '' for f in ('date','round','amount')]!=pin['signature']
                     or i and (old in index or identity['deal'].get(old)!=key or record('deal',old).get('redirect')!=key)):
                 problem('original_disclosure',old)
