@@ -55,6 +55,26 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
       assert.match(await p.locator('#score-bars').innerText(),/0.08/);
       if(process.env.SHOTS)for(let i=0;i<2;i++)await p.locator('.jlab').nth(i).screenshot({path:path.join(process.env.SHOTS,'lab'+i+'-'+width+'.png')});
      }
+     if(!link.includes('j-space')){
+      const count=await p.locator('#study section').count();
+      assert(count>=12);
+      assert.equal(await p.locator('.citations').count(),count);
+      assert.equal(await p.locator('.benchmark table').count(),2);
+      const slider=p.locator('#lab-x');
+      await slider.press('Home');
+      const start=await p.locator('#lab-result').innerText();
+      await slider.press('End');
+      assert.notEqual(await p.locator('#lab-result').innerText(),start);
+      assert(!/NaN|Infinity/.test(await p.locator('#curve path').first().getAttribute('d')));
+      const before=await p.locator('#pairs').innerText();
+      await p.locator('[data-pair="1"]').click();
+      assert.notEqual(await p.locator('#pairs').innerText(),before);
+      await fit(link+' lab');
+      if(process.env.SHOTS)for(const key of ['sensitivity','pair-lab']){
+       const id=new URLSearchParams(link).get('id');
+       await p.locator('.'+key).screenshot({path:path.join(process.env.SHOTS,id+key+width+'.png')});
+      }
+     }
      if(link.includes('moe')){
       await p.locator('[data-pick="0"]').click();
       assert.match(await read.innerText(),/5\.08/);

@@ -13,7 +13,20 @@ const fs=require('node:fs');
         const url='file://'+encodeURI(path.resolve('public/papers.html'))+'?id='+w.id;
         await page.goto(url);
         assert.equal(await page.textContent('#study h1'),w.question);
-        assert.equal(await page.locator('#study section').count(),8);
+        assert(w.sections.length>=12);
+        assert.equal(await page.locator('#study section').count(),w.sections.length);
+        assert.equal(await page.locator('.citations').count(),w.sections.length);
+        assert.equal(await page.locator('.benchmark table').count(),2);
+        const input=page.locator('#lab-x');
+        await input.press('Home');
+        const before=await page.innerText('#lab-result');
+        await input.press('End');
+        assert.notEqual(before,await page.innerText('#lab-result'));
+        for(let j=0;j<w.comparison.rows.length;j++){
+          await page.locator('[data-pair="'+j+'"]').click();
+          assert.equal(await page.innerText('#pairs p'),w.comparison.rows[j][3]);
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        }
         for(let i=0;i<3;i++){
           await page.click('[data-step="'+i+'"]');
           for(let j=0;j<2;j++){

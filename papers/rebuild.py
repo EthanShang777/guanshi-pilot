@@ -5,7 +5,8 @@ from . import prompts
 from .publish import catalog
 from .depth import CHECKS, VERSION, digest, publishable
 from .sources import full_source
-from .edition import require
+from .edition import require, ROOT
+import os,json
 from hashlib import sha256
 
 FOCUS={
@@ -25,6 +26,19 @@ def one(w):
         require(2400<len(body)<139000,'paper length '+str(len(body)))
         log.update(source_sha256=sha256(body.encode()).hexdigest(),length=len(body))
         data=dict(source=body,focus=FOCUS[key],original={k:v for k,v in w.items() if k not in ('references','pointers','lab','comparison','tables')})
+        scene=(ROOT/'scenes.js').read_text()
+        start="scenes['"+key+"']="
+        data.update(existing=True,scene=(scene.split(start,1)[1].split("\n};",1)[0] if start in scene else "original.frames"))
+        if os.environ.get('REVIEW_MODE')=='audit':
+            clean=json.loads((ROOT/'revisions'/(key+'.json')).read_bytes())
+            data['original'].pop('sections')
+            audit=ask(prompts.REVIEW,dict(data,deep=clean),4200)
+            log['reviews'].append(audit)
+            if all(audit.get(k) is True for k in CHECKS) and audit.get('issues')==[]:
+                log.update(status='passed',sha256=digest(clean))
+            write_json(FOLDER/(key+'-review.json'),log)
+            print(key,log['status'],flush=True)
+            return log['status']=='passed'
         feedback=[]
         for turn in range(2):
             draft=ask(prompts.REBUILD,dict(data,fix=feedback),21000)['deep']
@@ -50,7 +64,6 @@ def one(w):
 
 
 if __name__=='__main__':
-    import os
     FOLDER.mkdir(parents=True,exist_ok=True)
     keys=set(FOCUS) if os.environ.get('REBUILD_ID','all')=='all' else set(os.environ['REBUILD_ID'].split(','))
     require(keys<=FOCUS.keys(),'unknown article')

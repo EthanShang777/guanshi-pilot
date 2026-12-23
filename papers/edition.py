@@ -46,8 +46,10 @@ def sequence(items, size):
     return items
 
 
-def validate_work(w):
-    require(set(w)==set(FIELDS)|{'id','date','company','track','title','source'},'unexpected article fields')
+def validate_work(w,legacy=False):
+    from .depth import FIELDS as DEEP_FIELDS, validate
+    fields=set(FIELDS) if legacy else set(FIELDS)|DEEP_FIELDS
+    require(set(w)==fields|{'id','date','company','track','title','source'},'unexpected article fields')
     require(re.fullmatch(r'paper-[a-f0-9]{16}',w['id']) and valid_source(w['company'],w['source']), 'article id or origin')
     date.fromisoformat(w['date'])
     require(w['track'] in ('AI','具身'), 'track')
@@ -59,13 +61,16 @@ def validate_work(w):
         title,body=sequence(step,2)
         text(title,6)
         text(body,260,26)
-    n=0
-    for section in sequence(w['sections'],8):
-        title,*paragraphs=sequence(section,4)
-        text(title,36)
-        for p in paragraphs:
-            n+=len(text(p,360,35))
-    require(n>=1800,'incomplete analysis')
+    if legacy:
+        n=0
+        for section in sequence(w['sections'],8):
+            title,*paragraphs=sequence(section,4)
+            text(title,36)
+            for p in paragraphs:
+                n+=len(text(p,360,35))
+        require(n>=1800,'incomplete analysis')
+    else:
+        validate({k:w[k] for k in DEEP_FIELDS})
     require(len(set(sequence(w['options'],2)))==2,'duplicate choices')
     for choice in w['options']:
         text(choice,9)
@@ -111,7 +116,9 @@ def extend(works,people, files=None):
         for row in packet['items']:
             require(set(row)=={'article','people'},'row')
             w=row['article']
-            validate_work(w)
+            # Grandfather the original edition on disk only. Its public view has a reviewed revision.
+            legacy=file.name=='2026-12-23-51268304398.json' and file.parent==ROOT/'editions'
+            validate_work(w,legacy=legacy)
             require(w['id'] not in ids and w['source'].rstrip('/') not in seen and w['title'].casefold() not in titles,'duplicate')
             require(date.fromisoformat(w['date'])<=stamp,'future date')
             if w['company'] not in PRIORITY:

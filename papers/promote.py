@@ -6,7 +6,7 @@ import sys
 from .edition import ROOT,require
 from .publish import catalog
 
-CHECKS=('valuable','accurate','deep','interactive','authors')
+from .depth import CHECKS, VERSION, digest, canonical
 
 
 def stage(folder, run_id):
@@ -22,7 +22,9 @@ def stage(folder, run_id):
         r=passed[row['article']['source']]
         audit=r['reviews'][-1]
         require(all(audit.get(k) is True for k in CHECKS) and audit['issues']==[]
-                and len(r['evidence'])>=3 and len(r['source_sha256'])==64,'review incomplete')
+                and r.get('version')==VERSION and r.get('sha256')==digest(row)
+                and len(r['evidence'])==len(row['article']['sections'])
+                and len(set(map(canonical,r['evidence'])))>=8 and len(r['source_sha256'])==64,'review incomplete')
     out=ROOT/'editions'
     out.mkdir(exist_ok=True)
     path=out/(today.isoformat()+'-'+run_id+'.json')

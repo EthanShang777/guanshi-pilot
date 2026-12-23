@@ -75,8 +75,7 @@ def read_paper(row):
     body=normalize(body)
     require(len(body)>2500 and len(body.split())>300,'source too short')
     require(not re.search(r'Just a moment|Verify you are human',body[:170],re.I),'interstitial')
-    if len(body)>65000:
-        body=body[:49000]+' […] '+body[-16000:]
+    require(len(body)<139000,'full source outside review budget')
     return body
 
 
@@ -108,6 +107,7 @@ def recent(inbox, known, today):
 
 
 def full_source(row,preprint=None):
+    require(preprint or valid_source(row['company'],row['url']),'source not approved')
     url=preprint or row['url']
     if re.fullmatch(r'https://arxiv.org/abs/\d{4}\.\d{4,5}(?:v\d+)?',url):
         raw,_=extract(url.replace('/abs/','/pdf/'))

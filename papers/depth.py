@@ -23,10 +23,13 @@ def verify(d,body):
     """Check excerpts against full extracted text, tolerating PDF line breaks and hyphenation."""
     cleaned=canonical(body)
     found=set()
+    missing=[]
     for i,pointer in enumerate(d['pointers']):
         term=canonical(pointer['quote'])
-        require(15<=len(term)<=300 and term in cleaned,'unmatched excerpt at section '+str(i+1))
+        if not (15<=len(term)<=300 and term in cleaned):
+            missing.append(i+1)
         found.add(term)
+    require(not missing,'unmatched excerpts at sections '+str(missing))
     require(len(found)>=8,'need eight distinct source passages')
 
 
@@ -44,6 +47,7 @@ def validate(d, private=False):
             key=canonical(p)
             require(key and key not in paragraphs,'repeated paragraph')
             paragraphs.add(key)
+    require(all(sum(len(canonical(p)) for p in s[1:])>=150 for s in d['sections']),'underdeveloped section')
     require(len(titles)==n,'duplicate sections')
     size=sum(map(len,paragraphs))
     require(4650<=size<=10800,'analysis length '+str(size)+' excluding punctuation, target 6000')
@@ -80,6 +84,17 @@ def validate(d, private=False):
             and (m['kind']!='inverse' or m['min']>0)
             and (m['kind']!='ratio' or m['min']>=0 and m['a']>0 and m['b']>0)
             and (m['kind']!='remaining' or 0<=m['min']<m['max']<=100),'lab domain')
+    import math
+    def endpoint(x):
+        a,b=m['a'],m['b']
+        return {'linear':lambda:a*x+b,'ratio':lambda:b*x/(a+x),
+                'power':lambda:b*a**x,'inverse':lambda:a/x+b,
+                'logistic':lambda:1/(1+math.exp(min(700,-(a*x+b)))),
+                'remaining':lambda:a*(1-x/100)+b}[m['kind']]()
+    require(format(endpoint(m['min']),'.6g')!=format(endpoint(m['max']),'.6g'),'flat lab range')
+    for bound in ('start','max'):
+        steps=(m[bound]-m['min'])/m['step']
+        require(abs(steps-round(steps))<1e-6,'misaligned slider')
     for k in ['x','y','unit','out']:
         text(m[k],24,0 if k in ('unit','out') else 1)
     text(m['lesson'],260,15)
@@ -101,9 +116,10 @@ def publishable(d,body,pages):
     validate(d,True)
     verify(d,body)
     clean=dict(d,pointers=[])
+    normalized=[canonical(page) for page in pages]
     for p in d['pointers']:
         term=canonical(p['quote'])
-        page=next((i for i,v in enumerate(pages,1) if term in canonical(v)),0)
+        page=next((i for i,v in enumerate(normalized,1) if term in v),0)
         words=re.findall(r'[a-zA-Z0-9]+(?: [a-zA-Z0-9]+){2,5}',p['quote'])
         anchor=next((s for s in words if 12<=len(s)<=45 and body.count(s)==1),'')
         clean['pointers'].append(dict(label=p['label'],page=page,anchor='' if pages else anchor))

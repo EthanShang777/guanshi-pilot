@@ -44,6 +44,7 @@ class Papers(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from pathlib import Path
         packet=json.loads((ROOT/'editions/2026-12-23-51268304398.json').read_bytes())
+        packet['items'][0]['article'].update(json.loads((ROOT/'revisions/paper-6f16340ca6b081b4.json').read_bytes()))
         def add(company,host,track='AI'):
             item=deepcopy(packet['items'][0])
             i=len(packet['items'])
@@ -146,3 +147,66 @@ class Papers(unittest.TestCase):
         from papers.report_sources import openai_feed
         xml='<rss><channel>'+''.join('<item><title>'+title+'</title><link>https://openai.com/index/test</link><pubDate>Thu, 23 Apr 2026 00:00:00 GMT</pubDate></item>' for title in ('Model System Card','Report from the hackathon','General news'))+'</channel></rss>'
         self.assertEqual([r['title'] for r in openai_feed(xml)],['Model System Card'])
+
+
+class DeepReading(unittest.TestCase):
+    def test_all_studies_have_evidence_and_interventions(self):
+        from papers.depth import canonical
+        rows=catalog()['works']
+        self.assertTrue({'j-space','oversight','helix','claude-rct','rt2','diffusion-policy','moe',
+                         'transformer','paper-6f16340ca6b081b4'}<={w['id'] for w in rows})
+        for w in rows:
+            self.assertGreaterEqual(len(w['sections']),12)
+            self.assertGreaterEqual(sum(len(canonical(t)) for s in w['sections'] for t in s[1:]),4650)
+            self.assertEqual(len(w['references']),len(w['sections']))
+            self.assertTrue(all(item and all(url.startswith('https://') for _,url in item) for item in w['references']))
+            self.assertGreaterEqual(len(w['tables']),2)
+            if w['id']!='j-space':
+                self.assertTrue(w['lab'] and w['comparison'])
+
+    def test_workflow_contract(self):
+        from papers.edition import ROOT
+        from papers.depth import validate,publishable
+        from copy import deepcopy
+        d=json.loads((ROOT/'revisions/transformer.json').read_bytes())
+        validate(d)
+        for patch in [dict(kind='eval'),dict(step=0),dict(kind='inverse',min=0),dict(a=0),dict(kind='linear',a=float('nan'))]:
+            change=deepcopy(d)
+            change['lab'].update(patch)
+            with self.assertRaises(ValueError):
+                validate(change)
+        change=deepcopy(d)
+        change['tables'][0]['after']=d['lab']['after']
+        with self.assertRaises(ValueError): validate(change)
+        change=deepcopy(d)
+        change['sections'][0][1]=change['sections'][1][1]
+        with self.assertRaises(ValueError): validate(change)
+        d['pointers']=[dict(label='第 '+str(i)+' 组实验',quote='Independent original evidence number '+str(i)+' for this section.') for i in range(len(d['sections']))]
+        pages=[p['quote'] for p in d['pointers']]
+        pub=publishable(d,' '.join(pages),pages)
+        self.assertEqual([p['page'] for p in pub['pointers']],list(range(1,len(pages)+1)))
+        self.assertNotIn('quote',pub['pointers'][0])
+        with self.assertRaisesRegex(ValueError,'unmatched'):
+            publishable(d,' '.join(pages[1:]),pages)
+        with self.assertRaisesRegex(ValueError,'eight distinct'):
+            publishable(dict(d,pointers=[d['pointers'][0]]*len(pages)),' '.join(pages),pages)
+
+    def test_review_binds_evidence_and_final_article(self):
+        import tempfile
+        from pathlib import Path
+        from papers.promote import stage
+        from papers.weekly import TODAY
+        from papers.depth import CHECKS,VERSION,digest
+        row={'article':{'source':'https://openai.com/index/sample/','sections':[[]]*13}}
+        r={'source':row['article']['source'],'status':'passed','version':VERSION,
+           'evidence':['evidence '+str(i) for i in range(13)],'source_sha256':'a'*64,
+           'sha256':digest(row),'reviews':[dict.fromkeys(CHECKS,True)|dict(issues=[])]}
+        packet=dict(inbox='1',model='test',published=str(TODAY),items=[row])
+        review=dict(inbox='1',model='test',date=str(TODAY),decisions=[r],passed=1)
+        row['article']['question']='changed'
+        with tempfile.TemporaryDirectory() as tmp:
+            f=Path(tmp)
+            (f/'edition.json').write_text(json.dumps(packet))
+            (f/'review.json').write_text(json.dumps(review))
+            with self.assertRaisesRegex(ValueError,'review incomplete'):
+                stage(f,'123')

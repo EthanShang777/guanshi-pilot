@@ -12,7 +12,8 @@ import urllib.error
 import urllib.request
 from . import prompts
 from .edition import PRIORITY, ROOT, extend, require, validate_person, validate_work
-from .sources import normalize, recent, read_paper
+from .sources import normalize, recent, full_source
+from .depth import digest, publishable, CHECKS, VERSION
 from .publish import catalog
 
 MODEL='gpt-6.2-sol'
@@ -79,8 +80,8 @@ def name_for(row, source):
     return names
 
 
-def assemble(row,track,body,byline,draft):
-    article=draft['article']
+def assemble(row,track,body,byline,draft,pages=()):
+    article=draft['article'].copy()
     require(isinstance(article,dict),'article missing')
     stamp=row.get('published') or draft['date']
     day=date.fromisoformat(stamp)
@@ -90,9 +91,8 @@ def assemble(row,track,body,byline,draft):
     url=row['url']
     article.update(company=row['company'],source=url,track=track,title=row['title'],date=stamp,
                    id='paper-'+hashlib.sha256(url.encode()).hexdigest()[:16])
+    article.update(publishable(draft['deep'],body,pages))
     validate_work(article)
-    quotes=set(normalize(q) for q in draft['evidence'])
-    require(len({q for q in quotes if 30<=len(q)<=250 and q in body})>=3,'need three exact evidence spans')
     people=[]
     for author in draft['authors']:
         pos=author['position']
@@ -117,26 +117,27 @@ def assemble(row,track,body,byline,draft):
     return dict(article=article,people=people)
 
 
-def prepare(row,track,body,entry):
+def prepare(row,track,body,entry,pages=()):
     names=name_for(row,body)
     evidence=dict(company=row['company'],date=row['published'],title=row['title'],track=track,
                   byline=names,contributors=bool(row.get('contributors')),source=body)
     feedback=[]
     for turn in range(2):
-        draft=ask(prompts.DRAFT,dict(evidence,fix=feedback),10000)
+        draft=ask(prompts.DRAFT,dict(evidence,fix=feedback),23000)
         if draft.get('skip'):
             entry.update(status='declined',reason=str(draft['skip'])[:250])
             return
         try:
-            result=assemble(row,track,body,names,draft)
+            result=assemble(row,track,body,names,draft,pages)
         except (TypeError,ValueError,KeyError,AttributeError) as err:
             feedback=['未通过结构或证据核对 '+str(err)[:110]]
             entry.setdefault('repairs',[]).append(feedback)
             continue
-        audit=ask(prompts.REVIEW,dict(evidence,draft=result),2700)
+        audit=ask(prompts.REVIEW,dict(evidence,draft=draft),4300)
         entry.setdefault('reviews',[]).append(audit)
-        if all(audit.get(key) is True for key in ('valuable','accurate','deep','interactive','authors')) and audit.get('issues')==[]:
-            entry.update(status='passed',evidence=draft['evidence'])
+        if all(audit.get(key) is True for key in CHECKS) and audit.get('issues')==[]:
+            entry.update(status='passed',version=VERSION,sha256=digest(result),
+                         evidence=[p['quote'] for p in draft['deep']['pointers']])
             return result
         feedback=audit.get('issues',[])
         if not audit.get('valuable'):
@@ -188,7 +189,8 @@ def run(inbox,run_id,preview):
             continue
         print('Reading',row['company'],i,flush=True)
         try:
-            body=read_paper(row)
+            body,pages=full_source(row)
+            require(2500<len(body)<139000,'full source outside review budget')
         except (ValueError,OSError,subprocess.SubprocessError) as err:
             entry.update(status='unavailable',reason=str(err)[:200])
             continue
@@ -200,7 +202,11 @@ def run(inbox,run_id,preview):
             entry['status']='outside_window'
             continue
         entry['source_sha256']=hashlib.sha256(body.encode()).hexdigest()
-        item=prepare(row,track,body,entry)
+        try:
+            item=prepare(row,track,body,entry,pages)
+        except (ValueError,TypeError,AttributeError,KeyError,RuntimeError,OSError) as exc:
+            entry.update(status='held',reason=str(exc)[:180])
+            continue
         print('Result',entry['status'],flush=True)
         if item:
             chosen.append(item)

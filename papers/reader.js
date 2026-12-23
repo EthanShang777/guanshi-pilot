@@ -76,7 +76,7 @@ function studySection(w,[heading,...copy],i){
   <tbody>${t.rows.map(row=>'<tr>'+row.map(e=>'<td>'+esc(e)+'</td>').join('')+'</tr>').join('')}</tbody></table>
   <small>${esc(t.source)}</small></div>`:'';
   return `<section id="part-${i}"><h2><span>${String(i+1).padStart(2,'0')}</span>${esc(heading)}</h2>
-  ${copy.map((t,j)=>(j===copy.length-1?lab:'')+(t.length<90&&t.includes(' = ')?'<p class="math">'+esc(t)+'</p>':'<p>'+esc(t)+'</p>')).join('')}${comparison}${links}</section>`;
+  ${copy.map((t,j)=>(j===copy.length-1?lab:'')+(t.length<90&&t.includes(' = ')?'<p class="math">'+esc(t)+'</p>':'<p>'+esc(t)+'</p>')).join('')}${comparison}${labMarkup(w,i)}${links}</section>`;
 }
 function openStudy(w){
   active=w;step=0;variant=0;
@@ -98,6 +98,8 @@ function openStudy(w){
   ${authors.length?`<div class="authors"><a href="talent.html?work=${w.id}">相关人才 · ${authors.length} 人 →</a>
   <div>${authors.map(p=>`<a href="talent.html?work=${w.id}&amp;person=${encodeURIComponent(p.name)}">${esc(p.zh||p.name)}</a>`).join('')}</div></div>`:''}
   <footer>${outside(w.source,w.title)}<br>${esc(w.ref)} ${w.extra?outside(w.extra,'团队解读'):''} ${w.preprint?outside(w.preprint.url,'预印本首发 '+w.preprint.date):''}</footer>`;
+  if(w.lab)sensitivityLab(w.lab);
+  if(w.comparison)pairLab(w.comparison);
   if($('#swap-strength'))coordinateLab();
   if($('#score-bars'))reflectionLab();
   $('#play').onclick=()=>{
@@ -182,3 +184,64 @@ document.querySelectorAll('#filters select').forEach(el=>el.onchange=()=>filter(
 if(talent)$('#lib-find').oninput=e=>filter('q',e.target.value);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 render();
+
+// Only render vetted formula types. Article text is never evaluated as code.
+function labMarkup(w,i){
+  const l=w.lab, c=w.comparison;
+  if(l?.after===i)return `<figure class="jlab sensitivity"><strong>${esc(l.title)}</strong>
+    <div class="jpair"><label for="lab-x">${esc(l.x)} <b id="lab-input"></b></label>
+    <span>${esc(l.y)} <output id="lab-result" for="lab-x" aria-live="polite"></output></span></div>
+    <svg id="curve" viewBox="0 0 480 172" role="img" aria-label="${esc(l.x+'与'+l.y+'的关系')}"></svg>
+    <input id="lab-x" type="range" min="${l.min}" max="${l.max}" step="${l.step}" value="${l.start}">
+    <div class="jpair"><small>${l.min}${esc(l.unit)}</small><small>${l.max}${esc(l.unit)}</small></div>
+    <div id="calculation"></div><p>${esc(l.lesson)}</p><small>${esc(l.source)}</small></figure>`;
+  if(c?.after===i)return `<figure class="jlab pair-lab"><strong>${esc(c.title)}</strong>
+    <div class="knobs">${c.rows.map(([name],j)=>`<button data-pair="${j}">${esc(name)}</button>`).join('')}</div>
+    <div id="pairs" aria-live="polite"></div><small>${esc(c.source)}</small></figure>`;
+  return '';
+}
+function fmtNumber(n){
+  return n===0?'0':Math.abs(n)<0.0001||Math.abs(n)>=1e7?n.toExponential(3):String(Number(n.toPrecision(6)));
+}
+function sensitivityLab(l){
+  const {a,b,min,max,kind}=l;
+  const calc=x=>({
+    linear:()=>a*x+b, inverse:()=>a/x+b, ratio:()=>b*x/(a+x),
+    power:()=>b*Math.pow(a,x), logistic:()=>1/(1+Math.exp(-(a*x+b))),
+    remaining:()=>a*(1-x/100)+b
+  }[kind]());
+  const y0=calc(min),y1=calc(max),lo=Math.min(y0,y1),hi=Math.max(y0,y1);
+  const pt=x=>[10+(x-min)/(max-min)*460,152-131*((calc(x)-lo)/(hi-lo||1))];
+  const line=Array.from({length:121},(_,j)=>pt(min+(max-min)*j/120).map(v=>v.toFixed(2)).join(' ')).join(' L');
+  const input=$('#lab-x');
+  const shift=b===0?'':b>0?' + '+b:' − '+Math.abs(b);
+  const update=()=>{
+    const x=+input.value,y=calc(x),[u,v]=pt(x);
+    const formula={
+      linear:a+' × '+x+shift, inverse:a+' ÷ '+x+shift, ratio:b+' × '+x+' ÷ ('+a+' + '+x+')',
+      power:b+' × '+a+' ^ '+x, logistic:'1 ÷ (1 + exp(−('+a+' × '+x+shift+')))',
+      remaining:a+' × (1 − '+x+' / 100)'+shift
+    }[kind];
+    $('#lab-input').textContent=x+l.unit;
+    $('#lab-result').textContent=fmtNumber(y)+l.out;
+    $('#calculation').textContent=formula+' ≈ '+fmtNumber(y);
+    $('#curve').innerHTML=path('M10 157 H470',gray,1)+path('M'+line,blue,3)+
+       path('M'+u+' 157 V'+v,teal,1.8)+dot(u,v,7,teal)+dot(u,v,3,'white')+
+       label(10,y0>y1?48:126,esc(fmtNumber(y0)),ink,17).replace('<text','<text text-anchor="start"')+
+       label(470,y1>y0?48:126,esc(fmtNumber(y1)),ink,17).replace('<text','<text text-anchor="end"');
+  };
+  input.oninput=update;update();
+}
+function pairLab(c){
+  const buttons=[...document.querySelectorAll('[data-pair]')];
+  const limit=Math.max(...c.rows.flatMap(([,a,b])=>[a,b]),Number.MIN_VALUE);
+  const bar=(v,j)=>`<div class="jpair"><span>${esc(c.labels[j])}</span><b>${fmtNumber(v)}${esc(c.unit)}</b></div>
+    <div class="pairbar"><div style="width:${v/limit*100}%;background:${j?teal:blue}"></div></div>`;
+  function show(i){
+    const [,a,b,comment]=c.rows[i];
+    buttons.forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
+    const unit=['%','％'].includes(c.unit)?' 个百分点':c.unit;
+    $('#pairs').innerHTML=bar(a,0)+bar(b,1)+`<strong>后者减前者　${b>a?'+':''}${fmtNumber(b-a)}${esc(unit)}</strong><p>${esc(comment)}</p>`;
+  }
+  buttons.forEach((el,j)=>el.onclick=()=>show(j));show(0);
+}

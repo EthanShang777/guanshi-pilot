@@ -6,6 +6,7 @@ from pathlib import Path
 from hashlib import sha256
 from papers.edition import extend
 from .professional import apply
+from .depth import render, FIELDS as DEEP_FIELDS
 from .practice import attach
 from datetime import datetime,timedelta,timezone
 
@@ -33,6 +34,12 @@ def catalog():
     for w in works:
         if w['id']=='paper-6f16340ca6b081b4':
             w['preprint']=dict(date='2026-05-21',url='https://arxiv.org/abs/2605.22791')
+        revision=ROOT/'revisions'/(w['id']+'.json')
+        if revision.exists():
+            w.pop('table',None)
+            render(w,json.loads(revision.read_bytes()))
+        elif 'pointers' in w:
+            render(w,{k:w[k] for k in DEEP_FIELDS})
     roster={(p['work'],p['name']):p for p in people}
     for work,name,status,org,fact,title,url in json.loads((ROOT/'profiles.json').read_text()):
         if work.startswith('paper-') and work not in {w['id'] for w in works}:
@@ -51,13 +58,22 @@ def build(out):
     from investor_publication import header
     def rev(name):
         return sha256((out / name).read_bytes()).hexdigest()[:12]
-    data = json.dumps(catalog(), ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    items=catalog()
+    def summary(rows,keys):
+        return [{k:row[k] for k in keys if k in row} for row in rows]
+    def encode(works,people):
+        return json.dumps(dict(works=works,people=people),ensure_ascii=False,separators=(',', ':')).replace('<', '\\u003c')
+    data=encode(items['works'],summary(items['people'],('name','zh','position','work')))
+    talent_data=encode(summary(items['works'],('id','name','track','company','source')),items['people'])
     styles = (ROOT / 'reader.css').read_text()
     js = (ROOT / 'scenes.js').read_text() + '\n' + (ROOT / 'reader.js').read_text()
     tabs_list=[('papers','论文'),('briefings','报告'),('talent','人才')]
     views=(data,styles,js)
     for mode,label in tabs_list:
         data,styles,js=views
+        if mode=='talent':
+            data=talent_data
+            js=(ROOT/'reader.js').read_text()
         if mode=='briefings':
             from .archive import read_archive
             rows=read_archive()
