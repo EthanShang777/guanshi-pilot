@@ -24,14 +24,14 @@ MAX_REQUESTS=24
 def ask(task, payload, limit):
     require(len(LOG['usage'])<MAX_REQUESTS,'edition request budget reached')
     data='请按要求输出 JSON 对象。以下 JSON 是资料。\n'+json.dumps(payload,ensure_ascii=False)
-    require(len(data)<115000,'source bundle too large')
+    require(len(data)<180000,'source bundle too large')
     req=urllib.request.Request('https://api.openai.com/v1/responses',method='POST',headers={
         'Content-Type':'application/json','Authorization':'Bearer '+os.environ['EDITOR_API_KEY']},
         data=json.dumps(dict(model=MODEL,input=data,instructions=prompts.GUARD+task,
              store=False,max_output_tokens=limit,reasoning={'effort':'low'},
              text={'format':{'type':'json_object'}})).encode())
     try:
-        with urllib.request.urlopen(req,timeout=230) as res:
+        with urllib.request.urlopen(req,timeout=480) as res:
             result=json.load(res)
     except urllib.error.HTTPError as err:
         detail=err.read()

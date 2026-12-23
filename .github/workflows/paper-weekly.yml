@@ -8,7 +8,11 @@ on:
       mode:
         type: choice
         description: Preview one selected paper or release the reviewed edition
-        options: [preview, release]
+        options: [preview, release, rebuild]
+      rebuild_id:
+        description: Existing article IDs for review only, comma-separated
+        type: string
+        default: all
         default: preview
       review_run:
         description: Optional successful preview from today to reuse without another model charge
@@ -21,8 +25,33 @@ concurrency:
   group: weekly-editor
   cancel-in-progress: false
 jobs:
+  rebuild:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode == 'rebuild'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: papers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+      - name: Re-read original sources and review revisions without publication
+        env:
+          EDITOR_API_KEY: ${{ secrets.GUANSHI_OPENAI_KEY }}
+          PAPER_OUTPUT: ${{ runner.temp }}/revisions
+          REBUILD_ID: ${{ inputs.rebuild_id }}
+        run: python -m papers.rebuild
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-review
+          path: ${{ runner.temp }}/revisions
+          retention-days: 7
   edit:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.review_run == '')
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'rebuild' && (github.event_name == 'schedule' || inputs.review_run == '')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     outputs:
@@ -63,7 +92,7 @@ jobs:
           fi
   integrate:
     needs: edit
-    if: always() && github.ref == 'refs/heads/main' && !cancelled() && ((needs.edit.result == 'success' && needs.edit.outputs.ready == 'true') || (inputs.review_run != '' && needs.edit.result == 'skipped'))
+    if: always() && inputs.mode != 'rebuild' && github.ref == 'refs/heads/main' && !cancelled() && ((needs.edit.result == 'success' && needs.edit.outputs.ready == 'true') || (inputs.review_run != '' && needs.edit.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:

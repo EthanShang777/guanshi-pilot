@@ -105,3 +105,13 @@ def recent(inbox, known, today):
             continue
         seen.add(url.rstrip('/'))
         yield row
+
+
+def full_source(row,preprint=None):
+    url=preprint or row['url']
+    if re.fullmatch(r'https://arxiv.org/abs/\d{4}\.\d{4,5}(?:v\d+)?',url):
+        raw,_=extract(url.replace('/abs/','/pdf/'))
+        if row['company']=='DeepSeek':
+            require('deepseek' in raw[:2200].lower(),'unconfirmed DeepSeek affiliation')
+        return normalize(raw),raw.split('\f')
+    return read_paper(row),[]
