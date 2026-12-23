@@ -58,7 +58,7 @@ def validate(d, private=False):
             require(isinstance(p['quote'],str),'source quote')
         else:
             require(type(p['page']) is int and 0<=p['page']<=2000,'page')
-            require(isinstance(p['anchor'],str) and re.fullmatch(r'[A-Za-z0-9 -]{0,45}',p['anchor']),'anchor')
+            require(isinstance(p['anchor'],str) and re.fullmatch(r'[A-Za-z0-9 .%×-]{0,72}',p['anchor']),'anchor')
     placed=set()
     for block in [*sequence(d['tables'],2),d['lab'],d['comparison']]:
         index=block['after']
@@ -120,8 +120,9 @@ def publishable(d,body,pages):
     for p in d['pointers']:
         term=canonical(p['quote'])
         page=next((i for i,v in enumerate(normalized,1) if term in v),0)
-        words=re.findall(r'[a-zA-Z0-9]+(?: [a-zA-Z0-9]+){2,5}',p['quote'])
-        anchor=next((s for s in words if 12<=len(s)<=45 and body.count(s)==1),'')
+        # Don't truncate a text fragment in the middle of a numeric result.
+        words=re.findall(r'[A-Za-z][A-Za-z -]{12,67}[A-Za-z]',p['quote'])
+        anchor=next((s for s in words if body.count(s)==1 and len(s.split())>=3),'')
         clean['pointers'].append(dict(label=p['label'],page=page,anchor='' if pages else anchor))
     validate(clean)
     return clean

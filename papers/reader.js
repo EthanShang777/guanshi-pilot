@@ -58,6 +58,11 @@ function draw(){
   document.querySelectorAll('[data-step]').forEach((el,i)=>el.setAttribute('aria-pressed',step===i));
   document.querySelectorAll('[data-pick]').forEach((el,i)=>el.setAttribute('aria-pressed',value===i));
   document.querySelectorAll('[data-variant]').forEach((el,i)=>el.setAttribute('aria-pressed',variant===i));
+  if(active.id==='moe'){
+    const knobs=$('[data-variant]').parentElement;
+    knobs.hidden=step!==2;
+    $('[data-pick]').parentElement.hidden=step===0;
+  }
   if($('#level'))$('#level').textContent=value+' '+active.unit;
   $('#play').textContent=timer?'暂停':step===2?'重播':'播放';
 }

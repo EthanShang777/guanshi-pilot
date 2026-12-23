@@ -18,11 +18,18 @@ scenes['oversight']=(s,v)=>{
     a+=rect(x-18,y-13,36,26,blue)+label(x,y,i+1,'white',16);
     a+=rect(x+178,y-13,36,26,seen?teal:'#e3e9f4')+label(x+196,y,seen?'✓':'–',seen?'white':'#516280');
   }
-  a+=path('M148 144 H216',teal,2,true)+path('M342 144 H400',s===2?blue:gray,2,s===2);
+  a+=path('M148 144 H216',teal,2,true);
+  if(s===2){
+    a+=path('M135 208 V229 H474 V167',blue,2,true);
+    a+=label(284,252,'从决定记录独立出题 · 察觉未测',ink,16);
+  }else{
+    a+=path('M342 144 H400',gray,2);
+    a+=label(280,251,'会话与日志也可提供线索 · 察觉未测',ink,16);
+  }
   a+=box(475,144,s===2?'能复述吗？':'1 次异议',s===2?blue:ink,134);
   if(s===0)a+=path('M19 51 H146 V235 H19 Z',blue,2,true);
   if(s===1)a+=path('M217 51 H346 V235 H217 Z',teal,2,true);
-  a+=label(85,256,'10 项')+label(281,256,v+' 项可见',teal)+label(475,256,s===2?'理解率未知':'10%',blue);
+  if(s===2)a+=label(474,103,'理解率未知',blue,16);
   return [a,`披露 ${v*10}% · 未披露 ${10-v} 项 · 异议 1 / 10`];
 };
 scenes['claude-rct']=(s,v)=>{
@@ -60,7 +67,7 @@ scenes['rt2']=(s,v,lag=0)=>{
   const bin=Math.min(255,Math.floor((v+10)*256/20)),x=(bin+.5)*20/256-10;
   const offset=s===2?[0,.8,2][lag]:0, scale=18;
   const target=280+v*scale, grip=280+(s===2?x*scale:0);
-  let a=label(280,28,['相机观察 · 靠近杯子','动作词元  '+bin,'下一帧 · 重新观察'][s],blue,20);
+  let a=label(280,28,['相机观察 · 靠近杯子','动作词元  '+bin,'执行时刻 · 对照位置'][s],blue,20);
   a+=path('M50 204 H510',gray);
   for(let i=-10;i<=10;i++){
     const px=280+i*scale;
@@ -85,10 +92,25 @@ scenes['rt2']=(s,v,lag=0)=>{
     }
     a+=label(side,181,'20 cm ÷ 256 ≈ 0.078 cm',ink,16);
   }
-  return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　位置误差 ${Math.abs(v+offset-x).toFixed(3)} cm`];
+  return [a,`第 ${bin} 格　→　还原 ${x.toFixed(3)} cm　·　${offset?'执行时位置偏差':'量化误差'} ${Math.abs(v+offset-x).toFixed(3)} cm`];
 };
 scenes['moe']=(s,v,replace=0)=>{
   const weights=[[.52,.26,.15,.07],[.08,.19,.25,.48],[.32,.11,.40,.17]][v];
+  if(s===0){
+    let sketch=label(280,26,'只比较路由部分 · 总宽度不变',ink,18);
+    for(let i=0;i<2;i++){
+      const x=143+i*274;
+      sketch+=box(x,77,'宽专家 '+(i+1),ink,236);
+      for(let j=0;j<2;j++){
+        const half=x+(j?62:-62);
+        sketch+=path('M'+x+' 99 L'+half+' 157',blue,2,true);
+        sketch+=box(half,179,'半宽 '+(i*2+j+1),blue,112);
+      }
+    }
+    sketch+=label(280,242,'2 选 1 有 2 种组合　→　4 选 2 有 6 种组合',teal);
+    return [sketch,'每次激活总宽度的一半 · 实际选择由路由分数决定'];
+  }
+  if(s===1)replace=0;
   const top=[0,1,2,3].sort((a,b)=>weights[b]-weights[a]).slice(0,replace?3:2);
   const total=top.reduce((sum,i)=>sum+weights[i]*(2*i+2),replace?1:3);
   let a='';
@@ -100,7 +122,7 @@ scenes['moe']=(s,v,replace=0)=>{
     a+=rect(x-32,156,64,24,'#f5f8ff')+label(x,168,i===-1?(replace?'关闭':'常开'):weights[i].toFixed(2),c===gray?'#536278':c);
   }
   a+=box(280,29,['河岸','利率','涨潮'][v],ink,112)+box(280,242,'输出  '+total.toFixed(2),blue,148);
-  if(s===0)a+=label(467,223,replace?'4 选 3':'4 选 2',blue);
+  if(s===2)a+=label(467,223,replace?'4 选 3':'4 选 2',blue);
   if(s===1)a+=label(467,223,'按得分排序',blue);
   return [a,(replace?'1 + ':'1 + 2 + ')+top.map(i=>weights[i].toFixed(2)+' × '+(2*i+2)).join(' + ')+' = '+total.toFixed(2)];
 };
@@ -167,7 +189,7 @@ scenes['diffusion-policy']=(s,v)=>{
   let a=label(280,16,'上绕  +1',teal,16)+label(280,241,'下绕  −1',blue,16);
   a+=rect(246,97,68,64,'#e0bba6','#a56239')+label(280,130,'障碍','#743b1a',16);
   for(const sign of [-1,1])a+=path(curve(sign),sign===1?teal:blue,s===1?1+(sign===1?p:1-p)*7:2,s<2);
-  const z=s===0?0:s===1?x:m,c=Math.abs(z)<.36?'#b54622':ink;
+  const z=s===0?0:s===1?x:m,touches=Math.abs(z)*92*(1-(34/224)**2)<=32,c=touches?'#b54622':ink;
   if(s===2){
     a+=`<path d="${curve(z)}" fill="none" stroke="${c}" stroke-dasharray="6 6" stroke-width="3"/>`;
     const t=.34;
@@ -178,7 +200,7 @@ scenes['diffusion-policy']=(s,v)=>{
   if(s===2)a+=label(280,265,'实线执行 · 虚线暂缓',ink,15);
   return [a,[`示范均值 0 · 待去噪偏移 x = ${x.toFixed(1)}`,
     `上绕 ${(100*p).toFixed(1)}% · 下绕 ${(100-100*p).toFixed(1)}%`,
-    `条件均值 ${m.toFixed(3)} · ${Math.abs(z)*92*(1-(34/224)**2)<=32?'路径触及障碍':'中心线绕开障碍'}`][s]];
+    `条件均值 ${m.toFixed(3)} · ${touches?'中心线触及障碍':'中心线绕开障碍'}`][s]];
 };
 
 scenes['j-space']=(s,v)=>{
