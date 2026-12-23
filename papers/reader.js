@@ -17,10 +17,12 @@ function signal(p){
   return '未见明确意向';
 }
 function profileRow(p){
-  const r=p.profile;
+  return [p.profile,p.prior].map(profileFact).join("");
+}
+function profileFact(r){
   if(!r)return '';
   return `<div class="profile-fact"><b>${esc(r.org)}</b> · ${esc(r.fact)}
-     <small>${outside(r.url,r.title)}　核对于 ${esc(r.checked)}</small></div>`;
+     <small>${outside(r.url,r.title)}　${r.announced?esc(r.announced)+" 表态　":""}核对于 ${esc(r.checked)}</small></div>`;
 }
 const fields=talent?people.map(workFor):works;
 function select(key,title,values){
