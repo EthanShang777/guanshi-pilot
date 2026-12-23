@@ -41,6 +41,12 @@ def dispatch(root):
     payload=json.dumps(dict(mode='check',batch=packed)).encode()
     subprocess.run(['gh','workflow','run','website-probe.yml','--ref','main','--json'],input=payload,check=True)
 
+def company_home(h):
+    # An issuer-owned shop, course, or order portal is not a corporate home page.
+    # Unrecognised suffixes or regional sub-sites stay in the review list.
+    d=h.removeprefix('www.')
+    return bool(re.fullmatch(r'[a-z0-9-]+\.(?:[a-z]{2,24}|(?:com|net|org)\.cn|co\.(?:uk|jp|kr)|com\.(?:au|hk|tw))',d))
+
 def compile_batch(root,run):
     if not re.fullmatch('[0-9]{8,15}',run):raise ValueError('Require a public run ID')
     names=read(root/'names.json')
@@ -65,6 +71,8 @@ def compile_batch(root,run):
         h=host(proof['url'])
         if not h or h.removeprefix('www.')!=hit['host'].removeprefix('www.'):
             raise ValueError('Inconsistent origin')
+        if not company_home(h):
+            continue
         if not re.fullmatch('[a-f0-9]{64}',proof['hash']):
             raise ValueError('Missing page digest')
         facts[k]=dict(identity=keyhash(identity([names[k]['name'],names[k]['legal']])),
@@ -94,7 +102,7 @@ def import_batches(records,known,folder,checks=None):
         for k,item in data['facts'].items():
             if data['lookups'].get(k)!=item['identity']:
                 raise ValueError('Lookup not bound to verified company')
-            if (item.get('method')!='search_batch' or not host(item.get('url','')) or
+            if (item.get('method')!='search_batch' or not company_home(host(item.get('url',''))) or
                 home(item['source'])!=item['url'] or not re.fullmatch('[0-9a-f]{64}',item['digest'])
                 or date.fromisoformat(item['checked'])>today()):
                 raise ValueError('Incomplete website proof '+k)

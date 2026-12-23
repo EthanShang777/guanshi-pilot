@@ -8,7 +8,7 @@ import zlib
 from site_search import Results,query
 from site_rank import domain,rank
 from site_decision import predict
-from site_batch import prepare,write,compile_batch,import_batches
+from site_batch import company_home,prepare,write,compile_batch,import_batches
 from site_probe import decode,signals
 
 K='3'*24
@@ -16,14 +16,14 @@ NAME='星河通信'
 LEGAL='北京星河通信科技有限公司'
 ROW=dict(name=NAME,registeredName=LEGAL)
 NAMES={K:dict(name=NAME,legal=LEGAL)}
-HOST='star.example.com'
+HOST='star-example.com'
 URL='https://'+HOST+'/'
 PAGE=[NAME+'官网',URL,LEGAL+' 版权所有',[]]
 RUN='12345678901'
 
 class Discovery(TestCase):
     def test_parsers_and_search_scope(self):
-        for provider,html in [('ddg','<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fstar.example.com%2F">星河</a>'),
+        for provider,html in [('ddg','<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fstar-example.com%2F">星河</a>'),
                 ('so','<a data-mdurl="'+URL+'">星河</a>'),
                 ('sogou','<a linkurl="'+URL+'">星河</a>')]:
             result=Results(provider)
@@ -76,6 +76,12 @@ class Discovery(TestCase):
             with self.assertRaises(ValueError):import_batches({K:ROW},{},folder)
             write(d/'probe.json',{K:{HOST:[dict(p,strict=False)]}})
             self.assertFalse(compile_batch(d,RUN)['facts'])
+
+    def test_exclude_service_sites(self):
+        self.assertTrue(company_home('www.star-example.com.cn'))
+        self.assertTrue(company_home('star-example.com'))
+        self.assertFalse(company_home('orders.star-example.com.cn'))
+        self.assertFalse(company_home('academy.star-example.com'))
 
     def test_input_boundary(self):
         bad={K:[NAME,LEGAL,['127.0.0.1']]}
