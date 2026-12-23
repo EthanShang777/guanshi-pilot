@@ -1,3 +1,4 @@
+import { canvas } from './canvas.mjs';
 import template from './payload.json';
 const origin='https://ethanshang777.github.io';
 const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type','Cache-Control':'no-store'};
@@ -8,6 +9,7 @@ async function sign(id,secret){
  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(id))),b=>b.toString(16).padStart(2,'0')).join('');
 }
 export default {async fetch(req,env){
+ if(new URL(req.url).pathname==='/canvas')return canvas(req,env);
  if(req.method==='OPTIONS')return new Response(null,{headers});
  const url=new URL(req.url);
  if(url.pathname==='/health')return reply({ready:!!env.OPENAI_API_KEY});
