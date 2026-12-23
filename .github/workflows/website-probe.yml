@@ -1,0 +1,42 @@
+name: Measure public website discovery
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [baseline, engines, check]
+        required: true
+      batch:
+        description: Public company names and optional candidate hostnames only
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && github.actor_id == '110958536'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+            /*.txt
+            /*.json
+            !/website-review.json
+            !/daily-profile-review.json
+          sparse-checkout-cone-mode: false
+      - name: Read public sources without using website overrides
+        env:
+          BATCH: ${{ inputs.batch }}
+          PROBE_MODE: ${{ inputs.mode }}
+        run: |
+          test ! -e website-review.json
+          python3 site_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: probe.json
+          retention-days: 3
