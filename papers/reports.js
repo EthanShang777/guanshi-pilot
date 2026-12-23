@@ -94,7 +94,8 @@ function pdfReader(url){
     btn.disabled=true;
     try{
       notice.textContent='正在准备本地翻译…';
-      translator=translator||await Translator.create({sourceLanguage:'en',targetLanguage:'zh',monitor:m=>m.addEventListener('downloadprogress',e=>notice.textContent='下载语言包 '+Math.round(e.loaded*100)+'%')});
+      const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),240000);
+      try{translator=translator||await Translator.create({sourceLanguage:'en',targetLanguage:'zh',signal:ctl.signal,monitor:m=>m.addEventListener('downloadprogress',e=>notice.textContent='下载语言包 '+Math.round(e.loaded*100)+'%')});}finally{clearTimeout(timeout)}
       const prefix='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/';
       const engine=await import(prefix+'pdf.mjs');
       engine.GlobalWorkerOptions.workerSrc=prefix+'pdf.worker.mjs';
@@ -109,6 +110,13 @@ function pdfReader(url){
     }catch{notice.textContent='本地翻译或原版文档未能加载。请先阅读下方官方原文。'}
     finally{btn.disabled=false}
   };
+  // Auto-read only if the user already has the language pack. Installation needs a click.
+  if(typeof Translator.availability==='function'){
+    Translator.availability({sourceLanguage:'en',targetLanguage:'zh'}).then(status=>{
+      if(status==='available'&&!translator&&!btn.disabled)btn.click();
+      if(status==='unavailable'){btn.remove();notice.textContent='当前设备未提供中英文翻译，请阅读下方原版。'}
+    }).catch(()=>{});
+  }
   window.addEventListener('pagehide',e=>{if(!e.persisted){version++;translator?.destroy();pdf?.destroy()}});
 }
 const selected=rows.find(r=>r.key===params.get('id'));
