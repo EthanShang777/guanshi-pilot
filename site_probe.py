@@ -80,7 +80,9 @@ def run(data,mode):
         fact,info=scan(k,row,{},None,None,reader,until,True)
         return k,dict(fact=fact,info=info)
     if mode=='engines':
-        from site_search import query,search
+        from site_search import ENGINES,search
+        from site_rank import domain
+        import subprocess
         def lane(engine):
             out={}
             bad=0
@@ -88,13 +90,13 @@ def run(data,mode):
                 if time.monotonic()>until:break
                 start=time.monotonic()
                 try:v=search(dict(name=entry[0],legal=entry[1]),engine)
-                except (OSError,ValueError,TimeoutError):v=dict(status='error',pages=[])
-                out[k]=dict(status=v['status'],sites=list(dict.fromkeys(host(r[1].split('?')[0]) for r in v['pages'] if host(r[1].split('?')[0]))))
+                except (OSError,ValueError,TimeoutError,subprocess.TimeoutExpired):v=dict(status='error',pages=[])
+                out[k]=dict(status=v['status'],sites=list(dict.fromkeys(domain(r[1]) for r in v['pages'] if domain(r[1]))))
                 bad=bad+1 if not v['pages'] else 0
-                if bad>=5 or v['status'] in ('403','429','202'):break
+                if bad>=5 or v['status'] in ('403','429','202','challenge','302'):break
                 time.sleep(max(0,1.2-(time.monotonic()-start)))
             return engine,out
-        with ThreadPoolExecutor(max_workers=3) as pool:return dict(pool.map(lane,['ddg','sogou','so']))
+        with ThreadPoolExecutor(max_workers=6) as pool:return dict(pool.map(lane,ENGINES))
     with ThreadPoolExecutor(max_workers=10 if mode=='check' else 3) as pool:
         return dict(pool.map(job,data))
 

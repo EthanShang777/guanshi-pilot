@@ -7,6 +7,33 @@ from html.parser import HTMLParser
 from hashlib import sha256
 
 ENGINES={'ddg':'https://html.duckduckgo.com/html/?q=','so':'https://www.so.com/s?q=','sogou':'https://www.sogou.com/web?query='}
+ENGINES.update(clearbit='https://autocomplete.clearbit.com/v1/companies/suggest?query=',
+               yahoo='https://search.yahoo.com/search?p=',bing='https://www.bing.com/search?q=',
+               baidu='https://www.baidu.com/s?wd=',brave='https://search.brave.com/search?q=',
+               mojeek='https://www.mojeek.com/search?q=')
+
+def outbound(engine,attrs):
+    from urllib.parse import unquote
+    import base64
+    link=attrs.get('href') or ''
+    if engine=='baidu':
+        return attrs.get('mu') or ''
+    if engine=='yahoo':
+        m=re.search('/RU=([^/]+)/RK=',link)
+        return unquote(m[1]) if m else ''
+    if engine=='bing' and '/ck/a?' in link:
+        try:
+            u=parse_qs(urlsplit(link).query)['u'][0]
+            if u.startswith('a1'):
+                return base64.urlsafe_b64decode(u[2:]+'===').decode()
+        except (ValueError,KeyError,IndexError):pass
+    if engine in ('mojeek','bing','brave') and link.startswith('https://'):
+        try:
+            if (urlsplit(link).hostname or '').split('.')[-2:] not in (['bing','com'],['brave','com'],['mojeek','com'],['microsoft','com'],['msn','com']):
+                return link
+        except ValueError:pass
+    return ''
+
 class Results(HTMLParser):
     def __init__(self,engine):
         super().__init__()
@@ -14,7 +41,7 @@ class Results(HTMLParser):
         self.rows=[]
     def handle_starttag(self,t,a):
         a=dict(a)
-        link=''
+        link=outbound(self.engine,a) if t=='a' or self.engine=='baidu' else ''
         if self.engine=='ddg' and t=='a' and 'result__a' in (a.get('class') or '').split():
             try:
                 s=urlsplit(a.get('href') or '')
@@ -37,6 +64,8 @@ class Results(HTMLParser):
 def query(row,engine):
     name=row['name']
     legal=row['legal'] or name
+    if engine=='clearbit':
+        return re.sub(r'(?i)[, ]+(inc\.?|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab|b\.v\.)$','',name).strip()
     if engine=='so-legal':
         return (legal.removesuffix('连续')+' 官方网站' if re.search('[一-龥]',legal) else '"'+legal+'"')
     if re.search('[一-龥]',legal):
@@ -51,7 +80,13 @@ def search(name,engine):
     if status!=b'200':return dict(query=q,status=status.decode(),pages=[])
     parser=Results(engine)
     s=b.decode('utf-8','replace')
-    if 'anomaly-modal' not in s:parser.feed(s)
+    if re.search('anomaly-modal|<title>[^<]*(captcha|人机验证|安全验证|访问验证|unusual traffic)',s,re.I):
+        return dict(query=q,status='challenge',pages=[])
+    if engine=='clearbit':
+        for v in json.loads(s):
+            if isinstance(v,dict) and re.fullmatch('[a-z0-9.-]+',v.get('domain') or ''):
+                parser.rows.append([v.get('name') or '', 'https://'+v['domain']+'/', '', []])
+    else:parser.feed(s)
     return dict(query=q,status='ok' if parser.rows else 'empty',pages=parser.rows[:12])
 def collect(names,folder,engines=None):
     folder.mkdir(exist_ok=True,parents=True)
@@ -67,7 +102,7 @@ def collect(names,folder,engines=None):
                 except (subprocess.TimeoutExpired,OSError,ValueError):result=dict(status='error',pages=[])
                 print(json.dumps(dict(result,id=k),ensure_ascii=False),file=fp,flush=True)
                 failures=failures+1 if not result['pages'] else 0
-                if failures>=5 or result['status'] in ('403','429','202'):break
+                if failures>=5 or result['status'] in ('403','429','202','challenge','302'):break
                 time.sleep(max(0,1.2-(time.monotonic()-start)))
     with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(lane,engines or ENGINES))
 if __name__=='__main__':
