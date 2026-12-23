@@ -130,3 +130,19 @@ class Papers(unittest.TestCase):
         with patch('papers.practice_scan.TODAY',date(2026,12,23)),patch.dict('os.environ',GH_TOKEN='example'),patch('subprocess.check_output',return_value=json.dumps(data)):
             rows=list(merged(dict(work='w',name='name'),'dev/project','Example'))
             self.assertEqual([r['url'] for r in rows],[data[0]['url']])
+
+    def test_report_archive(self):
+        from papers.archive import read_archive,validate
+        rows=read_archive()
+        self.assertGreaterEqual(sum(r['company']=='Anthropic' for r in rows),270)
+        self.assertGreaterEqual(sum(bool(r['pdf']) for r in rows),52)
+        self.assertTrue(any(r['company']=='DeepSeek' and r['kind']=='研究报告' for r in rows))
+        for change in [dict(url='file:///x'),dict(pdf='https://unknown.invalid/example.pdf'),
+                       dict(zh='only English'),dict(guide='<script>'),dict(body='not an index')]:
+            with self.assertRaises(ValueError):
+                validate(dict(rows[0],**change))
+
+    def test_openai_report_feed(self):
+        from papers.report_sources import openai_feed
+        xml='<rss><channel>'+''.join('<item><title>'+title+'</title><link>https://openai.com/index/test</link><pubDate>Thu, 23 Apr 2026 00:00:00 GMT</pubDate></item>' for title in ('Model System Card','Report from the hackathon','General news'))+'</channel></rss>'
+        self.assertEqual([r['title'] for r in openai_feed(xml)],['Model System Card'])

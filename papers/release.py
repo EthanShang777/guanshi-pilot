@@ -1,4 +1,4 @@
-"""A paper edition may change two files in the accepted site, never its data receipts."""
+"""A paper edition may change three files in the accepted site, never its data receipts."""
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -10,7 +10,7 @@ from papers.publish import build
 from publication_guard import live, snapshot, compare
 
 OUT=Path('public')
-VIEWS={'papers.html','talent.html'}
+VIEWS={'papers.html','talent.html','briefings.html'}
 TAG=os.environ.get('GITHUB_RUN_ID','local')
 
 
@@ -60,7 +60,7 @@ def readback():
                 break
         else:
             check(accepted()==json.loads((OUT/'records/company-coverage.json').read_bytes()),'concurrent change')
-            print('Both public views match',TAG)
+            print('All three reading views match',TAG)
             return
         time.sleep(12)
     raise RuntimeError('published edition not visible')

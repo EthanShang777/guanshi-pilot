@@ -153,7 +153,7 @@ def publish_shell(out, page):
     revision_pattern = re.compile(r'(src|href)="('+'|'.join(map(re.escape,versions))+r')(?:\?[^"]*)?"')
     for path in out.glob('*.html'):
         html = path.read_text()
-        if path.name in {'papers.html', 'talent.html'}:
+        if path.name in {'papers.html', 'talent.html', 'briefings.html'}:
             continue
         if path.name == 'answer-work.html':
             html = re.sub(r'<nav class="aw-bar">.*?</nav>', '<header class="top"></header>', html, count=1, flags=re.S)

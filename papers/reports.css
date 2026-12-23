@@ -1,0 +1,40 @@
+#library[data-view=briefings] #reading{display:block}
+#library[data-view=briefings] aside{display:none}
+#library[data-view=briefings] .lib-tools{margin-bottom:23px}
+#library #report-q{cursor:text;width:210px;min-width:0}
+#study .archive-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;color:var(--dim);font-size:14px}
+#study .archive-total b{color:var(--ink);font-size:17px}
+#study .entry{display:grid;grid-template-columns:158px minmax(0,1fr) 114px;gap:32px;margin:0;padding:26px 0;border-top:1px solid var(--rule);align-items:start}
+.entry strong{font-size:15px;color:#1b416f}
+.entry time,.entry small,.report-note{color:var(--dim);font-size:14px;line-height:1.6}
+.entry time,.entry small{display:block;margin-top:5px}
+#study .entry h2{font-size:21px;line-height:1.45;margin:0}
+#study .entry h2 a{color:var(--ink)}
+#study .entry h2 a:hover{color:var(--tone)}
+#study .entry p{font-size:16px;line-height:1.78;margin:9px 0 0}
+.entry .actions{display:flex;flex-direction:column;gap:10px;align-items:flex-start;font-size:15px}
+#library .read-primary{display:inline-block;padding:7px 13px;background:#eff4ff;color:#1c48ce;border-radius:5px;font-weight:600;text-align:center}
+#library .pagination{display:flex;align-items:center;justify-content:center;gap:22px;margin:15px 0 50px;font-size:15px}
+#library button:disabled{opacity:.5;cursor:default}
+#library .report-detail{margin:auto;max-width:910px}
+#library .report-detail h1{font-size:clamp(25px,3.5vw,38px);margin:14px 0}
+.report-back{display:inline-block;margin-bottom:24px}
+.report-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 12px}
+#library .report-detail iframe{height:76dvh;width:100%;border:1px solid #d4def0;border-radius:6px;margin-top:16px;background:#f3f6fc}
+#translation{font-size:17px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
+#page-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:22px 0}
+#page-tools input{max-width:82px}
+#library .report-title{font-size:16px;line-height:1.5;color:var(--dim)}
+#library .report-detail .lead{font-size:18px;margin:22px 0}
+@media(max-width:760px){
+ #library[data-view=briefings] #filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #library #report-q{width:100%;font-size:13px;padding-inline:7px}
+ #study .entry{display:block;padding:19px 0}
+ #study .entry h2{font-size:19px}
+ .entry time,.entry small,.entry strong{display:inline;font-size:13px;margin:0 10px 0 0}
+ .entry .meta{margin-bottom:8px}
+ .entry .actions{flex-direction:row;align-items:center;margin-top:13px;gap:17px;font-size:14px}
+ #study .entry p{font-size:15px;margin-top:7px}
+ #library .report-detail .lead{font-size:16px}
+ #study .archive-total{flex-wrap:wrap;font-size:13px}
+}

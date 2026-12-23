@@ -37,6 +37,8 @@ def record(r,details):
     d={k:r[k] for k in ('company','title','url','date','modified','pdf')}
     if d['pdf'] and urlsplit(d['pdf']).netloc in {'storage.googleapis.com','cdn.sanity.io','anthropic.com'}:d['pdf']=''
     d.update(updated=r.get('updated',False),**{k:details[k] for k in ('topic','zh','kind','guide')})
+    if r['company']=='OpenAI' and 'system card' in r['title'].lower():
+        d.update(kind='系统卡',topic='系统卡')
     validate(d)
     return d
 
@@ -80,6 +82,7 @@ def run(folder,inbox,backfill):
     stats.update(added=len(result),usage=LOG['usage'],held=sorted({r['url'] for r in todo}-{r['url'] for r in result}))
     write_json(folder/'checks.json',stats)
     print('Reports',stats['expected'],'read',stats['read'],'ready',len(result),'failures',len(stats['failures']),'held',len(stats['held']),flush=True)
+    if stats['missing']:print('::warning::One or more supplementary feeds unavailable')
     if stats['pending'] and not result:raise RuntimeError('no verified entries')
     if not result:return
     existing.update({r['url']:r for r in result})

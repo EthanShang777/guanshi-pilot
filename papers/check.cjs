@@ -70,8 +70,22 @@ const base='https://ethanshang777.github.io/guanshi-pilot/',local=process.argv[2
     await p.selectOption('#lib-role',{label:'通讯作者'});
     assert.match(await p.locator('.person').first().textContent(),/通讯作者/);
    }
+   await load('briefings.html');
+   assert.deepEqual(await p.locator('.lib-tools nav a').allTextContents(),['论文','报告','人才']);
+   await p.selectOption('#report-kind','');
+   await p.fill('#report-q','Undercurrents');
+   assert(await p.locator('.entry').count()>=1);
+   assert.match(await p.locator('.entry .read-primary').first().getAttribute('href'),/translate.google.com/);
+   await p.selectOption('#report-company','DeepSeek');
+   await p.fill('#report-q','DeepSeek-V3');
+   assert(await p.locator('.entry').count()>=1);
+   await fit('reports');
    await load('talent.html');await shot('talent');
    const people=await p.locator('.person').count();assert(people>=15);
+   await p.selectOption('#lib-practice',{label:'代码贡献'});
+   await p.fill('#lib-find','Faiss');
+   assert((await p.locator('.person h2').allTextContents()).includes('Chengqi Deng'));
+   await fit('practice');
    for(const name of ['index','reports','innovation','canvas','sectors'])await load(name+'.html');
    console.log(width,count,people,'OK');
    await p.close();

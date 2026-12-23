@@ -1,6 +1,7 @@
 """Fetch only publisher metadata and short editorial context. Never store report bodies."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 from html import unescape
 import os,re,json,subprocess,time
 from urllib.parse import urlsplit,urljoin
@@ -80,6 +81,20 @@ def candidates():
         yield dict(company='Anthropic',url=link,title=fields[0],date=datetime.strptime(fields[1],'%B %Y').strftime('%Y-%m'),card=True,modified='')
 
 
+def openai_feed(raw):
+    for item in ET.fromstring(raw).findall('.//item'):
+        title=clean(item.findtext('title',''))
+        url=item.findtext('link','').rstrip('/')
+        if not (safe(url) and url.startswith('https://openai.com/index/') and
+                re.search(r'\breport\b|system card|model card|whitepaper',title,re.I)):
+            continue
+        if re.search(r'^Report from |commission report|sast report|abusive reporting',title,re.I):
+            continue
+        stamp=parsedate_to_datetime(item.findtext('pubDate')).date().isoformat()
+        yield dict(company='OpenAI',title=title,url=url,date=stamp,modified='',pdf='',
+                   context=clean(item.findtext('description') or '')[:1300])
+
+
 def other(inbox):
     for row in inbox.get('candidates',[]):
         comp,url=row['company'],row['url']
@@ -87,7 +102,7 @@ def other(inbox):
             continue
         if row['kind'] not in ('research','report-link') or not re.search(r'\breport\b|system card|model card|index report|technical overview|technical whitepaper|safety evaluation',row['title'],re.I):
             continue
-        if comp=='DeepSeek' and not row['kind']=='report-link':
+        if comp=='DeepSeek' and (row['kind']!='report-link' or not re.fullmatch(r'https://arxiv.org/abs/\d{4}\.\d{4,5}',url)):
             continue
         yield dict(company=comp,url=url,title=row['title'],date=row.get('published') or '',modified='')
 
@@ -95,12 +110,18 @@ def other(inbox):
 def read(row):
     time.sleep(.22)
     url=row['url']
+    if 'context' in row:
+        if SENSITIVE.search(row['title']):row['context']=''
+        return row
     if row.get('card'):
         row.update(pdf=pdf_url(url),context='')
         return row
     s,final=fetch(url)
     require(urlsplit(final).netloc in HOST[row['company']],'external article')
     def meta(prop):return match(r'<meta (?:property|name)="'+prop+r'" content="([^"]*)"',s)
+    if row['company']=='DeepSeek':
+        require('deepseek' in (meta('og:title')+' '+meta('description')).lower(),'unconfirmed DeepSeek')
+        row['date']=meta('citation_date').replace('/','-') or row.get('date')
     title=match('<h1[^>]*>(.*?)</h1>',s) or meta('og:title') or row.get('title','')
     stamp=meta('article:published_time')[:10] or match('<time[^>]*datetime="([^"]+)"',s)[:10] or row.get('date','')
     if not stamp:
@@ -125,6 +146,13 @@ def read(row):
 
 def collect(known,inbox,limit):
     rows={r['url']:r for r in [*candidates(),*other(inbox)]}
+    missing=[]
+    try:
+        feed=list(openai_feed(fetch('https://openai.com/news/rss.xml')[0]))
+        if not feed:raise ValueError('missing OpenAI feed')
+        rows.update({r['url']:r for r in feed})
+    except (OSError,subprocess.SubprocessError,ValueError,ET.ParseError,TypeError):
+        missing.append('OpenAI')
     require(len(rows)>210 and sum(bool(r.get('card')) for r in rows.values())>=20,'source directory incomplete')
     pending=[r for r in rows.values() if r['url'] not in known or r.get('modified','')>known[r['url']].get('modified','')]
     pending.sort(key=lambda r:r.get('modified') or r.get('date',''),reverse=True)
@@ -135,4 +163,4 @@ def collect(known,inbox,limit):
             failures.append((r['url'],type(e).__name__))
     with ThreadPoolExecutor(max_workers=3) as pool:
         items=[r for r in pool.map(one,pending[:limit]) if r]
-    return items,dict(expected=len(rows),pending=len(pending),failures=failures,read=len(items))
+    return items,dict(expected=len(rows),missing=missing,pending=len(pending),failures=failures,read=len(items))

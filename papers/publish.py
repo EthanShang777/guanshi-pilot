@@ -1,4 +1,4 @@
-"""Generate the two public reading views using only checked-in, reviewed content."""
+"""Generate the public reading views using only checked-in, reviewed content."""
 import json
 import re
 from datetime import date
@@ -54,9 +54,23 @@ def build(out):
     data = json.dumps(catalog(), ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     styles = (ROOT / 'reader.css').read_text()
     js = (ROOT / 'scenes.js').read_text() + '\n' + (ROOT / 'reader.js').read_text()
-    for mode, label in [('papers', '论文'), ('talent', '人才')]:
+    tabs_list=[('papers','论文'),('briefings','报告'),('talent','人才')]
+    views=(data,styles,js)
+    for mode,label in tabs_list:
+        data,styles,js=views
+        if mode=='briefings':
+            from .archive import read_archive
+            rows=read_archive()
+            if not rows:
+                raise ValueError('Missing report archive')
+            for row in rows:
+                row['key']=sha256(row['url'].encode()).hexdigest()[:14]
+                row.pop('modified')
+            data=json.dumps(rows,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
+            styles+='\n'+(ROOT/'reports.css').read_text()
+            js=(ROOT/'reports.js').read_text()
         tabs = ''.join(f'<a href="{name}.html"' + (' aria-current="page"' if name == mode else '') +
-                       f'>{text}</a>' for name,text in [('papers','论文'),('talent','人才')])
+                       f'>{text}</a>' for name,text in tabs_list)
         page = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <title>{label} · 观势</title>
@@ -66,8 +80,8 @@ def build(out):
 <body>{header('papers',rev('records/answer-version.json'))}
 <main id="library" data-view="{mode}">
 <div class="lib-tools"><nav aria-label="论文栏目">{tabs}</nav><div id="filters"></div></div>
-<div id="reading"><aside><nav aria-label="论文目录" id="shelf"></nav></aside><article id="study"></article></div>
-<noscript>请启用 JavaScript 查看论文交互与作者资料。</noscript></main>
+<div id="reading"><aside><nav aria-label="{label}目录" id="shelf"></nav></aside><article id="study"></article></div>
+<noscript>请启用 JavaScript 查看栏目与交互内容。</noscript></main>
 <script type="application/json" id="edition">{data}</script><script>(()=>{{"use strict";
 {js}
 }})()</script></body></html>"""

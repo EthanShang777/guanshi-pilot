@@ -35,7 +35,7 @@ jobs:
           gh run download "$run" -n github-pages -D snapshot
           mkdir public
           tar -xf snapshot/artifact.tar -C public
-      - name: Verify the ledger and replace only the two reading views
+      - name: Verify the ledger and replace only the three reading views
         run: |
           python -m unittest test_papers test_publication_guard
           python -m papers.release build
@@ -46,7 +46,7 @@ jobs:
         with:
           path: public
       - uses: actions/deploy-pages@v4
-      - name: Read back both files and verify existing fixed records
+      - name: Read back all three files and verify existing fixed records
         run: |
           python -m papers.release verify
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
