@@ -128,7 +128,7 @@ async function verify(browser,width,height){
  await snap('cases');
  const checkProof=async paid=>{
   await lines.first().locator('summary').click();
-  const deals=lines.first().locator('.id-proof a.id-deal');
+  const deals=lines.first().locator('.id-proof .id-deal');
   await deals.nth(1).waitFor();
   assert(['r','y'].includes(await deals.first().getAttribute('data-unit')));
   assert.equal(await deals.nth(1).getAttribute('data-unit'),'u');

@@ -425,7 +425,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                         adviser = entity(institutions, 'institution', raw, raw)
                         observation['institutionHref'] = adviser['href']
                         adviser.setdefault('advisoryEvents', {})[key] = {
-                            'href': d['href'], 'company': d['company'], 'day': d['day'],
+                            'href': d['href'], 'company': d['company'], 'companyHref': d['companyHref'], 'day': d['day'],
                             'role': attributed['role'], 'source': attributed['source'],
                         }
                 if observation_sources:
@@ -623,8 +623,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for key,records in buckets.items():dump(data/(key+'.json'),records)
     def event_row(d):
         cells=[d['location'],d['day'],d['stage'],d['amount'],'、'.join(d['investors']),d['valuation'],' / '.join(filter(None,[d['sector'],d['sub']]))]
-        return ('<tr><th scope="row">'+link(d['href'],d['company'])+'</th>'+
-                ''.join('<td>'+esc(v or '未记录')+'</td>' for v in cells)+'</tr>')
+        return ('<tr><th scope="row">'+link(d['companyHref'],d['company'])+'</th>'+
+                ''.join('<td>'+(link(d['href'],v or '事件详情') if i==2 else esc(v or '未记录'))+'</td>'
+                        for i,v in enumerate(cells))+'</tr>')
     counts=Counter({s:len(items) for s,items in groups.items()})
     for section,stat,slug in [('融资事件',counts,'financing'),('公司档案',Counter({k:len({d['companyHref'] for d in v}) for k,v in groups.items()}),'company'),
                               ('机构档案',Counter({k:len({i for d in v for i in d['investors']}) for k,v in groups.items()}),'institution')]:

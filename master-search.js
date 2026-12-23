@@ -91,9 +91,32 @@ function setupArchiveForm(form){
       return value.toLowerCase().includes(query);
     }
     function anchor(title,href){const a=document.createElement('a');a.textContent=title;a.href=href;return a;}
+    // Same public key as publish_master. Only hash distinct names on the visible page.
+    async function institutionId(name){
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('institution'+name));
+      return Array.from(new Uint8Array(digest).slice(0,12),v=>v.toString(16).padStart(2,'0')).join('');
+    }
+    function renderParties(cell,names,ids){
+      if(!names.length)return;
+      const append=(host,n,label)=>{
+        const id=ids.get(n);
+        host.append(id?anchor(label,'institution.html?id='+id):document.createTextNode(label));
+      };
+      cell.replaceChildren();
+      const extra=document.createElement('details'), toggle=document.createElement('summary'), rest=document.createElement('div');
+      names.forEach((n,i)=>{
+        const host=i<2?cell:rest;
+        if(i!==0&&i!==2)host.append('、');
+        append(host,n,brands.has(n)?brands.get(n)+' · '+n:n);
+      });
+      if(names.length>2){
+        toggle.textContent='另 '+(names.length-2)+(names.slice(2).some(n=>!ids.has(n))?' 项':' 家');
+        extra.append(toggle,rest);cell.append(extra);
+      }
+    }
     function latestCase(cell,row){
       cell.className='latest-case';
-      const link=anchor(row[1],'deal.html?id='+row[0]);
+      const link=anchor(row[1],row[11]);
       link.className='case-name';cell.append(link);
       const facts=document.createElement('small');facts.className='case-facts';
       if(row[3]){
@@ -101,9 +124,8 @@ function setupArchiveForm(form){
         if(/^\d{4}(?:-\d{2}){0,2}$/.test(row[3]))day.dateTime=row[3];
         facts.append(day);
       }
-      if(row[5]){
-        const stage=document.createElement('span');stage.className='case-round';stage.textContent=row[5];facts.append(stage);
-      }
+      const stage=anchor(row[5]||'事件详情','deal.html?id='+row[0]);
+      stage.className='case-round';facts.append(stage);
       if(facts.childElementCount)cell.append(facts);
     }
     function formatMoney(cell){
@@ -235,6 +257,10 @@ function setupArchiveForm(form){
         const type=view==='companies'?'公司':view==='institutions'?'机构':'交易';
         const filters=keys.filter(k=>!['view','mode'].includes(k)).map(k=>k==='days'&&days?cutoff+' 至 '+through:form.elements[k].value).filter(Boolean).join(' · ');
         const resultText=(n ? n.toLocaleString()+(view?' 家'+type:' 笔交易')+' · 第 '+page+' / '+pages+' 页' : '没有匹配的'+type)+(!work&&filters?'　'+filters:'');
+        const visible=view?[]:found.slice((page-1)*24,page*24);
+        const names=[...new Set(visible.flatMap(r=>r[7]))].filter(n=>!globalThis.isInvestorRole?.(n));
+        const ids=new Map(await Promise.all(names.map(async n=>[n,globalThis.crypto?.subtle?await institutionId(n):null])));
+        if(seq!==version)return;
         list.replaceChildren();
         if(browse)table.classList.toggle('flow-group',!!view);
         if(work){
@@ -251,9 +277,8 @@ function setupArchiveForm(form){
             const r=g.rows[0];
             let href=g.key;
             if(view==='institutions'){
-              const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('institution'+g.name));
+              const id=await institutionId(g.name);
               if(seq!==version)return;
-              const id=Array.from(new Uint8Array(digest).slice(0,12),v=>v.toString(16).padStart(2,'0')).join('');
               href='institution.html?'+new URLSearchParams({id,sector:form.elements.sector.value,sub:form.elements.sub.value});
             }
             const tr=list.insertRow(), nameCell=document.createElement('th');
@@ -271,21 +296,22 @@ function setupArchiveForm(form){
               }else matches.append(' · '+g.companies.size+' 家公司');
             }
             const latest=tr.insertCell();
-            if(work)latestCase(latest,r);
-            else latest.append(anchor([r[1],r[3],r[5]].filter(Boolean).join(' · '),'deal.html?id='+r[0]));
+            latestCase(latest,r);
             if(work)tr.insertCell().append(work.pick({name:g.name,href,reason:[r[9],r[1],r[5],r[3]].filter(Boolean).join(' · ')}));
           }
-        }else for(const r of found.slice((page-1)*24,page*24)){
+        }else for(const r of visible){
           const tr=document.createElement('tr'), company=document.createElement('th'), a=document.createElement('a');
-          company.scope='row';a.href='deal.html?id='+r[0];a.textContent=r[1];company.append(a);tr.append(company);
+          company.scope='row';a.href=r[11];a.textContent=r[1];company.append(a);tr.append(company);
           if(compare)company.append(compare.button(r[11],r[1]));
           for(const value of [r[10],r[3],r[5],r[6],r[7].join('、'),r[8],[r[4],r[9]].filter(Boolean).join(' / ')]){
             tr.insertCell().textContent=value||'未记录';
           }
+          tr.cells[3].replaceChildren(anchor(r[5]||'事件详情','deal.html?id='+r[0]));
           if(work){
             formatMoney(tr.cells[4]);formatMoney(tr.cells[6]);
             if(r[7].length)tr.cells[5].replaceChildren(...r[7].map((name,index)=>{
-              const party=document.createElement('span');party.className='party-name';
+              const party=ids.get(name)?anchor(name,'institution.html?id='+ids.get(name)):document.createElement('span');
+              party.className='party-name';
               party.textContent=name+(index===r[7].length-1?'':'、');return party;
             }));
           }
@@ -296,19 +322,7 @@ function setupArchiveForm(form){
               const ref=anchor('研究进展',items[0].href);
               ref.className='flow-profile';ref.title=items[0].title;company.append(ref);
             });
-            if(r[7].some(n=>brands.has(n))){
-              const labels=[...new Set(r[7].map(n=>brands.get(n)||n))];
-              const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
-              top.textContent=labels.slice(0,2).join('、')+(labels.length>2?' 等 '+labels.length+' 家':'');
-              rest.textContent=r[7].map(n=>brands.has(n)?brands.get(n)+' · '+n:n).join('、');
-              all.append(top,rest);parts.replaceChildren(all);
-            }else if(r[7].length>2){
-              const all=document.createElement('details'),top=document.createElement('summary'),rest=document.createElement('div');
-              top.textContent=r[7].slice(0,2).join('、')+' 等 '+r[7].length+(r[7].some(n=>globalThis.isInvestorRole?.(n))?' 项':' 家');
-              rest.textContent=r[7].slice(2).join('、');all.append(top,rest);parts.replaceChildren(all);
-            }
-            if(/^company\.html\?id=[a-f0-9]{24}$/.test(r[11])){const profile=anchor('公司档案',r[11]);profile.className='flow-profile';company.append(profile);}
-            tr.cells[3].replaceChildren(anchor(r[5]||'事件详情','deal.html?id='+r[0]));
+            renderParties(parts,r[7],ids);
             tr.cells[4].textContent=r[6]||'金额未披露';
             tr.cells[2].textContent=r[3]||'日期未披露';
           }

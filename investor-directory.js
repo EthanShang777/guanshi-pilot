@@ -10,7 +10,7 @@
   function anchor(name,href){
     const a=el('a',name);
     if(/^https:\/\//.test(href)){a.target='_blank';a.rel='noreferrer';a.href=href;}
-    else if(/^(?:institution|capital|deal)\.html\?/.test(href))a.href=href;
+    else if(/^(?:institution|capital|deal|company)\.html\?/.test(href))a.href=href;
     return a;
   }
   const clean=s=>String(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'');
@@ -140,7 +140,7 @@
       function more(){
         for(const index of order.slice(n,n+5)){
           const e=events[index];
-          const deal=anchor('',e[0]);deal.className='id-deal';
+          const deal=el('div','','id-deal');
           let amount=e[4]||'金额未披露',source='';
           if(paid){
             const [,,cents,basis,url]=facts.payments[index];
@@ -148,7 +148,9 @@
             source=url;
           }else if(units[index]==='y')amount+='（人民币推定）';
           deal.dataset.unit=units[index]||'-';
-          deal.append(el('time',e[2]||'日期待核'),el('b',e[1]),el('span',[e[3]||'轮次未披露',amount].join(' · ')));
+          const name=el('b'),terms=el('span');
+          name.append(anchor(e[1],e[7]));terms.append(anchor(e[3]||'事件详情',e[0]),' · '+amount);
+          deal.append(el('time',e[2]||'日期待核'),name,terms);
           box.append(deal);
           if(source)box.append(anchor('查看出资原件 ↗',source));
         }

@@ -267,7 +267,7 @@ const industryLayout = (() => {
           for(const [i,r] of items.entries()){
             if(!state[g.path]&&i>=cap&&r.id!==cell.last)continue;
             const selected=active===cell&&activeId===r.id,entry=node('div',null,'industry-entry');
-            const a=node('a',r.name,'industry-company');a.href=r.href||'answer-work.html?type=company&id='+encodeURIComponent(r.id);a.dataset.companyId=r.id;
+            const a=node('a',r.name,'industry-company');a.href=r.href||'company.html?id='+encodeURIComponent(r.id);a.dataset.companyId=r.id;
             const button=command(selected?'收起':'详情',()=>change(selected?null:r,cell),'industry-toggle');
             button.dataset.expandId=r.id;button.setAttribute('aria-expanded',String(selected));
             const hint=hints.get(r.id);
@@ -481,7 +481,7 @@ const industryLayout = (() => {
         }
         const tr=body.insertRow();tr.dataset.companyId=row.id;
         const identity=node('th',null,'industry-product-company');identity.scope='row';
-        const link=node('a',row.name||'名称未收录');link.href='answer-work.html?type=company&id='+encodeURIComponent(row.id);
+        const link=node('a',row.name||'名称未收录');link.href='company.html?id='+encodeURIComponent(row.id);
         identity.append(link);
         if(hints.has(row.id))identity.append(node('small',hints.get(row.id),'industry-identity'));
         const view=node('a','查看公司');view.href=link.href;view.className='industry-product-view';identity.append(view);tr.append(identity);

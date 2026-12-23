@@ -193,7 +193,12 @@
       if(activeProject)root.append(faNavigation.projectBar(activeProject));
     }
     const name=row.sharedBrand||row.company||row.name;
-    document.querySelector('h1').textContent=name;document.title=name+' · 观势';
+    const heading=document.querySelector('h1');
+    document.title=name+' · 观势';
+    if(kind==='deal'&&!row.sharedBrand){
+      heading.textContent='';
+      heading.append(link(row.companyHref,name));
+    }else heading.textContent=name;
     if(kind==='deal'){
       const summary=el('section','');summary.className='deal-summary';summary.dataset.stage=row.stage||'';
       const summaryItems=row.stage==='股权转让'
@@ -231,7 +236,7 @@
           profiles.append(line);
         }
         root.append(profiles);
-      }else root.append(link(row.companyHref,'公司档案 →'));
+      }
       globalThis.researchUpdates?.show(root.lastElementChild,'deal',row.key);
       let filterSector='';
       const cid=/^company\.html\?id=([a-f0-9]{24})$/.exec(row.companyHref||'')?.[1];
@@ -393,7 +398,7 @@
         const note=el('p','与其他档案共同披露的融资，全站只计一次。');
         for(const key of row.sharedEvents){
           const event=row.events.find(e=>e[0]==='deal.html?id='+key);
-          if(event)note.append(' ',link(event[0],event[1]+' '+event[2]));
+          if(event)note.append(' ',link(event[7],event[1]),' ',link(event[0],event[2]||'事件详情'));
         }
         root.append(note);
       }
@@ -456,10 +461,11 @@
         section.append(available);
         if(coverage.cases.length){
           const cases=el('details','');
+          const profiles=new Map(row.events.map(e=>[e[0],e[7]]));
           cases.append(el('summary','查看已核实出资'));
           for(const c of coverage.cases){
             const p=el('p','');
-            p.append(link(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),link(c.source,'来源 ↗'));
+            p.append(profiles.has(c.href)?link(profiles.get(c.href),c.company):c.company,' · ',link(c.href,c.day||'事件详情'),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),link(c.source,'来源 ↗'));
             cases.append(p);
           }
           section.append(cases);
@@ -530,8 +536,9 @@
         root.append(funds);
       }
       root.append(el('h2','全部投资记录 · '+row.events.length+' 笔'));
-      for(const [url,company,day,stage,amount] of row.events){
-        const a=link(url,[day||'日期未列明',company,stage,amount].filter(Boolean).join(' · '));a.className='directory-row';a.replaceChildren(el('span',company),el('small',day||'日期未列明'),el('span',stage||'轮次未记录'),el('span','披露金额　'+(amount||'未记录')));root.append(a);
+      for(const [url,company,day,stage,amount,,,profile] of row.events){
+        const line=el('div','');line.className='directory-row';
+        line.append(link(profile,company),el('small',day||'日期未列明'),link(url,stage||'事件详情'),el('span','披露金额　'+(amount||'未记录')));root.append(line);
       }
     }
   }catch{root.append(el('p','档案加载失败，请刷新重试。'),link('search.html','返回融资检索'));}

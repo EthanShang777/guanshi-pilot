@@ -28,7 +28,7 @@ button,select,input{color:inherit;font:inherit;padding:0;background:none;border:
 #sorts{display:flex;gap:6px;flex-wrap:wrap;margin:13px 0 3px}#sorts button{font-size:12px;border-radius:5px;padding:4px 8px;color:#526783;background:#f3f6f9}#sorts .sel{background:#eaf1ff;color:var(--blue);font-weight:560}#query{border:1px solid var(--line);border-radius:6px;margin-top:8px;width:100%;padding:7px 9px;font-size:13px}
 #rows{overflow:auto;flex:1;margin-top:4px;scrollbar-width:thin;scrollbar-color:#d4dfef transparent}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto 15px;gap:10px;width:100%;text-align:left;padding:12px 0;align-items:center;border-bottom:1px solid var(--line)}
-.row small{display:block;font-size:12.5px;color:#657a96;margin-top:4px}.row strong{font-weight:630;font-size:15.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row b{text-align:right;font-weight:590;font-size:14px;max-width:149px}.row b small{font-weight:400}.row svg{width:16px;color:#7387a1}.row:hover{background:#f6f9ff}.row .fresh{color:var(--green)}.more,#inspect{font-size:13px;color:#365175;line-height:1.7;background:#f4f8ff;padding:11px;border-radius:5px}.more a,#inspect b{color:#1949df}.more .between{padding:4px 0}#inspect{margin-top:12px}
+.row{cursor:pointer}.row a:hover{color:var(--blue);text-decoration:underline}.row button{padding:10px;margin:-10px}.row small{display:block;font-size:12.5px;color:#657a96;margin-top:4px}.row strong{font-weight:630;font-size:15.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row b{text-align:right;font-weight:590;font-size:14px;max-width:149px}.row b small{font-weight:400}.row svg{width:16px;color:#7387a1}.row:hover{background:#f6f9ff}.row .fresh{color:var(--green)}.more,#inspect{font-size:13px;color:#365175;line-height:1.7;background:#f4f8ff;padding:11px;border-radius:5px}.more a,#inspect b{color:#1949df}.more .between{padding:4px 0}#inspect{margin-top:12px}
 dialog{border:0;border-radius:13px;width:min(500px,93%);padding:23px;color:inherit}dialog::backdrop{background:#101d3c39}#links strong{grid-column:1/-1;font-size:12px;color:#65778e;margin-top:10px}#links{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:19px}#links a{display:flex;justify-content:space-between;background:#f3f7fc;padding:7px 12px;border-radius:6px}
 .list .work{grid-template-columns:225px 1fr}.list #stage,.list #trend{display:none}.list #info{border-left:1px solid var(--line)}.list #use{min-height:0}.list .stats{max-width:560px}.list #rows{display:grid;grid-template-columns:1fr 1fr;column-gap:40px;align-content:start}
 @media(max-width:1240px){.work{grid-template-columns:178px minmax(0,1fr) 328px}#info{padding-inline:16px}#tree{padding-inline:7px}.entry{padding-inline:6px}.entry>button:first-child{gap:6px;font-size:13px}.pin{padding:5px 7px;gap:5px}.pin em{display:none}.slider input{width:128px}.stats div{padding-left:10px}}
@@ -252,10 +252,15 @@ function render(){
  $('firms').textContent='公司 '+rs.length;$('events').textContent='融资事件 '+ev.length;
  const list=$('rows');list.replaceChildren();list.scrollTop=0;
  for(const [r,e] of arr){
- const b=document.createElement('button'),more=document.createElement('div');
+ const b=document.createElement('div'),more=document.createElement('div');
  b.className='row';more.hidden=true;more.className='more';
- b.innerHTML='<div><strong>'+t(r[1])+'</strong>'+(r[4]?'<small class="product">'+t(r[4])+'</small>':'')+(r[5]?'<small>'+t(r[5])+'</small>':'')+'<small>'+t(e[1]||'轮次未披露')+'</small></div><b>'+t(e[2]||'未披露')+'<small class="'+(validDate(e[0])&&e[0]>=cutoff?'fresh':'')+'">'+(e[0]||'日期待核').replaceAll('-','.')+'</small></b>'+svg('right');
- b.onclick=()=>{more.hidden=!more.hidden;if(more.hidden)return;more.innerHTML='<a href="'+url+'company.html?id='+encodeURIComponent(r[0])+'" target="_blank">公司档案 ↗</a>　'+t(r[2].map(g=>g[1]).join(' / '))+(events?[e]:r[3]).map(([date,round,amount,id])=>'<div class="between"><span>'+t(date)+' '+t(round)+'</span><a href="'+url+'deal.html?id='+encodeURIComponent(id)+'" target="_blank">'+t(amount||'融资详情')+' ↗</a></div>').join('');b.scrollIntoView({block:'nearest'})};
+ const profile=url+'company.html?id='+encodeURIComponent(r[0]);
+ const stage=t(e[1]||'轮次未披露');
+ const terms=e[3]?'<a href="'+url+'deal.html?id='+encodeURIComponent(e[3])+'">'+stage+'</a>':stage;
+ b.innerHTML='<div><strong><a href="'+profile+'">'+t(r[1])+'</a></strong>'+(r[4]?'<small class="product">'+t(r[4])+'</small>':'')+(r[5]?'<small>'+t(r[5])+'</small>':'')+'<small>'+terms+'</small></div><b>'+t(e[2]||'未披露')+'<small class="'+(validDate(e[0])&&e[0]>=cutoff?'fresh':'')+'">'+(e[0]||'日期待核').replaceAll('-','.')+'</small></b><button aria-label="展开融资记录" aria-expanded="false">'+svg('right')+'</button>';
+ b.onclick=ev=>{if(ev.target.closest('a'))return;more.hidden=!more.hidden;
+ b.querySelector('button').setAttribute('aria-expanded',String(!more.hidden));
+ if(more.hidden)return;more.innerHTML=t(r[2].map(g=>g[1]).join(' / '))+(events?[e]:r[3]).map(([date,round,amount,id])=>'<div class="between"><span>'+t(date)+' '+t(round)+'</span><a href="'+url+'deal.html?id='+encodeURIComponent(id)+'" target="_blank">'+t(amount||'融资详情')+' ↗</a></div>').join('');b.scrollIntoView({block:'nearest'})};
  list.append(b,more);
  }
  const h=list.clientHeight;if(h>68)list.style.setProperty('--rowh',(h/Math.max(1,Math.round(h/71))-.14)+'px');

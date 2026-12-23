@@ -74,6 +74,9 @@ async function verify(browser,width,height){
  await role(p,'link','我的关注').click();await p.locator('#watch-reading .wr-subject').waitFor();
  await p.locator('#watch-history summary').click();await p.locator('[data-work-recent] small').first().waitFor();await snap('menu');
  await role(p,'link','融资').click();const first=p.locator('#matches tr').first();await first.waitFor();
+ assert.match(await first.locator('th>a').first().getAttribute('href'),/^company\.html\?id=[a-f0-9]{24}$/);
+ assert.match(await first.locator('td:nth-child(4)>a').getAttribute('href'),/^deal\.html\?id=[a-f0-9]{24}$/);
+ assert.equal(await first.getByRole('link',{name:'公司档案',exact:true}).count(),0);
  await snap('finance');
  assert(await p.locator('.finance-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  if(width<=390)assert((await first.locator('td').nth(3).boundingBox()).y<height);

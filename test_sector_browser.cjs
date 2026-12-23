@@ -53,8 +53,10 @@ const site=base+'sectors.html';
  const cats=await q('#systems .entry').evaluateAll(a=>a.map(b=>b.dataset.name));
  for(const k of cats){await click('[data-name="'+k+'"] > button');await check(k)}
  await click('[data-name=arm] button');await click('#events');await click('#find');await q('#query').fill('星海图');
- assert(await q('#rows .row').count()>0);await click('#firms');await click('#rows .row');
- assert.match(await q('.more:not([hidden]) a').first().getAttribute('href'),/company\.html\?id=/);
+ assert(await q('#rows .row').count()>0);assert.match(await q('#rows .row strong a').first().getAttribute('href'),/company\.html\?id=/);
+ assert.match(await q('#rows .row small a').first().getAttribute('href'),/deal\.html\?id=/);
+ await click('#firms');await click('#rows .row button');
+ assert.match(await q('.more:not([hidden]) a').first().getAttribute('href'),/deal\.html\?id=/);
  await click('#find');
  for(const w of [1920,1440,1280,1100,1060,960,866,845,768,430,390,360,320]){
   await p.setViewportSize({width:w,height:884});await p.waitForTimeout(90);

@@ -164,8 +164,8 @@
       const scope=el('section','', 'inst-project-cases');
       scope.append(el('h2','项目相关历史案例'));
       const matches=(position.sector || position.sub) ? events.filter(row=>sectorFilter.matches(position,row[5],row[6],row[8])) : [];
-      for (const [url,company,day,stage] of matches.slice(0,4)) {
-        const line=el('p');line.append(link([company,day,stage].filter(Boolean).join(' · '),url));scope.append(line);
+      for (const [url,company,day,stage,,,,profile] of matches.slice(0,4)) {
+        const line=el('p');line.append(link(company,profile),' · ',link([day,stage].filter(Boolean).join(' · ')||'事件详情',url));scope.append(line);
       }
       if (!matches.length) scope.append(el('p','当前项目范围内暂无可引用的同方向案例。'));
       scope.append(el('p','当前意向、单家票面与落地要求待核。','inst-meta'));
@@ -226,8 +226,8 @@
       section.append(el('summary',heading));
       for(const event of row.advisoryEvents){
         const line=el('p','');
-        const label=[event.company,event.day,event.role].filter(Boolean).join(' · ');
-        line.append(link(label,event.href),' ',link('来源 ↗',event.source));
+        const label=[event.day,event.role].filter(Boolean).join(' · ');
+        line.append(link(event.company,event.companyHref),' · ',link(label||'事件详情',event.href),' ',link('来源 ↗',event.source));
         section.append(line);
       }
       root.append(section);
@@ -316,10 +316,11 @@
       section.append(available);
       if(coverage.cases.length){
         const cases=el('details','');
+        const profiles=new Map(row.events.map(e=>[e[0],e[7]]));
         cases.append(el('summary','查看已核实出资'));
         for(const c of coverage.cases){
           const p=el('p','');
-          p.append(hrefLink(c.href,c.company+' · '+c.day),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),hrefLink(c.source,'来源 ↗'));
+          p.append(profiles.has(c.href)?link(c.company,profiles.get(c.href)):c.company,' · ',hrefLink(c.href,c.day||'事件详情'),el('span','　'+c.basis+' '+contributionAmount(c)+'　'),hrefLink(c.source,'来源 ↗'));
           cases.append(p);
         }
         section.append(cases);
@@ -384,7 +385,7 @@
       section.append(el('h2','出让记录'));
       for(const sale of row.saleEvents){
         const line=el('p','');
-        line.append(hrefLink(sale.href,sale.company+' · '+sale.day+' →'),
+        line.append(hrefLink(sale.companyHref,sale.company),' · ',hrefLink(sale.href,sale.day||'事件详情'),
                     ' · '+[...sale.roles,sale.amount].filter(Boolean).join(' · '),' ',hrefLink(sale.source,'来源 ↗'));
         section.append(line);
       }
@@ -495,11 +496,11 @@
       function next(){
         for(const list of portfolio.slice(shown,shown+40)){
           const e=list[0], first=list.at(-1), block=el('details',null,'inst-case'), summary=el('summary'), line=el('span',null,'inst-row');
-          line.append(el('b',e[1]));
+          const title=el('b');title.append(link(e[1],e[7]));line.append(title);
           for(const [label,value] of [['细分方向',e[6]||e[5]],[hasOther?'范围内首次披露':'范围内首次轮次',first[3]],[hasOther?'范围内最近披露':'范围内最近轮次',e[3]],['最近日期',e[2]]]){
             const cell=el('span');cell.append(el('small',label),value||'未列明');line.append(cell);
           }
-          summary.append(line);block.append(summary,link('查看公司档案 →',e[7]));
+          summary.append(line);block.append(summary);
           for(const event of list){
             const label=event[3]==='股权转让'?'转让对价':nonFinancing.has(event[3])?'披露金额':'本轮融资额';
             const p=el('p');p.append(link(event[2]||'日期未列明',event[0]),'　'+(event[3]||'轮次未列明')+'　'+label+'　'+(event[4]||'未列明'));block.append(p);

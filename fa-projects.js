@@ -502,13 +502,18 @@
   function institutionLink(candidate, project, id = candidate.entityId) {
     return route('institution.html', {id, project:project.id, from:'saved', candidate:candidate.entityId});
   }
+  function caseTitle(row,project,candidate){
+    if(!publicIdPattern.test(row.companyId||''))return el('span',row.title||'交易');
+    return link(row.title,route('company.html',{id:row.companyId,project:project.id,from:'saved',candidate:candidate.entityId}));
+  }
   function evidenceList(items, project, candidate) {
     const list = el('ol', null, 'fa-source-list');
     for (const row of items) {
       const li = el('li');
       const href = dealLink(row, project, candidate);
-      li.append(href ? link(row.title || '查看交易', href) : el('span', row.title || '交易'));
-      li.append(el('small', [row.date || '披露日期未列明', row.dateKind, row.stage, row.sub || row.sector].filter(Boolean).join(' · ')));
+      li.append(caseTitle(row,project,candidate));
+      if(href)li.append(' · ',link(row.stage||'事件详情',href));
+      li.append(el('small', [row.date || '披露日期未列明', row.dateKind, row.sub || row.sector].filter(Boolean).join(' · ')));
       for (const url of row.sources || []) {
         const a = sourceLink(url);
         if (a) li.append(a);
@@ -549,6 +554,7 @@
         const {id, record} = await lookup('deal', oldId);
         const after = {
           ...saved, id, href: route('deal.html', {id}), title:record.company || saved.title,
+          companyId:recordId(record.companyHref,'company')||saved.companyId,
           date:record.day || '', sources:sourceUrls(record.sources),
         };
         for (const [key, value] of [['stage',record.stage],['sector',record.sector],['sub',record.sub],['dateKind',record.dateKind]]) {
@@ -783,7 +789,7 @@
       const labels = el('ul', null, 'fa-source-list');
       for (const item of observed.changes) {
         const li = el('li');
-        li.append(link(item.row.title, dealLink(item.row, project, current)), el('small', item.labels.join(' · ')));
+        li.append(caseTitle(item.row,project,current),' · ',link(item.row.stage||'事件详情', dealLink(item.row, project, current)), el('small', item.labels.join(' · ')));
         for (const url of item.row.sources || []) {
           const a = sourceLink(url);
           if (a) li.append(a);

@@ -36,6 +36,13 @@ async function verify(browser, width) {
   await visit('index.html#today-tracking','#watch-reading .wr-subject');
   await visit('search.html?days=30','#matches tr');
   assert.equal(await page.locator('select[name="days"]').inputValue(),'30');
+  const pageRows=await page.locator('#matches tr').evaluateAll(rows=>rows.map(row=>[
+    row.querySelector('th>a')?.getAttribute('href'),row.cells[3].querySelector('a')?.getAttribute('href')
+  ]));
+  for(const [profile,disclosure] of pageRows){
+    assert.match(profile,/^company\.html\?id=[a-f0-9]{24}$/);
+    assert.match(disclosure,/^deal\.html\?id=[a-f0-9]{24}$/);
+  }
   await visit('company.html?id='+co,'#financing tbody tr');
   const box=page.locator('#financing');
   assert((await box.innerText()).includes('2026-12-11'));

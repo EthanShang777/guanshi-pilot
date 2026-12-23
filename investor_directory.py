@@ -80,7 +80,7 @@ def pulse(rows,end):
     dated={e[0]:e for e in rows if e[2] and len(e[2])==10 and prior<=e[2]<=end.isoformat()}
     recent=sorted((e for e in dated.values() if e[2]>=since),key=lambda e:(e[2],e[0]),reverse=True)
     return {'count':len(recent),'previous':len(dated)-len(recent),'companies':len({e[8] for e in recent}),
-            'latest': [e[:5] for e in recent[:3]]}
+            'latest': [[*e[:5],e[8]] for e in recent[:3]]}
 
 
 def catalogue(rows):

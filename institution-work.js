@@ -60,7 +60,7 @@ const institutionWork = (() => {
         if(!ranked.length)panel.append(node('p','当前范围没有可列出的具名共同投资方。'));
         else more(panel,ranked,(list,p)=>{
           const group=node('div');group.append(anchor(p.name,p.href),node('span','　共同参与 '+p.events.size+' 笔　'));
-          more(group,[...p.events.values()],(target,e)=>target.append(anchor(e.name+' · '+e.date,e.eventHref)),'展开其余项目',3);
+          more(group,[...p.events.values()],(target,e)=>target.append(anchor(e.name,e.href),' · ',anchor(e.date||'事件详情',e.eventHref)),'展开其余项目',3);
           list.append(group);
         },'更多共同投资方',5);
       }
@@ -295,7 +295,7 @@ const institutionWork = (() => {
           const line=node('article','','iw-event-row');
           const company=node('div');
           company.append(anchor(event.name,event.href),node('small',[event.root,event.direction||event.group].filter(v=>v&&!/^(待归类|待细分|未知)$/.test(v)).join(' · ')));
-          line.append(anchor(event.date||'日期未披露',event.eventHref),company,node('span',event.stage||'轮次未披露'),node('span',event.total||'金额未披露'));
+          line.append(anchor(event.date||'日期未披露',event.eventHref),company,anchor(event.stage||'事件详情',event.eventHref),node('span',event.total||'金额未披露'));
           list.append(line);
         },'更多投资事件',20);
       }else if(scope.rows.length){

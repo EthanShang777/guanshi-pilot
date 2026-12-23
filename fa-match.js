@@ -631,7 +631,8 @@ const faMatching = (() => {
             const caseList=node('ul','','fa-evidence-list');
             for(const item of snap){
               const li=node('li');
-              li.append(contextLink([item.title,item.date,item.stage].filter(Boolean).join(' · '),item.href,group.id));
+              li.append(contextLink(item.title,recordUrl('company',item.companyId),group.id),' · ',
+                contextLink([item.date,item.stage].filter(Boolean).join(' · ')||'事件详情',item.href,group.id));
               if(item.dateKind)li.append(node('small',item.dateKind));
               if(item.fundName)li.append(node('small','具体基金 · '+item.fundName));
               if(item.sources.length){

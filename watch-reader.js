@@ -19,9 +19,13 @@ window.watchReader=(()=>{
     const {el,link}=model;
     const box=el('section','','wr-feed');
     const h=el('header');h.append(el('h3',title));if(href)h.append(link(more,href));box.append(h);
-    for(const [path,date,label,stage,amount] of items){
-      const row=link('',path);
-      row.append(el('time',date||'日期待核'),el('strong',label),el('span',stage||''),el('b',amount||'未披露'));
+    for(const [path,date,label,stage,amount,profile] of items){
+      const row=el('div'),name=el('strong'),terms=el('span');
+      if(profile){
+        name.append(link(label,profile));
+        terms.append(link(stage||'事件详情',path));
+      }else name.append(link(label||'事件详情',path));
+      row.append(el('time',date||'日期待核'),name,terms,el('b',amount||'未披露'));
       box.append(row);
     }
     parent.append(box);
@@ -179,7 +183,7 @@ window.watchReader=(()=>{
           if(repeated.size)note.append(el('p','其中 '+repeated.size+' 家在此前的收录记录中也有参投。'));
           latest.append(note);
         }
-        displayFeed(latest,'最近参投',dedup.slice(0,4).map(e=>[e[0],e[2],e[1],e[3],e[4]]),href,total+' 家公司 · '+dedup.length+' 笔');
+        displayFeed(latest,'最近参投',dedup.slice(0,4).map(e=>[e[0],e[2],e[1],e[3],e[4],e[7]]),href,total+' 家公司 · '+dedup.length+' 笔');
       }else{
         const baseline=latestFor(w);
         latest.append(baseline||el('p','尚无具名融资披露。','wr-note'));
@@ -215,7 +219,7 @@ window.watchReader=(()=>{
       if(stats){
         metric(latest,stats,pulse.through);
         const url='answer-work.html?q='+encodeURIComponent('近30天'+name+'融资');
-        if(stats.count)displayFeed(latest,'最近披露',stats.latest.map(([key,title,d,s,v])=>['deal.html?id='+key,d,title,s,v]),url,'查看全部 '+stats.count+' 笔');
+        if(stats.count)displayFeed(latest,'最近披露',stats.latest.map(([key,title,d,s,v,cid])=>['deal.html?id='+key,d,title,s,v,cid&&'company.html?id='+cid]),url,'查看全部 '+stats.count+' 笔');
       }else latest.append(link('核对赛道数据',href));
     }else{
       const rows=(w.tracking?.baseline?.rows||[]).filter(r=>r.label&&r.href).sort((a,b)=>String(b.date||'').localeCompare(a.date||''));

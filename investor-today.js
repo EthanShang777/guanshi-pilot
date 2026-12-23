@@ -31,9 +31,10 @@
       const rows=week.flatMap((items,i)=>items.filter(r=>r.kind==='融资').map(r=>({...r,day:days[i]})));
       host.replaceChildren();
       for(const row of rows.slice(0,3)){
-        const item=link('',row.href);
-        item.append(element('strong',row.title),element('small',[row.stage,row.amount].filter(Boolean).join(' · ')||'金额未披露'),
-          element('time',row.day.slice(5).replace('-','.')));
+        const item=element('div'), name=link('',row.objectHref), terms=element('small');
+        name.append(element('strong',row.title));
+        terms.append(link([row.stage,row.amount].filter(Boolean).join(' · ')||'事件详情',row.href));
+        item.append(name,terms,element('time',row.day.slice(5).replace('-','.')));
         host.append(item);
       }
       host.dataset.empty=String(!rows.length);

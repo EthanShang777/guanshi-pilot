@@ -44,10 +44,10 @@ def publish(out, deals):
             subtitle='<small>'+escape(sector)+'</small>' if sector and sector!='待归类' else ''
             def field(label,value):
                 return '<span class="trade-field"><small>'+label+'</small>'+value+'</span>'
-            return ('<li class="feed-line trade-row"><div>'+link(d['href'],d['company'])+subtitle+'</div>'+
-                    field('轮次 / 类型',escape(d['stage'] or '—'))+field('披露金额',escape(d['amount'] or '—'))+
+            return ('<li class="feed-line trade-row"><div>'+link(d['companyHref'],d['company'])+subtitle+'</div>'+
+                    field('轮次 / 类型',link(d['href'],d['stage'] or '事件详情'))+field('披露金额',escape(d['amount'] or '—'))+
                     '<div class="trade-parties"><small>投资方</small>'+investors+'</div></li>')
-        html=re.sub(r'<li(?: class="feed-line(?: trade-row)?")?><div><a href="(deal\.html\?id=[\da-f]+)">.*?</li>',item,html,flags=re.S)
+        html=re.sub(r'<li(?: class="feed-line(?: trade-row)?")?>(?:(?!</li>).)*?<a href="(deal\.html\?id=[\da-f]+)">.*?</li>',item,html,flags=re.S)
         headings='<div class="trade-head" aria-hidden="true"><span>日期</span><div><span>公司 / 业务方向</span><span>轮次 / 类型</span><span>披露金额</span><span>投资方</span></div></div>'
         if 'class="trade-head"' not in html:
             html=html.replace('<div class="financing-feed">','<div class="financing-feed">'+headings)
@@ -61,7 +61,8 @@ def publish(out, deals):
             key=m[1]
             if key not in lookup:return m[0]
             name,n,company,sector,url,day=lookup[key]
-            latest = link(url,company+' · '+(day or '日期未列明')) if url else '<span></span>'
+            latest = ('<span>'+link(events[url]['companyHref'],company)+' · '+link(url,day or '事件详情')+'</span>'
+                      if url in events else '<span></span>')
             return ('<div class="inst-line">'+link('institution.html?id='+key,name)+'<span>'+escape(sector or '')+'</span>'+
                     latest+f'<small>{n} 笔</small></div>')
         html,n=re.subn(r'<div class="directory-row"><a href="institution\.html\?id=([a-f0-9]+)">.*?</div>',institution,html)

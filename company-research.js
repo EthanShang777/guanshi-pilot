@@ -139,7 +139,7 @@
         for(const [href,name,date,stage,amount,dealHref,parties] of matches){
           if(peers.children.length<3){
             const block=node('div','');block.className='research-case';
-            block.append(link(name,research(new URL(href,location.href).searchParams.get('id'))),
+            block.append(link(name,href),
               node('small',[row.sub,date,stage].filter(Boolean).join(' · ')),link('披露金额　'+(amount||'未记录'),dealHref));
             peers.append(block);
           }
@@ -148,7 +148,7 @@
             used.add(url);
             const block=node('div','');block.className='research-case';
             block.append(link(inst,url),node('small','同属「'+row.sub+'」细分方向'),
-              link([name,date,stage].filter(Boolean).join(' · '),dealHref));
+              link(name,href),link([date,stage].filter(Boolean).join(' · ')||'事件详情',dealHref));
             cases.append(block);
             break;
           }

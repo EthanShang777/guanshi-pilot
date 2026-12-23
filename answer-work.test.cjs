@@ -206,7 +206,8 @@ test('deal overview and investor filters use only the current company sector, ke
     const records={'deal-aa':{[id]:row},'company-bb':{[cid]:{registeredName:'样本有限公司'}},
       'company-overview-bb':{[cid]:{recentBusiness:{text:'生产部件。'}}},
       'primary-b':{[cid]:state==='unknown'?['unknown','待归类','待细分','']:['test','工业','零部件','驱动器']}};
-    const document={createElement:element,querySelector:s=>s==='#record'?root:s==='h1'?element('h1'):null};
+    const heading=element('h1');
+    const document={createElement:element,querySelector:s=>s==='#record'?root:s==='h1'?heading:null};
     await runInNewContext(source,{document,URL,URLSearchParams,location:{href:'https://example.org/deal.html?id='+id,search:'?id='+id},
       fetch:async path=>{
         const key=path.slice(8,-5);
@@ -215,6 +216,8 @@ test('deal overview and investor filters use only the current company sector, ke
       }});
     function text(node){return typeof node==='string'?node:node.textContent+node.children.map(text).join('');}
     const visible=root.children.filter(n=>n.tag!=='details').map(text).join('');
+    assert.equal(heading.children[0].href,row.companyHref);
+    assert.equal(text(heading),row.company);
     assert.doesNotMatch(visible,/原行业|原方向|加载失败/);
     assert.match(visible,/生产部件/);
     assert.match(text(root.children.find(n=>n.tag==='details')),/原行业.*原方向/);
