@@ -94,7 +94,8 @@ def import_batches(records,known,folder,checks=None):
         for k,item in data['facts'].items():
             if data['lookups'].get(k)!=item['identity']:
                 raise ValueError('Lookup not bound to verified company')
-            if (item.get('method')!='search_batch' or not company_home(host(item.get('url',''))) or
+            if (item.get('basis','legal_owner') not in ('legal_owner','legal_intro','legal_footer','legal_brand') or
+                item.get('method')!='search_batch' or not company_home(host(item.get('url',''))) or
                 home(item['source'])!=item['url'] or not re.fullmatch('[0-9a-f]{64}',item['digest'])
                 or date.fromisoformat(item['checked'])>today()):
                 raise ValueError('Incomplete website proof '+k)

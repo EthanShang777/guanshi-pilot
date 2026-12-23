@@ -104,7 +104,8 @@ class Ownership(TestCase):
 
     def test_evidence_types(self):
         self.assertEqual(self.resolve(self.page(LEGAL))['basis'],'legal_owner')
-        self.assertEqual(self.resolve(self.page(NAME))['basis'],'brand_home')
+        self.assertIsNone(self.resolve(self.page(NAME)))
+        self.assertIsNone(self.resolve(dict(self.page(NAME),domainName=True,contact=True)))
         self.assertTrue(self.resolve(self.page(NAME,LEGAL+'成立于北京'))['basis'].startswith('legal'))
         self.assertIsNone(self.resolve(dict(self.page(LEGAL),indexed=True)))
         self.assertIsNone(self.resolve(self.page('星河通信资讯网')))

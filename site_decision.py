@@ -32,12 +32,8 @@ def ownership(pages,row):
             return p,'legal_intro'
         if p.get('brandClaim',p.get('brandOwner') and p['owner']=='official') and (p['brand'] or p.get('contact') or p.get('domainName')):
             return p,'legal_brand'
-    for p in valid:
-        # A brand home is a separate assertion from a registered entity.
-        if (p.get('brandClaim',p.get('brandOwner') and p['owner']=='official') and p['brand'] and p.get('brandTail') and p.get('corporate')
-                and (p.get('domainName') or p.get('contact') or p.get('icp'))
-                and (row['votes']>=2 or row['field'] or (p.get('contact') and (p.get('domainName') or p.get('icp'))))):
-            return p,'brand_home'
+    # Exact brand, matching domain, ICP marker and company e-mail can all
+    # belong to a namesake. Brand-only results are review candidates.
     return None,''
 
 def accepted(result):
