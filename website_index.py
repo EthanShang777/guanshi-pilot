@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Lock, BoundedSemaphore
 from contextlib import ExitStack
 from unicodedata import normalize
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 import json
 import os
 import re
@@ -18,9 +18,9 @@ from business_queue import SharedFetcher
 from classification_worker import FetchError, source_ownership, source_urls
 from daily_profile import read, write, identity_conflict, today, LEGAL
 from official_discovery import EXCLUDED, PROVIDERS, destinations
-from profile_evidence import KR, normalized_name
+from profile_evidence import KR, direct_page, normalized_name
 from profile_sources import SINA, issuer
-from recent_company import safe_lead
+from recent_company import allowed as article_url, safe_lead
 
 HERE = Path(__file__).parent
 MARKER = 'website-progress.json'
@@ -150,6 +150,82 @@ def leads(row,profile):
     return list(dict.fromkeys(u for u in urls if host(u)))
 
 
+def directory_search(reader,name,until,detail):
+    """Use an exact entity label and P856 only as a lead. The target has to prove ownership."""
+    endpoint='https://www.wikidata.org/w/api.php?'
+    domain=urlsplit(endpoint).hostname
+    if domain in reader.paused or time.monotonic()>=until:
+        detail['wikidata']='paused'
+        return []
+    def request(**params):
+        # Called under the shared search lock, including both steps of an entity lookup.
+        wait=max(0,getattr(reader,'next_wiki',0)-time.monotonic())
+        if time.monotonic()+wait>=until:
+            raise FetchError('time limit')
+        time.sleep(wait)
+        reader.next_wiki=time.monotonic()+1
+        _,_,body=reader.raw(endpoint+urlencode(dict(params,format='json')),max_bytes=250000,static_json=True)
+        data=json.loads(body)
+        if not isinstance(data,dict) or data.get('error'):
+            raise FetchError('unavailable')
+        return data
+    label=re.sub(r'(?i)[, ]+(inc\.?|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab)$','',name).strip()
+    try:
+        matches=request(action='wbsearchentities',search=label,
+                        language='zh' if re.search('[一-龥]',label) else 'en',limit=4)
+        ids=[item['id'] for item in matches['search']
+             if normalized_name(item.get('label'))==normalized_name(label)
+             and re.fullmatch('Q[0-9]+',item.get('id',''))]
+        if len(ids)!=1:
+            detail['wikidata']='no-exact-entity'
+            return []
+        claims=request(action='wbgetclaims',entity=ids[0],property='P856')
+        sites=set()
+        for item in claims.get('claims',{}).get('P856',[]):
+            if item.get('rank')=='deprecated':
+                continue
+            raw=item['mainsnak'].get('datavalue',{}).get('value','')
+            site=home(re.sub('^http://','https://',raw))
+            if site:
+                sites.add(site)
+        if len(sites)==1:
+            detail['wikidata']='candidates'
+            return list(sites)
+        detail['wikidata']='no-unique-site'
+    except (KeyError,TypeError,AttributeError,ValueError,OSError,FetchError) as exc:
+        code=re.search('HTTP ([0-9]{3})',str(exc))
+        detail['wikidata']=code[1] if code else 'unavailable'
+        reader.failures['wikidata']+=1
+        if (code and code[1] in ('403','429','202')) or reader.failures['wikidata']>=3:
+            reader.paused.add(domain)
+    return []
+
+
+def probe_search(reader):
+    # Positive control only. No expected domain is sent to a search service or written to a profile.
+    details={}
+    until=time.monotonic()+18
+    with reader.search_lock:
+        urls=directory_search(reader,'Databricks',until,details)
+    matched=any(host(u).removeprefix('www.')=='databricks.com' for u in urls)
+    return dict(provider=details,domainMatched=matched)
+
+
+def article_sites(row,page):
+    """Extract destinations, never ownership, from a named disclosure."""
+    body=normalize('NFKC',page['text'])
+    if normalized_name(owner(row)) not in normalized_name(body):
+        return []
+    links=[link['url'] for link in page.get('links',[]) if host(link['url']) and
+           re.search(r'官网|官方网站|visit|website|https?://|www\.',link.get('text',''),re.I)]
+    for match in re.finditer(r'(?:官网(?:地址)?|官方网站|官方网址|公司网址|website|visit)\s*:?\s*'
+                             r'(?:https?://)?([a-zA-Z0-9.-]+\.[a-zA-Z]{2,24})(?![a-zA-Z0-9@:-])',body,re.I):
+        url=home('https://'+match[1].lower().rstrip('.')+'/')
+        if url:
+            links.append(url)
+    return list(dict.fromkeys(links))
+
+
 def scan(k,row,profile,code,kr,reader,until,search):
     checked=[]
     status={'pages':0}
@@ -171,12 +247,32 @@ def scan(k,row,profile,code,kr,reader,until,search):
                     continue
                 checked.append(loc)
                 doc=get(loc)
-                if doc and (site:=confirm(k,row,doc,loc,bool(reference))):
+                if not doc:
+                    continue
+                if site:=confirm(k,row,doc,loc,bool(reference)):
                     return dict(url=site,method=method,source=reference or loc,
                                 digest=sha256(doc['text'].encode()).hexdigest())
+                if loc==home(url) and len(checked)<5:
+                    about=next((a['url'] for a in doc.get('links',[]) if
+                                re.fullmatch('关于我们|公司简介|企业介绍|公司介绍|About( Us)?',
+                                             a.get('text','').strip(),re.I)
+                                and host(a['url'])==host(loc) and a['url'] not in checked),None)
+                    if about:
+                        checked.append(about)
+                        intro=get(about)
+                        if intro and (site:=confirm(k,row,intro,about,bool(reference))):
+                            return dict(url=site,method=method,source=about,
+                                        digest=sha256(intro['text'].encode()).hexdigest())
     found=None
     if kr:
-        found=examine([kr[0]],'directory',kr[1])
+        url,ref=kr
+        if not url:
+            page=get(ref)
+            record=direct_page(owner(row),ref,page) if page else None
+            if record:
+                url=home(re.sub('^http://','https://',record.get('website') or ''))
+        if url:
+            found=examine([url],'directory',ref)
     if not found and code and re.fullmatch('[036][0-9]{5}',code):
         ref=SINA.format(code)
         page=get(ref)
@@ -186,18 +282,12 @@ def scan(k,row,profile,code,kr,reader,until,search):
         found=examine(leads(row,profile)[:2],'profile')
     if not found and search:
         # A disclosure can lead to an issuer homepage, never attest ownership by itself.
-        for ref in profile.get('sources',[])[:2]:
-            if not safe_lead(ref) or host(ref):
-                continue
-            if urlsplit(ref).hostname not in ('www.businesswire.com','www.globenewswire.com',
-                    'www.prnewswire.com','36kr.com','www.36kr.com','news.pedaily.cn','www.chinaventure.com.cn'):
-                continue
+        refs=dict.fromkeys([*profile.get('sources',[]),*source_urls(row)])
+        for ref in [u for u in refs if article_url(u) and safe_lead(u)][:2]:
             article=get(ref)
-            if not article or normalized_name(owner(row)) not in normalized_name(article['text']):
+            if not article or not article_url(article.get('finalUrl') or ref):
                 continue
-            links=[link['url'] for link in article.get('links',[]) if host(link['url']) and
-                   re.search(r'官网|官方网站|visit|website|https?://|www\.',link.get('text',''),re.I)]
-            found=examine(links[:2],'disclosure')
+            found=examine(article_sites(row,article)[:2],'disclosure')
             if found:
                 break
     if not found and search and time.monotonic()<until:
@@ -209,8 +299,16 @@ def scan(k,row,profile,code,kr,reader,until,search):
                     reader.failures[provider]+=1
                     if reader.failures[provider]>=3:
                         reader.paused.add(next(urlsplit(u).hostname for p,u,_ in PROVIDERS if p==provider))
-        status.update(providers=details['providers'],search=details['search'])
         found=examine(urls[:3],'search')
+        if not found and time.monotonic()<until:
+            with reader.search_lock:
+                wiki=directory_search(reader,row['name'],until,details['providers'])
+            if wiki:
+                details['search']='results'
+                found=examine(wiki,'wikidata')
+            elif details['providers'].get('wikidata','').startswith('no-') and details['search']=='unavailable':
+                details['search']='empty'
+        status.update(providers=details['providers'],search=details['search'])
     if (not status['pages'] and status.get('providers') and
             set(status['providers'].values())=={'paused'}):
         status['skipped']=True
@@ -229,6 +327,11 @@ def directory(state,rows):
                 url=home(re.sub('^http://','https://',fact.get('website') or ''))
                 if url:
                     known[k]=(url,ref)
+    for k,refs in state.get('sourceDirectory',{}).get('links',{}).items():
+        if k in rows and k not in known:
+            ref=next((u for u in refs if KR.fullmatch(u)),None)
+            if ref:
+                known[k]=('',ref)
     return known
 
 
@@ -276,7 +379,7 @@ def schedule(rows,known,recent,checks,profiles,codes,kr,day):
             new.append((bool(last),-int(recent[k]['latest'].replace('-','')),k))
         else:
             tier=0 if k in kr or leads(row,profiles.get(k,{})) else 1 if k in codes else 2
-            backlog.append((bool(last),tier,k not in kr,k))
+            backlog.append((bool(last),tier,0 if k in kr and kr[k][0] else 1 if k in kr else 2,k))
     groups=defaultdict(list)
     for retried,tier,_,k in sorted(backlog):
         groups[tier].append(k)
@@ -341,6 +444,7 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
     day=today()
     checks={k:v for k,v in checks.items() if k in rows and v[1]==keyhash(rows[k])}
     reviewed=read(HERE/'website-review.json') if review is None else review
+    probes={}
     known={}
     backup={}
     for k,row in rows.items():
@@ -356,6 +460,10 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
             if not host(entry['url']) or not host(entry['source']):
                 raise ValueError('Unverified website source '+k)
             if entry.get('probe'):
+                # A new candidate is a reason to revisit an otherwise cooling-down row.
+                probes[k]=sha256(entry['url'].encode()).hexdigest()[:16]
+                if k in checks and checks[k][3:]!=[probes[k]]:
+                    checks.pop(k)
                 profiles[k]=dict(profile,sources=[entry['url'],*profile.get('sources',[])])
                 continue
             verified=dict(url=entry['url'],method='review',source=entry['source'],
@@ -368,10 +476,17 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
                 known[k]=verified
         elif site:=product_url(row):
             known[k]=dict(url=site,method='product',source=site,identity=keyhash(row))
+    control={}
     if not scan_live:
         runs={}
     else:
-        runs=run_batch(rows,known,recent,checks,profiles,state,day,reader or Reader(),seconds)
+        if reader is None:
+            reader=Reader()
+            control=probe_search(reader)
+        runs=run_batch(rows,known,recent,checks,profiles,state,day,reader,seconds)
+    for k,digest in probes.items():
+        if k in runs:
+            checks[k].append(digest)
     for k,verified in backup.items():
         if k in known and known[k]['url']!=verified['url']:
             runs[k]['result']='conflicting-domain'
@@ -409,7 +524,7 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
         return dict(total=len(keys),verified=len(keys&known.keys()),attempted=len(keys&(known.keys()|checks.keys())),
                     pending=len(keys-known.keys()),held=sum(not allowed(rows[k]) for k in keys-known.keys()))
     result=dict(run=run,asOf=day.isoformat(),verified=len(known),shards=shards,
-                scanLive=scan_live,providers=dict(Counter(p+'-'+s for r in runs.values()
+                scanLive=scan_live,control=control,providers=dict(Counter(p+'-'+s for r in runs.values()
                     for p,s in r.get('providers',{}).items() if s!='paused')),
                 recent=counts(set(recent)),history=counts(set(rows)-set(recent)),
                 channels=dict(Counter(v['method'] for v in known.values())),
@@ -431,7 +546,7 @@ def verify(root,run):
         if live(name,run)!=local:
             raise ValueError('Website shard readback failed '+name)
         for k,fact in local['facts'].items():
-            if fact['method'] in ('review','search','profile','directory','issuer','disclosure'):
+            if fact['method'] in ('review','search','profile','directory','issuer','disclosure','wikidata'):
                 samples.setdefault(fact['method'],(k,fact))
     for method,(k,fact) in samples.items():
         profile=live('company-overview-'+k[:2]+'.json',run)[k]

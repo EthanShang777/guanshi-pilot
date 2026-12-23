@@ -160,8 +160,10 @@ def direct_page(legal, url, page):
         if not any(v.startswith(brand+' ') or v==brand for v in lines[1:35]):
             return
         header = text.split('项目简介')[0][:1500]
-        website = re.search(r'官方网址:\s*(https?://[a-zA-Z0-9.-]+/?)\s', header)
+        website = re.search(r'官方网址:\s*((?:https?://|www\.)[a-zA-Z0-9.-]+/?)\s', header+' ')
         site = website[1] if website else ''
+        if site.startswith('www.'):
+            site='https://'+site
         for i in range(1,min(35,len(lines)-2)):
             if lines[i].startswith(brand+' ') and lines[i+2]=='项目推荐':
                 headline = lines[i+1]

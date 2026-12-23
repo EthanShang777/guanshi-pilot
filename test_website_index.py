@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from classification_worker import FetchError
-from website_index import (host,confirm,declared_site,scan,schedule,project,previous,
+from website_index import (directory_search,directory,article_sites,host,confirm,declared_site,scan,schedule,project,previous,
                            keyhash,Reader,SINA,write,read,MARKER)
 
 L='浙江星河互联科技有限公司'
@@ -56,6 +56,53 @@ class Website(TestCase):
         item,detail=scan(K,ROW,{},None,None,f,time.monotonic()+5,True)
         self.assertEqual(item['method'],'search')
         self.assertEqual(detail['providers']['so'],'candidates')
+
+    def test_disclosure_to_company_page(self):
+        news='https://finance.eastmoney.com/a/202612223961305384.html'
+        def page(url,now):
+            if url==news:
+                return dict(text=L+'完成融资，官方网址：www.xinghe.example.com。')
+            if url==URL:
+                return dict(text='星河互联',links=[dict(text='关于我们',url=URL+'about')])
+            if url==URL+'about':
+                return dict(text=TEXT)
+            raise FetchError('unavailable')
+        f=Fetch()
+        f.page=page
+        fact,_=scan(K,ROW,{'sources':[news]},None,None,f,time.monotonic()+5,True)
+        self.assertEqual(fact['method'],'disclosure')
+        self.assertEqual(fact['source'],URL+'about')
+        self.assertFalse(article_sites(ROW,dict(text='其他法人 官网 www.example.com')))
+        self.assertFalse(article_sites(ROW,dict(text=L+' 官网 https://www.qcc.com/')))
+
+    def test_directory_legal_name_and_bare_website(self):
+        link='https://pitchhub.36kr.com/project/4288'
+        state={'sourceDirectory':{'links':{K:[link]}}}
+        index=directory(state,{K:ROW})
+        f=Fetch()
+        initial=f.page
+        def page(url,now):
+            if url==link:
+                return dict(finalUrl=url,contentHash='h',text='星河互联 | 项目信息-36氪\n星河互联\n官方网址：www.xinghe.example.com\n项目简介\n工商全称 '+L+' 英文全称 Xinghe')
+            return initial(url,now)
+        f.page=page
+        fact,_=scan(K,ROW,{},None,index[K],f,time.monotonic()+5,False)
+        self.assertEqual(fact['url'],URL)
+        self.assertEqual(fact['source'],link)
+        mismatch=dict(ROW,registeredName='其他公司的法定全称有限公司')
+        self.assertFalse(scan(K,mismatch,{},None,index[K],f,time.monotonic()+5,False)[0])
+
+    @patch('website_index.time.sleep')
+    def test_search_by_label(self,_):
+        f=Fetch()
+        def data(url,**kwargs):
+            if 'wbsearchentities' in url:
+                return url,{},'{"search":[{"label":"星河互联","id":"Q1234"}]}'.encode()
+            self.assertIn('property=P856',url)
+            return url,{},b'{"claims":{"P856":[{"mainsnak":{"datavalue":{"value":"http://www.xinghe.example.com/"}}}]}}'
+        f.raw=data
+        self.assertEqual(directory_search(f,ROW['name'],time.monotonic()+5,{}),[URL])
+        self.assertEqual(directory_search(f,'另一家公司',time.monotonic()+5,{}),[])
 
     def test_backlog(self):
         rows={str(i):ROW for i in range(410)}

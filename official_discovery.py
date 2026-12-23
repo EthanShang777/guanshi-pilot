@@ -72,7 +72,8 @@ def destinations(fetcher,legal,name,until,audit):
             continue
         result=Results(provider)
         try:
-            query='"'+legal+'" 官网' if provider=='bing' else legal+' 官网'
+            suffix=' 官网' if re.search('[一-龥]',legal) else ' official website'
+            query=('"'+legal+'"' if provider=='bing' else legal)+suffix
             _,_,body=fetcher.raw(endpoint+urlencode({param:query}),max_bytes=900000,static_json=True)
             if provider=='bing':
                 if re.search(br'<!\s*(DOCTYPE|ENTITY)',body,re.I):
@@ -81,7 +82,9 @@ def destinations(fetcher,legal,name,until,audit):
                 for item in feed.findall('./channel/item'):
                     result.matched=True
                     title=item.findtext('title') or ''
-                    if name in title or legal in title:
+                    brand=re.sub(r'(?i)[, ]+(inc\.?|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab)$','',name)
+                    if (name.casefold() in title.casefold() or legal.casefold() in title.casefold()
+                            or (len(brand)>=4 and brand.casefold() in title.casefold())):
                         result.add(item.findtext('link') or '')
             elif b'anomaly-modal' not in body:
                 result.feed(body.decode('utf-8','replace'))
