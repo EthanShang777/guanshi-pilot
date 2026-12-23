@@ -22,7 +22,7 @@ from update import filename, event_url, link
 
 OUT = Path('public')
 NAV = [('index.html','融资事件'),('companies.html','公司档案'),('institutions.html','机构档案'),
-       ('reports.html','研究周报'),('landscape.html','赛道画布'),('changes.html','变化追踪'),
+       ('reports.html','周报'),
        ('projects.html','我的项目')]
 DECKS = {}
 SECTOR_SCRIPT = '<script src="sector-filter.js?v=1"></script>'
@@ -56,8 +56,8 @@ def page(path,title,section,content,*,meta='',cover=False,with_find=True):
     nav=''.join('<a href="'+u+'"'+(' aria-current="location"' if label==section else '')+'>'+label+'</a>' for u,label in NAV)
     journal = 'data-weekly-reader' in content
     if path in ('deal.html','search.html'):with_find=False
-    search=BAR if not journal and with_find and path not in ('landscape.html','companies.html','projects.html') else ''
-    if not journal and path not in ('landscape.html','companies.html','company.html') and 'class="arc-track"' not in content:
+    search=BAR if not journal and with_find and path not in ('companies.html','projects.html') else ''
+    if not journal and path not in ('companies.html','company.html') and 'class="arc-track"' not in content:
         component=DECKS.get(section,'')
         # A shared fragment for secondary pages keeps the publication compact.
         if component:content+='<div data-shelf="'+component+'"></div>'
@@ -225,7 +225,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 partner_redirects[raw['existingInstitution']] = partner['existingInstitution']
                 fund['partners'][i] = partner
     write_fund_index(OUT, funds)
-    for asset in ('within-page.js','shelf.js','atlas.css','atlas.js','master-detail.js','master-search.js','load-shelf.js','company-browser.js','company-history.js'):
+    for asset in ('within-page.js','shelf.js','master-detail.js','master-search.js','load-shelf.js','company-browser.js','company-history.js'):
         shutil.copyfile(asset,OUT/asset)
     locations=json.loads(Path('country-locations.json').read_text())
     fund_managers=json.loads(Path('institution-fund-managers.json').read_text())
@@ -631,12 +631,6 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                               ('机构档案',Counter({k:len({i for d in v for i in d['investors']}) for k,v in groups.items()}),'institution')]:
         DECKS[section]='records/shelf-'+slug+'.html'
         (OUT/DECKS[section]).write_text(deck(section,stat))
-    for section,slug in [('研究周报','reports'),('变化追踪','changes')]:
-        original=Path(slug+'.html').read_text()
-        found=re.search(r'<section class="arc">.*?</section>',original,re.S)
-        if found:
-            DECKS[section]='records/shelf-'+slug+'.html'
-            (OUT/DECKS[section]).write_text(found[0])
     list_pages('index.html','融资时间线','融资事件',deals,event_row,
         '<p class="search-entry">'+link('search.html',f'检索全部 {len(deals):,} 笔融资 →')+'</p>'+deck('融资事件',counts))
     for sector,items in groups.items():list_pages(filename('sector',sector),sector,'融资事件',items,event_row)
@@ -914,10 +908,7 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
     for n in refs:
         page(filename('research-company',n),n,'公司档案',link('search.html?'+urlencode({'company':n}),'查看融资记录')+''.join(
             '<p>'+link('report-'+rid+'.html',research[rid]['title'])+'</p>' for rid in dict.fromkeys(r for h in refs[n] for r in h['reports'])))
-    # The research library and atlas share the same publication directory.
-    import atlas
-    atlas.OUTPUT=OUT/'atlas'
-    build_library(page,link,filename,research,refs,deals,[], research_mapping=research_mapping)
+    build_library(page,link,filename,research,refs,deals,[], out=OUT, research_mapping=research_mapping)
     by_year=defaultdict(list)
     for d in deals:by_year[d['day'][:4] or '未列明'].append([d[k] for k in ('key','company','aliases','day','sector','stage','amount','investors','valuation','sub','location')]+[d['companyHref'], d['sectorBranches']])
     for year,items in by_year.items():dump(data/('search-'+year+'.json'),items)

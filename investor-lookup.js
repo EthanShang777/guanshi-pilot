@@ -14,7 +14,7 @@
   if(!query){
     field.focus();
     const links=el('nav');links.className='flow-links';links.setAttribute('aria-label','查找方式');
-    links.append(link('浏览公司','companies.html'),link('看融资披露','search.html'),link('按赛道探索','landscape.html'));
+    links.append(link('浏览公司','companies.html'),link('看融资披露','search.html'),link('按赛道探索','sectors.html'));
     root.append(links);
     const recent=el('section');recent.className='flow-lookup';
     fetch('records/today.json').then(r=>r.ok?r.json():null).then(data=>{

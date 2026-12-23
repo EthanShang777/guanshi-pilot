@@ -88,7 +88,6 @@
         $('workbench-continue').prepend(line);
       }
       if(hasWork)renderNext(projects,candidates,judgments);
-      if(hasWork)$('workbench-continue').append(link('查看工作相关证据','changes.html'));
     }catch{
       if(version!==renderVersion)return;
       for(const id of ['workbench-changes','workbench-continue','workbench-next','workbench-watches']) {

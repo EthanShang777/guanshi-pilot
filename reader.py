@@ -91,14 +91,9 @@ def archive_lookup(index_rows, live, profiles, filename, fund_ids):
     return resolve
 
 
-def atlas_output_directory():
-    import atlas
-    directory = atlas.OUTPUT.parent / 'records'
-    directory.mkdir(exist_ok=True)
-    return directory
-
-
-def build_library(page,link,filename,reports,companies,index_rows,live,*,research_mapping=None):
+def build_library(page,link,filename,reports,companies,index_rows,live,*,out=Path('.'),research_mapping=None):
+    records_dir = out / 'records'
+    records_dir.mkdir(exist_ok=True)
     library = json.loads(Path('research-library.json').read_text())
     profiles = {p['name']: p for p in library['profiles']}
     fund_ids = {f['fundId'] for f in json.loads(Path('institution-fund-lps.json').read_text())}
@@ -108,7 +103,7 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
                           for item in research_mapping['items'] if item.get('companyId'))
     archives = archive_lookup(all_routes, live, profiles, filename, fund_ids)
     from weekly_reader import Journal
-    journal = Journal(reports, TOPICS, atlas_output_directory().parent)
+    journal = Journal(reports, TOPICS, out)
     from research_updates import load as load_updates, impact_list, render_article
     follow_ups = impact_list(load_updates(reports))
     sheet = '<link rel="stylesheet" href="report-reader.css?v=workbench1">'
@@ -122,10 +117,6 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
 
     def directory(entries):
         return '<ul class="report-links">'+''.join('<li>'+a+'</li>' for a in entries)+'</ul>' if entries else ''
-
-    def reportlink(rid):
-        label = reports[rid]['title']
-        return link('report-'+rid+'.html', label) + ('　<small>补编</small>' if reports[rid].get('backfilled') else '')
 
     def subsection(title, content, style='report-section'):
         return f'<section class="{style}"><h2>{title}</h2>{content}</section>' if content else ''
@@ -175,14 +166,12 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
                 f'<div class="wr-save">{journal.icon("Bookmark")}{action}</div></div>'
                 + ('<small>'+esc(meta)+'</small>' if meta and not refs else '')+'</article>')
 
-    by_topic = defaultdict(list)
     linked_deals = defaultdict(dict)
     for row in index_rows:
         for rid in row.get('reports', ()):
             if row.get('companyHref'):
                 linked_deals[rid].setdefault(row['companyHref'], row['company'])
     for rid,r in sorted(reports.items(), reverse=True):
-        by_topic[r['topic']].append(rid)
         related = linked_deals[rid].copy()
         for name, items in companies.items():
             if any(rid in item.get('reports', ()) for item in items):
@@ -209,16 +198,15 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
         postscript = render_article(rid, changes, reports)
         body = journal.article(rid, ''.join(grouped_content), directory(toc) if len(toc)>1 else '',extra,
                                postscript=postscript, change_count=len(changes))
-        page('report-'+rid+'.html',r['title'],'研究周报',journal.page(rid,body))
+        page('report-'+rid+'.html',r['title'],'周报',journal.page(rid,body))
         if rid==journal.first:
-            page('reports.html','研究周报','研究周报',journal.page(rid,body,directory=True))
+            page('reports.html','周报','周报',journal.page(rid,body,directory=True))
 
-    records_dir=atlas_output_directory()
     for prefix,items in evidence_index.items():
         (records_dir / f'report-evidence-{prefix}.json').write_text(json.dumps(items,ensure_ascii=False,separators=(',',':')))
 
     if not journal.first:
-        page('reports.html','研究周报','研究周报',reading('<p>暂无已发布的周报。</p>'))
+        page('reports.html','周报','周报',reading('<p>暂无已发布的周报。</p>'))
 
     # Backlinks are keyed by resolved object IDs. Text mentions never establish identity.
     by_company = defaultdict(list)
@@ -232,26 +220,6 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
     for items in by_company.values():
         items.sort(key=lambda t:t['week'], reverse=True)
     (records_dir/'weekly-companies.json').write_text(json.dumps(by_company,ensure_ascii=False,separators=(',',':')))
-
-    from atlas import build_atlas
-    page('landscape.html','赛道画布','赛道画布',build_atlas(index_rows,reports,live,filename,TOPICS,subject,archives,event_url,fund_ids))
-    for topic, ids in by_topic.items():
-        nodes = defaultdict(dict)
-        for rid in ids:
-            for e in reports[rid]['events']:
-                nodes[subject(topic,e)].setdefault(e['title'],(e,rid))
-        sections = ''
-        for sub, items in nodes.items():
-            details = ''
-            for e,rid in items.values():
-                named = '、'.join(named_links(e))
-                details += card(esc(e['title']), ('<p class="report-objects">'+named+'</p>' if named else '')+
-                                link(event_url(rid,e),'查看报告证据'))
-            sections += f'<details class="research-node"><summary>{esc(sub)} · {len(items)} 项</summary>{details}</details>'
-        opens = ('<div class="report-actions">'+link('landscape.html?'+urlencode({'scope':topic}),'查看关系图')+
-                 link('landscape.html?'+urlencode({'scope':topic,'view':'list'}),'查看关系列表')+'</div>')
-        page('landscape-'+topic+'.html',TOPICS[topic],'赛道画布',reading(opens+subsection('细分方向与证据',sections)+
-             subsection('历期研究',directory([reportlink(rid) for rid in ids]))))
 
     for name, profile in profiles.items():
         facts = ''.join(card('档案判断','<p>'+esc(c['text'])+'</p>'+
@@ -267,29 +235,11 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,researc
     page('research-companies.html','公司研究库','公司档案',reading('<div class="report-actions">'+link('compare.html','公司比较')+'</div>'+
          directory([link(filename('research-profile',n),n) for n in entries])))
 
-    reviews = sorted(library['reviews'], key=lambda r:r['day'], reverse=True)
-    changes = ''
-    month = None
-    for r in reviews:
-        if month != r['day'][:7]:
-            month = r['day'][:7]
-            changes += f'<h2 id="review-{month}" class="report-month">{month}</h2>'
-        fields = ''.join('<dt>'+label+'</dt><dd>'+esc(r[k])+'</dd>' for k,label in [
-            ('question','跟踪问题'),('original','复核前的判断'),('reason','完整复核说明'),('next','下次验证')]
-            if r[k] and (k!='question' or r[k]!=r['title']))
-        ref = r['sources'][0]
-        changes += card(esc(r['title']),'<p class="report-objects">'+esc(r['day'])+' 复核</p><p>'+esc(r.get('reading_result') or r['reason'])+'</p>'+
-                        link(ref['url'],ref['title']+' ↗')+'<details class="research-node"><summary>原问题与验证条件</summary><dl>'+fields+'</dl>'+sources(r['sources'])+'</details>')
-    page('changes.html','变化追踪','变化追踪',reading(changes))
-
 
 def refresh_library(out, page, link, filename, deals):
     """Regenerate discovery assets from public deals already present in the Pages snapshot."""
-    import atlas
-    atlas.OUTPUT = out/'atlas'
-    for name in ('atlas.js', 'atlas.css', 'report-reader.css'):
-        shutil.copyfile(name, out/name)
+    shutil.copyfile('report-reader.css', out/'report-reader.css')
     reports = json.loads(Path('research-index.json').read_text())
     saved_mapping = out / 'records' / 'research-company-mapping.json'
     mapping = json.loads(saved_mapping.read_text()) if saved_mapping.exists() else None
-    build_library(page, link, filename, reports, {}, list(deals), [], research_mapping=mapping)
+    build_library(page, link, filename, reports, {}, list(deals), [], out=out, research_mapping=mapping)

@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -91,18 +92,24 @@ class Delivery(unittest.TestCase):
         self.save('industry-taxonomy', {})
         (self.site/'sector-filter.js').write_text('const taxonomy = {"directions":{}};')
         page = self.site/'index.html'
-        for tab in ('', '<a href="canvas.html">研究画布</a>'):
-            source = ('<meta charset="utf-8"><nav aria-label="工作导航">' + tab +
+        for tab in ('', '<a href="canvas.html">研究画布</a>',
+                    '<a href="canvas.html" aria-label="研究画布"><span>研究</span>画布</a>',
+                    '<a href="canvas.html" aria-label="画布">画布</a>'):
+            source = ('<meta charset="utf-8"><nav aria-label="工作导航"><a href="reports.html" aria-current="page">研究周报</a>' + tab +
                       '<a href="index.html#today-tracking">我的关注</a></nav>')
             page.write_text(source)
             for _ in range(2):
                 delivery.build(self.site)
-                self.assertEqual(page.read_text().count('<a href="canvas.html"'), 1)
+                visible = re.sub(r'<!--.*?-->', '', page.read_text(), flags=re.S)
+                self.assertEqual(visible.count('<a href="canvas.html"'), 1)
+                self.assertIn('aria-current="page">周报</a>', visible)
+                self.assertIn('>画布</a>', visible)
+                self.assertNotIn('研究', visible)
             canvas = (self.site/'canvas.html').read_text()
             self.assertNotIn('<iframe', canvas)
             self.assertEqual(canvas.count('data-investor-shell="1"'), 1)
             self.assertEqual(canvas.count('aria-current="page"'), 1)
-            self.assertIn('href="canvas.html" aria-label="研究画布" aria-current="page"', canvas)
+            self.assertIn('href="canvas.html" aria-label="画布" aria-current="page"', canvas)
             self.assertIn('id="site-query"', canvas)
             for name in ('studio.js','studio.css'):
                 path = self.site/'canvas'/name
@@ -110,6 +117,19 @@ class Delivery(unittest.TestCase):
             self.assertEqual((self.site/'canvas/sql-wasm.wasm').read_bytes()[:4], bytes([0])+b'asm')
             delivery.restore(self.site)
             self.assertEqual(page.read_text(), source)
+
+    def test_old_pages_snapshot_drops_only_retired_views(self):
+        retired = ['landscape.html','landscape-ai4s.html','changes.html','records/shelf-changes.html', 'records/shelf-reports.html',
+                   'atlas.js','atlas.css','atlas/graph-abc.json','atlas/graph-abc.json.edges-0-1',
+                   'atlas/directory.json','atlas/search.json']
+        kept = ['sectors.html','canvas.html','records/investor-changes.json','records/weekly-companies.json']
+        (self.site/'atlas').mkdir()
+        for name in retired + kept:
+            (self.site/name).touch()
+        for _ in range(2):
+            delivery.remove_retired_views(self.site)
+            self.assertFalse(any((self.site/name).exists() for name in retired))
+            self.assertTrue(all((self.site/name).is_file() for name in kept))
 
     def test_repeat_restore_and_update(self):
         self.save('industry-taxonomy', {})

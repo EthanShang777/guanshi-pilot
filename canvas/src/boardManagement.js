@@ -5,7 +5,7 @@ export function boardSummary(board, deletedAt = null) {
 }
 
 export function detachedDraft(board, newId) {
-  return { ...structuredClone(board), id: newId, title: `${board.title || '研究画布'} · 未同步副本`, revision: 0, updatedAt: '' };
+  return { ...structuredClone(board), id: newId, title: `${board.title || '画布'} · 未同步副本`, revision: 0, updatedAt: '' };
 }
 
 export function upsertBoard(items, summary) {

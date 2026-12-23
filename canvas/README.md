@@ -1,6 +1,6 @@
-# 观势研究画布
+# 观势画布
 
-页面入口为 canvas.html。运行 npm ci、npm test 和 npm run build 后提交 assets。Pages 在 page_delivery.py build 中只复制构建产物。研究画布从工作导航打开，左上角观势返回首页。
+页面入口为 canvas.html。运行 npm ci、npm test 和 npm run build 后提交 assets。Pages 在 page_delivery.py build 中只复制构建产物。画布从工作导航打开，左上角观势返回首页。
 
 画布、研究历史和附件存入当前浏览器的 IndexedDB。原站 JSON 可以导入，导入生成副本。画布导出不含附件原件、对话和授权。清空站点数据前请备份画布并另存原件。
 

@@ -40,6 +40,7 @@
   function action(label, href) {
     const node = el('a', label);
     node.href = href;
+    investorEvidence.resolveCitation(node, href);
     node.referrerPolicy = 'no-referrer';
     return node;
   }
@@ -242,7 +243,6 @@
           for (const item of otherItems.slice(0,4)) earlier.append(investorEvidence.renderItem(item, {addEvidence:cite}));
           related.append(earlier);
         }
-        related.append(action('查看公开变化追踪', 'changes.html#investor-evidence'));
       })
       .catch(() => {
         if (version !== evidenceVersion) return;

@@ -32,7 +32,10 @@ class WeeklyReader(unittest.TestCase):
     def test_each_report_has_both_adjacent_issues_and_correct_topic(self):
         j=self.journal
         for key,r in self.data.items():
-            html=j.page(key,'')
+            html=j.page(key,j.article(key,'','',''))
+            self.assertNotRegex(html, r'landscape[^"]*\.html|changes\.html|wr-related|历史复核|赛道画布')
+            self.assertIn('href="reports.html">周报</a>',html)
+            self.assertIn('href="compare.html">公司比较</a>',html)
             self.assertIn(f'href="{url(key)}" aria-current="page"',html)
             self.assertIn(f'?topic={r["topic"]}" aria-current="page"',html)
             self.assertEqual(html.count('id="archive"'),0)

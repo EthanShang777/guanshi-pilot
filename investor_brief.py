@@ -294,7 +294,7 @@ def home(out):
         rows.insert(4,'<h2 id="brief-more">值得关注的新变化</h2>')
     html=''.join(rows)
     if not html:
-        html = f'<p>{fallback} <a href="reports.html">回看研究周报</a></p>'
+        html = f'<p>{fallback} <a href="reports.html">回看周报</a></p>'
     return (Path('investor-workbench.html').read_text()
             .replace('__BRIEF_DATE__',edition)
             .replace('<!--research-leads-->',html)

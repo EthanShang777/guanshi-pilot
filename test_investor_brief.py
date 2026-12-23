@@ -93,11 +93,14 @@ class Brief(unittest.TestCase):
 
     def test_nav_and_backup_location(self):
         menu=header('home')
-        self.assertIn('href="reports.html">研究周报',menu.split('<details')[0])
+        self.assertIn('href="reports.html">周报',menu.split('<details')[0])
         self.assertIn('href="sectors.html">赛道',menu)
+        self.assertIn('>画布</a>',menu)
+        self.assertNotRegex(menu, '研究周报|研究画布')
         self.assertNotIn('我的工作',menu)
         self.assertIn('href="institutions.html">机构',menu)
         page=Path('investor-workbench.html').read_text()
+        self.assertNotRegex(page, 'flow-guide|landscape|changes[.]html|历史复核|赛道画布')
         self.assertIn('<dialog id="workbench-backup"',page)
         self.assertIn('index.html#workbench-backup',page)
         self.assertNotIn('funding-edition',page)

@@ -5,19 +5,17 @@ body .top[data-investor-shell],body:has(#answer-work) .top[data-investor-shell]{
 body .top[data-investor-shell] nav{flex-wrap:nowrap;gap:clamp(13px,1.55vw,25px)}
 body .top[data-investor-shell] nav a,body .top[data-investor-shell] summary{text-decoration:none;white-space:nowrap}
 body :is(.top[data-investor-shell],main) :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-body main :is(.flow-links,.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more,.wr-related,.flow-shortcuts,.flow-scope,.flow-tabs) a,body main a:is(.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more),#weekly .wr-related a{font-size:14px;line-height:1.55;color:#2246bd;font-weight:550;text-decoration:none}
-body main a:hover,#weekly .wr-related a:hover{text-decoration:underline;text-underline-offset:4px}
+body main :is(.flow-links,.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more,.flow-shortcuts,.flow-scope,.flow-tabs) a,body main a:is(.flow-origin,.flow-sector-link,.flow-back,.flow-profile,.flow-more){font-size:14px;line-height:1.55;color:#2246bd;font-weight:550;text-decoration:none}
+body main a:hover{text-decoration:underline;text-underline-offset:4px}
 body main :is(input,select,button,summary){font-family:var(--desk-font)}
 .flow-back{margin-left:auto}
-.flow-scope,.flow-links,.flow-tabs,.flow-shortcuts,.wr-related,#flow-guide{display:flex;align-items:center;flex-wrap:wrap;gap:9px 19px}
+.flow-scope,.flow-links,.flow-tabs,.flow-shortcuts{display:flex;align-items:center;flex-wrap:wrap;gap:9px 19px}
 .flow-tabs{border-bottom:1px solid var(--line);margin:0 0 24px}
-.flow-tabs a,.flow-shortcuts a,.flow-links a,.wr-related a,#flow-guide a,.flow-origin{display:inline-block;padding:9px 0}
+.flow-tabs a,.flow-shortcuts a,.flow-links a,.flow-origin{display:inline-block;padding:9px 0}
 body main .flow-tabs a{color:var(--muted);font-size:15px;border-bottom:2px solid transparent}
 body main .flow-tabs a[aria-current]{color:var(--accent);border-color:currentColor}
 .flow-scope{background:#f1f5ff;padding:10px 14px;margin:8px 0 12px;color:#263d68;font-size:15px;justify-content:space-between}
 .flow-origin{margin:0 0 8px}
-.wr-related,#flow-guide{border-top:1px solid var(--line);margin-top:9px;padding:6px 0}
-#flow-guide a{color:#364b71;font-size:14px}
 #weekly .wr-list{max-height:calc(100dvh - 252px)}
 body:has(#brief-leads) main>.hero .flow-shortcuts{margin-left:auto;order:3}
 body:has(#brief-leads) main>.hero .flow-shortcuts[hidden]{display:none}
@@ -173,7 +171,6 @@ body main #fa-projects :is(a,button).fa-primary:hover{color:#fff;background:#183
 }
 @media(max-width:830px){
  #weekly .wr-list{max-height:none}
- #weekly .wr-related{display:none}
 }
 @media(max-width:385px){
  body .top[data-investor-shell] nav>a,body .top[data-investor-shell] summary{font-size:13px}

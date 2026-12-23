@@ -1,10 +1,6 @@
 /* Public evidence is fetched once per view. Personal relations are calculated in this tab. */
 const investorEvidence = (() => {
   const routePattern = /^(company|institution|deal)\.html\?id=[a-f0-9]{24}$/;
-  const kinds = {
-    disclosure:'融资披露', historical:'历史补充', source:'补充证据', correction:'资料更正',
-    conflict:'待核冲突', review:'字段待复核', text:'文字修正',
-  };
   const localDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',dateStyle:'short'});
   const localTime = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium'});
   let request;
@@ -183,10 +179,23 @@ const investorEvidence = (() => {
     const key='signal:'+id;
     return (await recordsFor([key]))?.matches.get(key)?.[0] || (await loadPublic()).items.find(item=>item.signalId===id);
   }
-  const detailUrl = item => 'changes.html?signal='+encodeURIComponent(item.signalId);
-  const readKey = id => 'guanshi-change-read:'+id;
-  const isRead = id => {try{return localStorage.getItem(readKey(id))==='1';}catch{return false;}};
-  function markRead(id) {try{localStorage.setItem(readKey(id),'1');}catch{/* browsing is still available */}}
+  const detailUrl = item => routePattern.test(item?.href) ? item.href : '';
+  // Resolve old local citations at display time. Never overwrite a saved snapshot.
+  function resolveCitation(anchor, href) {
+    const legacy = /^changes\.html\?signal=([a-f0-9]{24})$/.exec(href);
+    if (!legacy) return;
+    anchor.removeAttribute('href');
+    anchor.title = '正在查找原融资档案';
+    getChange(legacy[1]).catch(() => null).then(item => {
+      const destination = detailUrl(item);
+      if (destination) {
+        anchor.href = destination;
+        anchor.removeAttribute('title');
+      } else {
+        anchor.title = '暂时无法匹配原融资档案';
+      }
+    });
+  }
   function differenceText(item) {
     return (item.differences || []).map(({field,before,after})=>field+' '+(before || '未列明')+' → '+(after || '未列明')).join('；');
   }
@@ -206,14 +215,6 @@ const investorEvidence = (() => {
     if (typeof value !== 'string' || !value.includes('T')) return value || '';
     const date = new Date(value);
     return Number.isFinite(+date) ? localDate.format(date) : '';
-  }
-
-  function sourceCheckText(coverage, source, label) {
-    const entry = coverage[source];
-    if (!entry || entry.status === 'unavailable') return label+' · 暂无可核对的检查回执';
-    const day = asDay(entry.at);
-    if (entry.status === 'checked') return label+' · 本次发布有检查回执'+(day ? ' '+day : '');
-    return label+' · 本次发布沿用已有资料'+(day ? '，上次有回执 '+day : '');
   }
 
   function statusText(status, hasRelation = false) {
@@ -309,83 +310,5 @@ const investorEvidence = (() => {
     return link([source.relation, domain, source.publishedOn || '发布日期未知'].filter(Boolean).join(' · '), url);
   }
 
-  async function publicView(root) {
-    const heading = el('div', '', 'investor-evidence-heading');
-    heading.append(el('h2', '融资证据'), link('我的研究判断', 'judgments.html'));
-    const status = el('p', '正在读取公开证据…', 'investor-evidence-muted');
-    status.role = 'status';
-    const body = el('div');
-    root.replaceChildren(heading, status, body);
-    const id=new URLSearchParams(location.search).get('signal');
-    if (/^[a-f0-9]{24}$/.test(id || '')) {
-      try {
-        const item=await getChange(id);
-        if (item) {
-          markRead(id);
-          status.textContent='';
-          const detail=renderItem(item,{showImpact:false});
-          detail.querySelector('details').open=true;
-          body.append(detail,link('保存到我的判断','judgments.html?signal=1&evidence='+id),link('返回工作台的变化','index.html?changes=all#workbench-changes'));
-        } else status.textContent='当前索引中没有这条变化，可能已超出展示范围。';
-      } catch {
-        status.textContent='读取变化失败。';
-        const retry=el('button','重试');
-        retry.onclick=()=>publicView(root);
-        body.append(retry);
-      }
-      return;
-    }
-    const result = await loadPublic();
-    const coverage = coverageText(result.coverage);
-    status.textContent = statusText(result.status) || coverage;
-    if (result.status === 'error') {
-      const button = el('button', '重试');
-      button.addEventListener('click', () => publicView(root));
-      body.append(button);
-    }
-    if (result.status !== 'ready' && result.status !== 'empty') return;
-    const tools = el('div', '', 'investor-evidence-actions');
-    const scope = el('p', result.coverage.scope, 'investor-evidence-muted');
-    tools.append(scope);
-    const select = el('select');
-    select.setAttribute('aria-label', '证据类型');
-    select.append(new Option('全部类型', ''));
-    for (const [value, label] of Object.entries(kinds)) select.append(new Option(label, value));
-    tools.append(select);
-    const notes = el('details', '', 'investor-evidence-detail');
-    const sourceChecks = el('ul', '', 'investor-source-list');
-    sourceChecks.append(el('li', sourceCheckText(result.coverage, 'ledgerCheck', '投中网')),
-      el('li', sourceCheckText(result.coverage, 'dotsCheck', 'Dots')));
-    notes.append(el('summary', '覆盖与时间口径'), sourceChecks, el('p', result.coverage.notes));
-    if (result.status === 'empty') {
-      body.append(el('p', coverage, 'investor-evidence-muted'), notes);
-      return;
-    }
-    const list = el('div');
-    body.append(tools, notes, list);
-    let pageSize = 10;
-    function render() {
-      const items = result.items.filter(item => !select.value || item.kind === select.value);
-      list.replaceChildren();
-      if (!items.length) list.append(el('p', '当前公开范围内没有该类型的变化。'));
-      for (const item of items.slice(0, pageSize)) list.append(renderItem(item));
-      if (items.length > pageSize) {
-        const more = el('button', '显示更多证据');
-        more.addEventListener('click', () => {
-          const next = pageSize;
-          pageSize += 10;
-          render();
-          list.children[next]?.querySelector('a')?.focus();
-        });
-        list.append(more);
-      }
-    }
-    select.addEventListener('change', () => { pageSize = 10; render(); });
-    render();
-  }
-
-  return {loadPublic, loadRelated, coverageText, statusText, renderItem, publicView, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, isRead, markRead, getChange};
+  return {loadPublic, loadRelated, coverageText, statusText, renderItem, resolveCitation, asDay, timing, hasRelations:input=>loadRelations(input).size>0, detailUrl, differenceText, getChange};
 })();
-
-const investorEvidenceRoot = typeof document !== 'undefined' && document.getElementById('investor-evidence');
-if (investorEvidenceRoot) investorEvidence.publicView(investorEvidenceRoot);

@@ -145,12 +145,16 @@ const known=[
       const item=result.items.find(item=>item.id===deal);
       assert.equal(item.disclosureDate,'2026-11-26');
       assert.ok(result.items.every(item=>item.companyId===id));
-      await b.goto(origin+'changes.html?signal='+item.signalId);
-      await b.getByRole('heading',{name:item.title,exact:true}).waitFor();
-      assert.equal(await b.evaluate(id=>investorEvidence.isRead(id),item.signalId),true);
+      assert.equal(await b.evaluate(row=>investorEvidence.detailUrl(row),item),'deal.html?id='+deal);
+      await b.evaluate(row=>{
+        const a=document.createElement('a');
+        a.id='saved-proof';
+        investorEvidence.resolveCitation(a,'changes.html?signal='+row.signalId);
+        document.body.append(a);
+      },item);
+      await b.waitForFunction(href=>document.querySelector('#saved-proof').getAttribute('href')===href,item.href);
     }
-    // The public archive does not prefetch any of the private watch shards.
-    await b.goto(origin+'changes.html');
+    await b.goto(origin+'index.html');
     failNext=true;
     const status=await b.evaluate(async ([id,name])=>{
       const get=()=>investorEvidence.loadRelated({watches:[{type:'company',id,name}]});
@@ -158,6 +162,6 @@ const known=[
     },known[0]);
     assert.deepEqual(status,['error','ready']);
     assert.deepEqual(errors,[]);
-    console.log('Chrome report evidence, blank opinion, task completion and history, overdue dates, legacy replay, pagination, two fixed-date watches, read status and retry passed.');
+    console.log('Chrome report evidence, blank opinion, task completion and history, overdue dates, legacy replay, pagination, two fixed-date watches, saved citations and retry passed.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

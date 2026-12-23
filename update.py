@@ -193,10 +193,10 @@ def link(url, label):
 
 def render(events):
     from itertools import groupby
-    from reader import TOPICS, build_library
+    from reader import build_library
 
     css = Path('site.css').read_text()
-    nav_items = [('index.html','融资事件'), ('companies.html','公司档案'), ('institutions.html','机构档案'), ('reports.html','研究周报'), ('landscape.html','赛道画布'), ('changes.html','变化追踪')]
+    nav_items = [('index.html','融资事件'), ('companies.html','公司档案'), ('institutions.html','机构档案'), ('reports.html','周报')]
 
     from finder import SearchText, build_finder
     searchable=[]
@@ -225,12 +225,12 @@ def render(events):
             parser=SearchText()
             parser.feed(content)
             searchable.append([title,section,path,' '.join([meta,*parser.parts])])
-        if path!='landscape.html' and 'class="arc-track"' not in content:
+        if 'class="arc-track"' not in content:
             deck = shelves.get(section) or shelf('浏览栏目', [(label,'',url) for url,label in nav_items])
             content = deck+content if path in dict(nav_items) else content+deck
         content += '<script defer src="shelf.js"></script>'
         caption = f'<p>{html.escape(meta)}</p>' if meta else ''
-        search_bar = '<div id="local-find" role="search" aria-label="在此页查找"><input type="search" aria-label="本页关键词" placeholder="在此页查找"><output aria-live="polite"></output><button hidden disabled aria-label="上一处">↑</button><button hidden disabled aria-label="下一处">↓</button><button hidden aria-label="清除关键词">×</button></div>' if path!='landscape.html' else ''
+        search_bar = '<div id="local-find" role="search" aria-label="在此页查找"><input type="search" aria-label="本页关键词" placeholder="在此页查找"><output aria-live="polite"></output><button hidden disabled aria-label="上一处">↑</button><button hidden disabled aria-label="下一处">↓</button><button hidden aria-label="清除关键词">×</button></div>'
         local_js = local_script if search_bar else ''
         Path(path).write_text(f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -262,14 +262,6 @@ def render(events):
             if names:
                 choices.append((sector,f'{len(names)} 家',index+'#'+filename('group',sector)[:-5]))
         shelves[section] = shelf('行业赛道',choices)
-    topics = [(name,str(sum(r['topic']==key for r in reports.values()))+' 期研究','landscape-'+key+'.html')
-              for key,name in TOPICS.items()]
-    for section in ('研究周报','赛道画布'):
-        shelves[section] = shelf('研究方向',topics)
-    reviews = json.loads(Path('research-library.json').read_text())['reviews']
-    months = sorted({r['day'][:7] for r in reviews},reverse=True)
-    shelves['变化追踪'] = shelf('复核月份',[(m,str(sum(r['day'].startswith(m) for r in reviews))+' 项复核',
-                                           '#review-'+m) for m in months])
     linked_sources = {u for event in ordered for u in event['sources']}
     research_companies = {}
     for row in historical:

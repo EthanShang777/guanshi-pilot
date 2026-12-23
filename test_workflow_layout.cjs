@@ -46,7 +46,6 @@ async function suite(root,tag,width,height,zoom,save) {
       ['FA匹配','workspace.html?project='+project,'#matches tr'],
       ['机构详情','institution.html?id=af2cb0b1e5e9e1dcd85e8d63&project='+project,'#inst-app h1'],
       ['周报',report,'.report-card'],
-      ['赛道画布','landscape.html?scope=robotics-automation','.atlas-node'],
     ];
     for (const [key,route,ready] of routes) {
       bytes=0;requests=0;
@@ -90,16 +89,6 @@ async function suite(root,tag,width,height,zoom,save) {
         await save.press('Enter');
         await page.getByText('比较已保存。',{exact:true}).waitFor();
       }
-      if (tag==='1440' && key==='赛道画布') {
-        await page.locator('.atlas-node:not(.atlas-focus)').first().press('Enter');
-        await page.waitForFunction(()=>new URL(location.href).searchParams.has('node'));
-        const focus=new URL(page.url()).searchParams.get('node');
-        await page.getByRole('button',{name:'关系列表'}).press('Enter');
-        await page.locator('#atlas-items tr').first().waitFor();
-        await page.getByRole('button',{name:'关系图'}).press('Enter');
-        await page.locator('.atlas-focus').waitFor();
-        assert.equal(new URL(page.url()).searchParams.get('node'),focus);
-      }
     }
     assert.deepEqual(errors,[]);
   } finally {
@@ -115,5 +104,5 @@ async function suite(root,tag,width,height,zoom,save) {
   await suite(after,'390',390,844,1,true);
   await suite(after,'125%',1280,800,1.25,false);
   await suite(after,'200%',1280,800,2,false);
-  console.log('42 viewports/pages recorded, no unexpected overflow after changes and keyboard paths passed.');
+  console.log('36 viewports/pages recorded, no unexpected overflow after changes and keyboard paths passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

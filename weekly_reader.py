@@ -122,7 +122,7 @@ class Journal:
         t,w=r['topic'],r['week']
         archive='#archive' if directory else 'reports.html?read='+rid+'#archive'
         return (f'<aside class="wr-rail" aria-label="选择周报"><div class="wr-mast">'
-                f'<a class="wr-name" href="reports.html">研究周报</a>'
+                f'<a class="wr-name" href="reports.html">周报</a>'
                 f'<a class="wr-browse" href="{archive}" aria-label="搜索全部 {len(self.reports)} 篇周报">'
                 f'{self.icon("Search")}全部 {len(self.reports)} 篇</a></div>'
                 '<div class="wr-modes" aria-label="浏览方式">'
@@ -130,7 +130,7 @@ class Journal:
                 f'<a class="wr-by-topic" href="{url(rid)}?topic={t}">按主题</a></div>'
                 f'<div class="wr-issue">{self.picker(rid,False)}{self.rows(rid,self.by_week(w))}</div>'
                 f'<div class="wr-timeline" hidden>{self.picker(rid,True)}{self.rows(rid,self.archive[t],True)}</div>'
-                '<div class="wr-related"><a href="landscape.html">赛道画布</a><a href="changes.html">历史复核</a></div></aside>')
+                '</aside>')
 
     def archive_html(self):
         panels=[]
@@ -180,9 +180,7 @@ class Journal:
                 f'<p class="wr-lead">{lead}</p></header>'
                 +check+latest+toc+sections+postscript+
                 f'<footer class="wr-endmatter"><p>{h(notes)}</p>'+more+
-                f'<div class="wr-tools"><a href="landscape-{k}.html">{h(topic)}研究档案</a>'
-                '<a href="landscape.html">赛道探索</a><a href="compare.html">公司比较</a>'
-                '<a href="changes.html">历史复核</a></div></footer></article>')
+                '<div class="wr-tools"><a href="compare.html">公司比较</a></div></footer></article>')
 
     def page(self,rid,body,directory=False):
         css,js,plate=(self.bundles[k] for k in ASSETS)

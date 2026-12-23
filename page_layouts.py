@@ -3,7 +3,6 @@ import json
 import re
 import shutil
 from html import escape
-from collections import defaultdict
 from update import link
 from investor_scope import role_only
 
@@ -20,7 +19,7 @@ def publish(out, deals):
             case = cases[0] if cases else ('', '', '', '', '', '', '')
             lookup[key] = [row['name'], len(cases), case[1], case[6] or case[5], case[0], case[2]]
     (records/'institution-names.json').write_text(json.dumps([[v[0], k] for k,v in sorted(lookup.items(),key=lambda pair:(pair[1][0],pair[0])) if not role_only(v[0])],ensure_ascii=False))
-    for asset in ('atlas.js','company-browser.js','master-search.js','directory-search.js'):
+    for asset in ('company-browser.js','master-search.js','directory-search.js'):
         shutil.copyfile(asset,out/asset)
     def write(path, text):
         path.write_text(text)
@@ -88,23 +87,7 @@ def publish(out, deals):
     if 'class="edition"' not in html:
         html=re.sub(r'<section class="profile-records"><h2>(.*?)</h2>(.*?)</section>',edition,html,count=1,flags=re.S)
         write(path,html.replace('<div class="profile-directory">','<div class="topic-strip">',1))
-    path=out/'changes.html';html=path.read_text()
-    pattern=r'<article class="deal"><h3>(.*?)</h3><small>(.*?)</small><p class="review-result">(.*?)</p>(.*?)<details class="research-node"><summary>(.*?)</summary>(.*?)</details></article>'
-    seen=defaultdict(list)
-    def revision(m):
-        title,date,result,sources,label,details=m.groups()
-        question=re.search(r'<dt>跟踪问题</dt><dd>(.*?)</dd>',details)
-        key=question[1] if question else title
-        anchor='revision-'+str(m.start())
-        seen[key].append((anchor,date))
-        return f'<article class="revision" id="{anchor}"><small>{date}</small><div><h3>{result}</h3>{sources}<details><summary>原问题与验证条件</summary><p>{title}</p>{details}</details><!--{anchor}--></div></article>'
-    html=re.sub(pattern,revision,html,flags=re.S)
-    for group in seen.values():
-        for i,(anchor,_) in enumerate(group[:-1]):
-            target,day=group[i+1]
-            html=html.replace('<!--'+anchor+'-->',link('#'+target,'上次复核 · '+day))
-    write(path,html)
-    for name in ('index','search','institutions','reports','changes'):
+    for name in ('index','search','institutions','reports'):
         path=out/(name+'.html');html=path.read_text()
         if 'class="page-find"' in html: continue
         html=re.sub(r'(<div id="local-find".*?</div>)',r'<details class="page-find"><summary>页内查找</summary>\1</details>',html,count=1,flags=re.S)

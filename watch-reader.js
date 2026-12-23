@@ -105,7 +105,7 @@ window.watchReader=(()=>{
     }
     if(weekly&&w.brief?.question!==weekly.querySelector('span').textContent){
       const source=weekly.querySelector('a'),path=local(source);
-      essay(host,'研究周报 · '+path.slice(7,17),weekly.querySelector('span').textContent,weekly.dataset.read,weekly.dataset.check,
+      essay(host,'周报 · '+path.slice(7,17),weekly.querySelector('span').textContent,weekly.dataset.read,weekly.dataset.check,
         [['阅读周报',path],['查看证据',weekly.dataset.proof]],!shown);
     }
     for(const item of peers){
@@ -227,6 +227,7 @@ window.watchReader=(()=>{
         latest.append(el('h3','最近收录','wr-notice'));
         for(const row of rows.slice(0,5)){
           const a=link([row.date,row.label].filter(Boolean).join('　'),row.href);
+          investorEvidence.resolveCitation(a,row.href);
           a.className='wr-record';latest.append(a);
         }
       }else latest.append(link('查看已保存的内容',href));

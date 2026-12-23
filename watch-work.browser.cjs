@@ -17,7 +17,7 @@ test('isolated browser query lifecycle, version replay, read state, preserved ju
     });
     const target={type:'company',id:'baaaa0000000000000000000',name:'隔离测试对象'};
     const spec={mode:'research',question:'隔离问题：客户验证发生什么变化',conditions:{q:'客户验证'},timeRange:'滚动两天',targets:[target],verificationPoints:['交付回执']};
-    const r=(id,facts,date='2026-11-29')=>({id,label:id,date,href:'changes.html',facts});
+    const r=(id,facts,date='2026-11-29')=>({id,label:id,date,href:'deal.html?id=baaaa0000000000000000000',facts});
     const initial={version:'fixture-v1',complete:true,rows:[r('A',{客户:null}),r('B',{}),r('C',{}),r('D',{})]};
     await page.goto(prefix+'watch-test.html');
     await page.evaluate(async ({spec,initial})=>{

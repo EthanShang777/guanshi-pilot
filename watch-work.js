@@ -232,7 +232,14 @@ const watchWork = (() => {
     }
     return {failed,watches:await faStore.listResearch('watch')};
   }
-  function anchor(text,href) {const link=node('a',text);const safe=localLink(href);if(safe)link.href=safe;return link;}
+  function anchor(text,href) {
+    const link=node('a',text),safe=localLink(href);
+    if(safe) {
+      link.href=safe;
+      if(typeof investorEvidence !== 'undefined')investorEvidence.resolveCitation(link,href);
+    }
+    return link;
+  }
   function groupChanges(watches,{excludeCapitalUpdates=false}={}) {
     const groups=new Map();
     for (const w of watches) for(const change of w.tracking?.changes||[]){

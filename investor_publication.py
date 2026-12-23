@@ -16,7 +16,7 @@ THEME = '<link rel="stylesheet" href="investor-theme.css?v=1">'
 HEADER = re.compile(r'<header class="top"[^>]*>.*?</header>', re.S)
 WORKBENCH = '<section id="investor-workbench"'
 WORKFLOW_ASSET = re.compile(
-    r'\b(src|href)="(atlas\.(?:js|css)|company-browser\.js|company-research\.(?:js|css)|'
+    r'\b(src|href)="(company-browser\.js|company-research\.(?:js|css)|'
     r'fa-(?:match|projects)\.js|institution-views\.css|investor-(?:compare|evidence)\.css|'
     r'investor-actions\.js|report-reader\.css|workspace\.css)(?:\?[^"]*)?"'
 )
@@ -33,8 +33,8 @@ def area_for(path):
         return 'institutions'
     if path in ('workspace.html', 'projects.html'):
         return 'projects'
-    if path.startswith(('report', 'landscape', 'research', 'company-research')) or path in (
-            'compare.html', 'judgments.html', 'changes.html'):
+    if path.startswith(('report', 'research', 'company-research')) or path in (
+            'compare.html', 'judgments.html'):
         return 'research'
     if path.startswith(('company', 'companies')):
         return 'companies'
@@ -50,8 +50,8 @@ def header(area, search_version=''):
             f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
-            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a><a href="reports.html">研究周报</a>'
-            f'<a href="canvas.html" aria-label="研究画布"{canvas}><span>研究</span>画布</a><a href="index.html#today-tracking">我的关注</a></nav></header>')
+            '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a><a href="reports.html">周报</a>'
+            f'<a href="canvas.html" aria-label="画布"{canvas}>画布</a><a href="index.html#today-tracking">我的关注</a></nav></header>')
 
 
 
@@ -62,17 +62,17 @@ def script(name):
 
 def route_assets(path, html):
     interactive = {
-        'index.html','lookup.html','compare.html','changes.html','judgments.html','companies.html','research.html',
+        'index.html','lookup.html','compare.html','judgments.html','companies.html','research.html',
         'company.html','institution.html','projects.html','search.html','workspace.html',
     }
     if path not in interactive:
         return ''
     assets = ''
-    if path != 'changes.html' and 'src="fa-store.js' not in html:
+    if 'src="fa-store.js' not in html:
         assets += '<script defer src="fa-store.js?v=workflow1"></script>'
     if path in ('companies.html','company.html','search.html','workspace.html','compare.html','lookup.html'):
         assets += '<link rel="stylesheet" href="investor-compare.css?v=1">' + script('investor-compare.js')
-    if path in ('index.html','judgments.html','changes.html'):
+    if path in ('index.html','judgments.html'):
         assets += '<link rel="stylesheet" href="investor-evidence.css?v=1">' + script('investor-evidence.js')
     if path in ('index.html','judgments.html','projects.html'):
         assets += script('investor-tasks.js')
@@ -141,9 +141,7 @@ def publish_shell(out, page):
     links = (
         ('company-research.html','公司研究台','打开公司已有研究、资料缺口和证据。'),
         ('compare.html','公司比较','选取多家公司，按统一字段比较和保存。'),
-        ('reports.html','研究周报','查看历期判断、覆盖区间与来源。'),
-        ('landscape.html','赛道画布','从关系图或列表定位公司、机构与融资依据。'),
-        ('changes.html','变化追踪','回看公开证据变化和历期研究复核。'),
+        ('reports.html','周报','查看历期判断、覆盖区间与来源。'),
         ('judgments.html','我的研究判断','保存待核问题、原有判断与下一步。'),
     )
     page('research.html','研究','研究',
@@ -152,16 +150,8 @@ def publish_shell(out, page):
          '<div id="recent-research" aria-live="polite"></div>'
          '<details class="research-directory"><summary>研究与证据目录</summary><ul>'+''.join(
              f'<li><a href="{path}">{escape(title)}</a></li>' for path,title,_ in links)+'</ul></details>',with_find=False)
-    changes = out / 'changes.html'
-    html = changes.read_text()
-    if 'id="investor-evidence"' not in html:
-        anchor = html.find('<div class="report-reader"')
-        if anchor < 0:
-            anchor = html.index('</main>')
-        html = html[:anchor]+'<section id="investor-evidence" aria-label="公开证据变动"></section>'+html[anchor:]
-        changes.write_text(html)
     # Immutable revisions prevent an old object renderer from running against new markup.
-    revisioned = ('sector-filter.js','investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+    revisioned = ('investor-evidence.js','sector-filter.js','investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','investor-brief.js','investor-judgments.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]
@@ -219,8 +209,8 @@ def publish_shell(out, page):
             rebuilt=rebuilt.replace('href="sectors.html">赛道','href="sectors.html" aria-current="page">赛道')
         if area == 'institutions':
             rebuilt=rebuilt.replace('href="institutions.html">机构','href="institutions.html" aria-current="page">机构')
-        if 'data-weekly-reader' in html or path.name.startswith(('landscape','changes.','research.')):
-            rebuilt = rebuilt.replace('href="reports.html">研究周报','href="reports.html" aria-current="page">研究周报')
+        if 'data-weekly-reader' in html or path.name.startswith('research.'):
+            rebuilt = rebuilt.replace('href="reports.html">周报','href="reports.html" aria-current="page">周报')
         html = HEADER.sub(lambda _: rebuilt,html,count=1)
         if re.fullmatch(r'index-\d+\.html',path.name):
             html = html.replace('href="index.html">上一页','href="discover.html">上一页')

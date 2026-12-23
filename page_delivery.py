@@ -189,8 +189,17 @@ def publish_canvas(root):
     (root / 'canvas.html').write_text(template.replace('<!--guanshi-header-->', shell))
 
 
+def remove_retired_views(root):
+    # Older Pages artifacts also include the retired graph's static shards.
+    for pattern in ('landscape.html', 'landscape-*.html', 'changes.html', 'records/shelf-changes.html', 'records/shelf-reports.html',
+                    'atlas.js', 'atlas.css', 'atlas/graph-*.json*', 'atlas/directory.json', 'atlas/search.json'):
+        for path in root.glob(pattern):
+            path.unlink()
+
+
 def build(root):
     restore(root)
+    remove_retired_views(root)
     publish_canvas(root)
     out = root / 'delivery'
     out.mkdir(exist_ok=True)
@@ -224,17 +233,16 @@ def build(root):
         # Snapshots can predate the canvas. Restore must reproduce the original header.
         nav = re.search(r'<nav aria-label="工作导航">.*?</nav>', html, re.S)
         if nav:
-            if 'href="canvas.html"' not in nav[0]:
-                tab = '<a href="canvas.html" aria-label="研究画布"><span>研究</span>画布</a>'
-                anchor = nav[0].index('<a href="index.html#today-tracking"')
-                pos = nav.start() + anchor
-                html = html[:pos] + wrap('', tab) + html[pos:]
+            links = nav[0].replace('>研究周报</a>', '>周报</a>').replace(
+                '<span>研究</span>画布', '画布').replace('研究画布', '画布')
+            if 'href="canvas.html"' not in links:
+                anchor = links.index('<a href="index.html#today-tracking"')
+                links = links[:anchor] + '<a href="canvas.html" aria-label="画布">画布</a>' + links[anchor:]
+            if links != nav[0]:
+                html = html[:nav.start()] + wrap(nav[0], links) + html[nav.end():]
             extra += """<style>
             @media(max-width:760px){
               body .top[data-investor-shell] nav[aria-label="工作导航"]{display:flex;gap:4px;flex-wrap:nowrap;justify-content:space-between}
-            }
-            @media(max-width:385px){
-              body .top[data-investor-shell] nav a[href="canvas.html"] span{display:none}
             }
             @media(max-width:365px){
               body .top[data-investor-shell] nav[aria-label="工作导航"]>a{font-size:12px;padding-inline:0}
