@@ -52,6 +52,13 @@ def ask(task, payload, limit):
 
 def name_for(row, source):
     if not row.get('byline'):
+        # Reports may credit contributors without claiming academic authorship.
+        match=re.search(r'Contributors (.{4,350}?) Acknowledg(?:e)?ments',source)
+        if match:
+            people=match[1].split(', ')
+            if all(re.fullmatch(r"[A-Za-zÀ-ž'.-]+(?: [A-Za-zÀ-ž'.-]+){1,4}",n) for n in people):
+                row['contributors']=True
+                return dict(enumerate(people,1))
         return {}
     names={}
     for person in row['byline']:
@@ -88,6 +95,8 @@ def assemble(row,track,body,byline,draft):
         name=byline[pos]
         p=dict(work=article['id'],name=name,position=pos,zh='',area=author['area'],bio=author['bio'],
                ask=author['ask'],equal=False,links=[['原文与署名',url]])
+        if row.get('contributors'):
+            p['contributor']=True
         for field,pattern in [('equalQuote',r'equal contribution|contributed equally|joint first'),
                               ('correspondingQuote',r'corresponding author|correspondence to')]:
             q=normalize(author.get(field) or '')
@@ -106,7 +115,7 @@ def assemble(row,track,body,byline,draft):
 def prepare(row,track,body,entry):
     names=name_for(row,body)
     evidence=dict(company=row['company'],date=row['published'],title=row['title'],track=track,
-                  byline=names,source=body)
+                  byline=names,contributors=bool(row.get('contributors')),source=body)
     feedback=[]
     for turn in range(2):
         draft=ask(prompts.DRAFT,dict(evidence,fix=feedback),10000)
@@ -141,11 +150,16 @@ def run(inbox,run_id,preview):
     LOG.update(inbox=run_id,eligible=len(candidates),health=inbox['sources'])
     if not candidates:
         return
+    candidates.sort(key=lambda row:(row['company'] not in PRIORITY,not row.get('published')))
     choices=ask(prompts.RANK,dict(known=[w['title'] for w in works[:55]],
         candidates=[dict(index=i,company=r['company'],title=r['title'],date=r.get('published') or r.get('month'))
                     for i,r in enumerate(candidates)]),3400)['choices']
     require(isinstance(choices,list),'ranking failed')
     LOG['ranked']=len(choices)
+    if not choices:
+        # A title alone is not evidence for rejection. Look inside recent primary research.
+        choices=[dict(index=i,track=r['track'],why='全文二次初筛')
+                 for i,r in enumerate(candidates) if r['company'] in PRIORITY and r.get('published')][:3]
     chosen=[]
     checked=set()
     for choice in choices:
@@ -172,6 +186,13 @@ def run(inbox,run_id,preview):
             body=read_paper(row)
         except (ValueError,OSError,subprocess.SubprocessError) as err:
             entry.update(status='unavailable',reason=str(err)[:200])
+            continue
+        if not row.get('published') and row['company']=='NVIDIA':
+            stamp=re.search(r'(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), ([A-Z][a-z]+ [0-9]+, [0-9]{4})',body)
+            if stamp:
+                row['published']=datetime.strptime(stamp[1],'%B %d, %Y').date().isoformat()
+        if row.get('published') and not 0<=(TODAY-date.fromisoformat(row['published'])).days<=14:
+            entry['status']='outside_window'
             continue
         entry['source_sha256']=hashlib.sha256(body.encode()).hexdigest()
         item=prepare(row,track,body,entry)

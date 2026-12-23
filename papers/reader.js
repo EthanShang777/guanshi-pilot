@@ -74,6 +74,7 @@ function openStudy(w){
   draw();
 }
 function role(p){
+  if(p.contributor)return '报告贡献者 · 第 '+p.position+' 位';
   if(p.work==='transformer')return '随机排序 · 第 '+p.position+' 位';
   if(p.work==='rt2')return '字母排序 · 第 '+p.position+' 位';
   if(p.work==='diffusion-policy'&&p.equal)return '共同一作 · 第 '+p.position+' 位';

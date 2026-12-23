@@ -85,8 +85,9 @@ def validate_work(w):
 
 
 def validate_person(p, w):
-    require(set(p)=={'name','zh','position','area','bio','ask','work','links','equal'}|({'corresponding'} if 'corresponding' in p else set()),'author fields')
+    require(set(p)-{'contributor'}=={'name','zh','position','area','bio','ask','work','links','equal'}|({'corresponding'} if 'corresponding' in p else set()),'author fields')
     require(p['work']==w['id'] and type(p['position']) is int and p['position'] in range(1,501),'byline position')
+    require(type(p.get('contributor',False)) is bool,'contribution type')
     require(type(p['equal']) is bool,'contribution')
     for k,n in dict(name=90,area=30,bio=320,ask=150).items():
         text(p[k],n)
