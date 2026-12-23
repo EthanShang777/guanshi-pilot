@@ -1,0 +1,88 @@
+name: Hourly public company discovery
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: 152 public identities without hostnames
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && github.actor_id == '110958536'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      BATCH: ${{ inputs.batch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*.py
+            /*.txt
+            /*.json
+            !/website-review.json
+            !/daily-profile-review.json
+          sparse-checkout-cone-mode: false
+      - name: Measure group 1
+        run: |
+          test ! -e website-review.json
+          python3 -u site_hourly.py 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: group-1
+          path: ${{ runner.temp }}/group-1.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Measure group 2
+        run: |
+          test ! -e website-review.json
+          python3 -u site_hourly.py 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: group-2
+          path: ${{ runner.temp }}/group-2.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Measure group 3
+        run: |
+          test ! -e website-review.json
+          python3 -u site_hourly.py 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: group-3
+          path: ${{ runner.temp }}/group-3.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Measure group 4
+        run: |
+          test ! -e website-review.json
+          python3 -u site_hourly.py 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: group-4
+          path: ${{ runner.temp }}/group-4.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Measure group 5
+        run: |
+          test ! -e website-review.json
+          python3 -u site_hourly.py 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: group-5
+          path: ${{ runner.temp }}/group-5.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Measure group 6
+        run: |
+          test ! -e website-review.json
+          python3 -u site_hourly.py 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: group-6
+          path: ${{ runner.temp }}/group-6.json
+          if-no-files-found: error
+          retention-days: 7
