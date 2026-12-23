@@ -81,6 +81,7 @@ class Results(HTMLParser):
 def query(row,engine):
     name=row['name']
     legal=row['legal'] or name
+    if engine=='japan-legal':return '"'+legal.removesuffix('连续')+'"'
     if engine in ('naver','google','japan','bing','yandex','toutiao'):
         return '"'+query(row,'clearbit')+'"'
     if engine=='clearbit':
@@ -94,6 +95,9 @@ def search(name,engine):
     q=query(name,engine)
     engine=engine.split('-')[0]
     u=ENGINES[engine]+quote(q)
+    return fetch(q,engine,u)
+
+def fetch(q,engine,u,redirected=False):
     r=subprocess.run(['curl','-q','--silent','--show-error','--proto','=https','-A','Guanshi-ProductResearch/1.0','--max-time','10','--max-filesize','1500000','--compressed','-w','\n%{redirect_url}\n%{http_code}',u],capture_output=True,timeout=14)
     b,_,status=r.stdout.rpartition(b'\n')
     b,_,redirect=b.rpartition(b'\n')
@@ -102,6 +106,9 @@ def search(name,engine):
         if redirect:
             try:
                 u=urlsplit(redirect.decode('utf8','replace'))
+                if (not redirected and engine=='so' and u.scheme=='https' and u.netloc=='www.so.com'
+                        and u.path=='/s' and parse_qs(u.query).get('q')==[q] and not re.search('captcha|verify|challenge',u.query,re.I)):
+                    return fetch(q,engine,u.geturl(),True)
                 detail=(u.hostname or '')+re.sub('[^a-zA-Z/._-]','',u.path)[:35]
             except ValueError:pass
         return dict(query=q,status=status.decode(),pages=[],redirect=detail)
@@ -131,6 +138,6 @@ def collect(names,folder,engines=None):
                 failures=failures+1 if not result['pages'] else 0
                 if failures>=5 or result['status'] in ('403','429','202','challenge','302'):break
                 time.sleep(max(0,1.2-(time.monotonic()-start)))
-    with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(lane,engines or ENGINES))
+    with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(lane,engines or ('japan','naver','so')))
 if __name__=='__main__':
     collect(json.loads(Path(sys.argv[1]).read_bytes()),Path(sys.argv[2]),sys.argv[3:] or None)
