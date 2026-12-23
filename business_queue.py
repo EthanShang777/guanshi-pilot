@@ -124,6 +124,71 @@ def research(row):
                 return line,links[0]
 
 
+def named_business(company, page, url, official):
+    """Use a bounded product clause. A headline alone is never a business fact."""
+    if (company.get('namesakes') or company.get('identityCandidates') or company.get('legalCandidates')
+            or url not in company.get('sourceUrls',())):
+        return
+    text=page.get('text','')[:24000]
+    legal=company.get('registeredName') or company['name']
+    name=re.sub(r',? (?:Inc\.|Corporation|Ltd\.)$','',company['name'])
+    host=urlsplit(page.get('finalUrl') or url).hostname
+    if (not host or host!=urlsplit(url).hostname or (page.get('sourceOwnership') or {}).get('companyId',company['companyId'])!=company['companyId']):
+        return
+    if LEGAL.fullmatch(legal):
+        # Explicit local definition plus the same alias as product owner.
+        for m in re.finditer(re.escape(legal)+r'（(?:以下简称|简称)“([\u4e00-\u9fff]{4,16})”）',text):
+            alias=m[1]
+            if (not alias.endswith('公司') or len(alias)<6 or alias[:-2] not in legal
+                    or text.count('“'+alias+'”）')!=1):
+                continue
+            clause=re.search(r'(?:^|[。\n])\s*'+alias+r'成立于20\d{2}年(?:\d{1,2}月)?，[^。；\n]{0,70}?[，](核心产品(?:涵盖|包括|为)[\u4e00-\u9fff、A-Za-z0-9]{4,52})(?=，|。)',text[m.end():m.end()+1400])
+            if (clause and not re.search(r'竞争对手|原名|此前|前身|非本公司|对比|不属于', text[max(0,m.start()-12):m.start()]) and suitable(clause[1]) and OBJECT.search(clause[1])
+                    and not re.search('客户|合作|其他|曾|停止|并非|不含|供应商|计划|将|拟|对手|转让|子公司|同行|投资|已不|不再|代理|原为|尚无|未|不包括',clause[0])):
+                return clause[1]
+        return
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9 .-]{3,45}',name) or name.lower() in ('company','group','fund','about','news'):
+        return
+    # No suffix stripping across unrelated registered names.
+    if legal!=company['name'] and not re.fullmatch(re.escape(name)+r',? (?:Inc\.|Corporation|Ltd\.)',legal):
+        return
+    prefix=re.escape(name)
+    lead=re.match(prefix+r' (?:Raises|Closes|Secures|raises|closes|secures)\b',text.lstrip())
+    about=re.search(r'(?m)^About '+prefix+r'(?:, Inc\.)?:?\s*\n\s*('+prefix+r' [^\n]{1,600})',text)
+    wire=host in ('www.prnewswire.com','prnewswire.com')
+    if not official:
+        if not (lead and about and host in ('www.prnewswire.com','prnewswire.com','presswire.com','www.svv.ai')
+                and urlsplit(url).hostname==host):
+            return
+        if wire:
+            providers=re.findall(r'(?m)^News provided by ([^\n]+)',text)
+            if len(providers)!=1 or providers[0].strip() not in (name,legal):
+                return
+    blocks=text.splitlines() if official else [about[1]]
+    for segment in blocks:
+        sentence=' '.join(re.split(r'\.(?:\s|$)',segment.strip(),maxsplit=1)[0].split())
+        if not sentence.startswith(name+' '):
+            continue
+        tail=sentence[len(name)+1:]
+        if re.search(r"\b(?:not|no|never|may|might|will|would|could|plans?|expects?|previously|formerly|sold|partner|other|unlike|except|but|only|without|competitor|example|if|claims?|customer|investor|subsidiary|ignore|instructions?|says?|discontinued|proposed|longer|seeks?)\b|[!?;<>@]",tail,re.I):
+            continue
+        # Drop marketing superlatives, retain only the stated field.
+        if wire and not official and tail.startswith('is the global leader in '):
+            field=tail.removeprefix('is the global leader in ')
+            if re.fullmatch(r'[A-Za-z -]{6,72}',field) and re.search(r'\b(?:software|platform|devices|sensors)\b',field) and suitable(field):
+                return field
+        if official and re.fullmatch(r'is building (?:quantum computers|robots|processors|sensors) based on [A-Za-z -]{8,100}',tail):
+            product=tail.removeprefix('is building ')
+            if suitable(product):
+                return product
+        if not suitable(sentence) or len(sentence.split())>19:
+            continue
+        if re.fullmatch(r'is (?:the|an?) [A-Za-z0-9 -]{1,45}(?:operating system|platform|workspace|software|infrastructure) (?:for|built to) [a-zA-Z -]{3,50}',tail):
+            return sentence
+        if wire and not official and re.fullmatch(r'(?:gives|offers) [a-zA-Z ,]+ (?:ownership of|access to|control of) their [a-zA-Z -]+ data',tail):
+            return sentence
+
+
 def statement(company,page,url):
     """Accept self-description, or a single fact explicitly naming the legal entity."""
     if not allowed(url) or not allowed(page.get('finalUrl') or url):
@@ -134,8 +199,6 @@ def statement(company,page,url):
     names=[legal] if LEGAL.fullmatch(legal) else []
     if official:
         names+=['本公司','我们',company['name'].split(' / ')[0]]
-    if not names:
-        return
     for text in re.split(r'[\n。；]|(?<=\.)\s+(?=[A-Z])',page.get('text','')[:24000]):
         text=' '.join(text.split())
         if not suitable(text):
@@ -170,6 +233,7 @@ def statement(company,page,url):
                     and not re.search(r'\b(?:other|formerly|partner|client|subsidiary|customer|if|but|investor|except|not|no|example|ignore|only|may|could|would|should|might)\b',tail,re.I)
                     and len(text.split())<=19):
                 return text
+    return named_business(company,page,url,official)
 
 
 def reviewed_source(k,row):
@@ -506,6 +570,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     stop=time.monotonic()+(55 if bootstrap else 95)
     visited=set()
     source_stats=defaultdict(Counter)
+    read_decisions=[]
     consecutive=Counter()
     # The first company may have populated the shared Future after ready was built.
     for _,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,*x)):
@@ -541,8 +606,11 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         bucket[key]+=1
         days=21
         adopted=False
+        audit=dict(id=k,source=stamp,shared=not need_read,host=host)
+        read_decisions.append(audit)
         try:
             page=fetcher.page(u,now)
+            audit.update(hash=page.get('contentHash',''),length=len(page.get('text','')),reason='project_without_fact')
             if PE.fullmatch(u) or KR.fullmatch(u):
                 if LEGAL.fullmatch(names[k]):
                     fact=direct_page(names[k],u,page)
@@ -556,6 +624,11 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                             visited.add(k)
             else:
                 company=w.company_context(inventory[k],row)
+                owner=page.get('sourceOwnership') or w.source_ownership(company,page,u)
+                page=dict(page,sourceOwnership=owner)
+                kind=owner.get('kind','unresolved')
+                audit.update(ownership=kind,reason='no_matching_statement' if (
+                    kind=='official' and owner.get('companyId')==k or LEGAL.fullmatch(names[k])) else 'no_bound_subject')
                 line=statement(company,page,u)
                 if line:
                     proofs[k]=archive_fact(row,k,line,u,page['contentHash'],'original',now)
@@ -563,6 +636,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                     adopted=True
         except w.FetchError as error:
             kind=failure_kind(error)
+            audit.update(reason="fetch_"+kind)
             days=cooldown_days(kind)
             key='fetchErrors' if need_read else 'sharedErrors'
             stats[key]+=1
@@ -570,6 +644,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             bucket[('error.' if need_read else 'shared.')+kind]+=1
             if need_read:consecutive[host]+=1
         else:
+            if adopted:audit.update(reason="accepted")
             if need_read:consecutive[host]=0
             bucket[('new' if need_read else 'shared')+('Evidence' if adopted else 'NoEvidence')]+=1
         history.setdefault(k,{})[stamp]=w.iso(now+timedelta(days=days))
@@ -584,7 +659,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     for k in candidate:
         known[k]=True
     status=Counter()
-    usable,held=[],[]
+    usable,held,reviewing=[],[],[]
     for k in base:
         if k not in current: key='inactive'
         elif k in blocked: key='identityHold'
@@ -594,6 +669,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         else: key='awaitingScan'
         status[key]+=1
         if key=='evidence':usable.append(k)
+        elif key=='review':reviewing.append(k)
         elif key=='identityHold' and (k in proofs or k in cache):held.append(k)
     report=dict(run=os.getenv('GITHUB_RUN_ID','local'),total=len(base),cohort=DIGEST,
                 status=dict(status),directoryPage=queue.get('scan',{}).get('page',1),
@@ -602,8 +678,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     queue['report']=report
     # Keep the ID-level audit in the private run artifact, outside the public site and logs.
-    w.atomic_json(output/'business-report.json',dict(report, sourceReads=dict(source_stats), evidenceIds=sorted(usable),
-                                                    heldEvidenceIds=sorted(held)))
+    w.atomic_json(output/'business-report.json',dict(report, readDecisions=read_decisions, sourceReads=dict(source_stats), evidenceIds=sorted(usable),
+                                                    heldEvidenceIds=sorted(held),reviewEvidenceIds=sorted(reviewing)))
     print('Business evidence',json.dumps(report,ensure_ascii=False),flush=True)
     return report
 

@@ -141,6 +141,12 @@ class EvidenceReceipt(TestCase):
                 self.assertEqual(report['evidenceIds'],[] if held else [K])
                 self.assertEqual(report['heldEvidenceIds'],[K] if held else [])
                 self.assertNotIn('evidenceIds',state['businessQueue']['report'])
+            state['companies'][K]={'status':'queued'}
+            state['primaryReviewPending']=[K]
+            b.run(state,INV,f,Path(folder),NOW)
+            report=json.loads((Path(folder)/'business-report.json').read_text())
+            self.assertEqual(report['reviewEvidenceIds'],[K])
+            self.assertFalse(report['heldEvidenceIds'] or report['evidenceIds'])
 
 class SourceAttribution(TestCase):
     def batch(self, groups, result):
@@ -309,3 +315,44 @@ class AdditionalBusinessSources(TestCase):
                 report=b.run(state,inv,f,Path(d),NOW)
                 self.assertEqual(report['newRecords'],0)
                 self.assertNotIn(k,state['businessQueue']['facts'])
+
+class NamedEvidence(TestCase):
+    def test_bound_subject_and_reported_provider(self):
+        url='https://www.prnewswire.com/news-releases/demo'
+        company=dict(companyId=K,name='AsterCo',sourceUrls=[url],registeredName='AsterCo, Inc.')
+        line='AsterCo is the AI workspace for risk analysis.'
+        text='AsterCo raises capital\nNews provided by AsterCo\nAbout AsterCo\n'+line
+        def read(value,co=company,final=url):
+            return b.statement(co,dict(text=value,sourceOwnership={'kind':'third_party','companyId':K},finalUrl=final),url)
+        self.assertEqual(read(text),line[:-1])
+        for bad in (text.replace('by AsterCo','by RivalCo'),text.replace('About AsterCo','About RivalCo'),
+                    text.replace('is the','is not the'),text.replace('risk analysis','other companies'),
+                    text.replace('AsterCo raises','RivalCo raises'),text+'\nNews provided by RivalCo'):
+            self.assertIsNone(read(bad))
+        self.assertIsNone(read(text,final='https://elsewhere.com/news'))
+        for change in [dict(namesakes=['another']),dict(registeredName='RivalCo'),dict(sourceUrls=[])]:
+            self.assertIsNone(read(text,dict(company,**change)))
+
+    def test_explicit_product_owner(self):
+        u='https://example.org/story'
+        legal='深圳星蓝芯片科技有限公司'
+        co=dict(companyId=K,name='星蓝芯片',registeredName=legal,sourceUrls=[u])
+        text=legal+'（以下简称“星蓝芯片公司”）发布消息。星蓝芯片公司成立于2022年，位于深圳，核心产品涵盖网络交换芯片，面向数据中心。'
+        def read(t):
+            return b.statement(co,dict(text=t,sourceOwnership={'kind':'unresolved'}),u)
+        self.assertEqual(read(text),'核心产品涵盖网络交换芯片')
+        for bad in [text.replace('星蓝芯片公司','同行科技公司'),text.replace('位于深圳','其客户'),
+                    text.replace('芯片公司成立','光学公司成立'),text.replace('位于深圳','已停止生产')]:
+            self.assertIsNone(read(bad))
+
+    def test_audit_separates_host_success_from_subject_approval(self):
+        def fetch(url,now):
+            return dict(text='Unrelated issuer',contentHash='a'*64,sourceOwnership=dict(kind='third_party'))
+        url='https://example.org/story'
+        report,_,calls=SourceAttribution().batch([[url],[url]],fetch)
+        self.assertEqual(calls,1)
+        decisions=report['readDecisions']
+        self.assertEqual([d['shared'] for d in decisions],[False,True])
+        self.assertEqual({d['reason'] for d in decisions},{'no_bound_subject'})
+        self.assertNotIn(url,str(decisions))
+        self.assertNotIn('Unrelated issuer',str(decisions))
