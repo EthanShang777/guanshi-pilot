@@ -1336,5 +1336,42 @@
     ],
     "edition": "2026-12-22",
     "kind": "daily"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-21-ai-applications",
+    "evidence": "Wachtell Lipton 经过数月试点后部署 Legora",
+    "question": "智能体一个月合并了 6,806 次代码改动，团队交付功能更快了吗？",
+    "read": "Grok 团队 12 月 22 日披露，两名工程师协调七个 Grok Build 项目开发安卓应用，项目中的智能体在一个月内合并了 6,806 个代码变更请求。团队发现，智能体照搬 iOS 的聊天预加载逻辑后，安卓应用启动反而更慢。构建耗时也逐步增加，直到工程师亲手修改代码才发现。这个案例给早报追问的工时节省补上了一项容易漏算的成本：一次改动拖慢构建，后续每个并行任务都可能多等一轮。它支持周报对持续使用与有效交付的区分，仍无法据此判断每项验收通过的需求节省了多少工时。",
+    "check": "按难度匹配两批安卓需求，连续四周比较从立项到验收的中位时长，另计人工复核、返工工时及构建等待占用的机器时长。",
+    "sources": [
+      {
+        "title": "Bringing order to agents: 6,806 PRs in a month for Android",
+        "date": "2026-12-22",
+        "url": "https://grok.com/news/how-we-built-grok-android"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "Grok Build",
+          "安卓应用",
+          "构建等待时间",
+          "需求验收",
+          "返工工时"
+        ],
+        "text": "同一需求拆成多个变更请求就能抬高合并数。按验收需求计量，再检查上线后的回滚率，才能判断用户是否更早拿到可用功能。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-21-ai-applications",
+        "state": "support",
+        "why": "持续合并代码仍伴随性能退化，支持按验收结果衡量产出，未验证原案例的四周留存。"
+      }
+    ],
+    "edition": "2026-12-23",
+    "kind": "update",
+    "dotsComment": 7985789370
   }
 ]
