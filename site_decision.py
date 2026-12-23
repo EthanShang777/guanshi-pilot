@@ -11,14 +11,43 @@ def company_home(h):
     d=h.removeprefix('www.')
     return bool(re.fullmatch(r'[a-z0-9-]+\.(?:[a-z]{2,24}|(?:com|net|org)\.cn|co\.(?:uk|jp|kr)|com\.(?:au|hk|tw))',d))
 
+BASES=('legal_owner','legal_intro','legal_footer','legal_brand','legal_operator','legal_title','legal_asset','issuer_join')
+
 def ownership(pages,row):
     # Only first-party documents qualify. Search metadata never replaces an owner claim.
     valid=[p for p in pages if not p.get('indexed') and p.get('hash') and p.get('url')]
     for p in valid:
         if p['strict'] and p['owner']=='official' and p['legal']:
             return p,'legal_owner'
-    if any(p.get('different') or p['owner']=='regulatory' for p in valid):
+    if any(p['owner']=='regulatory' or p.get('cnConflict') for p in valid):
         return None,''
+    claims={p['issuerClaim'] for p in valid if p.get('issuerClaim')}
+    if len(claims)==1 and claims.intersection(row.get('corroborated',())):
+        claim=next(iter(claims))
+        if not any(p.get('different') and p.get('issuerClaim')!=claim for p in valid):
+            for p in valid:
+                if (not p['full'] and p.get('issuerClaim')==claim and p['brand']
+                        and p['icp'] and p['corporate'] and p['copyright']):
+                    return p,'issuer_join'
+    if any(p.get('different') and not (p.get('cn') and p.get('latinFooter')) for p in valid):
+        return None,''
+    for p in valid:
+        if p.get('shell'):
+            if (p.get('assetOwner') and p.get('assetHash') and p.get('asset')
+                    and p['brand'] and p['legal']):
+                return p,'legal_asset'
+            continue
+        if not p['legal']:continue
+        if p.get('operator') and p.get('policy') and p.get('corporate') and not p.get('different'):
+            return p,'legal_operator'
+        if p.get('cn') and p.get('icp') and p.get('titleStarts') and p.get('corporate'):
+            repeated_title=len({v['hash'] for v in valid if v.get('titleStarts') and v.get('icp')})>=2
+            if p.get('registrationOnly') or p.get('selfIntro') or (p.get('latinFooter') and repeated_title):
+                return p,'legal_title'
+        if (p.get('selfIntro') and p.get('brand') and p.get('contact') and p.get('corporate')
+                and not p.get('different') and p.get('latinFooter')):
+            return p,'legal_intro'
+    if any(p.get('different') for p in valid):return None,''
     # Legacy confirmation can reject legal punctuation or a foreign suffix.
     # Require the same normalized full publisher on distinct first-party documents.
     repeated=[p for p in valid if p.get('footer') and p['owner']=='official' and p['legal']]
@@ -40,6 +69,13 @@ def ownership(pages,row):
     # Exact brand, matching domain, ICP marker and company e-mail can all
     # belong to a namesake. Brand-only results are review candidates.
     return None,''
+
+def additional_proof(match):
+    if match['basis']=='legal_asset':
+        return {key:match['proof'][key] for key in ('asset','assetHash')}
+    if match['basis']=='issuer_join':
+        return {'issuerClaim':match['proof']['issuerClaim']}
+    return {}
 
 def accepted(result):
     match=result.get('confirmed')
@@ -63,6 +99,11 @@ def predict(rows,proofs):
             bound=next((p for p in pages if not p.get('indexed') and p['full'] and p['legal'] and p['owner']!='third_party'
                         and p['about'] and p['tail'] and (row['root'] or row['lex'] or p['brand'])),None)
         legal=any(p['legal'] for p in pages)
+        # A partner's site explicitly operated by someone else may mention
+        # this issuer in a news article. That is not a competing home page.
+        mention=legal and not official and sum(p['legal'] for p in pages)==1 and all(
+            p.get('cnConflict') and not (p['title'] or p['brand'] or p.get('operator') or p.get('footer'))
+            for p in pages if p['legal'])
         candidate=bool(row['score']>=6 and (row['root'] or row['field'] or row['lex'] or row['about'] or brand or legal))
         strength=row['score']+6*brand+9*legal+15*bool(bound)+30*bool(official)
         if pages:strength+=3
@@ -70,7 +111,7 @@ def predict(rows,proofs):
             strength-=2
         if candidate:
             ranked.append(dict(host=host,score=strength,proof=official or bound,basis=basis,strict=bool(official and official['strict']),
-                               available=bool(pages),brand=brand,legal=legal,votes=row['votes']))
+                               available=bool(pages),brand=brand,legal=legal,mention=mention,votes=row['votes']))
     ranked.sort(key=lambda x:-x['score'])
     from urllib.parse import urlsplit
     invalid=any(bare(urlsplit(p['url']).hostname or '')!=bare(h)
@@ -81,8 +122,16 @@ def predict(rows,proofs):
     if invalid:selected=None
     if selected:
         target=bare(selected['host'])
-        conflict=any(r['legal'] and company_home(r['host']) and bare(r['host'])!=target and
-                     not bare(r['host']).endswith('.'+target) for r in ranked)
+        def competing(r):
+            other=bare(r['host'])
+            if not r['legal'] or not company_home(other) or other==target:
+                return False
+            # Two similarly named domains can represent different generations
+            # of a site. A single third-party mention cannot decide between them.
+            if other.split('.')[0]==target.split('.')[0]:
+                return True
+            return not (selected['strict'] and selected['proof']['title'] and selected['brand'] and r['mention'])
+        conflict=any(competing(r) for r in ranked)
         if conflict:
             selected=None
     ambiguous=conflict or len(verified)>1

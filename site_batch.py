@@ -8,7 +8,7 @@ import re
 import subprocess
 import zlib
 
-from site_decision import batch,company_home,accepted
+from site_decision import batch,company_home,accepted,BASES,additional_proof
 from site_probe import decode,identity
 from site_rank import rank,sources
 from website_index import allowed,host,home,keyhash,read,today
@@ -69,7 +69,7 @@ def compile_batch(root,run):
             raise ValueError('Missing page digest')
         facts[k]=dict(identity=keyhash(identity([names[k]['name'],names[k]['legal']])),
                       method='search_batch',basis=hit['basis'],name=names[k]['name'],url=home(proof['url']),source=proof['url'],
-                      checked=today().isoformat(),digest=proof['hash'])
+                      checked=today().isoformat(),digest=proof['hash'],**additional_proof(hit))
     checked=today().isoformat()
     attempted={k:keyhash(identity([names[k]['name'],names[k]['legal']])) for k in names}
     data=dict(run=run,checked=len(probes),asOf=checked,lookups=attempted,facts=facts)
@@ -94,11 +94,17 @@ def import_batches(records,known,folder,checks=None):
         for k,item in data['facts'].items():
             if data['lookups'].get(k)!=item['identity']:
                 raise ValueError('Lookup not bound to verified company')
-            if (item.get('basis','legal_owner') not in ('legal_owner','legal_intro','legal_footer','legal_brand') or
+            if (item.get('basis','legal_owner') not in BASES or
                 item.get('method')!='search_batch' or not company_home(host(item.get('url',''))) or
                 home(item['source'])!=item['url'] or not re.fullmatch('[0-9a-f]{64}',item['digest'])
                 or date.fromisoformat(item['checked'])>today()):
                 raise ValueError('Incomplete website proof '+k)
+            if item.get('basis')=='legal_asset' and (
+                    host(item.get('asset',''))!=host(item['url']) or
+                    not re.fullmatch('[0-9a-f]{64}',item.get('assetHash',''))):
+                raise ValueError('Missing first-party asset evidence')
+            if item.get('basis')=='issuer_join' and not re.fullmatch('[0-9a-f]{64}',item.get('issuerClaim','')):
+                raise ValueError('Missing publisher fingerprint')
             if k in known or k not in records or not allowed(records[k]) or keyhash(records[k])!=item['identity']:
                 continue
             if item.get('name',records[k].get('name'))!=records[k].get('name'):

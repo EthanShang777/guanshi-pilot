@@ -36,7 +36,7 @@ def evidence(row,doc,proof,full):
             s=clean(line)
             if legal not in s:continue
             if (s.startswith(legal) and re.search(
-                r'^(?:成立于|是一家|创立于|以下简称|专注于|我们|以下简称|weare|isacompany|isa|anditsaffiliates|hereinafter)',s[len(legal):])
+                r'^(?:成立于|是一家|创立于|以下简称|专注于|我们|weare|isacompany|anditsaffiliates|hereinafter)',s[len(legal):])
                 or re.search(r'(?:enteredintobyandbetween|agreementbetweenyouand|providedby|operatedby|datacontrolleris|weare|ownedandoperatedby|termsbetweenyouand|运营者为|本网站由|本政策由)'+re.escape(legal),s)):
                 declaration=True
                 break

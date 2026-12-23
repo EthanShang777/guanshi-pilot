@@ -32,12 +32,36 @@ def events(row,pages):
         if h:
             typ='home' if p in ('','/') or re.fullmatch('/(zh|en|index|cn|home|zh-cn|index\\.html)/?',p) else 'about' if re.search('about|contact|privacy|terms|legal|intro|company|our-team',p) else 'page'
             yield h,i,typ,title,body
+def independent_issuers(name,results,target):
+    """Corroborate a short Chinese name using independent public publications.
+    Return only a digest for comparison with the publisher's declared identity.
+    """
+    from hashlib import sha256
+    from unicodedata import normalize
+    if not re.fullmatch('[一-龥]{4,12}',name):return []
+    sources=defaultdict(set)
+    for url,text in results:
+        try:h=(urlsplit(url).hostname or '').removeprefix('www.')
+        except ValueError:continue
+        if (not h or '.' not in h or h==target or h.endswith('.'+target) or target.endswith('.'+h)
+                or re.search(r'qcc\.|qichacha|tianyancha|github\.io|^localhost',h)):continue
+        # Do not count mirrors on the same site as separate publishers.
+        pub='.'.join(h.split('.')[-(3 if h.endswith(('.com.cn','.gov.cn','.org.cn','.net.cn')) else 2):])
+        text=normalize('NFKC',text)
+        for match in re.finditer(r'(?<![一-龥])([一-龥()]{0,6}'+name+r'[一-龥()]{0,14}?(?:有限公司|股份公司|有限责任公司))',text):
+            sources[norm(match[1])].add(pub)
+    strong=[v for v,refs in sources.items() if len(refs)>=2]
+    return [sha256(strong[0].encode()).hexdigest()] if len(strong)==1 else []
+
 def rank(names,channels):
+    evidence=defaultdict(list)
     refs=defaultdict(set)
     seen=defaultdict(lambda:defaultdict(list))
     for tag,records in channels:
         for k,v in records.items():
             if k not in names:continue
+            if names[k]['legal'].removesuffix('连续')==names[k]['name']:
+                evidence[k].extend((url,title+' '+body) for title,url,body,_ in v['pages'])
             for h,i,typ,title,body in events(names[k],v['pages']):
                 d=h.removeprefix('www.')
                 refs[d].add(k);seen[k][d].append((h,i,typ,title,body,tag))
@@ -61,6 +85,9 @@ def rank(names,channels):
             if not root and not about and not field and not lex and re.search('新闻|融资|投资|招聘|百科|工商|简介|完成|轮次|raises|funding',hits[0][3],re.I):conf-=6
             h=Counter([x[0] for x in hits]).most_common(1)[0][0]
             scores.append(dict(host=h,score=conf,brand=brand,full=full,lex=lex,root=root,about=about,field=field,votes=votes))
+            if evidence[k]:
+                join=independent_issuers(row['name'],evidence[k],d)
+                if join:scores[-1]['corroborated']=join
         result[k]=sorted(scores,key=lambda x:(-x['score'],x['host']))[:5]
     return result
 

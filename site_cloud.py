@@ -7,7 +7,7 @@ import time
 from site_rank import rank
 from site_probe import verify, identity
 from site_search import search, query
-from site_decision import predict,accepted
+from site_decision import predict,accepted,additional_proof
 from website_index import host,home,owner,allowed
 
 class Channel:
@@ -99,7 +99,7 @@ def resolve(k,row,ranking,proofs):
         origin=home(proof['url'])
         if origin and host(origin).removeprefix('www.')==match['host'].removeprefix('www.'):
             return dict(url=origin,method='public_index',basis=match['basis'],name=row['name'],
-                        source=proof['url'],digest=proof['hash'])
+                        source=proof['url'],digest=proof['hash'],**additional_proof(match))
 
 def lookup(k,row,reader,until):
     name=dict(name=row['name'],legal=owner(row))

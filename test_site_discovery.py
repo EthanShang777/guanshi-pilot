@@ -151,3 +151,91 @@ class Ownership(TestCase):
         self.assertEqual(item['method'],'public_index')
         self.assertEqual(item['url'],URL)
         self.assertEqual(detail['providers'],{'one':'ok'})
+
+class Spacing(TestCase):
+    def test_single_retry_and_hard_stop(self):
+        from site_cloud import Channel
+        from unittest.mock import patch
+        for status in ('403','202','302','challenge','429'):
+            ch=Channel('japan')
+            with patch('site_cloud.time.monotonic',return_value=0) as clock, patch(
+                    'site_cloud.search',return_value=dict(status=status,pages=[],retry='180')) as fetch:
+                self.assertEqual(ch.lookup(NAMES[K],500)['status'],status)
+                clock.return_value=179
+                ch.resume_after_cooldown()
+                self.assertTrue(ch.paused)
+                clock.return_value=180
+                ch.resume_after_cooldown()
+                ch.lookup(NAMES[K],500)
+                clock.return_value=370
+                ch.resume_after_cooldown()
+                self.assertTrue(ch.paused)
+                self.assertEqual(fetch.call_count,2 if status=='429' else 1)
+
+    def test_spaced_group_coverage(self):
+        from site_cloud import spaced
+        from unittest.mock import patch,Mock
+        def fake(n,reader,until):
+            return dict(status={},proofs=dict(n),facts=dict(n),ranking=dict(n))
+        names={str(i):{} for i in range(152)}
+        with patch('site_cloud.time.sleep') as sleep,patch('site_cloud.discover',side_effect=fake):
+            out=spaced(names,Mock(),float('inf'))
+        self.assertEqual([len(x['keys']) for x in out['groups']],[31,31,31,31,28])
+        self.assertEqual(list(out['facts']),list(names))
+        self.assertEqual(sleep.call_count,4)
+
+class IndependentIdentity(TestCase):
+    def test_issuer_join_requires_two_unrelated_sources(self):
+        from site_rank import independent_issuers
+        from site_decision import ownership
+        doc=dict(text=NAME+'官网\n公司简介\n'+'技术研发。'*15+'\n© 2026 '+LEGAL+' 版权所有 京ICP备12345678号')
+        page=signals(K,dict(name=NAME,registeredName=NAME),URL,doc)
+        sources=[('https://finance.example.cn/',LEGAL),('https://news.example.cn/',LEGAL),(URL,LEGAL)]
+        self.assertFalse(independent_issuers(NAME,sources,HOST))
+        self.assertFalse(ownership([page],{})[1])
+        sources.append(('https://example.org/',LEGAL))
+        claims=independent_issuers(NAME,sources,HOST)
+        self.assertEqual(ownership([page],dict(corroborated=claims))[1],'issuer_join')
+        self.assertFalse(ownership([page,dict(page,issuerClaim='different')],dict(corroborated=claims))[1])
+        sources.extend([('https://one.cn/','广东'+LEGAL),('https://two.com/','广东'+LEGAL)])
+        self.assertFalse(independent_issuers(NAME,sources,HOST))
+
+    def test_shell_requires_owner_literal_same_origin(self):
+        from site_identity import shell
+        from unittest.mock import Mock
+        reader=Mock()
+        def read(url,**kw):
+            if url==URL:
+                return url,{'content-type':'text/html'},('<title>'+NAME+'</title><meta name="description" content="'+LEGAL+
+                    '"><script src="https://another.example.com/app.js"></script><script src="/index.js"></script>').encode()
+            self.assertEqual(url,URL+'index.js')
+            return url,{},text.encode()
+        reader.raw.side_effect=read
+        text='customer="'+LEGAL+'"; icp="京ICP备12345678号";'
+        self.assertFalse(shell(ROW,URL,reader,float('inf'))['assetOwner'])
+        text='footer="© 2026 '+LEGAL+'"; icp="京ICP备12345678号";'
+        self.assertTrue(shell(ROW,URL,reader,float('inf'))['assetOwner'])
+
+    def test_explicit_privacy_and_legal_title(self):
+        from site_decision import ownership
+        u=URL+'privacy'
+        row=dict(name='Example Systems',registeredName='Example Systems Inc.')
+        legal='Privacy Policy\nThis Privacy Policy applies to Example Systems, Inc. ("we", "us") and our products.\nContact us.'
+        p=signals(K,row,u,dict(text=legal))
+        self.assertEqual(ownership([p],{})[1],'legal_operator')
+        q=signals(K,row,u,dict(text=legal.replace('applies to','lists our customer').replace('("we", "us")','')))
+        self.assertFalse(ownership([q],{})[1])
+        cn=signals(K,ROW,URL,dict(text=LEGAL+'\n关于我们\n'+'公司技术研发。'*10+'\n© 京ICP备12345678号'))
+        self.assertTrue(ownership([cn],{})[1])
+        self.assertFalse(ownership([dict(cn,cnConflict=True)],{})[1])
+
+    def test_other_domain_is_only_a_mention(self):
+        from site_decision import accepted
+        primary=signals(K,ROW,URL,dict(text=LEGAL+'\n公司介绍 通信产品研发。'*8+'\n© '+LEGAL))
+        row=rank(NAMES,[('index',{K:{'pages':[PAGE]}})])[K][0]
+        for h,expected in [('press-example.cn',True),('star-example.cn',False)]:
+            url='https://'+h+'/'
+            issue=signals(K,ROW,url,dict(text='行业报道\n有关'+LEGAL+'的消息。'*6+'\n© 北京独立新闻传媒有限公司'))
+            ranks=[row,dict(row,host=h)]
+            self.assertEqual(bool(accepted(predict(ranks,{HOST:[primary],h:[issue]}))),expected)
+            self.assertFalse(accepted(predict(ranks,{HOST:[primary],h:[issue,dict(issue,url=url+'contact')]})))
