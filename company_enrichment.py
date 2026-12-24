@@ -205,10 +205,10 @@ def evidence(state, rows, prior=None, *, recheck=None):
     for k, sources in pool.items():
         row = rows[k]
         task = state['companies'].get(k,{})
-        # The name itself may be the full registered name. Research is only
-        # admitted after matching the current company's original text and URL.
-        research_match = statements.get(k,{}).get('method') == 'research' and not sources
-        product_gap = product_source_gap(task,row,confirmed_research=research_match,
+        # Research or an explicit reviewed source has already passed the
+        # identity and source checks above, independent of product evidence.
+        statement_match = statements.get(k,{}).get('method') in ('research','reviewed') and not sources
+        product_gap = product_source_gap(task,row,confirmed_research=statement_match,
                                          key=k,decision=state.get('profileDecisions',{}).get(k))
         public=row.get('classification') or {}
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')

@@ -327,3 +327,20 @@ class SeparateIssuerRounds(unittest.TestCase):
                          {'2026-04-17','2026-12-18'})
         other=dict(rows[-1],event_id='cv:flash:other',sources_json='[]')
         self.assertFalse(normalize_rows([other])[0][other['event_id']]['company_id'])
+
+class RecentIssuerBinding(unittest.TestCase):
+    def test_chituo_source_binding_preserves_prior_round(self):
+        from record_identity import normalize_rows, stable_id
+        owner='co:full_legal_name:ea622a3d9e5d2e164ab6c0f1b3578100'
+        old=dict(event_id='historical-round',company_id=owner,company_name='浙江驰拓科技有限公司',
+                 date_key='2026-06-26',round='C轮',date_kind='历史披露',amount='未披露',sources_json='[]')
+        new=dict(old,event_id='cv:flash:90391',company_id='',company_name='驰拓科技',
+                 date_key='2026-12-23',date_kind='投中网报道日期',amount='超10亿元',
+                 sources_json=json.dumps(['https://www.chinaventure.com.cn/flash/20261223-90391.html']))
+        merged, redirects, event_redirects=normalize_rows([old,new])
+        self.assertEqual(set(merged),{old['event_id'],new['event_id']})
+        self.assertEqual(merged[new['event_id']]['company_id'],owner)
+        self.assertEqual(redirects[stable_id('company',new['event_id'])],stable_id('company',owner))
+        self.assertFalse(event_redirects)
+        unrelated=dict(new,event_id='other',sources_json='[]')
+        self.assertEqual(normalize_rows([unrelated])[0]['other']['company_id'],'')

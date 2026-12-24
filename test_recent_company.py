@@ -95,3 +95,15 @@ class RecentCompany(TestCase):
             self.assertIn('<meta charset="utf-8"><meta name="guanshi-release"',first)
             project(root,date(2026,12,18),limit=0)
             self.assertEqual(page.read_text().count('name="guanshi-release"'),1)
+
+class ReviewedProductGap(TestCase):
+    def test_reviewed_event_business_survives_product_only_gap(self):
+        from recent_company import company_business_eligible
+        fact={'text':'提供遥感数据服务','declaredName':'甲乙科技有限公司','eventId':D}
+        company={'name':'甲乙科技','classification':{'name':'甲乙科技','status':'identity_conflict',
+            'reason':'当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。'}}
+        self.assertTrue(company_business_eligible(company,fact,dict(fact)))
+        self.assertFalse(company_business_eligible(company,fact,{}))
+        self.assertFalse(company_business_eligible(dict(company,namesakes=['other']),fact,fact))
+        company['classification']['diagnostics']={'counts':{'ambiguousMatches':1}}
+        self.assertFalse(company_business_eligible(company,fact,fact))

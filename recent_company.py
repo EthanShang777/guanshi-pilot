@@ -228,6 +228,22 @@ def statement(name, registered, text):
     return dict(declaredName=legal) if legal else None
 
 
+def company_business_eligible(company, fact, reviewed):
+    if company.get('namesakes') or company.get('legalCandidates'):
+        return False
+    product=company.get('classification') or {}
+    if product.get('status')!='identity_conflict':
+        return True
+    # Explicitly reviewed financing evidence binds business to its own company,
+    # independently of an unsuccessful official product search.
+    from daily_profile import identity_conflict
+    counts=(product.get('diagnostics') or {}).get('counts',{})
+    return bool(fact and fact==reviewed and fact.get('declaredName') and fact.get('text')
+                and not fact.get('eventOnly') and not identity_conflict(company)
+                and not counts.get('ambiguousMatches') and not product.get('products')
+                and product.get('name')==company.get('name'))
+
+
 def recent_rows(root, today):
     cutoff=today-timedelta(days=29)
     manifest=read(root,'manifest') if (root/'manifest.json').exists() else {}
@@ -327,7 +343,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         name=company['name']
         registered=company.get('registeredName') or ''
         urls={u:r[0] for r,d in events for u in d.get('sources',[]) if allowed(u)}
-        eligible=not (company.get('namesakes') or company.get('legalCandidates') or (company.get('classification') or {}).get('status')=='identity_conflict')
+        eligible=company_business_eligible(company,None,None)
         existing=prior.get(cid,{})
         if reviewed.get(cid,{}).get('eventOnly'):
             existing=reviewed[cid]
@@ -364,6 +380,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
                         fact=candidate
                         break
                     if fact is None:fact=candidate
+        eligible=company_business_eligible(company,fact,reviewed.get(cid))
         if fact:
             facts[cid]=fact
         if fact and not has_business:
@@ -415,7 +432,7 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         intro=info.get('intro') or {}
         if not ((company.get('research') or {}).get('fields',{}).get('business') or (briefs.get(cid) or {}).get('business') or intro.get('title') or intro.get('terms')):
             info['recentBusiness']={k:fact[k] for k in ('text','url','declaredName','eventId') if fact.get(k)}
-            info['recentBusiness']['eventOnly']=bool(fact.get('eventOnly') or company.get('namesakes') or company.get('legalCandidates') or (company.get('classification') or {}).get('status')=='identity_conflict')
+            info['recentBusiness']['eventOnly']=bool(fact.get('eventOnly') or not company_business_eligible(company,fact,reviewed.get(cid)))
             if fact.get('evidenceUrl'):info['recentBusiness']['url']=fact['evidenceUrl']
         facts[cid]=fact
     for cid,profile in profiles.items():
