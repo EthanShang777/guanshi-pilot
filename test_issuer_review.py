@@ -106,3 +106,51 @@ class IssuerChecks(TestCase):
             self.assertNotIn('duplicate',group)
             self.assertIn(name,[labels[key]['name'], *labels[key]['aliases']])
             self.assertIn(stable_id('event',raw),group['financings'])
+
+    def test_similar_names_are_hints_and_only_counted_events_participate(self):
+        from issuer_review import namesake_review
+        companies = {'a':dict(name='甲科技'), 'b':dict(name='甲科技(Alpha)'),
+                     'c':dict(redirect='a',name='甲科技')}
+        def event(key, owner, day, stage, actor):
+            return [key,'甲科技',[],day,'',stage,'5000万美元',[actor],0,0,0,'company.html?id='+owner]
+        rows = {'x':event('x','a','','B+轮','Granite Asia'),
+                'y':event('y','b','2026-05-18','B+轮','GraniteAsia'),
+                'z':event('z','a','2026-05-18','天使轮','乙')}
+        pair, = namesake_review(companies,rows)
+        self.assertEqual(pair['owners'], ['a','b'])
+        self.assertEqual(pair['signals'], [['x','y',False,True,True,1],['z','y',True,False,True,0]])
+        del rows['y']
+        self.assertEqual(namesake_review(companies,rows)[0]['signals'], [])
+
+    def test_disclosed_legal_name_checked_even_when_short_name_differs(self):
+        from collections import defaultdict
+        from issuer_review import disclosed_claims
+        companies = {'a':dict(name='甲'), 'b':dict(name='甲科技（广东）有限公司')}
+        profile = dict(disclosedLegal='甲科技(广东)有限公司')
+        claims = defaultdict(set)
+        disclosed_claims(companies, {'a':dict(profile,pending=True)}, claims)
+        self.assertFalse(claims)
+        disclosed_claims(companies, {'a':profile}, claims)
+        self.assertEqual(conflicts(companies,claims)[0],{('issuer_legal_split','a','b')})
+
+    def test_early_rounds_are_independent_of_issuer_redirect(self):
+        from record_identity import reviewed_rules
+        from financing_review import project_reviews
+        from sync_financing import daily_row
+        entries = json.loads(Path('ledger.json').read_bytes())['events']
+        row = daily_row(next(e for e in entries if e['id']=='90394'))
+        key = row['event_id']
+        raw = {key:row}
+        rules = reviewed_rules()['scopeReviews']
+        self.assertFalse(project_reviews(raw,rules))
+        self.assertEqual(raw[key]['identityDecision']['fields'], {'round':'天使轮'})
+        self.assertEqual(raw[key]['identityDecision']['additionalParticipants'][0]['name'],'蚂蚁集团')
+        self.assertEqual(row['round'], '种子轮')
+        group, = [g for g in reviews() if g['name']=='燃元科技']
+        self.assertEqual(len(group['financings']),2)
+        self.assertNotIn('duplicate',group)
+        seed, = [v for v in rules if v['reports'][0]['id']==group['financings'][1]]
+        self.assertEqual(seed['fields'], {'round':'种子轮'})
+        self.assertEqual(seed['add'],['瑞博宇颢'])
+        with self.assertRaisesRegex(ValueError,'input changed'):
+            project_reviews({key:dict(row,round='A轮')},rules)

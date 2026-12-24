@@ -96,6 +96,13 @@ def resolve(key,name,root,raw,paths=(),proofs=None):
         return (*exact,'档案业务')
     if len(hits)==1 and len(paths)==1:
         return (*next(iter(hits)),'档案产品线')
+    # Multiple labels can corroborate the existing business. Each must
+    # resolve independently to the same parent, including the product group.
+    if (len(paths)>1 and exact and exact[2] and exact[0]==current and exact in hits
+            and all(term_path(leaf) and term_path(leaf)[:2]==exact[:2]
+                    and PATHS.get(GROUPS.get(group), ())[:2]==exact[:2]
+                    for group,leaf in paths)):
+        return (*exact,'档案业务')
     if len(hits)>1 or len(paths)>1:
         return (current if current in LABELS and current not in SPLIT else 'unknown','待细分','','多业务待核')
     if current in LABELS and current not in SPLIT and current!='unknown':

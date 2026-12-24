@@ -43,7 +43,17 @@ class DailyProfileTests(TestCase):
     def test_review(self):
         review=json.loads(Path(__file__).with_name('daily-profile-review.json').read_bytes())
         # The two identical Shengwu profiles now follow one verified round.
-        self.assertEqual(len(review),273)
+        self.assertEqual(len(review),274)
+        labels=json.loads(Path('company-display-names.json').read_bytes())
+        for eid,cid in [('c026f2419933fd8bad770d3c','5a368a9e6541ac7add9fe2de'),
+                        ('65537c710bdfd8788867efb9','ba372d7c9135256338400e4e'),
+                        ('9ee6f262addd8739d5c21ce6','e6703bb9ca75b95854ef0f6c'),
+                        ('cddad227e5b5fd347a1c285d','6e1cf2fbd8c4994d4ecfb9e3')]:
+            self.assertEqual(review[eid]['company'],cid)
+            self.assertEqual(review[eid]['disclosedLegal'],labels[cid]['registeredName'])
+            self.assertTrue(review[eid]['business'])
+        self.assertNotEqual(labels['6889ca554fc1616a622b2dcc']['registeredName'],
+                            labels['6e1cf2fbd8c4994d4ecfb9e3']['registeredName'])
         self.assertNotIn('55343ed1b0e29fdd525c2240',review)
         self.assertEqual(review['aa4170601b5430b07a9539e6']['company'],'6f3d166982d79bb49f4bf97c')
         for eid,item in review.items():

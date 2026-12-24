@@ -7,7 +7,7 @@ import csv, json, os, re, sqlite3, sys
 import history_queue as q
 import sync_financing as sync
 from enqueue import enqueue
-from institution_identity import participant
+from institution_identity import participant, public_participant
 from record_identity import normalized_name, stable_id
 from reuse import fingerprint
 from onboarding import stem
@@ -77,6 +77,10 @@ def candidates(queue, *, visit=None, scan_state=None):
             sources.setdefault(manager,r['source'])
         if len(sources)<2:
             reasons['single or ambiguous listing']+=1;continue
+        # Quarantine new labels that would change at publication. Keep the
+        # original observations and the strict frozen-packet checks untouched.
+        if any(public_participant(n).name != n for n in labels):
+            reasons['investor display mismatch']+=1;continue
         eligible.append((key,first,labels,sorted(sources.values())))
     print('Observed IDs',len(groups),'eligible',len(eligible),'held',dict(reasons),flush=True)
     scan=queue/'preparation/capital-scan.json'

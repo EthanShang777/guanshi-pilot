@@ -31,3 +31,15 @@ class Unified(unittest.TestCase):
         self.assertEqual(rows['k'][3],'needs_evidence')
         self.assertEqual(audit({'k':company},{},{},{},{'k'})[0]['k'][3],'hold')
         self.assertEqual(s['total'],1)
+
+    def test_keep_only_an_exact_supported_business_under_one_parent(self):
+        paths=[('药品与生物制品','创新药'),('药品与生物制品','医药')]
+        def result(values, name='医药', root='health'):
+            return resolve('k','示例',root,name,values)
+        self.assertEqual(result(paths),('health','药物与生物制品','医药','档案业务'))
+        self.assertEqual(result(paths[::-1]),result(paths))
+        self.assertEqual(result(paths,root='ai')[-1],'多业务待核')
+        self.assertEqual(result(paths,name='')[-1],'多业务待核')
+        for other in [('机器人整机','人形机器人'),('药品与生物制品','手术机器人'),
+                      ('未知','医药'),('药品与生物制品','待核')]:
+            self.assertEqual(result(paths+[other])[-1],'多业务待核')

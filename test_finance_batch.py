@@ -48,3 +48,29 @@ class Guard(unittest.TestCase):
             with patch('builtins.print') as log:
                 self.assertEqual(f.candidates(root),[])
                 self.assertEqual(log.call_args.args[-1],{'retired institution ID':1})
+
+    def test_hold_unstable_actor_labels_without_rewriting_sources(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            actors=[dict(text=name,url=f'https://m.pedaily.cn/vc/vc/{i}.html')
+                    for i,name in enumerate(['甲创投','乙创投'],1)]
+            for label in ('Addition领投','甲机构以及乙机构等跟投','Addition'):
+                names=[*actors,dict(text=label,url='')]
+                files={}
+                for i,actor in enumerate(actors,1):
+                    row=dict(action='candidate',company='示例有限公司',date='2021-03-01',
+                             round='A轮',amount='未披露',source=actor['url'],sourceActors=names,
+                             companyLinks=[dict(url='https://m.pedaily.cn/vc/company/1.html')],
+                             raw=dict(sourceRow='1',text='示例有限公司 2021-03-01 A轮 未披露 甲创投 乙创投 '+label))
+                    path=root/f'preparation/observations/{i}.json'
+                    f.q.save(path,dict(profile='pedaily:'+str(i),institution=actor['text'],rows=[row]))
+                    files[path]=path.read_bytes()
+                with patch('builtins.print') as log:
+                    result=f.candidates(root)
+                self.assertEqual({p:p.read_bytes() for p in files},files)
+                if label=='Addition':
+                    self.assertEqual(len(result),1)
+                    self.assertIn('Addition',result[0][2])
+                else:
+                    self.assertEqual(result,[])
+                    self.assertEqual(log.call_args.args[-1],{'investor display mismatch':1})
