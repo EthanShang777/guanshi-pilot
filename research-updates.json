@@ -1727,5 +1727,42 @@
     ],
     "edition": "2026-12-24",
     "kind": "daily"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-21-ai-applications",
+    "evidence": "Wachtell Lipton 经过数月试点后部署 Legora",
+    "question": "智能体交付的网站能响应单次请求，用户就能走完业务流程吗？",
+    "read": "WebsiteBench 研究团队在 70 个网站重建任务中发现，Claude Opus 5.5 生成的网站通过了 71.2% 的单次请求测试，却只通过了 21.8% 的浏览器端到端流程测试。早报关注智能体中断后能否恢复审批，这项研究把验收范围延伸到智能体做出的产品。即使提交表单时页面响应正确，换个会话后能否查到结果仍需单独验证。两类测试的分母不同，不能把差值当作用户流失率，也无法据此推算企业客户的复用率。",
+    "check": "选取同一批业务申请，逐笔核对提交回执、重新登录后的记录和审批人的待办，连续四周统计无需人工补录即可办结的比例。",
+    "sources": [
+      {
+        "title": "WebsiteBench: Can AI Agents Rebuild Websites Through Browser Exploration?",
+        "date": "2026-12-23",
+        "url": "https://arxiv.org/html/2612.39766v1"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "WebsiteBench",
+          "Claude Opus 5.5",
+          "跨会话状态",
+          "端到端验收",
+          "人工补录率"
+        ],
+        "text": "若回执成功率提高而无需补录的办结率停滞，交付量就应按最终办结的申请计数，并将修复状态错误的工时计入成本。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-21-ai-applications",
+        "state": "support",
+        "why": "单次响应与完整流程通过率相差明显，支持按办结结果验收，仍缺原案例的客户留存数据。"
+      }
+    ],
+    "edition": "2026-12-25",
+    "kind": "update",
+    "dotsComment": 8061051682
   }
 ]
