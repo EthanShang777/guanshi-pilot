@@ -134,18 +134,23 @@ def requeued_display_name(key, row, task, sources, decision):
     old=row.get('classification') or {}
     current=task.get('result') or {}
     company=task.get('company') or {}
-    legal=row.get('registeredName') or ''
     name=row.get('name')
+    legal=row.get('registeredName') or name or ''
+    # Full legal display names have no separate alias field. This fallback
+    # only qualifies the previously accepted, source-identical headline.
     applied=row.get('profileEvidence') or {}
+    if not row.get('registeredName') and not (decision and applied):
+        return False
     if decision or applied:
-        if not (decision.get('legal')==legal and decision.get('name')==applied.get('name')==name
+        alias = name if row.get('registeredName') else None
+        if not (decision.get('legal')==legal and decision.get('name')==applied.get('name')==alias
                 and same_profile_proof(applied,decision)):
             return False
     return (task.get('status')==current.get('status')=='queued'
             and old.get('status')=='identity_conflict' and old.get('companyId')==key
             and name and name==old.get('name')==current.get('name')==company.get('name')
             and LEGAL.fullmatch(legal) and not current.get('products')
-            and bound_headline(key,row,task,sources)
+            and bound_headline(key,dict(row,registeredName=legal),task,sources)
             and product_source_gap(dict(task,result=old),row,key=key,decision=decision))
 
 

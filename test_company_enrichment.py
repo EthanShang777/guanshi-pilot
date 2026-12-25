@@ -171,6 +171,20 @@ class IndependentHeadline(unittest.TestCase):
         self.assertEqual(verdict(accepted)[0],'retained')
         self.assertEqual(self.check(),'identity')
 
+    def test_full_legal_display_name_needs_unchanged_prior_and_no_collision(self):
+        legal=self.row.pop('registeredName')
+        self.row['profileEvidence'].pop('name')
+        self.state['profileDecisions']['k'].pop('name')
+        for record in (self.row,self.row['classification'],self.task['company'],self.task['result']):
+            record['name']=legal
+        prior={'k':dict(title=self.fact['headline'],url=self.fact['url'])}
+        self.assertEqual(self.check(),'identity')
+        self.assertEqual(next(evidence(self.state,{'k':self.row},prior))[1],'retained')
+        self.assertNotIn('registeredName',self.row)
+        self.assertEqual(next(evidence(self.state,{'k':self.row,'j':dict(name=legal)},prior))[1],'identity')
+        self.task['company']['identityCandidates']=['different']
+        self.assertEqual(next(evidence(self.state,{'k':self.row},prior))[1],'identity')
+
     def test_primary_review_pending_keeps_only_bound_business(self):
         del self.row['classification']
         self.state['primaryReviewPending']=['k']
