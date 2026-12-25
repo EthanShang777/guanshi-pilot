@@ -8,6 +8,23 @@ from investor_today import publish, roles_for
 
 
 class ResearchFlow(unittest.TestCase):
+    def test_current_activity_before_latest_per_direction(self):
+        from answer_catalog import publish_activity
+        with TemporaryDirectory() as tmp:
+            records = Path(tmp)
+            paths = [['aerospace','航空航天','动力与专用部件','航天被动热控材料'],
+                     ['aerospace','航空航天','航空器','消防无人机']]
+            events = [['deal.html?id='+k,'同名',date,'天使轮','','待归类','','company.html?id='+k,[]]
+                      for k,date in [('a','2026-12-17'),('b','2026-12-18')]]
+            (records/'primary-index.json').write_text(json.dumps(dict(paths=paths,lookup={'a':0,'b':1})))
+            shard = records/'institution-c1.json'
+            shard.write_text(json.dumps({'i':dict(name='机构',events=events)}))
+            saved = {}
+            labels = publish_activity(records,saved.__setitem__)
+            self.assertIn('航天被动热控材料',labels['aerospace'])
+            self.assertEqual([e[3] for e in saved['activity-aerospace']], [p[3] for p in paths])
+            self.assertEqual(json.loads(shard.read_text())['i']['events'],events)
+
     def test_partial_names_keep_separate_years_and_ids(self):
         rows = [['a','甲科技',['星云科技','Ａ B C'], '', ''], ['b','上海星云科技有限公司',[], '', '']]
         archive = {'a': {'甲科技': {'2026'}, '旧称星云': {'2021','2020'}},

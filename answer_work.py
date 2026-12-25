@@ -208,9 +208,9 @@ def publish(out):
         save('players-' + root, peer_rows(players[root], event_groups[root]))
     for slug,pairs in categories.items():
         facets['v2-'+slug]={v:1 for pair in sorted(pairs) for v in pair if v}
-    save('taxonomy', {'primary':{'v2-'+s:n for s,n in v2.LABELS.items()},'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     reports = json.loads(Path('research-index.json').read_bytes())
-    build_relations(records, companies, players, event_groups, reports, briefs, save)
+    activity = build_relations(records, companies, players, event_groups, reports, briefs, save)
+    save('taxonomy', {'activity':activity, 'primary':{'v2-'+s:n for s,n in v2.LABELS.items()},'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     save('research', reports)
     save('profiles', profiles)
     suggestions = defaultdict(list)

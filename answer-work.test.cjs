@@ -228,3 +228,29 @@ test('deal overview and investor filters use only the current company sector, ke
     }
   }
 });
+
+test('商业航天用机构索引实际方向，排除航空和混合组',async()=>{
+  const rows=['航天被动热控材料','可回收火箭','卫星平台','消防无人机','航空航天','航空发动机'].map((d,i)=>
+    [String(i),'机构'+i,'2026-12-'+(17+i),d,[],'deal'+i,'公司'+i,'天使轮',i===5?'飞行与在轨服务':'']);
+  const evaluate=browser({...common,'answer-taxonomy':{roots:{aerospace:'航空航天'},branches:{},facets:{},
+    activity:{aerospace:rows.map(e=>e[3])}},'answer-activity-aerospace':rows});
+  const result=await evaluate(evaluate.parse('商业航天'));
+  assert.equal(result.complete,true);
+  assert.deepEqual(Array.from(result.rows,r=>r.evidenceHref),['deal2','deal1','deal0']);
+});
+
+test('当前赛道、组名与历史同名方向在反查中保留完整名称和对应范围',async()=>{
+  const tax={roots:{finance:'金融',media:'文娱传媒'},primary:{'v2-finance':'金融与保险','v2-media':'内容娱乐与社交'},
+    branches:{},facets:{},activity:{media:['在线教育','金融','内容制作与发行'],finance:['投资与财富管理']}};
+  const evaluate=browser({...common,'answer-taxonomy':tax,
+    'answer-activity-media':[['a','甲','2026-12-01','在线教育',[],'a','甲公司','A轮','内容制作与发行'],
+      ['b','乙','2026-12-02','金融',[],'b','乙公司','种子轮','',1]],
+    'answer-activity-finance':[['c','丙','2026-12-03','投资与财富管理',[],'c','丙公司','B轮','投资与财富管理']]});
+  for(const [name,ids] of [['内容娱乐与社交','ba'],['内容制作与发行','a'],['在线教育','a'],['投资与财富管理','c'],['金融','cb'],['金融与保险','c']]){
+    for(const query of [name+'投资机构',name+'方向的投资机构','哪些机构投过'+name]){
+      const {spec}=await evaluate.resolve(query);
+      assert.equal(spec.conditions.sector,name,query);
+      assert.equal((await evaluate(spec)).rows.map(e=>e.entityId).join(''),ids,query);
+    }
+  }
+});
