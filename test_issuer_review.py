@@ -93,9 +93,10 @@ class IssuerChecks(TestCase):
         with self.assertRaisesRegex(ValueError,'Recheck disclosure pairs'):
             project(changed,{k:label},[g])
 
-    def test_new_disclosures_link_only_the_two_reviewed_issuers(self):
+    def test_new_disclosures_link_only_reviewed_issuers(self):
         labels = json.loads(Path('company-display-names.json').read_bytes())
         for key, flash, name, count in (
+            ('5d824b2e6b3eb042732aaea4', '90395', '澜昆微', 4),
             ('92322100bac1bf63c133b35f', '90389', '迈科科技', 2),
             ('46c178c68bd0f415748e41cf', '90386', '赛炜科技', 9),
         ):
