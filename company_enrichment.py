@@ -162,7 +162,12 @@ def requeued_display_name(key, row, task, sources, decision):
     applied=row.get('profileEvidence') or {}
     if not row.get('registeredName') and not (decision and applied):
         return False
-    if decision or applied:
+    # A pending short name is not a change of legal entity. Never project
+    # that alias here. Only compare an already accepted, exact headline.
+    pending_alias = (not applied and name == row.get('registeredName') == decision.get('legal')
+                     and bool(decision.get('name')) and bool(decision.get('proof'))
+                     and not (current.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches'))
+    if (decision or applied) and not pending_alias:
         alias = name if row.get('registeredName') else None
         if not (decision.get('legal')==legal and decision.get('name')==applied.get('name')==alias
                 and same_profile_proof(applied,decision)):

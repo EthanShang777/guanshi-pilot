@@ -188,6 +188,23 @@ class IndependentHeadline(unittest.TestCase):
         self.assertEqual(verdict(accepted)[0],'retained')
         self.assertEqual(self.check(),'identity')
 
+    def test_pending_short_name_only_retains_exact_accepted_legal_headline(self):
+        from unittest.mock import patch
+        self.row.pop('profileEvidence')
+        for record in (self.row,self.row['classification'],self.task['company'],self.task['result']):
+            record['name']=self.row['registeredName']
+        prior={'k':dict(title=self.fact['headline'],url=self.fact['url'])}
+        def verdict():
+            return next(evidence(self.state,{'k':self.row},prior))[1]
+        self.assertEqual(self.check(),'identity')
+        self.assertEqual(verdict(),'retained')
+        for obj,field,value in [(prior['k'],'url','wrong'),(prior['k'],'title','不同主营'),
+                (self.row,'namesakes',['x']),(self.state['profileDecisions']['k'],'legal','其他有限公司'),
+                (self.task['result'],'diagnostics',dict(counts=dict(ambiguousMatches=1))),
+                (self.task['company'],'companyId','other')]:
+            with patch.dict(obj,{field:value}):
+                self.assertEqual(verdict(),'identity')
+
     def test_full_legal_display_name_needs_unchanged_prior_and_no_collision(self):
         legal=self.row.pop('registeredName')
         self.row['profileEvidence'].pop('name')
