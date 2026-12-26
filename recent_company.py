@@ -345,7 +345,14 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         urls={u:r[0] for r,d in events for u in d.get('sources',[]) if allowed(u)}
         eligible=company_business_eligible(company,None,None)
         existing=prior.get(cid,{})
-        if reviewed.get(cid,{}).get('eventOnly'):
+        correction = reviewed.get(cid, {})
+        # Replace stale extraction only with a signed-off fact for this exact disclosure.
+        if (correction.get('eventOnly') or
+                (correction.get('method') == 'reviewed-disclosure' and correction.get('evidenceUrl')
+                 and correction.get('declaredName') == registered and registered
+                 and correction.get('registeredName') == registered and correction.get('name') == name
+                 and correction.get('url') in urls and urls[correction['url']] == correction.get('eventId')
+                 and trusted(correction, cid))):
             existing=reviewed[cid]
         if (existing.get('name')==name and existing.get('registeredName','')==registered
                 and trusted(existing,cid) and existing.get('url') in urls and existing.get('eventId')==urls[existing['url']] and (existing.get('text') or existing.get('declaredName')) and re.fullmatch('[a-f0-9]{64}',existing.get('hash',''))):

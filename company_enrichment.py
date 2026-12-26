@@ -225,6 +225,22 @@ def evidence(state, rows, prior=None, *, recheck=None):
             yield k,'identity',None
             continue
         decision=state.get('profileDecisions',{}).get(k,{})
+        # A queued product recheck leaves independently bound issuer terms intact.
+        issuer_recheck = (
+            task.get('status') == task.get('result', {}).get('status') == 'queued'
+            and public.get('status') == 'identity_conflict' and public.get('companyId') == k
+            and public.get('name') == row['name'] and LEGAL.fullmatch(names[k])
+            and task.get('active') is True and not task['result'].get('products')
+            and task['result'].get('companyId') == k
+            and task['company'].get('id') == task['company'].get('companyId') == k
+            and product_source_gap(dict(task, result=public), row)
+            and not (task['result'].get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')
+        )
+        if issuer_recheck and k not in pending and k in state['issuerChecks']:
+            url = ISSUER.format(state['issuerChecks'][k].get('code'))
+            if url in sources:
+                sources = {url: sources[url]}
+                same_gap = True
         if (public.get('status')=='identity_conflict' and not same_gap
                 and not held_product_headline(k,row,task,sources)
                 and not requeued_gap(k,row,task,sources,decision)):

@@ -9,6 +9,20 @@ from company_names import refresh_snapshot
 
 
 class NameProjectionTests(unittest.TestCase):
+    def test_portfolio_source_survives_refresh_without_touching_frozen_deal(self):
+        key = 'ab' * 12
+        label = dict(name='品牌', registeredName='法人全称', aliases=[], sources=['exchange'])
+        row = dict(name='品牌', registeredName='法人全称', aliases=[], formerNames=[],
+                   nameSources=['exchange','filing'], portfolioDisclosures=[{'source':'filing'}])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for file, value in {'company-ab':{key:row},'manifest':{'years':[]},'company-lookup':[],
+                                'deal-cd':{'deal':dict(companyHref='company.html?id='+key,company='品牌')}}.items():
+                (root/(file+'.json')).write_text(json.dumps(value))
+            before = {f:f.read_bytes() for f in root.glob('*-??.json')}
+            refresh_snapshot(root,{key:label})
+            self.assertEqual(before,{f:f.read_bytes() for f in before})
+
     def test_evidence_only_update_and_legacy_financing_alias(self):
         key = 'ab' * 12
         href = 'company.html?id=' + key

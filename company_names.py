@@ -49,12 +49,15 @@ def refresh_snapshot(records, labels=None):
             row = rows.get(key)
             if not row or row.get('redirect'):
                 continue
+            # The full projection also binds portfolio disclosures to the issuer.
+            portfolio = {case.get('source') for case in row.get('portfolioDisclosures', [])}
+            retained = [url for url in row.get('nameSources', []) if url and url in portfolio]
             fields = {
                 'name': label['name'],
                 'registeredName': label['registeredName'],
                 'aliases': name_strings(row.get('aliases', []), label['aliases']),
                 'formerNames': label.get('formerNames', []),
-                'nameSources': label['sources'],
+                'nameSources': list(dict.fromkeys([*label['sources'], *retained])),
             }
             fields.update({field: label[field] for field in ('nameReviewedOn', 'legalCandidates', 'archiveEvidence') if label.get(field)})
             if all(row.get(field) == value for field, value in fields.items()):
