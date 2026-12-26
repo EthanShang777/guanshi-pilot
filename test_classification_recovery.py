@@ -67,6 +67,43 @@ class Recovery(unittest.TestCase):
         return recovery.reconcile(self.state,self.value,self.run_info,'offline',self.get,
                                   lambda name:self.site.get(name,{}),lambda _:self.log)
 
+    def test_inline_confirmation_waits_without_dispatch_and_keeps_partial_holds(self):
+        event=dict(status='published', confirmedSourceHash=self.plan['candidate'],
+                   snapshotRun='11', historyScope=self.scope)
+        calls=[]
+        def read(path):
+            calls.append(path)
+            self.assertEqual(path,'repos/offline/actions/runs/22')
+            return self.run_info if len(calls)>1 else dict(status='in_progress')
+        def accept(directory,repository,get,rid):
+            self.assertEqual(rid,'22')
+            new=self.reconcile()
+            save(self.path,new)
+            return new['lastClassificationDelivery']
+        with patch.dict(os.environ,GITHUB_RUN_ID='99'), patch.object(recovery,'fetch',return_value=dict(run='22')), \
+                patch.object(recovery,'recover',side_effect=accept) as write:
+            result=recovery.finish_delivery(self.path.parent,'offline',read,event,pause=lambda _:None)
+            self.assertEqual(result['removed'],[self.one])
+            self.assertEqual(load(self.path)[deferred.KEY],self.keep)
+            self.assertIsNone(recovery.finish_delivery(self.path.parent,'offline',read,event))
+            self.assertEqual(len(calls),2)
+            write.assert_called_once()
+
+    def test_inline_rejects_incomplete_stale_or_failed_pages(self):
+        event=dict(status='published', confirmedSourceHash=self.plan['candidate'],
+                   snapshotRun='11', historyScope=self.scope)
+        with patch.dict(os.environ,GITHUB_RUN_ID='99'), patch.object(recovery,'fetch',return_value=dict(run='22')), \
+                patch.object(recovery,'recover') as write:
+            for k in event:
+                with self.assertRaises(ValueError):
+                    recovery.finish_delivery(self.path.parent,'offline',self.get,dict(event,**{k:'other'}))
+            for status,err in [('in_progress',TimeoutError),('completed',ValueError)]:
+                with self.assertRaises(err):
+                    recovery.finish_delivery(self.path.parent,'offline',
+                        lambda _:dict(status=status,conclusion='failure'),event,timeout=0)
+            write.assert_not_called()
+            self.assertEqual(load(self.path),self.state)
+
     def test_escaped_actions_log_is_captured_only_and_other_failures_stop(self):
         error = recovery.subprocess.CalledProcessError
         refused = error(1, ['gh'], stderr=b'the response contains terminal escape sequences; pass --allow-escape-sequences')

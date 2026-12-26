@@ -283,11 +283,12 @@ def publish(output, repository):
         publication_report(output, value, 'saved_not_confirmed', snapshotRun=run_id, reason=str(error),**scope_details)
         raise
     publication_report(output, value, 'published', snapshotRun=run_id, confirmedSourceHash=confirmed,**scope_details)
+    return bool(plan)
 
 
 if __name__ == '__main__':
     path = Path(sys.argv[1])
-    publish(path, os.environ['GITHUB_REPOSITORY'])
+    releasing = publish(path, os.environ['GITHUB_REPOSITORY'])
     if path.exists():
         receipt = path.with_name('publication-report.json')
         delivered = json.loads(receipt.read_bytes())
@@ -314,3 +315,10 @@ if __name__ == '__main__':
                 publication_report(path,data,'saved_not_confirmed',reason='Public company indexes did not match',
                                    **{k:delivered[k] for k in ('candidateSourceHash','historyScope','protectedVersions','heldCompanies','heldDependencies') if k in delivered})
                 raise RuntimeError('Some company IDs did not match the public indexes')
+            if releasing:
+                from classification_recovery import finish_delivery
+                result = finish_delivery(os.environ['CLASSIFICATION_STATE_DIR'],
+                                         os.environ['GITHUB_REPOSITORY'], api, delivered)
+                if not result:
+                    raise RuntimeError('Missing classification delivery plan')
+                path.with_name('delivery-receipt.json').write_text(json.dumps(result))

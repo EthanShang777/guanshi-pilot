@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 from urllib.request import urlopen, Request
 
 from classification_deferred import KEY, field_value, unresolved
@@ -143,6 +144,39 @@ def fetch(name, tag):
         return json.load(stream)
 
 
+def finish_delivery(directory, repository, get, delivered, *, timeout=300, pause=time.sleep):
+    """Stay in the serial publisher until Pages has completed its independent checks."""
+    path = Path(directory) / 'classification-state.json'
+    plan = load(path).get(PENDING)
+    if not plan:
+        return None
+    if (delivered.get('status') != 'published' or not plan.get('candidate')
+            or plan['candidate'] != delivered.get('confirmedSourceHash')
+            or plan['snapshot'] != delivered.get('snapshotRun')
+            or plan['scope'] != delivered.get('historyScope')):
+        raise ValueError('Unrelated deferred delivery')
+    rid = fetch('company-coverage.json', os.environ['GITHUB_RUN_ID'])['run']
+    if not re.fullmatch('[1-9][0-9]*',rid):
+        raise ValueError('Invalid deployment ID')
+    deadline = time.monotonic() + timeout
+    while True:
+        run = get(f'repos/{repository}/actions/runs/{rid}')
+        if run['status'] == 'completed':
+            if run['conclusion'] != 'success':
+                raise ValueError('Pages acceptance failed; deferred checkpoint retained')
+            break
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError('Pages acceptance pending; retained for recovery')
+        pause(min(12, left))
+    # Never retry a write. Re-read live markers, job logs, exact dependencies
+    # and both branch tips in the same verifier used by the callback.
+    receipt = recover(directory, repository, get, rid)
+    if not receipt:
+        raise ValueError('Pages changed before classification confirmation')
+    return receipt
+
+
 def recover(directory, repository, get, release=''):
     from classification_checkpoint import checkpoint, git, remote_ref, BRANCH, FILENAME
     from classification_worker import atomic_json
@@ -182,6 +216,7 @@ def recover(directory, repository, get, release=''):
     atomic_json(path,verified)
     checkpoint(directory)
     print('Verified deferred delivery', json.dumps(verified['lastClassificationDelivery']))
+    return verified['lastClassificationDelivery']
 
 
 if __name__=='__main__':
