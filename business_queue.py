@@ -65,6 +65,14 @@ class SharedFetcher(w.PublicFetcher):
             raise w.FetchError('Excluded registry')
         return super()._request(url,*args)
 
+    def raw(self, url, max_bytes=None, document=False, static_json=False):
+        # The full Pages taxonomy embeds the classifications of all companies.
+        # Only that fixed, non-redirectable index needs the larger read budget.
+        if (static_json and not document and max_bytes == self.json_max_bytes
+                and url == urljoin(w.DEFAULT_BASE, 'records/industry-taxonomy.json')):
+            max_bytes = 48_000_000
+        return super().raw(url, max_bytes, document=document, static_json=static_json)
+
     def json(self,url):
         if not re.search(r'/records/company-[a-f0-9]{2}\.json$',url):
             return super().json(url)

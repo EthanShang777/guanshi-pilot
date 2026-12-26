@@ -20,6 +20,26 @@ PAGE=dict(finalUrl=URL,contentHash='f'*64,
 
 
 class Queue(TestCase):
+    def test_large_internal_taxonomy_does_not_lift_external_or_document_limits(self):
+        fetcher = b.SharedFetcher()
+        url = w.DEFAULT_BASE + 'records/industry-taxonomy.json'
+        limits = []
+        def transport(target, addresses, timeout, limit):
+            limits.append(limit)
+            return 200, {'content-type': 'application/json'}, b'{"ok":true}'
+        fetcher.resolver = lambda host, port, **kwargs: [(2, 1, 6, '', ('93.184.216.34', port))]
+        fetcher.transport = transport
+        self.assertTrue(fetcher.json(url)['ok'])
+        for other in (url + '?other', url.replace('ethanshang777.github.io', 'example.org'),
+                      w.DEFAULT_BASE + 'records/identity.json'):
+            fetcher.json(other)
+        fetcher.raw(url, document=True)
+        fetcher.raw(url, max_bytes=512, static_json=True)
+        self.assertEqual(limits, [48_000_000, 24_000_000, 24_000_000, 24_000_000, 1_200_000, 512])
+        fetcher.transport = lambda *args: (302, {'location': 'https://example.org/test'}, b'')
+        with self.assertRaisesRegex(w.FetchError, 'redirected'):
+            fetcher.json(url)
+
     def test_cohort(self):
         self.assertEqual(len(b.cohort()),18474)
 
