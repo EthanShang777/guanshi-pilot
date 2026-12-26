@@ -1,0 +1,38 @@
+name: Guanshi cloud observer
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: guanshi-cloud-observer
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: /cloud-watch/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read receipts and evaluate guard
+        working-directory: cloud-watch
+        env:
+          WATCH_URL: ${{ vars.WATCH_URL }}
+          WATCH_JOB_KEY: ${{ secrets.WATCH_JOB_KEY }}
+          WATCH_SLOT: ${{ inputs.slot }}
+          WATCH_ARMED: 'false'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$WATCH_SLOT" =~ ^verify-[0-9]{8,10}$ ]] || exit 1
+          python3 -B entry.py
