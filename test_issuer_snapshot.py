@@ -172,11 +172,14 @@ class Handoff(HandoffFixture):
         self.assertIn(sha256(daily.read_bytes()).hexdigest(),Path('cloud-watch/watch.py').read_text())
         for path in (daily,Path(sr.WORKFLOW)):
             text=path.read_text()
-            self.assertIn("vars.GUANSHI_ISSUER_SNAPSHOTS == 'true'",text)
-            self.assertEqual(text.count('secrets.GUANSHI_ISSUER_SNAPSHOT_KEY'),2 if path==daily else 1)
+            self.assertIn("steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true'",text)
+            key = 'secrets.GUANSHI_ISSUER_SNAPSHOT_KEY'
+            # Rollout checks presence only. Keep the previous limits on steps receiving the key.
+            self.assertEqual(text.count(key+" != ''"),2 if path==daily else 1)
+            self.assertEqual(text.replace(key+" != ''",'').count(key),2 if path==daily else 1)
             if path==daily:
                 issuer_job=text.split('  issuer-batch:\n')[1].split('  history-queue-check:')[0]
-                self.assertEqual(issuer_job.count('secrets.'),1)
+                self.assertEqual(issuer_job.replace(key+" != ''",'').count('secrets.'),1)
                 self.assertNotIn('secrets.',issuer_job.split('issuer_publication.py prepare')[1])
             self.assertEqual(text.count('path: ${{ runner.temp }}/snapshot.bin'),1)
         self.assertIn("steps.plan.outputs.batch != '' && steps.plan.outputs.source == ''",

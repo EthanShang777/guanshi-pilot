@@ -60,12 +60,21 @@ jobs:
           export CHROMIUM_BIN="$(command -v google-chrome)"
           test -x "$CHROMIUM_BIN"
           node --test issuer_probe.test.cjs
+      - name: Resolve production activation
+        id: rollout
+        env:
+          GUANSHI_SYNCED_RECOVERY: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
+          GUANSHI_ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
+          GUANSHI_ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
+          GUANSHI_RESEARCH_QUEUE: ${{ vars.GUANSHI_RESEARCH_QUEUE }}
+          KEY_PRESENT: ${{ secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != '' }}
+        run: python3 -B recovery_rollout.py
       - name: Report configuration separately from synthetic results
         env:
-          HISTORY: ${{ vars.GUANSHI_SYNCED_RECOVERY == 'true' }}
-          RESEARCH: ${{ vars.GUANSHI_RESEARCH_QUEUE == 'true' }}
-          SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' }}
-          BATCH: ${{ vars.GUANSHI_ISSUER_PUBLICATION == 'true' }}
+          HISTORY: ${{ steps.rollout.outputs.RECOVERY_ENABLED }}
+          RESEARCH: ${{ steps.rollout.outputs.GUANSHI_RESEARCH_QUEUE }}
+          SNAPSHOTS: ${{ steps.rollout.outputs.ISSUER_SNAPSHOTS }}
+          BATCH: ${{ steps.rollout.outputs.ISSUER_PUBLICATION }}
           KEY_PRESENT: ${{ secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != '' }}
         run: |
           {

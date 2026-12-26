@@ -216,9 +216,11 @@ class Recovery(RecoveryFixture):
         self.assertIn('group: daily-financing',workflow)
         self.assertIn("vars.GUANSHI_SYNCED_RECOVERY == 'true'",workflow)
         self.assertLess(workflow.index('upload-artifact@'),workflow.index('synced_recovery.py send'))
-        self.assertEqual(workflow.count('secrets.'),1)
+        self.assertEqual(workflow.count('secrets.'),2)
+        self.assertEqual(workflow.count("secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != ''"),1)
+        self.assertIn("steps.rollout.outputs.RECOVERY_ENABLED == 'true'",workflow)
         plan = workflow.split('id: plan')[1].split('run: python3 synced_recovery.py plan')[0]
-        self.assertIn("vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' && secrets.GUANSHI_ISSUER_SNAPSHOT_KEY",plan)
+        self.assertIn("steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true' && secrets.GUANSHI_ISSUER_SNAPSHOT_KEY",plan)
         for phrase in ('contents: write','deploy-pages','workflow_dispatch:'):
             self.assertNotIn(phrase,workflow)
 

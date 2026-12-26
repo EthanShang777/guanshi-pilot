@@ -194,10 +194,18 @@ jobs:
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 0
+      - name: Resolve production activation
+        id: rollout
+        env:
+          GUANSHI_SYNCED_RECOVERY: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
+          GUANSHI_ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
+          GUANSHI_ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
+          KEY_PRESENT: ${{ secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != '' }}
+        run: python3 -B recovery_rollout.py
       - name: Verify saved ledger and original pending history
         if: inputs.resume_ledger_run != '' || inputs.resume_pages_run != ''
         env:
-          RECOVERY_ENABLED: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
+          RECOVERY_ENABLED: ${{ steps.rollout.outputs.RECOVERY_ENABLED }}
           GH_TOKEN: ${{ github.token }}
           INPUTS: ${{ toJSON(inputs) }}
           EXPECTED_QUEUE: ${{ inputs.history_queue_snapshot }}
@@ -532,7 +540,7 @@ jobs:
         if: >-
           failure() && steps.coverage_gate.outcome == 'failure' &&
           needs.automatic.outputs.proceed == 'true' && github.run_attempt == 1 &&
-          vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' && github.ref == 'refs/heads/main'
+          steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true' && github.ref == 'refs/heads/main'
         run: "python3 -m pip install --only-binary=:all: cryptography==50.0.0"
       - name: Seal issuer recovery inputs
         id: issuer_inputs
@@ -554,7 +562,7 @@ jobs:
         if: success() && steps.coverage_gate.outcome == 'success'
         with:
           path: public
-          retention-days: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' && 7 || 1 }}
+          retention-days: ${{ steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true' && 7 || 1 }}
       - name: Deploy published pages
         id: deploy
         if: success() && steps.coverage_gate.outcome == 'success'
@@ -668,8 +676,8 @@ jobs:
       github.workflow == 'Daily financing update' && github.event_name == 'workflow_dispatch' &&
       github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' &&
       github.actor == 'github-actions[bot]' && github.run_attempt == 1 && inputs.issuer_batch_run != '' &&
-      vars.GUANSHI_ISSUER_PUBLICATION == 'true' && vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' &&
-      vars.GUANSHI_SYNCED_RECOVERY == 'true'
+      (vars.GUANSHI_ISSUER_PUBLICATION == 'true' || vars.GUANSHI_ISSUER_PUBLICATION == '') && (vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' || vars.GUANSHI_ISSUER_SNAPSHOTS == '') &&
+      (vars.GUANSHI_SYNCED_RECOVERY == 'true' || vars.GUANSHI_SYNCED_RECOVERY == '')
     permissions:
       actions: read
       contents: read
@@ -681,9 +689,6 @@ jobs:
       name: github-pages
     env:
       INPUTS: ${{ toJSON(inputs) }}
-      RECOVERY_ENABLED: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
-      ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
-      ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -691,6 +696,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Resolve production activation
+        id: rollout
+        env:
+          GUANSHI_SYNCED_RECOVERY: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
+          GUANSHI_ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
+          GUANSHI_ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
+          KEY_PRESENT: ${{ secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != '' }}
+          EXPORT_RECOVERY: 'true'
+        run: python3 -B recovery_rollout.py
+      - name: Require enabled batch and configured key
+        if: steps.rollout.outputs.ISSUER_PUBLICATION != 'true'
+        run: exit 1
       - name: Prepare isolated acceptance tools
         run: |
           python3 -m pip install --only-binary=:all: cryptography==50.0.0

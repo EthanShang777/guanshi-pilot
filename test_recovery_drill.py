@@ -129,7 +129,7 @@ class Contracts(TestCase):
         self.assertEqual([s['run'] for s in issuer['steps'] if 'ISSUER_SNAPSHOT_KEY' in s.get('env',{})],
                          ['python3 issuer_publication.py prepare'])
         update={s.get('name'):s for s in daily['jobs']['update']['steps']}
-        self.assertIn('GUANSHI_SYNCED_RECOVERY',update['Verify saved ledger and original pending history']['env']['RECOVERY_ENABLED'])
+        self.assertIn('steps.rollout.outputs.RECOVERY_ENABLED',update['Verify saved ledger and original pending history']['env']['RECOVERY_ENABLED'])
         restore=update['Check restored identity version and refresh compatible views']['run']
         self.assertLess(restore.index('Automated refresh requires'),restore.index('echo "rebuild=true"'))
         research=load('research-resume')
@@ -144,9 +144,56 @@ class Contracts(TestCase):
         self.assertEqual(set(doc['jobs']),{'seal','resume'})
         self.assertEqual(doc['on']['push']['branches'],['codex/guanshi-recovery-drill'])
         self.assertEqual(doc['jobs']['resume']['needs'],'seal')
-        self.assertEqual(spec.count('secrets.'),1)
+        self.assertEqual(spec.replace("secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != ''",'').count('secrets.'),0)
         self.assertIn("secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != ''",spec)
         self.assertNotRegex(spec,'(?i)deploy-pages|upload-pages|workflow_run|GH_TOKEN|CLOUDFLARE|CF_TOKEN|dispatches|schedule:')
         for job in doc['jobs'].values():
             self.assertNotIn('permissions',job)
             self.assertEqual(job['steps'][0]['with']['persist-credentials'],'false')
+
+
+class Rollout(TestCase):
+    def setUp(self):
+        self.env=dict(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=recovery.REPO,
+                      GITHUB_REPOSITORY_ID='1469661406',GITHUB_REF='refs/heads/main')
+
+    def test_activation_needs_matching_repository_and_explicit_profile(self):
+        from recovery_rollout import resolve
+        with TemporaryDirectory() as folder:
+            self.assertFalse(any(resolve(self.env,Path(folder)/'absent').values()))
+        for name in self.env:
+            env=dict(self.env,KEY_PRESENT='true')
+            env[name]='other'
+            self.assertFalse(any(resolve(env).values()))
+
+    def test_no_secret_only_independent_services(self):
+        from recovery_rollout import resolve
+        self.assertEqual(resolve(self.env),dict(RECOVERY_ENABLED=True,GUANSHI_RESEARCH_QUEUE=True,
+                                               ISSUER_SNAPSHOTS=False,ISSUER_PUBLICATION=False))
+        self.assertTrue(all(resolve(dict(self.env,KEY_PRESENT='true')).values()))
+
+    def test_explicit_stops_have_priority(self):
+        from recovery_rollout import resolve
+        for value in ('false','0','invalid'):
+            for name,disabled in [('SYNCED_RECOVERY',['RECOVERY_ENABLED','ISSUER_PUBLICATION']),
+                                  ('RESEARCH_QUEUE',['GUANSHI_RESEARCH_QUEUE']),
+                                  ('ISSUER_SNAPSHOTS',['ISSUER_SNAPSHOTS','ISSUER_PUBLICATION']),
+                                  ('ISSUER_PUBLICATION',['ISSUER_PUBLICATION'])]:
+                env=dict(self.env,KEY_PRESENT='true')
+                env['GUANSHI_'+name]=value
+                result=resolve(env)
+                self.assertEqual({k for k,v in result.items() if not v},set(disabled))
+
+    def test_only_booleans_cross_step_boundary(self):
+        import recovery_rollout
+        with TemporaryDirectory() as folder:
+            output=Path(folder)/'output'
+            env=Path(folder)/'env'
+            with patch.dict(os.environ,self.env,clear=True,GITHUB_OUTPUT=str(output),GITHUB_ENV=str(env),
+                            KEY_PRESENT='true',EXPORT_RECOVERY='true',GUANSHI_RESEARCH_QUEUE='invalid'):
+                recovery_rollout.main()
+            self.assertEqual(len(output.read_text().splitlines()),4)
+            self.assertEqual(len(env.read_text().splitlines()),3)
+            self.assertNotIn('GUANSHI_RESEARCH_QUEUE',env.read_text())
+            for line in output.read_text().splitlines()+env.read_text().splitlines():
+                self.assertRegex(line,r'^[A-Z_]+=(true|false)$')

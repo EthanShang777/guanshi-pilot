@@ -11,29 +11,36 @@ concurrency:
   queue: max
 jobs:
   recover:
-    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GUANSHI_SYNCED_RECOVERY == 'true'
+    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && (vars.GUANSHI_SYNCED_RECOVERY == 'true' || vars.GUANSHI_SYNCED_RECOVERY == '')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      RECOVERY_ENABLED: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
-      ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
-      ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Resolve production activation
+        id: rollout
+        env:
+          GUANSHI_SYNCED_RECOVERY: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
+          GUANSHI_ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
+          GUANSHI_ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
+          KEY_PRESENT: ${{ secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != '' }}
+          EXPORT_RECOVERY: 'true'
+        run: python3 -B recovery_rollout.py
       - uses: actions/setup-python@v5
-        if: vars.GUANSHI_ISSUER_SNAPSHOTS == 'true'
+        if: steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true'
         with:
           python-version: '3.12'
       - name: Prepare issuer snapshot decryption
-        if: vars.GUANSHI_ISSUER_SNAPSHOTS == 'true'
+        if: steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true'
         run: "python3 -m pip install --only-binary=:all: cryptography==50.0.0"
       - name: Verify the original synchronized scope
         id: plan
+        if: steps.rollout.outputs.RECOVERY_ENABLED == 'true'
         env:
-          ISSUER_SNAPSHOT_KEY: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' && secrets.GUANSHI_ISSUER_SNAPSHOT_KEY || '' }}
+          ISSUER_SNAPSHOT_KEY: ${{ steps.rollout.outputs.ISSUER_SNAPSHOTS == 'true' && secrets.GUANSHI_ISSUER_SNAPSHOT_KEY || '' }}
         run: python3 synced_recovery.py plan
       - name: Preserve pending issuer reviews independently of batch eligibility
         if: always() && steps.plan.outcome != 'skipped'

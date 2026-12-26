@@ -36,9 +36,14 @@ jobs:
           python-version: '3.12'
       - name: Check weekly and daily ingestion with offline fixtures
         run: python3 -m unittest test_research_delivery test_dots_research test_research_cycle test_investor_brief test_research_updates
+      - name: Resolve production activation
+        id: rollout
+        env:
+          GUANSHI_RESEARCH_QUEUE: ${{ vars.GUANSHI_RESEARCH_QUEUE }}
+        run: python3 -B recovery_rollout.py
       - name: Accept research and verify actual Pages articles
         env:
           GH_TOKEN: ${{ github.token }}
-          GUANSHI_RESEARCH_QUEUE: ${{ vars.GUANSHI_RESEARCH_QUEUE }}
+          GUANSHI_RESEARCH_QUEUE: ${{ steps.rollout.outputs.GUANSHI_RESEARCH_QUEUE }}
           COMMENT_ID: ${{ github.event.comment.id }}
         run: python3 -u publish_research.py
