@@ -16,7 +16,7 @@ def normalize(name):
     return ' '.join(unicodedata.normalize('NFKC',name).casefold().split())
 
 def run():
-    db=database()
+    db=database(optional=True)
     records=[];last=''
     while True:
         batch=query(db,'SELECT event_id,company_id,company_name FROM financing_events WHERE country=? AND event_id>? ORDER BY event_id LIMIT 1500',['',last])

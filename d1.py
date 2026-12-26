@@ -1,5 +1,6 @@
 """D1 baseline transfer and verification for the financing master."""
 import atexit
+import d1_budget
 import hashlib
 import json
 import os
@@ -40,20 +41,32 @@ def api(path='', body=None):
             break
         except HTTPError as err:
             with err:
-                if err.code != 429 or attempt:
-                    raise RuntimeError(f'D1 HTTP {err.code}: ' + err.read().decode()[:500]) from None
+                try:
+                    failure=json.loads(err.read())
+                except ValueError:
+                    failure={}
+                if isinstance(failure,dict):
+                    d1_budget.check_errors(failure)
+                statements = (body or {}).get('batch', [body or {}])
+                read_only = body is None or (statements and all(
+                    item.get('sql','').lstrip().upper().startswith('SELECT ') and ';' not in item['sql']
+                    for item in statements))
+                if err.code != 429 or attempt or not read_only:
+                    raise RuntimeError(f'D1 HTTP {err.code}') from None
                 value = err.headers.get('Retry-After', '')
                 delay = int(value) if value.isdecimal() else 300
             print(f'D1 API rate limited; retrying in {delay}s', flush=True)
             time.sleep(delay)
-    if not obj['success']: raise RuntimeError(obj['errors'])
+    d1_budget.check_errors(obj)
+    if not obj['success']: raise RuntimeError('D1 request rejected')
     if path.endswith('/query') and body and 'batch' in body and isinstance(obj['result'], list):
         for result in obj['result']:
             if isinstance(result, dict):
                 record_usage(result)
     return obj['result']
 
-def database(create=False):
+def database(create=False, *, optional=False):
+    d1_budget.before(optional)
     found=[db for db in api('?name='+NAME) if db['name']==NAME]
     if not found and create: found=[api('',{'name':NAME})]
     if len(found)!=1: raise RuntimeError('Expected one financing database')
@@ -61,6 +74,7 @@ def database(create=False):
 
 def report_query_usage():
     if _query_usage:
+        d1_budget.record(_query_usage)
         print('D1 query usage: ' + ' '.join(
             f'{key}={_query_usage.get(key, 0)}' for key in
             ('queries', 'rows_read', 'rows_written', 'queries_without_complete_metrics')))
@@ -88,7 +102,7 @@ def record_usage(result):
 
 def baseline():
     mode=os.environ['MODE']
-    db=database(create=mode=='prepare')
+    db=database(create=mode=='prepare',optional=mode=='verify')
     if mode=='prepare':
         if query(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='financing_events'"):
             raise RuntimeError('Existing master; inspect before importing')

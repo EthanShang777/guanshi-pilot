@@ -227,7 +227,7 @@ def record_receipt(db, ident, event_id, status, result, recorded, urls, day, evi
 
 def apply_batches(batches):
     from d1 import database, query
-    db = database()
+    db = database(optional=True)
     query(db,"""CREATE TABLE IF NOT EXISTS dots_financing_candidates (
         candidate_id TEXT PRIMARY KEY, event_id TEXT NOT NULL)""")
     result=[]

@@ -266,6 +266,35 @@ def read_database(checks, phase, select=None, pre=None):
     return observed
 
 
+def synced_binding(original, plan):
+    """Bind the live pre-deploy SELECT to this job only. Never used after deploy."""
+    scope=('snapshot','files','entries','checks','web')
+    if not plan['checks'] or any(original[k]!=plan[k] for k in scope):
+        raise ValueError('The frozen publication scope changed')
+    for run_field in ('GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT'):
+        if not os.environ[run_field].isdigit():
+            raise ValueError('Invalid run identity')
+    return digest([os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_RUN_ATTEMPT'],
+                   original['d1Pre'],{k:plan[k] for k in scope},plan['d1Pre']])
+
+
+def prepare_database(plan, state):
+    # Only ledger_resume can install this original snapshot in a fresh runner.
+    # The strict final-state check subsumes preflight's old-or-new check.
+    root = os.environ.get('RUNNER_TEMP')
+    if root and os.environ.get('GITHUB_ENV') and state == Path(root)/'history-receipt':
+        source=Path(root)/'synchronized-history/snapshot.json'
+        if source.is_file():
+            original=load(source)
+            synced_binding(original, plan | {'d1Pre':[]})
+            rows=read_database(plan['checks'],'post',pre=original['d1Pre'])
+            binding=synced_binding(original,plan | {'d1Pre':rows})
+            with open(os.environ['GITHUB_ENV'],'a') as env:
+                print('D1_SYNCED_PRECHECK='+binding,file=env)
+            return rows
+    return read_database(plan['checks'],'pre')
+
+
 def public_rows(content):
     values = json.loads(content)
     return {row[0]: row for row in values} if isinstance(values, list) else values
@@ -385,7 +414,7 @@ def main():
         save(args.state / 'snapshot.json', plan)
         try:
             files, checks, web, browser = compile_plan(entries, Path('.'), args.queue)
-            pre = read_database(checks, 'pre')
+            pre = prepare_database(plan | dict(files=files,checks=checks,web=web),args.state)
         except Exception:
             report(plan, '历史预检失败，所选版本留队')
             raise

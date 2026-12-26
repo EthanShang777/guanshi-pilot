@@ -353,6 +353,16 @@ def shadow_qcc(rows,incoming):
     return selected
 
 
+def awaiting_acceptance(db, prior, query):
+    # A hit can only defer work. A miss never authorizes a packet, and the
+    # normal full projection still rechecks the IDs if another writer raced.
+    if not prior:
+        return False
+    keys=sorted({r['event_id'] for r in prior})
+    return bool(query(db, 'SELECT event_id FROM financing_events WHERE event_id IN '
+                      '(SELECT value FROM json_each(?)) LIMIT 1',[json.dumps(keys)]))
+
+
 def main(queue,limit):
     import publish_master,d1,fund_master
     entries=q.pending(queue)
@@ -369,6 +379,9 @@ def main(queue,limit):
     incoming=[x for x in incoming if restricted.get(normalized_name(x['company']),x['cid'])==x['cid']]
     if not items and not incoming:return
     db=d1.database()
+    if not (incoming and os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch') and awaiting_acceptance(db,prior,d1.query):
+        print('Outstanding events already present. Awaiting acceptance without rewriting.')
+        return
     rows=publish_master.cloud_rows(db)
     if prior:
         seen={r['event_id'] for r in rows}

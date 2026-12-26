@@ -160,7 +160,14 @@ def verify_synced():
     plan=json.loads((tmp/'history-receipt/snapshot.json').read_bytes())
     require(all(original[k]==plan[k] for k in ('snapshot','files','entries','checks','web')),
             'The frozen publication scope changed')
-    post=read_database(plan['checks'],'post',pre=original['d1Pre'])
+    if binding:=os.environ.get('D1_SYNCED_PRECHECK'):
+        from history_queue import synced_binding
+        require(binding==synced_binding(original,plan), 'Changed D1 evidence within page recovery')
+        post=plan['d1Pre']
+        require(len(post)==len(plan['checks']), 'Incomplete synchronized proof')
+        print('Reusing identical strict readback before upload only',len(post))
+    else:
+        post=read_database(plan['checks'],'post',pre=original['d1Pre'])
     require(post and all(r['final'] and r['writes']==0 for r in post), 'Incomplete read-only verification')
     print('Already synchronized, verified against original preflight:',len(post))
 

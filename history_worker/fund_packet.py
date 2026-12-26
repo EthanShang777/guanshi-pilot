@@ -78,6 +78,9 @@ def prepare(queue,seeds):
         print('No independent fund packet ready')
         return
     db=d1.database()
+    if fb.awaiting_acceptance(db,prior,d1.query):
+        print('Previous release awaiting acceptance')
+        return
     facts=fm.read_facts(db,d1.query)
     active={r[2] for r in facts}
     seeds=[s for s in seeds if s['fundId'] not in active]
