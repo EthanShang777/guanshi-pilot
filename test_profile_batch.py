@@ -457,6 +457,20 @@ class CompoundDisclosureTests(unittest.TestCase):
 
 
 class PublicationStability(unittest.TestCase):
+    def test_navigation_terminal_does_not_prove_aircraft_manufacturing(self):
+        from profile_batch import hold_ambiguous_lines
+        def entry(text):
+            return dict(name='示例导航',status='verified',products=[
+                dict(productName='P10',description=text,pathVerified=True,
+                     rootId='aerospace',group='飞行器与整机',direction='无人机')])
+        terminal=entry('P10 无人机定位终端')
+        aircraft=entry('P10 无人机，搭载定位终端')
+        old=dict(name='示例导航',status='queued',products=[])
+        out=dict(companies={A:terminal,B:aircraft,C:terminal})
+        self.assertEqual(hold_ambiguous_lines(out,dict(companies={A:old}),{C}),[A])
+        self.assertEqual(out['companies'],{A:old,B:aircraft,C:terminal})
+        self.assertEqual(out['coverage']['verified'],2)
+
     def test_hold_unattributed_testimonial_even_for_one_industry(self):
         from profile_batch import hold_ambiguous_lines
         def entry(quote):

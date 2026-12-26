@@ -253,6 +253,17 @@ class ParallelReview(w.Worker):
         self.checkpoint(self.state)
 
 
+def unattributed_product(product, company):
+    text=(product.get('description') or '').strip()
+    # An airframe accessory can have its own model number and brand.
+    if (product.get('direction')=='无人机' and product.get('group')=='飞行器与整机'
+            and re.search(r'无人机\s*(?:用)?(?:定位|导航)终端',text)):
+        return True
+    # A press release may quote a partner describing its own industry.
+    return bool(not product.get('productName') and company and company not in text
+                and re.match(r'^[“「"‘][^，,。！？]{2,60}[，,]\s*(?:我们|我司|本公司)',text))
+
+
 def hold_ambiguous_lines(value, prior, frozen):
     """Keep unattributed offerings in the checkpoint until the subject is clear."""
     from classification_scope import refresh_coverage
@@ -262,22 +273,16 @@ def hold_ambiguous_lines(value, prior, frozen):
         if key in frozen:
             continue
         products=entry.get('products',[])
-        # Release articles may quote a partner speaking about its own industry.
-        # An opening first-person testimonial cannot identify the issuer's product.
-        testimonial=any(
-            not p.get('productName') and entry.get('name') and entry['name'] not in quote
-            and re.match(r'^[“「"‘][^，,。！？]{2,60}[，,]\s*(?:我们|我司|本公司)',quote)
-            for p in products for quote in [(p.get('description') or '').strip()])
-        if not testimonial and len({r for r,_,_ in levels.verified(entry)})<2:
-            continue
-        if not testimonial and any(p.get('productName') for p in products):
-            continue
-        # An independently pinned company path takes precedence over products.
-        if not testimonial and key in SOURCES and SOURCES[key][0]==entry.get('name'):
-            continue
+        uncertain=any(unattributed_product(p,entry.get('name')) for p in products)
+        if not uncertain:
+            if len({r for r,_,_ in levels.verified(entry)})<2 or any(p.get('productName') for p in products):
+                continue
+            # An independently pinned company path takes precedence over products.
+            if key in SOURCES and SOURCES[key][0]==entry.get('name'):
+                continue
         old=prior.get('companies',{}).get(key)
         if old and (old.get('name')!=entry.get('name') or
-                    (old.get('products') and (not testimonial or old['products']==products))):
+                    (old.get('products') and (not uncertain or old['products']==products))):
             continue
         if old:
             value['companies'][key]=deepcopy(old)
