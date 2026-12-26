@@ -171,9 +171,21 @@ def select(state, now, limit, leads):
         buckets[bucket].append(k)
     # New explicit website leads should not wait behind old quarantines.
     buckets['lead']=deque(sorted(buckets['lead'],key=lambda k:k not in leads))
-    # Within each bucket give new IDs priority over rule-change requeues.
-    for key in ('gap','priority','other'):
-        buckets[key]=deque(sorted(buckets[key],key=lambda k:bool(current[k].get('attempts'))))
+    # Rank only already-due tasks, preserving the mix and the dedicated website
+    # lane. A saved link is a scheduling hint, never proof or a new input URL.
+    from business_queue import listing_only
+    from recent_company import safe_lead
+    known=state.get('businessQueue',{}).get('seenLinks',{})
+    def source_rank(k):
+        task=current[k]
+        if task['status']=='identity_conflict' or task['company'].get('identityCandidates'):
+            return 2
+        if any(safe_lead(u) and not listing_only(u) for u in task['company'].get('seedSourceUrls',[])):
+            return 0
+        return 1 if known.get(k) else 2
+    for key in ('gap','priority','other','due'):
+        buckets[key]=deque(sorted(buckets[key],key=lambda k:(
+            source_rank(k), key!='due' and bool(current[k].get('attempts')))))
     pattern=('lead','gap','priority','other','gap','due','priority','other','lead','gap')
     chosen=[]
     for i in range(limit):

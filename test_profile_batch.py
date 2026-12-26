@@ -203,6 +203,23 @@ class ProductQualityTests(unittest.TestCase):
         state['companies'][A]['quarantinedClassifications']=[{}]
         self.assertEqual(select(state,NOW,1,{B:'https://example.org/'}),[B])
 
+    def test_prioritize_existing_public_sources_only_within_due_work(self):
+        state=make_state(A,B,C,D)
+        state['companies'][A]['company']['seedSourceUrls']=['https://www.qcc.com/firm/example']
+        state['companies'][C]['company']['seedSourceUrls']=[LINK]
+        state['companies'][D]['nextCheckAt']=w.iso(NOW+timedelta(days=1))
+        state['businessQueue']={'seenLinks':{A:False,B:True,D:True}}
+        self.assertEqual(select(state,NOW,3,{}),[C,B,A])
+        self.assertEqual(select(state,NOW,1,{A:LINK,D:LINK}),[A])
+
+    def test_prior_sources_do_not_promote_identity_holds(self):
+        state=make_state(A,B)
+        for task in state['companies'].values():
+            task['status']='identity_conflict'
+        state['companies'][B]['status']='rule_unmatched'
+        state['businessQueue']={'seenLinks':{A:True,B:True}}
+        self.assertEqual(select(state,NOW,2,{}),[B,A])
+
 
 class SubsectorTests(unittest.TestCase):
     def test_independent_review_requires_exact_identity_and_path(self):
