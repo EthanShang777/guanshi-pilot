@@ -103,6 +103,13 @@ class ClassificationPublication(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             snapshot_run('owner/repo', lambda _: {'workflow_runs': []})
 
+    def test_live_hash_after_large_inventory(self):
+        value = {'schemaVersion': 1, 'companies': {}}
+        body = json.dumps({'inventory': 'a' * 20_000_001, 'sourceHash': source_hash(value)}).encode()
+        self.assertTrue(already_published(value, lambda *a, **kw: BytesIO(body)))
+        with self.assertRaises(ValueError):
+            already_published(value, lambda *a, **kw: BytesIO(body[:-1]))
+
     def test_a_saved_result_is_not_mistaken_for_a_published_result(self):
         value = {'schemaVersion': 1, 'companies': {'a': {'status': 'queued'}}}
         fetch = lambda *args, **kwargs: BytesIO(json.dumps({'sourceHash': 'old'}).encode())

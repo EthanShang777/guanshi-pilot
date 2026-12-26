@@ -27,7 +27,7 @@ def already_published(value, fetch=urlopen):
                       headers={'Cache-Control': 'no-cache', 'User-Agent': 'Guanshi-Classification-Publication/1'})
     try:
         with fetch(request, timeout=25) as response:
-            data = json.loads(response.read(20000000))
+            data = json.load(response)
     except HTTPError as error:
         if error.code == 404:
             return False
