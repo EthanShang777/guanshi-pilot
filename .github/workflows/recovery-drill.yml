@@ -1,0 +1,74 @@
+name: Guanshi recovery drill
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/guanshi-recovery-drill']
+permissions:
+  contents: read
+concurrency:
+  group: guanshi-recovery-drill
+  cancel-in-progress: false
+jobs:
+  seal:
+    if: >-
+      github.repository == 'EthanShang777/guanshi-pilot' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/guanshi-recovery-drill')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: "python3 -m pip install --only-binary=:all: cryptography==50.0.0 PyYAML==6.0.3"
+      - name: Seal synthetic failed preflight with fixture key
+        run: python3 -B recovery_drill.py seal "$RUNNER_TEMP/snapshot.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-issuer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot.bin
+          retention-days: 1
+          if-no-files-found: error
+  resume:
+    needs: seal
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: "python3 -m pip install --only-binary=:all: cryptography==50.0.0 PyYAML==6.0.3"
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-issuer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/handoff
+      - name: Rebuild and verify from the first runner
+        run: python3 -B recovery_drill.py resume "$RUNNER_TEMP/handoff/snapshot.bin"
+      - name: Simulate dispatch failures and verify workflow boundaries
+        run: |
+          python3 -B recovery_drill.py suite
+          python3 -B cloud-watch/offline_checks.py
+      - name: Verify synthetic company pages at three widths
+        run: |
+          npm install --prefix "$RUNNER_TEMP/site-browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/site-browser/node_modules/playwright"
+          export CHROMIUM_BIN="$(command -v google-chrome)"
+          test -x "$CHROMIUM_BIN"
+          node --test issuer_probe.test.cjs
+      - name: Report configuration separately from synthetic results
+        env:
+          HISTORY: ${{ vars.GUANSHI_SYNCED_RECOVERY == 'true' }}
+          RESEARCH: ${{ vars.GUANSHI_RESEARCH_QUEUE == 'true' }}
+          SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' }}
+          BATCH: ${{ vars.GUANSHI_ISSUER_PUBLICATION == 'true' }}
+          KEY_PRESENT: ${{ secrets.GUANSHI_ISSUER_SNAPSHOT_KEY != '' }}
+        run: |
+          {
+            echo 'Synthetic recovery verified. No production publish or database connection.'
+            echo "Recovery=$HISTORY Research=$RESEARCH Snapshots=$SNAPSHOTS Batch=$BATCH KeyPresent=$KEY_PRESENT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

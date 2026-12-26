@@ -68,12 +68,35 @@ def persist(old, prior, reports, issue, history, archive):
     return True
 
 
-def live(reports,issue):
+def readback_reason(error):
+    # Never print page contents, company identifiers or URLs from an exception.
+    if isinstance(error, OSError):
+        return 'transport'
+    if isinstance(error, (json.JSONDecodeError, UnicodeDecodeError)):
+        return 'invalid_response'
+    for code, prefixes in (
+        ('index', ('public index mismatch', 'missing directory item ')),
+        ('edition', ('public daily mismatch', 'stale homepage')),
+        ('evidence', ('missing daily evidence ', 'missing daily source', 'missing source ')),
+        ('relation', ('wrong financing link ', 'stale link from company', 'missing direct research link ')),
+        ('update', ('updates mismatch', 'missing direct follow-up link', 'missing same-day research update',
+                    'missing follow-up for ')),
+        ('article', ('missing article or anchor ',)),
+    ):
+        if str(error).startswith(prefixes):
+            return code
+    return 'unclassified'
+
+
+def live(reports,issue, *, reasons=None):
     try:
         verify(live_reader(),reports,issue)
         return True
     except (OSError, ValueError) as error:
-        print('Waiting for public match:',type(error).__name__)
+        reason = readback_reason(error)
+        if reasons is not None:
+            reasons.append(reason)
+        print('Waiting for public match:',type(error).__name__,reason)
         return False
 
 
@@ -86,6 +109,13 @@ def audit_day(event,stamp):
     if event=='schedule' and stamp.time()<FIRST_AUDIT:
         return stamp.date()-timedelta(days=1)
     return stamp.date()
+
+
+def check_inputs():
+    from main_scope import compatible
+    remote = command('git','ls-remote','origin','refs/heads/main').stdout.split()[0]
+    checked = command('git','rev-parse','HEAD').stdout.strip()
+    require(compatible(Path('.'),checked,remote,'research'),'research inputs advanced, review latest checkout')
 
 
 def publish(reports,issue,expected_day,*,saved_comment=False):
@@ -111,10 +141,7 @@ def publish(reports,issue,expected_day,*,saved_comment=False):
             if live(reports,issue):
                 return
     require(today()==expected_day,'midnight rollover, recheck on the next cycle')
-    from main_scope import compatible
-    remote = command('git','ls-remote','origin','refs/heads/main').stdout.split()[0]
-    checked = command('git','rev-parse','HEAD').stdout.strip()
-    require(compatible(Path('.'),checked,remote,'research'),'research inputs advanced, review latest checkout')
+    check_inputs()
     if live(reports,issue):
         return
     print('Requesting serial refresh from',run,flush=True)
@@ -128,6 +155,92 @@ def publish(reports,issue,expected_day,*,saved_comment=False):
     raise RuntimeError('Pages readback failed. Research is saved on main. Retry from the current snapshot.')
 
 
+def queued_delivery(reports, issue, day, store, *, resume=False):
+    from research_delivery import Delivery, fingerprint
+    # persist() may have archived yesterday's edition during the main transaction.
+    version = fingerprint(reports, issue, read(updates.FILE))
+    current = issue['date'] == str(day) or any(r.get('published') == str(day) for r in reports.values())
+    if resume:
+        if not store.record:
+            return 'idle'
+        if store.record['version'] != version:
+            return 'superseded'
+        if store.record['status'] == 'verified':
+            return 'idle'
+    require(today() == day and issue['date'] <= str(day), 'Invalid publication day')
+    check_inputs()
+    item = Delivery(store,version,issue['date'],os.environ['GITHUB_RUN_ID'])
+    reasons = []
+
+    def matched():
+        if live(reports,issue,reasons=reasons):
+            check_inputs()
+            item.mark('verified')
+            return True
+        return False
+
+    if matched():
+        return 'verified'
+    reason = reasons[-1] if reasons else 'unclassified'
+    if item.status in ('reserved','uncertain','review','expired'):
+        return item.status
+    if not current:
+        return item.mark('expired',reason)
+    if reason in ('transport','invalid_response','unclassified'):
+        return item.mark('unavailable',reason)
+    try:
+        base = str(publication_base())
+    except ValueError as error:
+        if str(error) == WAIT_IDENTITY:
+            return item.mark('waiting_snapshot',reason)
+        if str(error) == 'daily publication in progress':
+            return item.mark('waiting_daily',reason)
+        raise
+    payload = dispatch_payload(base)
+    if matched():
+        return 'verified'
+    reason = reasons[-1] if reasons else 'unclassified'
+    if reason in ('transport','invalid_response','unclassified'):
+        return item.mark('unavailable',reason)
+    check_inputs()
+    require(today()==day,'midnight rollover, recheck on the next cycle')
+    if not item.reserve(base):
+        return item.status if item.status == 'review' else item.mark('readback_pending',reason)
+    # Reserve durably first. A crash or lost reply must never resend blindly.
+    try:
+        check_inputs()
+        require(today()==day,'midnight rollover, recheck on the next cycle')
+    except Exception:
+        item.mark('review','inputs_changed')
+        raise
+    try:
+        api(f'repos/{REPO}/actions/workflows/daily.yml/dispatches',payload)
+    except Exception:
+        item.mark('uncertain','dispatch')
+        raise
+    item.mark('requested')
+    deadline=time.monotonic()+720
+    time.sleep(60)
+    while time.monotonic()<deadline:
+        if matched():
+            return 'verified'
+        time.sleep(24)
+    return item.mark('readback_pending',reasons[-1] if reasons else 'unclassified')
+
+
+def queue_status(reports,issue,day,*,resume=False):
+    from research_delivery import Store
+    store = Store()
+    status = queued_delivery(reports,issue,day,store,resume=resume)
+    record = store.record or {}
+    line = (f"Research delivery · {status} · edition {record.get('edition','-')} · "
+            f"attempts {len(record.get('bases',[]))} · reason {record.get('reason') or '-'}")
+    print(line)
+    with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+        print(line,file=out)
+    return status
+
+
 def main():
     require(os.getenv('GITHUB_REPOSITORY')==REPO and os.getenv('GITHUB_REF')=='refs/heads/main'
             and os.getenv('GITHUB_ACTIONS')=='true','run only in the main repository')
@@ -138,6 +251,13 @@ def main():
     require(bool(comment_id)==(os.environ['GITHUB_EVENT_NAME']=='issue_comment'),
             'incorrect trigger')
     old,prior=read(INDEX),read(DAILY)
+    enabled = os.getenv('GUANSHI_RESEARCH_QUEUE') == 'true'
+    if os.getenv('RESEARCH_RESUME_ONLY') == 'true':
+        require(enabled and os.environ['GITHUB_EVENT_NAME']=='schedule' and not comment_id,
+                'Invalid research continuation')
+        status = queue_status(old,prior,day,resume=True)
+        require(status in ('verified','idle','superseded'), 'Research not verified: '+status)
+        return
     history=read(updates.FILE)
     archive=history.copy()
     reports,issue=receive(old,prior,collect(day,comment_id),day,strict=bool(comment_id),archive=archive)
@@ -150,7 +270,12 @@ def main():
     gaps=missing(reports,due)
     delivery='not_checked'
     # A Monday weekly packet may arrive before the new daily and vice versa.
-    if changed or comment_id or issue['date']==str(day) or any(
+    if enabled and (changed or comment_id or issue['date'] in {str(day),str(due)}
+                    or any(r.get('published')==str(day) for r in reports.values())):
+        delivery=queue_status(reports,issue,day)
+        require(delivery=='verified' or (delivery=='waiting_snapshot' and changed and comment_id
+                and stamp.time()<FIRST_AUDIT), 'Research not verified: '+delivery)
+    elif changed or comment_id or issue['date']==str(day) or any(
             r.get('published')==str(day) for r in reports.values()):
         delivery=publish(reports,issue,day,saved_comment=bool(changed and comment_id)) or 'verified'
     elif due<day and issue['date']==str(due):

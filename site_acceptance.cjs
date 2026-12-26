@@ -5,6 +5,9 @@ const base = 'https://ethanshang777.github.io/guanshi-pilot/';
 const co = '2a75787510071485a549cd22', deal = '83d2b9d62f2c245603d6a709';
 const fund = '67606dab710f930db2f665e4', brand = 'e65ea8be29f79df5385f2e01';
 
+const probePath = process.env.ISSUER_BROWSER_PROBE;
+const probe = probePath ? JSON.parse(require('node:fs').readFileSync(probePath, 'utf8')) : null;
+
 async function verify(browser, width) {
   const page = await browser.newPage({viewport:{width,height:844}});
   page.setDefaultTimeout(30000);
@@ -94,6 +97,7 @@ async function verify(browser, width) {
   metrics.searchMs=Date.now()-start;
   const links=await page.locator('.aw-suggestions a').evaluateAll(els=>els.map(e=>e.href));
   for(const id of [fund,brand])assert(links.some(url=>url.includes(id)));
+  if (probe) await require('./issuer_probe.cjs')(page,visit,probe);
   console.log(JSON.stringify(metrics));
   assert.deepEqual(errors,[]);
   await page.close();
@@ -113,6 +117,10 @@ async function verify(browser, width) {
     const results=await Promise.allSettled([320,390,1280].map(w=>verify(browser,w)));
     for(const result of results)if(result.status==='rejected')throw result.reason;
     assert.equal(await manifest(),before);
+    if (probe) {
+      const output = require('node:path').join(require('node:path').dirname(probePath),'issuer-browser.json');
+      require('node:fs').writeFileSync(output,JSON.stringify({run:probe.run,proof:probe.proof,widths:[320,390,1280]}),{flag:'wx'});
+    }
     console.log('Verified manifest',before);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

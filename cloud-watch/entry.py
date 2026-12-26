@@ -89,6 +89,7 @@ def inspect(root,claim,post):
     if claim['inspect']:
         try:
             state['health']=monitor.monitor(now,state)
+            print(json.dumps({'dailyStatus':state.get('dailyStatus')},sort_keys=True))
             state['errors']=0
         except Exception as err:
             import traceback

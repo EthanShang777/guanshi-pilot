@@ -151,26 +151,34 @@ def disclosed_claims(companies, profiles, claims):
 
 def audit(root, index, identity, record, groups):
     """Verify the actual shards, including previously reviewed redirects, before upload."""
+    from issuer_quarantine import digest, review_queue, timeline
     companies, claims = {}, defaultdict(set)
+    events, bindings = {}, defaultdict(set)
     for path in root.glob('company-??.json'):
         for k, row in json.loads(path.read_bytes()).items():
             if not row.get('redirect'):
+                events[k] = timeline(row)
                 companies[k] = {f:row.get(f) for f in ('name','registeredName','registration')}
 
-    def bind(event, name, expected=None):
+    def bind(event, name, expected=None, source=None):
         event = identity['deal'].get(event, event)
         if name and event in index:
             owner = index[event][11].removeprefix('company.html?id=')
             if expected is None or identity['company'].get(expected, expected) == owner:
                 claims[owner].add(name)
+                bindings[owner].add(digest([event, name, source]))
 
     for event in json.loads(Path('ledger.json').read_bytes())['events']:
-        bind(stable_id('event','cv:flash:'+str(event['id'])), event.get('registered_name'))
+        bind(stable_id('event','cv:flash:'+str(event['id'])), event.get('registered_name'), source=event.get('sources'))
     for k, fact in json.loads((root/'recent-company-evidence.json').read_bytes())['facts'].items():
-        bind(fact.get('eventId'), fact.get('declaredName'), k)
+        bind(fact.get('eventId'), fact.get('declaredName'), k, fact)
     profiles = json.loads((root/'financing-profiles.json').read_bytes())
     disclosed_claims(companies, profiles, claims)
     errors, pending = conflicts(companies, claims)
+    for k, profile in profiles.items():
+        if k in claims:
+            bindings[k].add(digest(profile))
+    quarantine = review_queue(errors, companies, claims, events, index, identity, record, bindings)
     # Reviewed profile pins must follow a redirect in the same release.
     for event, review in json.loads(Path('daily-profile-review.json').read_bytes()).items():
         if not review.get('disclosedLegal') or review.get('hold'):
@@ -224,7 +232,7 @@ def audit(root, index, identity, record, groups):
                     if e[0] in ('deal.html?id='+primary,'deal.html?id='+old)]
             if len(back)!=1 or back[0][0]!=deal['href'] or back[0][7]!=deal['companyHref']:
                 errors.add(('issuer_backlink',primary,inst))
-    return dict(companies=len(companies), reviewed=len(groups), pending=sorted(pending),
+    return dict(quarantine=quarantine, companies=len(companies), reviewed=len(groups), pending=sorted(pending),
                 namesakes=namesake_review(companies,index),
                 retained=sum(len(g['financings']) for g in groups),
                 redirects=sum(len(g['archives']) for g in groups),

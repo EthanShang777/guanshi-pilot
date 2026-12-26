@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parent
 REPO='EthanShang777/guanshi-pilot'
 GH='gh'
 HASH='976523f7b0cbc4fbd5ee203a0b9f46c8d68933d527ea6e0010c4ea906f44d58c'
-DAILY_HASH='44a7bac2ccfbfe5ee82daeea1398539583e44a629f8c8508d20db8932451ed92'
+DAILY_HASH='1367473845467592b5eb72dc71b1dc386f8e097ee0d9425b80f84dcc05219542'
 def daily_contract():
     return [('history_worker/daily_guard.py',HASH),('.github/workflows/daily.yml',DAILY_HASH)]
 

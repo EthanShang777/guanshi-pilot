@@ -38,7 +38,7 @@ def verify_blocked_daily(meta, jobs, ledger, saved):
             and meta.get('display_title')=='Guanshi automatic daily','Expected original automatic run')
     update,=[j for j in jobs if j['name']=='update']
     steps={s['name']:s['conclusion'] for s in update['steps']}
-    require(update['conclusion']=='failure'
+    require(len(steps)==len(update['steps']) and update['conclusion']=='failure'
             and any(j['name']=='automatic' and j['conclusion']=='success' for j in jobs)
             and all(steps.get(n)=='success' for n in (
                 'Freeze the scheduled history queue',FETCH,SYNC,SAVE,
@@ -81,6 +81,9 @@ def main():
     if direct:
         require(inputs.get('resume_ledger_run')==run and inputs.get('history_queue_snapshot')==snapshot
                 and str(meta['id'])==run, 'Mixed source and snapshot')
+        if env.get('GITHUB_ACTOR') == 'github-actions[bot]':
+            from synced_recovery import check_receiver
+            check_receiver(env, int(run), {k:v for k,v in inputs.items() if v})
         directory=tmp/'original-ledger'
         subprocess.run(['gh','run','download',run,'-n','financing-ledger-1','-D',str(directory)],check=True)
         ledger=Path('ledger.json').read_bytes()

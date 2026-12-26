@@ -75,3 +75,14 @@ AIHOT 供私人研究选题，启用前核对[使用范围](https://aihot.news/t
 观察 Actions 和 [正式站](https://ethanshang777.github.io/guanshi-pilot/) 的实际更新时间，逐项核对首页、当期目录、全文索引、来源和证据锚点。融资工作流成功本身不代表研究验收通过。正文和索引中的 dotsComment 对应 GitHub 评论 ID。失败时先查当前提交和回读结果。可通过本研究工作流的 Run workflow 重新核对当天收件与发布，避免重复发稿。
 
 开发自检可运行 `python3 -m unittest test_dots_research test_research_cycle test_investor_brief test_research_updates`、`python3 research_cycle.py plan` 和 `python3 research_cycle.py live`。测试使用过去一整期的公开材料回放，不写正式站。
+
+## 研究交付队列（默认关闭）
+
+仓库变量 `GUANSHI_RESEARCH_QUEUE` 等于 `true` 时，收件流程对已经保存到 main 的研究版本登记交付状态。每小时第 35 分钟的续接任务和收件任务共用 `dots-research-inbox` 并发组。开关关闭时，收件流程沿用原有发布方式，续接任务不执行。启用前需要确认 Actions 可以写入独立的 `codex/research-delivery` 分支和请求现有日更工作流。
+
+每次刷新都会核验完整周报索引、当期日报和累计补充内容，所以队列只保留最新待发布版本。版本指纹覆盖这三项的实际保存内容。独立分支只记录指纹、期次、首次登记的运行编号、状态、已尝试的 Pages 基准和原因分类。检查点只允许快进，遇到并发冲突停止。若稿件保存后登记中断，原有收件巡检能重新登记当期版本。小时任务不会读取收件箱、生成新稿，也不会替换版本不一致的记录。
+
+- `waiting_snapshot`、`waiting_daily` 和 `unavailable` 分别表示等待兼容版本、日更结束或可靠回读。遇到这些情况时保留稿件。
+- 提交前写入 `reserved`。同一研究版本对同一 Pages 基准只请求一次，最多尝试两个不同基准。请求只传 `published_run`。收到响应后记为 `requested`，超时未确认记为 `readback_pending`。
+- `reserved` 中断、`uncertain` 和 `review` 只继续核验，不自动重发。先查原运行和下游发布记录，禁止通过删除检查点强制重试。过期日报只核验，不回滚当期内容。周报先到时仍可交付当天的新周报。
+- 只有线上完整核验通过并再次确认研究输入兼容后才记为 `verified`。新版本替代旧版本不等于旧版本已经单独上线。

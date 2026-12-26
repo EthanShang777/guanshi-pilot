@@ -203,7 +203,45 @@ def accepted_intros(keys, read):
     return prior
 
 
-def evidence(state, rows, prior=None, *, recheck=None):
+def existing_business(row, brief):
+    # Match the text requirement in publication_guard.business_level.
+    facts = ((row.get('research') or {}).get('fields') or {}).get('business') or []
+    return bool((facts and facts[0].get('text')) or brief.get('business'))
+
+
+def statement_matches_sources(key, legal, task, fact, sources):
+    company = task.get('company') or {}
+    result = task.get('result') or {}
+    counts = (result.get('diagnostics') or {}).get('counts') or {}
+    if (company.get('namesakes') or company.get('identityCandidates')
+            or company.get('registeredName') not in (None, '', legal)
+            or any(obj.get(field) not in (None, key) for obj, field in
+                   ((company, 'id'), (company, 'companyId'), (result, 'companyId')))
+            or result.get('status') == 'identity_conflict' or counts.get('ambiguousMatches')):
+        return False
+    # Research and reviewed facts have already been checked against today's
+    # documents or reviewed record. Original facts need a current fingerprint.
+    source = sources.get(fact['url'])
+    if source is None:
+        return fact['method'] in ('research', 'reviewed')
+    return source[2] == fact['hash'] and not source[0]
+
+
+def isolated_issuers(rows, profiles):
+    from issuer_review import conflicts, disclosed_claims
+    from issuer_quarantine import components, timeline
+    claims = defaultdict(set)
+    disclosed_claims(rows, profiles, claims)
+    errors, _ = conflicts(rows, claims)
+    if not errors:
+        return set()
+    groups = components(errors, {k:timeline(row) for k,row in rows.items()})
+    return {k for group in groups for k in group}
+
+
+def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
+    if isolated is None:
+        isolated = isolated_issuers(rows, {})
     # Compare a source binding with today's company, not with an old display alias.
     names = {k:r.get('registeredName') or r['name'] for k,r in rows.items()}
     repeated = Counter(normalized_name(n) for n in names.values())
@@ -245,7 +283,7 @@ def evidence(state, rows, prior=None, *, recheck=None):
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
                   and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                   and not public.get('products'))
-        if (row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
+        if (k in isolated or row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_gap)
                 or task.get('active') is False):
             yield k,'identity',None
@@ -296,6 +334,18 @@ def evidence(state, rows, prior=None, *, recheck=None):
             yield k,'pending',None
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}
+        # Keywords alone must not displace an independently verified statement.
+        # Keep the accepted text and URL together, without borrowing other terms.
+        fact = statements.get(k)
+        if (not headlines and fact and k not in pending and not row.get('identityCandidates')
+                and task.get('status') != 'identity_conflict' and public.get('status') != 'identity_conflict'
+                and statement_matches_sources(k, names[k], task, fact, sources)):
+            if recheck is not None:
+                recheck.add(k)
+            accepted = (prior or {}).get(k) or {}
+            if accepted.get('title') == fact['text'] and accepted.get('url') == fact['url']:
+                yield k,'retained',dict(title=fact['text'], url=fact['url'], hash=fact['hash'])
+                continue
         if len(headlines) > 1:
             # A second description cannot revoke the first by wording alone.
             # Recheck the legal identity, active source and exact prior text.
@@ -360,15 +410,18 @@ def project(records, state, audit=None, *, prior=None):
     if len(rows)!=read('manifest')['companies'] or not brands:
         raise ValueError('Incomplete release')
     briefs = read('answer-briefs')
+    profiles = read('financing-profiles') if (records/'financing-profiles.json').exists() else {}
+    isolated = isolated_issuers(rows, profiles)
     recheck = set()
-    candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows,recheck=recheck)}
+    candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows,recheck=recheck,isolated=isolated)}
     conflicts = {k for k,(reason,_) in candidates.items() if reason=='conflict'}
     retained = []
-    if (conflicts or recheck) and prior is not None:
-        approved = prior(conflicts | recheck)
+    needed = {k for k in conflicts | recheck if not existing_business(rows[k], briefs.get(k) or {})}
+    if needed and prior is not None:
+        approved = prior(needed)
         if approved:
-            for k,reason,obj in evidence(state,rows,approved):
-                if reason=='retained':
+            for k,reason,obj in evidence(state,rows,approved,isolated=isolated):
+                if reason=='retained' and k in needed:
                     candidates[k] = ('headline',obj)
                     retained.append(k)
     status = Counter()
@@ -383,8 +436,7 @@ def project(records, state, audit=None, *, prior=None):
             info.pop('intro',None)
             info.pop('brands',None)
             reason,obj = candidates.get(k,('missing',None))
-            fields = (row.get('research') or {}).get('fields',{})
-            if fields.get('business') or (briefs.get(k) or {}).get('business'):
+            if existing_business(row, briefs.get(k) or {}):
                 reason = 'existing'
             elif obj:
                 info['intro'] = {a:v for a,v in obj.items() if a!='hash' and v}

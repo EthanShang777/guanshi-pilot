@@ -7,6 +7,7 @@ import page_recovery as pages
 import recovery_receipts as recovery
 import source_followup as followup
 import repair_watch as repairs
+import daily_status
 R=alert.ROOT
 A=R/'alerts'
 TZ=ZoneInfo('Asia/Shanghai')
@@ -201,7 +202,7 @@ def restored_business_gate(s,failed,steps,synced):
                 return rid
         except (OSError,KeyError,ValueError,TypeError):continue
 
-def coverage_gate_receipt(s,run,steps,problems):
+def coverage_gate_receipt(s,run,steps,problems,gates=None):
     rid=run['id']
     status=steps.get(pages.COVERAGE_GATE)
     if status not in ('failure','success'):return
@@ -215,6 +216,8 @@ def coverage_gate_receipt(s,run,steps,problems):
         if (receipt['run']!=str(rid) or not receipt['checked'] or not receipt['baseline']
                 or (status=='success' and (receipt['losses'] or receipt['reducedTotals']))):
             raise ValueError('Invalid publication comparison')
+        if status=='failure' and gates is not None:
+            gates[key]=daily_status.gate_reasons(receipt)
         if not receipt_path.exists():save(receipt_path,receipt)
         if status=='success':
             s['coverageGate']=dict(key=key,status=status,baseline=receipt['baseline'],
@@ -925,6 +928,7 @@ def monitor(t,s):
     today=[r for r in useful if same(r)]
     if t.hour>=7 and t.hour*60+t.minute>=440 and not any(r['path'].endswith('/history-finance-preflight.yml') for r in today):problems['早间预检缺失']='未见有效运行'
     automatic=automatic_attempts(t,today,jobs,problems)
+    gates={}
     deployed=False
     seen_site=False
     releases=[]
@@ -1024,7 +1028,7 @@ def monitor(t,s):
             continue
         if blocked:
             if problems.get('运行失败或超时 daily.yml')==r['id']:problems.pop('运行失败或超时 daily.yml')
-            coverage_gate_receipt(s,r,steps,problems)
+            coverage_gate_receipt(s,r,steps,problems,gates)
             continue
         # A skipped downstream UI check is not a second incident.
         history_only={k for k,v in steps.items() if v=='failure'}=={'Read back frozen history from D1 and Pages'}
@@ -1043,6 +1047,8 @@ def monitor(t,s):
                 except (OSError,sp.SubprocessError,ValueError,KeyError,TypeError,StopIteration):
                     problems['历史版本清单读取失败']=r['id']
         if result=='success' and not verdict(steps):seen_site=True
+    # Observational only. Do not use this summary to suppress alerts or dispatch work.
+    s['dailyStatus']=daily_status.summarize(t.date(),automatic,cache,gates,synced)
     if len(ready)>s.get('lastReady',len(ready)) and t.hour>=9 and deployed and not any(r['conclusion'] is None for r in automatic):
         s['queueGrowth']=len(ready)
     s['lastReady']=len(ready)

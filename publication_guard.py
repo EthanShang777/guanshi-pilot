@@ -209,6 +209,14 @@ def baseline(marker, folder):
     return snapshot(records,run)
 
 
+def bind_batch_inputs(report, site, statefile, marker):
+    """Only record hashes. Never put the enrichment state into a public tree."""
+    from issuer_quarantine import digest
+    from safe_batch import fingerprint
+    report['batchInputs'] = dict(candidate=fingerprint(site), evidence=digest(read(statefile)),
+                                 marker=digest(marker))
+
+
 def main():
     run = os.environ['GITHUB_RUN_ID']
     root = Path('public/records')
@@ -222,6 +230,11 @@ def main():
     report_path = Path(os.environ['RUNNER_TEMP']) / 'coverage-preflight.json'
     report_path.write_text(json.dumps(report,ensure_ascii=False))
     if finance := report.get('financing'):
+        # Preserve the original receipt even if the optional inputs are unavailable.
+        statefile = report_path.parent/'company-input.json'
+        if finance.get('issuerAudit',{}).get('quarantine') and statefile.is_file():
+            bind_batch_inputs(report,root.parent,statefile,marker)
+            report_path.write_text(json.dumps(report,ensure_ascii=False))
         print('Financing review',finance['indexed'],'indexed',finance['reviewed'],'verified',
               finance['candidateEvents'],'flagged events',finance['counts'])
         if finance['errors']:

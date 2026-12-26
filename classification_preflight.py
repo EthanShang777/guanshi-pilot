@@ -15,6 +15,9 @@ import publication_guard as guard
 def check_result(before, after, redirects, report):
     diff = guard.compare(before, after, redirects)
     diff['financingErrors'] = after['financing']['errors']
+    cases = after['financing'].get('issuerAudit', {}).get('quarantine', [])
+    if cases:
+        diff['financing'] = {'issuerAudit': {'quarantine': cases}}
     save(report, diff)
     if diff['losses'] or diff['reducedTotals'] or diff['financingErrors']:
         raise ValueError('Deferred publication stopped before commit: ' + str(diff)[:700])

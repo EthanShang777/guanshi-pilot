@@ -1,0 +1,68 @@
+name: Recover synchronized daily publication
+on:
+  schedule:
+    - cron: '41 * * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: daily-financing
+  cancel-in-progress: false
+  queue: max
+jobs:
+  recover:
+    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.GUANSHI_SYNCED_RECOVERY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RECOVERY_ENABLED: ${{ vars.GUANSHI_SYNCED_RECOVERY }}
+      ISSUER_PUBLICATION: ${{ vars.GUANSHI_ISSUER_PUBLICATION }}
+      ISSUER_SNAPSHOTS: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        if: vars.GUANSHI_ISSUER_SNAPSHOTS == 'true'
+        with:
+          python-version: '3.12'
+      - name: Prepare issuer snapshot decryption
+        if: vars.GUANSHI_ISSUER_SNAPSHOTS == 'true'
+        run: "python3 -m pip install --only-binary=:all: cryptography==50.0.0"
+      - name: Verify the original synchronized scope
+        id: plan
+        env:
+          ISSUER_SNAPSHOT_KEY: ${{ vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' && secrets.GUANSHI_ISSUER_SNAPSHOT_KEY || '' }}
+        run: python3 synced_recovery.py plan
+      - name: Preserve pending issuer reviews independently of batch eligibility
+        if: always() && steps.plan.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: issuer-reviews-${{ github.run_id }}
+          path: ${{ runner.temp }}/issuer-recovery/reviews/*.json
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Retain encrypted staged issuer batch
+        if: steps.plan.outputs.batch != '' && steps.plan.outputs.source == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: issuer-batch-${{ steps.plan.outputs.batch }}
+          path: ${{ runner.temp }}/snapshot.bin
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Reserve a single continuation before dispatch
+        if: steps.plan.outputs.source != '' || steps.plan.outputs.issuer != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: synced-recovery-${{ steps.plan.outputs.source || steps.plan.outputs.issuer }}-1
+          path: ${{ runner.temp }}/synced-recovery.json
+          retention-days: 3
+          if-no-files-found: error
+      - name: Recheck evidence and request only the existing Pages continuation
+        if: steps.plan.outputs.source != '' && steps.plan.outputs.issuer == ''
+        run: python3 synced_recovery.py send
+      - name: Request one isolated issuer publication
+        if: steps.plan.outputs.issuer != '' && steps.plan.outputs.source == ''
+        run: python3 issuer_publication.py send
