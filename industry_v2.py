@@ -96,6 +96,12 @@ def resolve(key,name,root,raw,paths=(),proofs=None):
         return (*exact,'档案业务')
     if len(hits)==1 and len(paths)==1:
         return (*next(iter(hits)),'档案产品线')
+    # These product descriptions corroborate the archive's broader pharmaceutical
+    # sector. Neither product by itself establishes a new primary business.
+    if (current=='health' and exact==('health','药物与生物制品','生物医药')
+            and {(group,leaf) for group,leaf in paths}=={('药品与生物制品','中药'),('药品与生物制品','医药')}
+            and all(hit[:2]==exact[:2] for hit in hits)):
+        return (*exact,'档案业务')
     # Multiple labels can corroborate the existing business. Each must
     # resolve independently to the same parent, including the product group.
     if (len(paths)>1 and exact and exact[2] and exact[0]==current and exact in hits

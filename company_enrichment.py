@@ -100,6 +100,26 @@ def bound_headline(key, row, task, sources):
             and len({h for url,(h,_,_) in sources.items() if PROFILE.fullmatch(url) and clean(h,True)})==1)
 
 
+def pending_profile_recheck(key, row, task, sources):
+    """A failed product lookup need not erase a separately sourced, accepted headline."""
+    legal = row.get('registeredName') or row['name']
+    public = row.get('classification') or {}
+    result = task.get('result') or {}
+    company = task.get('company') or {}
+    fingerprint = result.get('inputFingerprint') or ''
+    return (task.get('status') in ('fetch_error', 'rule_unmatched')
+            and public.get('status') == task.get('status') == result.get('status')
+            and public.get('companyId') == key
+            and public.get('name') == result.get('name') == company.get('name') == row['name']
+            and LEGAL.fullmatch(legal) and not row.get('identityCandidates')
+            and not company.get('legalCandidates')
+            and HASH.fullmatch(fingerprint) and public.get('inputFingerprint') == fingerprint
+            and not public.get('usingLastVerified') and not public.get('products') and not result.get('products')
+            and all(((item.get('diagnostics') or {}).get('counts') or {}).get('ambiguousMatches') == 0
+                    for item in (public, result))
+            and bound_headline(key, dict(row, registeredName=legal), task, sources))
+
+
 def requeued_gap(key, row, task, sources, decision):
     # A new queued job has no diagnosis. Validate the persisted product decision
     # against its own ID and the approved name, without transferring its status.
@@ -331,6 +351,15 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 task.get('status') in ('verified','multi_business')
                 and task.get('status')==task.get('result',{}).get('status')
                 and bound_headline(k,row,task,sources)):
+            if pending_profile_recheck(k, row, task, sources):
+                if recheck is not None:
+                    recheck.add(k)
+                previous = (prior or {}).get(k) or {}
+                url, title = previous.get('url'), previous.get('title')
+                if (url in sources and PROFILE.fullmatch(url) and clean(title, True)
+                        and title == sources[url][0]):
+                    yield k, 'retained', dict(title=title, url=url, hash=sources[url][2])
+                    continue
             yield k,'pending',None
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}

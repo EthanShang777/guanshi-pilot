@@ -1,6 +1,5 @@
 """Replay a classification-only refresh on an accepted archive, without a publisher."""
 from datetime import date
-import json
 import os
 from pathlib import Path
 import runpy
@@ -8,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from company_enrichment import accepted_intros, project as enrich
+from classification_scope import snapshots
 from history_queue import digest, load
 from issuer_snapshot import unpack
 import page_delivery
@@ -37,7 +37,7 @@ def changes(before, after):
                 newCompanies=len(new.keys() - old.keys()))
 
 
-def replay(archive, state_file, baseline, day):
+def replay(archive, state_file, baseline, day, scope):
     if os.getenv('ACCOUNT') != 'offline' or os.getenv('GITHUB_ACTIONS'):
         raise ValueError('Use a clean offline environment')
     run = os.environ['GITHUB_RUN_ID']
@@ -46,6 +46,7 @@ def replay(archive, state_file, baseline, day):
     with archive.open('rb') as stream:
         unpack(stream, public)
     page_delivery.restore(public)
+    frozen = snapshots(scope, public)
     before = load(root / guard.INDEX)
     if before['run'] != baseline or load(root / website_index.MARKER)['run'] != baseline:
         raise ValueError('Unexpected archive version')
@@ -78,6 +79,9 @@ def replay(archive, state_file, baseline, day):
     new_sites, _ = website_index.previous(root, run)
     print('Website comparison', dict(before=len(old_sites), after=len(new_sites),
           added=len(new_sites.keys() - old_sites.keys()), removed=len(old_sites.keys() - new_sites.keys())))
+    if snapshots(scope, public) != frozen:
+        raise ValueError('Classification would change protected historical records')
+    print('Protected historical records unchanged', len(frozen), 'versions', scope['versions'])
     page_delivery.build(public)
     after = guard.snapshot(root, run, candidate=True)
     diff = guard.compare(before, after, load(root / 'identity.json')['company'])
@@ -100,4 +104,5 @@ def replay(archive, state_file, baseline, day):
 
 if __name__ == '__main__':
     sys.addaudithook(offline)
-    replay(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], date.fromisoformat(sys.argv[4]))
+    replay(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], date.fromisoformat(sys.argv[4]),
+           load(Path(sys.argv[5])))

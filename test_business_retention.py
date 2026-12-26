@@ -39,6 +39,53 @@ class BusinessRetention(TestCase):
         self.profile['objects'] = ['制造']
         self.assertEqual(self.proposal()[0], 'retained')
 
+    def pending_profile(self, status='fetch_error'):
+        self.profile.update(headline='精密光学芯片制造商', objects=[])
+        self.prior = dict(title=self.profile['headline'], url=self.directory)
+        self.state['primaryReviewPending'] = [self.key]
+        self.state['businessQueue']['facts'] = {}
+        result = dict(companyId=self.key, name=self.row['name'], status=status, products=[],
+                      inputFingerprint='d'*64, diagnostics=dict(counts=dict(ambiguousMatches=0)))
+        self.row['classification'] = deepcopy(result)
+        company = dict(id=self.key, companyId=self.key, name=self.row['name'])
+        task = dict(active=True, status=status, company=company, result=result)
+        self.state['companies'][self.key] = task
+        return task
+
+    def test_pending_taxonomy_preserves_only_the_accepted_directory_text(self):
+        for status in ('fetch_error', 'rule_unmatched'):
+            self.pending_profile(status)
+            recheck = set()
+            self.assertEqual(next(evidence(self.state, {self.key:self.row}, recheck=recheck))[1], 'pending')
+            self.assertEqual(recheck, {self.key})
+            self.assertEqual(self.proposal(), ('retained', dict(self.prior, hash='c'*64)))
+            self.assertEqual(self.proposal(title='其他业务简介')[0], 'pending')
+            self.assertEqual(self.proposal(url=self.directory+'?other')[0], 'pending')
+            self.assertEqual(self.state['primaryReviewPending'], [self.key])
+        self.row.update(name=self.legal, registeredName='')
+        self.pending_profile()
+        self.assertEqual(self.proposal()[0], 'retained')
+
+    def test_pending_taxonomy_blocks_stale_or_ambiguous_bindings(self):
+        task = self.pending_profile()
+        current = self.row['classification']
+        for obj, field, value in (
+            (self.row, 'identityCandidates', ['other']), (task, 'active', False),
+            (task['company'], 'id', 'other'), (task['company'], 'namesakes', ['other']),
+            (task['company'], 'registeredName', '其他科技有限公司'),
+            (task['result'], 'inputFingerprint', 'b'*64), (task['result'], 'products', [{}]),
+            (current, 'status', 'evidence_gap'), (current, 'name', '其他'),
+            (current, 'companyId', 'other'), (current, 'usingLastVerified', True),
+            (current['diagnostics']['counts'], 'ambiguousMatches', 1),
+            (task['result'], 'diagnostics', {}),
+        ):
+            with self.subTest(field=field), patch.dict(obj, {field:value}):
+                self.assertIsNone(self.proposal()[1])
+        other = 'https://m.pedaily.cn/vc/company/459.html'
+        self.state['subsectorChecks'][other] = dict(id=self.key, legal=self.legal,
+            fact=dict(self.profile, url=other, headline='另一家公司资料'))
+        self.assertIsNone(self.proposal()[1])
+
     def test_source_and_text_must_still_match(self):
         for changes in (dict(title='不同的业务介绍'), dict(url=self.url+'/other')):
             self.assertEqual(self.proposal(**changes)[0], 'terms')

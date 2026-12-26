@@ -28,4 +28,4 @@ class EnrichmentReplay(unittest.TestCase):
         from unittest.mock import patch
         with patch.dict('os.environ', ACCOUNT='offline', GITHUB_ACTIONS='true'):
             with self.assertRaisesRegex(ValueError, 'offline'):
-                replay.replay(None, None, '1', None)
+                replay.replay(None, None, '1', None, {})

@@ -43,3 +43,15 @@ class Unified(unittest.TestCase):
         for other in [('机器人整机','人形机器人'),('药品与生物制品','手术机器人'),
                       ('未知','医药'),('药品与生物制品','待核')]:
             self.assertEqual(result(paths+[other])[-1],'多业务待核')
+
+    def test_pharmaceutical_product_lines_can_keep_only_the_archived_sector(self):
+        paths = [('药品与生物制品', '中药'), ('药品与生物制品', '医药')]
+        def classify(pairs, root='health', raw='生物医药'):
+            return resolve('k', '示例', root, raw, pairs)
+        self.assertEqual(classify(paths), ('health', '药物与生物制品', '生物医药', '档案业务'))
+        self.assertEqual(classify(paths[::-1]), classify(paths))
+        self.assertEqual(classify(paths, root='unknown')[-1], '多业务待核')
+        self.assertEqual(classify(paths, raw='')[-1], '多业务待核')
+        self.assertEqual(classify(paths, raw='创新药')[-1], '多业务待核')
+        for other in [('未知', '中药'), ('医疗器械与诊断', '手术机器人'), ('药品与生物制品', '待核')]:
+            self.assertEqual(classify(paths + [other])[-1], '多业务待核')
