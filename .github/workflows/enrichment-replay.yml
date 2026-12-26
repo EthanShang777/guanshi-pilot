@@ -1,0 +1,64 @@
+name: Guanshi enrichment replay
+on:
+  workflow_dispatch:
+    inputs:
+      pages_run:
+        description: Accepted daily Pages run ID
+        type: string
+        required: true
+      state_sha:
+        description: Full commit of the saved classification state
+        type: string
+        required: true
+      as_of:
+        description: Date of the classification refresh in Shanghai (YYYY-MM-DD)
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate pinned inputs
+        env:
+          PAGES: ${{ inputs.pages_run }}
+          STATE: ${{ inputs.state_sha }}
+          AS_OF: ${{ inputs.as_of }}
+        run: |
+          [[ "$PAGES" =~ ^[1-9][0-9]+$ ]]
+          [[ "$STATE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$AS_OF" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.state_sha }}
+          path: replay-state
+          sparse-checkout: classification-state.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.pages_run }}
+          name: github-pages
+          path: ${{ runner.temp }}/accepted
+      - name: Check saved evidence, website coverage and publication losses offline
+        env:
+          PAGES: ${{ inputs.pages_run }}
+          AS_OF: ${{ inputs.as_of }}
+        run: |
+          test ! -L replay-state/classification-state.json
+          sha256sum replay-state/classification-state.json company-classifications.json
+          env -i PATH="$PATH" ACCOUNT=offline TZ=Asia/Shanghai GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            python3 -Bu enrichment_replay.py "$RUNNER_TEMP/accepted/artifact.tar" \
+              replay-state/classification-state.json "$PAGES" "$AS_OF"
+          for file in public/view-*.js; do node --check "$file"; done
