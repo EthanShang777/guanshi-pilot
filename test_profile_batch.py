@@ -101,6 +101,49 @@ class SourceTests(unittest.TestCase):
 
 
 class BatchTests(unittest.TestCase):
+    def test_coverage_requires_a_complete_stable_online_version(self):
+        from profile_batch import coverage_snapshot
+        anchor=dict(run='20',publicationGuard=1,companies=1)
+        receipt=dict(run='20',rows={A:[2,3,3]})
+        def check(index=receipt,marker=anchor):
+            sequence=iter([anchor,index,marker])
+            return coverage_snapshot(lambda _:next(sequence),{A:None},dict(run='20',linkageErrors=0))
+        self.assertEqual(check(),receipt)
+        self.assertIsNone(check(marker=dict(anchor,run='21')))
+        self.assertIsNone(check(dict(receipt,run='19')))
+        for rows in ({B:[2,3,3]},{A:[True,3,3]},{A:[4,3,3]},{}):
+            self.assertIsNone(check(dict(receipt,rows=rows)))
+
+    def test_gap_rank_preserves_source_due_original_and_reserved_positions(self):
+        from profile_batch import gap_rank
+        keys=[f'{i:024x}' for i in range(100,132)]
+        state=make_state(*keys)
+        state['recentFinancing']=[keys[4]]
+        state['deferredPublication']={keys[9]:{}}
+        for t in state['companies'].values():
+            t['company']['seedSourceUrls']=[LINK]
+        state['companies'][keys[2]]['nextCheckAt']=w.iso(NOW+timedelta(days=1))
+        state['companies'][keys[3]]['nextCheckAt']=w.iso(NOW-timedelta(days=2))
+        state['companies'][keys[6]]['company']['seedSourceUrls']=[]
+        state['companies'][keys[7]]['status']='identity_conflict'
+        old=select(state,NOW,len(keys),{keys[0]:LINK})
+        coverage=dict(run='123',rows={k:[3,3,3] if i<20 else [1,3,3] for i,k in enumerate(keys)})
+        sample={}
+        new=select(state,NOW,len(keys),{keys[0]:LINK},coverage=coverage,sample=sample)
+        self.assertCountEqual(old,new)
+        self.assertNotIn(keys[2],new)
+        self.assertFalse({keys[i] for i in (0,2,3,4,6,7,9)} & sample.keys())
+        self.assertEqual(sum(r[0]=='original' for r in sample.values()),len(sample)//5)
+        treatment=[k for k in new if k in sample and sample[k][0]=='prioritized']
+        for i,k in enumerate(old):
+            if k not in treatment:
+                self.assertEqual(new[i],k)
+        self.assertNotEqual(new,old)
+        self.assertEqual(treatment,sorted(treatment,key=lambda k:gap_rank(coverage['rows'][k])))
+        self.assertEqual([gap_rank(x) for x in ([1,3,3],[3,1,3],[3,3,0],[1,3,0],[0,0,0],[3,3,3])],
+                         [0,1,1,2,3,4])
+        self.assertEqual(new[:10],select(state,NOW,10,{keys[0]:LINK},coverage=coverage))
+
     def test_calibration_and_serial_checkpoint(self):
         state=make_state(A,B,C,D)
         seen=[]

@@ -4,6 +4,7 @@ from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime, timedelta
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -146,7 +147,72 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
     return decisions,leads,summary
 
 
-def select(state, now, limit, leads):
+def coverage_snapshot(fetch, inventory, recent):
+    """Use only a complete, single-release receipt as a scheduling hint."""
+    def load(name):
+        return fetch(urljoin(w.DEFAULT_BASE,'records/'+name+'.json'))
+    try:
+        if not recent or not str(recent.get('run','')).isdigit() or recent.get('linkageErrors')!=0:
+            return
+        anchor=load('company-coverage')
+        receipt=load('publication-coverage')
+        rows=receipt['rows']
+        if (anchor.get('publicationGuard')!=1 or anchor['run']!=recent['run']
+                or receipt['run']!=anchor['run'] or len(rows)!=anchor['companies']
+                or rows.keys()!=inventory.keys()
+                or any(not isinstance(row,list) or len(row)!=3 or
+                       any(type(item) is not int or not 0<=item<=3 for item in row)
+                       for row in rows.values())
+                or anchor!=load('company-coverage')):
+            return
+        return {'run':anchor['run'],'rows':rows}
+    except (w.FetchError,OSError,ValueError,KeyError,TypeError,AttributeError):
+        return
+
+
+def gap_rank(row):
+    industry,company,business=row
+    missing=sum(x!=3 for x in row)
+    if missing==1:
+        return 0 if industry<3 else 1
+    if company==3 and industry<3:
+        return 2
+    return 3 if missing else 4
+
+
+def order_by_coverage(queue, state, now, rows, source_rank, sample):
+    """Keep original slots for recent financing, holds and a comparison group."""
+    protected_ids=set(state.get('recentFinancing',())) | set(state.get('deferredPublication',{}))
+    slots=defaultdict(list)
+    ordered=list(queue)
+    for i,key in enumerate(ordered):
+        t=state['companies'][key]
+        rank=source_rank(key)
+        if (key in protected_ids or rank==2 or t.get('requeueReason')
+                or t.get('quarantinedClassifications') or t.get('company',{}).get('identityCandidates')):
+            continue
+        due=w.date_value(t.get('nextCheckAt'))
+        if due>now:
+            continue
+        # Do not move a task across due days, statuses or source quality.
+        slots[(due.date().isoformat(),t['status'],rank,bool(t.get('attempts')))].append(i)
+    for group,positions in slots.items():
+        if len(positions)<5:
+            continue
+        ids=[ordered[i] for i in positions]
+        # Stable assignment independent of missing fields. Only intervention
+        # slots change. The original order can still win.
+        controls=set(sorted(ids,key=lambda k:sha256(('coverage-v1/'+k).encode()).digest())[:len(ids)//5])
+        target=[i for i in positions if ordered[i] not in controls]
+        sorted_ids=sorted((ordered[i] for i in target),key=lambda k:gap_rank(rows[k]))
+        for i,key in zip(target,sorted_ids,strict=True):
+            ordered[i]=key
+        for key in ids:
+            sample[key]=['original' if key in controls else 'prioritized',rows[key],*group]
+    return deque(ordered)
+
+
+def select(state, now, limit, leads, *, coverage=None, sample=None):
     """Interleave double gaps, official leads, priority and overdue work."""
     frozen=protected(state)
     current=state['companies']
@@ -186,6 +252,9 @@ def select(state, now, limit, leads):
     for key in ('gap','priority','other','due'):
         buckets[key]=deque(sorted(buckets[key],key=lambda k:(
             source_rank(k), key!='due' and bool(current[k].get('attempts')))))
+        if coverage:
+            buckets[key]=order_by_coverage(buckets[key],state,now,coverage['rows'],source_rank,
+                                           sample if sample is not None else {})
     pattern=('lead','gap','priority','other','gap','due','priority','other','lead','gap')
     chosen=[]
     for i in range(limit):
@@ -198,10 +267,12 @@ def select(state, now, limit, leads):
 
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
-    def run_joint(self, limit, leads, workers=4, stride=32, published=None):
+    def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None):
         if self.calibrating:
             limit=min(limit,self.calibration_limit)
-        batch=select(self.state,self.now(),limit,leads)
+        groups={}
+        batch=select(self.state,self.now(),limit,leads,coverage=coverage,sample=groups)
+        self.coverage_sample={'run':(coverage or {}).get('run'),'attempted':{}}
         self.report.update(selected=len(batch),batchLimit=limit,timeLimitReached=False,firstChecks=0)
         def one(k):
             if self.monotonic()>=self.deadline-30:
@@ -234,6 +305,8 @@ class ParallelReview(w.Worker):
                         self.report['timeLimitReached']=True
                         continue
                     task,report,holds=result
+                    if coverage and report['attempted']:
+                        self.coverage_sample['attempted'][k]=groups.get(k,['reserved',coverage['rows'][k]])
                     self.report['heldFacts'] = self.report.get('heldFacts',0)+len(holds)
                     self.report['firstChecks']+=int(not self.state['companies'][k]['attempts'])
                     self.state['companies'][k]=task
@@ -304,6 +377,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     inventory=w.load_inventory(fetcher.json,w.DEFAULT_BASE,('all',))
     # The latest successful financing publication supplies priority only. A public
     # report cannot approve classification or force a retry before its due time.
+    recent=None
     try:
         recent=fetcher.json(urljoin(w.DEFAULT_BASE,'records/recent-financing-company-audit.json'))
         if recent.get('linkageErrors')!=0 or recent['companies']!=len(recent['items']):
@@ -336,6 +410,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                 except (w.FetchError,ValueError,TypeError):continue
             saved_leads[key]=dict(name=inventory[key]['name'],links=valid[:6])
     except (w.FetchError,ValueError,KeyError,TypeError):
+        recent=None
         state.setdefault('recentFinancing',[])
         print('Recent financing priority receipt unavailable',flush=True)
     for key,value in list(state.get('recentFinancingLeads',{}).items()):
@@ -376,6 +451,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         if not verify:
             w.atomic_json(statefile,value)
             checkpoint(statefile.parent)
+    receipt=coverage_snapshot(fetcher.json,inventory,recent) if not verify and not gate_changed else None
     worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
     if gate_changed and not worker.calibrating:
         worker.report['batchMode']='quality_calibration'
@@ -389,7 +465,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         issuers=pool.submit(evidence.stocks,isolated,directory['tickers'],legal,roots,fetcher,now,
                             4 if verify else 96 if gate_changed else 288)
         lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96 if gate_changed else 288)
-        worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'])
+        worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'],coverage=receipt)
+        w.atomic_json(output/'coverage-sample.json',worker.coverage_sample)
+        worker.report['selectionRun']=worker.coverage_sample['run']
+        worker.report['selectionGroups']=dict(Counter(r[0] for r in worker.coverage_sample['attempted'].values()))
         facts,checks,attempted_ids=lookup.result()
         stocks,new_stocks,market=issuers.result()
         press,news,press_ids=releases.result()

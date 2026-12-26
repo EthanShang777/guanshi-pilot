@@ -8,6 +8,30 @@ const fund = '67606dab710f930db2f665e4', brand = 'e65ea8be29f79df5385f2e01';
 const probePath = process.env.ISSUER_BROWSER_PROBE;
 const probe = probePath ? JSON.parse(require('node:fs').readFileSync(probePath, 'utf8')) : null;
 
+// The directory loads results and fonts independently. Measure a stable layout,
+// including the final frame, without clipping content or changing the width limit.
+async function checkWidth(page, url, width) {
+  if (url === 'institutions.html') {
+    await page.waitForFunction(() => document.fonts.status === 'loaded', null, {timeout: 5000});
+    const observations = await page.evaluate(async () => {
+      const samples = [];
+      for (let i = 0; i < 4; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        samples.push([document.documentElement.scrollWidth, innerWidth]);
+        if (i < 3) await new Promise(resolve => setTimeout(resolve, 75));
+      }
+      return samples;
+    });
+    if (observations.some(([doc,view]) => doc > view + 1)) {
+      console.log('Directory width samples', width, JSON.stringify(observations));
+    }
+    assert(observations.slice(-3).every(([doc,view]) => doc <= view + 1),
+           url+' '+width+'px '+JSON.stringify(observations));
+  }
+  const [doc, view] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  assert(doc <= view + 1, url+' '+width+'px document='+doc+' viewport='+view);
+}
+
 async function verify(browser, width) {
   const page = await browser.newPage({viewport:{width,height:844}});
   page.setDefaultTimeout(30000);
@@ -24,7 +48,7 @@ async function verify(browser, width) {
     const response = await page.goto(base+url,{waitUntil:'domcontentloaded'});
     assert(response.ok(),url);
     await page.locator(selector).first().waitFor();
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),url);
+    await checkWidth(page, url, width);
   }
   for(const name of ['cold','warm']){
     const start=Date.now();
