@@ -20,6 +20,9 @@ class EnrichmentReplay(unittest.TestCase):
             with self.subTest(event=event), self.assertRaises(RuntimeError):
                 replay.offline(event, ())
         replay.offline('open', ())
+        replay.offline('subprocess.Popen', ('uconv', ['uconv', '-x', 'Han-Latin; Latin-ASCII; Upper'], None, None))
+        with self.assertRaises(RuntimeError):
+            replay.offline('subprocess.Popen', ('uconv', ['uconv', '-o', 'file'], None, None))
 
     def test_disallows_ambient_actions_environment(self):
         from unittest.mock import patch

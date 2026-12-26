@@ -17,6 +17,10 @@ import website_index
 
 
 def offline(event, args):
+    # The institution index uses ICU to transliterate names provided on stdin.
+    if event == 'subprocess.Popen' and args == (
+            'uconv', ['uconv', '-x', 'Han-Latin; Latin-ASCII; Upper'], None, None):
+        return
     if (event.startswith(('socket.', 'sqlite3.', 'os.exec', 'os.spawn', 'os.posix_spawn'))
             or event in ('subprocess.Popen', 'os.system')):
         raise RuntimeError('Unexpected external access in enrichment replay: ' + event)
