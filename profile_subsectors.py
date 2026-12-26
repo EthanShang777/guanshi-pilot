@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import timedelta
 from functools import lru_cache
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -242,6 +243,35 @@ def headline_path(root, headline):
     return product(root,headline) or concrete(root,headline,role=True)
 
 
+@lru_cache(maxsize=1)
+def title_reviews():
+    path=Path(__file__).with_name('profile-industry-reviews.json')
+    return json.loads(path.read_bytes())['companies'] if path.is_file() else {}
+
+
+def title_binding(key, root, raw, legal, url, fingerprint, headline, group, direction):
+    fields=[key,root,raw,legal,url,fingerprint,headline,group,direction]
+    return sha256(json.dumps(fields,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+
+
+def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
+    """A reviewed literal specialty belongs to one exact publisher record only."""
+    approval=title_reviews().get(key)
+    if not approval or not headline:
+        return
+    group,direction,pin=approval
+    if (not re.fullmatch(r'[一-龥A-Za-z0-9-]{3,22}',direction)
+            or not headline.startswith(direction)
+            or not re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研产销|研制|制作|发行|运营|产销){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商)',
+                                headline[len(direction):])
+            or depth(root,group,direction)!=3 or depth(root,*source_path(root,raw))>=3
+            or not (LEGAL.fullmatch(legal or '') and (PE.fullmatch(url or '') or KR.fullmatch(url or '')))
+            or not re.fullmatch('[0-9a-f]{64}',fingerprint or '')
+            or title_binding(key,root,raw,legal,url,fingerprint,headline,group,direction)!=pin):
+        return
+    return group,direction
+
+
 def verified(entry):
     return [(p.get('rootId'),p['group'],p['direction']) for p in entry.get('products',[])
             if p.get('pathVerified') and p.get('group') and p.get('direction')]
@@ -396,6 +426,8 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
             group,direction=source_path(r,label)
             fact=facts.get(key,{})
             detail=headline_path(r,fact.get('headline'))
+            if not detail and key in sources and fact.get('provider')=='direct' and fact.get('url')==sources[key][1]:
+                detail=reviewed_title(key,r,label,*sources[key],fact.get('row'),fact.get('headline'))
             proof={}
             extra=(supplemental or {}).get(key)
             proposed=disclosure_product(r,extra['term']) if extra else None
@@ -477,7 +509,8 @@ def validate(d, key=None):
     elif 'url' in d:
         if not ((PE.fullmatch(d['url']) or KR.fullmatch(d['url'])) and LEGAL.fullmatch(d['legal'])
                 and re.fullmatch('[0-9a-f]{64}',d['hash'])
-                and headline_path(root,d['headline'])==(group,direction)
+                and (headline_path(root,d['headline']) or reviewed_title(
+                    key,root,raw,d['legal'],d['url'],d['hash'],d['headline']))==(group,direction)
                 and depth(root,*source_path(root,raw))<3
                 and (depth(root,base['group'])<2 or base['group']==group)):
             raise ValueError('Unbound or conflicting detail')

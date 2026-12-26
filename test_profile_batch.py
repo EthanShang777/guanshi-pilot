@@ -222,6 +222,42 @@ class ProductQualityTests(unittest.TestCase):
 
 
 class SubsectorTests(unittest.TestCase):
+    def test_reviewed_title_is_bound_to_one_record_and_one_family(self):
+        import profile_subsectors as p
+        k='a'*24
+        group='医疗器械与诊断'
+        term='植入式给药装置'
+        title=term+'研发商'
+        legal='测试器械有限公司'
+        url='https://m.pedaily.cn/vc/company/12345.html'
+        raw='医疗器械'
+        pin=p.title_binding(k,'health',raw,legal,url,'b'*64,title,group,term)
+        d=dict(root='health',raw=raw,group=group,direction=term,legal=legal,url=url,hash='b'*64,headline=title)
+        row=dict(rootId='health',originalDirection=raw)
+        tax={'rows':{'health':{raw:['医疗健康',group,'']}}}
+        fact=dict(provider='direct',url=url,headline=title,row='b'*64)
+        def propose(conflicts=(),frozen=(),source=fact):
+            proposals=p.decide({k:row},tax,{},{},{k:(legal,url)},{k:source},set(frozen),{},conflicts=conflicts)[0]
+            return proposals.get(k,{}).get('direction')
+        self.assertIsNone(p.headline_path('health',title))
+        with patch.object(p,'title_reviews',return_value={k:[group,term,pin]}):
+            p.validate(d,k)
+            self.assertEqual(propose(),term)
+            self.assertFalse(propose(conflicts={k}))
+            self.assertFalse(propose(frozen={k}))
+            self.assertFalse(propose(source=dict(fact,url=url+'x')))
+            self.assertFalse(propose(source=dict(fact,provider='listing')))
+            for field,value in (('hash','c'*64),('url',url.replace('12345','23456')),
+                                ('headline',term+'代理商'),('legal','另一器械有限公司'),
+                                ('group','诊疗与健康服务'),('direction','给药装置')):
+                with self.assertRaises(ValueError):
+                    p.validate(dict(d,**{field:value}),k)
+            with self.assertRaises(ValueError):
+                p.validate(d,'f'*24)
+        with patch.object(p,'title_reviews',return_value={}):
+            with self.assertRaises(ValueError):
+                p.validate(d,k)
+
     def test_independent_review_requires_exact_identity_and_path(self):
         from profile_subsectors import REVIEWED_BUSINESS,decide,validate
         k,d=next(iter(REVIEWED_BUSINESS.items()))
