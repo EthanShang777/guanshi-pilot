@@ -34,6 +34,22 @@ class Unified(unittest.TestCase):
             self.assertEqual(resolve(k,name+'甲','unknown','')[0],'unknown')
             self.assertTrue(url.startswith('https://'))
         self.assertEqual(resolve('d2d61d982935e7c0ff19f757','宇树科技','industrial','先进制造',[],PROOFS)[0],'robotics-automation')
+
+    def test_refine_only_one_compatible_documented_product(self):
+        def result(leaf,group='半导体',root='chips-computing',raw='芯片半导体',other=()):
+            return resolve('k','例子',root,raw,[(group,leaf),*other],translate=True)
+        self.assertEqual(result('毫米波雷达芯片')[:3],('chips-computing','芯片设计','毫米波雷达芯片'))
+        self.assertEqual(result('半导体薄膜沉积设备','设备与材料')[:3],
+                         ('chips-computing','半导体设备','半导体薄膜沉积设备'))
+        self.assertEqual(result('汽车智能底盘','整车与零部件','auto-mobility','汽车出行')[:3],
+                         ('auto-mobility','车辆系统与零部件','汽车智能底盘'))
+        for bad in ('芯片','半导体芯片','存储芯片生产设备','芯片代工','芯片制造设备','专注射频芯片',
+                    '芯片封装','芯片制造与测试芯片','用于通信的芯片','传感器芯片客户','智能芯片','通用芯片'):
+            self.assertEqual(result(bad)[1],'待细分',bad)
+        self.assertEqual(result('毫米波雷达芯片','设备与材料')[1],'待细分')
+        self.assertEqual(result('毫米波雷达芯片',other=[('半导体','传感器芯片')])[-1],'多业务待核')
+        self.assertNotEqual(result('毫米波雷达芯片','半导体','industrial','其他传统制造')[1],'芯片设计')
+        self.assertEqual(resolve('k','例子','chips-computing','芯片半导体',[('半导体','毫米波雷达芯片')])[1],'待细分')
     def test_live_review(self):
         company=dict(name='甲',rootId='unknown',originalDirection='')
         rows,s=audit({'k':company},{},{},{})
@@ -41,6 +57,26 @@ class Unified(unittest.TestCase):
         self.assertEqual(audit({'k':company},{},{},{},{'k'})[0]['k'][3],'hold')
         self.assertEqual(s['total'],1)
 
+    def test_review_requires_approved_claim_and_still_projected_source(self):
+        from unittest.mock import patch
+        from industry_v2 import classify_population
+        root,raw,name='chips-computing','芯片半导体','示例科技'
+        key='a'*24
+        d=dict(legal='上海示例科技有限公司',url='https://m.pedaily.cn/vc/company/12345.html',
+               hash='b'*64,root=root,raw=raw,group='半导体',direction='毫米波雷达芯片',
+               headline='毫米波雷达芯片研发商')
+        entry=[name,d['hash'],d['url'],root,'芯片设计',d['direction']]
+        def project(claim=d,approved=entry,exclude=(),status='queued'):
+            tax=dict(companyClassifications={key:dict(status=status,products=[])},
+                     companyLevels={key:0},levelPaths=[[root,raw,d['group'],d['direction']]])
+            with patch('industry_v2.approved_product_index',return_value={key:approved}):
+                return classify_population({key:[root,raw,name]},tax,details={key:claim},exclude=exclude)[key]
+        self.assertEqual(project()[:3],tuple(entry[3:]))
+        for row in (project(exclude={key}),project(approved=None),project(status='identity_conflict'),
+                    project(dict(d,hash='a'*64)),project(dict(d,headline='毫米波雷达芯片销售商')),
+                    project(dict(d,url=d['url'].replace('12345','12346'))),
+                    project(dict(d,direction='芯片')),project(dict(d,headline='客户毫米波雷达芯片研发商'))):
+            self.assertEqual(row[1],'待细分')
     def test_keep_only_an_exact_supported_business_under_one_parent(self):
         paths=[('药品与生物制品','创新药'),('药品与生物制品','医药')]
         def result(values, name='医药', root='health'):

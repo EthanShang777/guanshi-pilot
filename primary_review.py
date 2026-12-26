@@ -1,6 +1,6 @@
 """Per-ID reconciliation of public evidence. Advisory until normal publication and readback."""
 from collections import Counter
-from industry_v2 import VERSION,resolve
+from industry_v2 import VERSION,resolve,approved_product_index,approved_product
 from sector_atlas import PROOFS
 from profile_projection import validate as validate_profile
 from profile_subsectors import validate as validate_detail,verified,current
@@ -12,6 +12,7 @@ def audit(inventory,data,missing,leads,frozen=()):
     details=data.get('subsectorDecisions',{})
     products=public_index(data.get('companies',{}))
     rows={}
+    approvals=approved_product_index()
     for k,co in inventory.items():
         profile=profiles.get(k,{})
         detail=details.get(k,{})
@@ -30,7 +31,10 @@ def audit(inventory,data,missing,leads,frozen=()):
         else:
             default=classify(r,raw)
             pairs=[(default['group'],default['direction'])] if default['group']!='待细分' else []
-        slug,g,d,why=resolve(k,co['name'],r,raw,pairs,PROOFS)
+        ready=(k not in frozen and not paths and not co.get('identityCandidates')
+               and products.get(k,{}).get('status')!='identity_conflict'
+               and approved_product(k,co['name'],r,raw,pairs,detail,approvals))
+        slug,g,d,why=resolve(k,co['name'],r,raw,pairs,PROOFS,translate=ready)
         reason=missing.get(k,[0,''])[1]
         if k in frozen or co.get('identityCandidates') or reason in ('identityConflict','sourceConflict','familyConflict'):
             status='hold'

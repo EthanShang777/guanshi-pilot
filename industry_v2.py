@@ -75,7 +75,57 @@ SOURCES={
  '054301664619216863cf1bd4':('智元机器人','07.01','人形机器人','https://www.agibot.com/file/ueditor/php/upload/file/20260918/1789725798615894.pdf'),
  'f5fec91189854cd8ecb54f10':('优必选','07.01','人形机器人','https://www.ubtrobot.com/cn/humanoid/solutions/industry')}
 # No company name substring, investor, report or website keyword votes.
-def resolve(key,name,root,raw,paths=(),proofs=None):
+def documented_product(root, group, leaf):
+    """Translate a single established product into the parallel product index."""
+    if not re.fullmatch(r'[A-Za-z0-9一-龥-]{3,21}',leaf or ''):
+        return
+    if leaf.count('芯片')>1 or leaf in ('高性能高速芯片','全国产AI算力芯片'):
+        return
+    if re.search('与|及|方案|客户|服务于|用于|专注|从事|涵盖|代工|封装芯片|制造芯片|研发芯片|相关|面向|平台商|供应商|^于',leaf):
+        return
+    for parent,code,pattern in PRODUCT_EQUIVALENTS.get(root,()):
+        if group==parent and re.fullmatch(pattern,leaf):
+            slug,family,_=PATHS[code]
+            if slug==root and family!=leaf:
+                return slug,family,leaf
+
+
+# Each pair requires the existing industry family AND a concrete output.
+# Preserve the original leaf verbatim. A client industry, process, channel
+# or generic technology is insufficient to choose a specific product.
+PRODUCT_EQUIVALENTS={
+    'chips-computing':(
+        ('半导体','01.01',r'(?!半导体芯片|智能芯片|通用芯片|电子芯片|集成电路芯片|IP芯片|专用芯片)(?:[A-Za-z0-9一-龥-]{2,16}(?:芯片|微处理器|处理器|微控制器)|(?:射频|电源管理|模拟|数字|光通信|驱动|数模混合)集成电路)'),
+        ('设备与材料','01.03',r'(?:半导体|集成电路|晶圆|存储产品|内存存储产品|芯片)(?:光学)?(?:量检测|检测|测试|工艺检测|刻蚀|薄膜沉积|晶圆刻蚀清洗|封装|清洗|量测|先进封装|光刻|等离子)设备'),
+    ),
+    'materials':(
+        ('基础材料与化工','12.01',r'(?:[一-龥]{0,9}(?:钛合金|铝合金|有色金属合金|高温合金|钢板|合金钢|铜箔|合金母合金))'),
+        ('基础材料与化工','12.02',r'(?:[A-Za-z一-龥]{1,8}树脂|聚氯乙烯|聚丙烯|聚乙烯)'),
+        ('基础材料与化工','12.04',r'(?:[一-龥]{0,9}(?:涂料|催化剂|精细化学品|纺织化学品|胶粘剂))'),
+    ),
+    'auto-mobility':(
+        ('整车与零部件','09.02',r'(?:汽车|新能源重卡|新能源汽车)(?:智能)?(?:底盘|减振器|电控系统|动力系统|轮毂|变速器|零部件|电池管理系统)'),
+    ),
+    'media':(
+        ('内容制作与发行','16.02',r'(?:手机网络|手机|移动|网页|网络|主机)游戏(?:研发|开发|发行|制作)?'),
+        ('内容制作与发行','16.01',r'(?:广播电视节目制作|图书出版|原创儿童动画制作|影视动画制作|电视剧制作|影视制作)'),
+    ),
+    'robotics-automation':(
+        ('核心零部件','07.02',r'(?:机器人)?(?:精密减速器|电驱动关节执行器|智能末端执行器|关节执行器)'),
+        ('核心零部件','07.03',r'(?:机器人|六维|三维智能|机器人柔性)(?:力|触觉|力矩)传感器'),
+    ),
+    'software-enterprise':(
+        ('管理与行业软件','06.03',r'(?:CRM|ERP|(?:协同办公|客户服务|销售运营|移动销售管理|人力资源管理|财务管理)软件)'),
+        ('管理与行业软件','06.04',r'(?:健身场馆管理|工程设计|医院管理|物流管理|建筑设计|工业设计|酒店管理|能源管理|药物研发)软件'),
+    ),
+    'aerospace':(
+        ('飞行器与整机','10.01',r'(?:消费级航拍无人机|低空载人飞行器|载人民用飞行器|工业级无人机)'),
+        ('飞行器与整机','10.02',r'(?:(?:SAR|软件定义|商业航天|商业微小|高光谱遥感|高分辨率遥感|商业)卫星|中大型液体运载火箭)'),
+    ),
+}
+
+
+def resolve(key,name,root,raw,paths=(),proofs=None,*,translate=False):
     current=ALIASES.get(root,root)
     if key in SOURCES and name==SOURCES[key][0]:
         _,code,leaf,_=SOURCES[key]
@@ -91,6 +141,10 @@ def resolve(key,name,root,raw,paths=(),proofs=None):
             root2,group2,_=PATHS[GROUPS[group]]
             hits.add((root2,group2,leaf if group2!='待细分' and leaf not in (group,group2) else ''))
     exact=term_path(raw)
+    if translate and len(paths)==1 and (not exact or exact==(current,'待细分','')):
+        mapped=documented_product(current,*paths[0])
+        if mapped and not any(other[0]!=current or other[2] for other in hits):
+            return *mapped,'档案产品线'
     if exact and len(paths)<=1:
         if (len(hits)==1 and next(iter(hits))[0]==exact[0] and not exact[2]
                 and (exact[1]=='待细分' or next(iter(hits))[1]==exact[1])):
@@ -136,15 +190,49 @@ def term_path(raw):
         '软件和信息技术服务':PATHS['06'],'智慧养殖':None,'机器人':PATHS['07'],
         '工业自动化':PATHS['07.04'],'新能源':PATHS['11'],'3C电子':PATHS['04']}.get(raw)
 
-def classify_population(companies,tax):
+def approved_product_index():
+    path=HERE/'profile-path-reviews.json'
+    return load(path)['companies'] if path.is_file() else {}
+
+
+def approved_product(key, name, root, raw, paths, decision, approvals):
+    """Require an exact, still valid source binding and a reviewed output."""
+    expected=approvals.get(key)
+    if not expected or len(paths)!=1 or not decision:
+        return False
+    group,leaf=paths[0]
+    header=decision.get('headline') or ''
+    if ((root,raw,group,leaf)!=(decision.get('root'),decision.get('raw'),decision.get('group'),decision.get('direction'))
+            or not decision.get('url') or decision.get('method') or not leaf or leaf not in header
+            or re.search(r'代工|代理|经销|外包|客户|用于|投资|创投|产业园|方案|配套|服务|与|及|、|和',header)
+            or not re.search(r'研发|设计|开发|研制|研产|制作|生产|制造',header)):
+        return False
+    if root=='chips-computing' and group=='半导体' and not re.search(r'设计|研发|开发|研制|研产',header):
+        return False
+    mapped=documented_product(root,group,leaf)
+    if not mapped or expected!=[name,decision.get('hash'),decision['url'],*mapped]:
+        return False
+    from profile_subsectors import validate
+    validate(decision,key)
+    return True
+
+
+def classify_population(companies,tax,*,details=None,exclude=()):
     from sector_atlas import PROOFS
     from profile_subsectors import public_path,verified
     result={}
+    approvals=approved_product_index()
     for key,(root,raw,name,*_) in companies.items():
         products=verified(tax.get('companyClassifications',{}).get(key,{}))
         rows=products or [public_path(tax,key,root,raw)]
         paths=list(dict.fromkeys((g,d) for _,g,d in rows if g and g!='待细分'))
-        result[key]=resolve(key,name,root,raw,paths,PROOFS)
+        decision=(details or {}).get(key,{})
+        # Only an already projected, identity-bound source may supply the
+        # crosswalk. Do not reinterpret an event review or an unrelated SKU.
+        ready=(key not in exclude and not products and key in tax.get('companyLevels',{})
+               and tax.get('companyClassifications',{}).get(key,{}).get('status')!='identity_conflict'
+               and approved_product(key,name,root,raw,paths,decision,approvals))
+        result[key]=resolve(key,name,root,raw,paths,PROOFS,translate=bool(ready))
     return result
 
 def level_receipt(companies,tax,primary):
@@ -245,10 +333,14 @@ def publish(records,players,save):
     """Only build derived indexes. No changes to identity, event or classifier input shards."""
     tax=load(records/'industry-taxonomy.json')
     companies={k:v for p in records.glob('industry-company-?.json') for k,v in load(p).items()}
-    result=classify_population(companies,tax)
     reviews=records/'financing-profiles.json'
-    if reviews.exists():
-        for key,profile in load(reviews).items():
+    profiles=load(reviews) if reviews.exists() else {}
+    source=HERE/'company-classifications.json'
+    ledger=load(source) if source.exists() else {}
+    excluded=set(profiles)|set(ledger.get('publicationScope',{}).get('heldCompanies',[]))
+    result=classify_population(companies,tax,details=ledger.get('subsectorDecisions'),exclude=excluded)
+    if profiles:
+        for key,profile in profiles.items():
             if key in result:
                 result[key]=refine(result[key],profile,tax.get('companyClassifications',{}).get(key,{}),
                                    key=key,name=companies[key][2])
