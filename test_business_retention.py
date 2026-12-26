@@ -86,6 +86,28 @@ class BusinessRetention(TestCase):
             fact=dict(self.profile, url=other, headline='另一家公司资料'))
         self.assertIsNone(self.proposal()[1])
 
+    def test_new_directory_lead_keeps_an_independently_bound_accepted_official_statement(self):
+        task = self.pending_profile('rule_unmatched')
+        self.fact['method'] = 'original'
+        self.state['businessQueue']['facts'][self.key] = self.fact
+        self.prior = dict(title=self.title, url=self.url)
+        owner = dict(companyId=self.key, kind='official', method='copyright',
+                     ownerQuote='© 2026 ' + self.legal + ' 版权所有', url=self.url, sourceUrl=self.url)
+        task['result']['sourceAssessments'] = [owner]
+        self.assertEqual(self.proposal(), ('retained', dict(self.prior, hash=self.fact['hash'])))
+        self.assertIsNone(self.proposal(title='已更换的介绍')[1])
+        self.assertIsNone(self.proposal(url=self.url+'/other')[1])
+        for field, value in (('companyId', 'other'), ('kind', 'third_party'), ('method', 'unknown'),
+                             ('url', self.url+'/other'), ('sourceUrl', self.url+'/other'),
+                             ('ownerQuote', '其他企业 版权所有'), ('ownerQuote', '© 2026 上海' + self.legal)):
+            with self.subTest(field=field), patch.dict(owner, {field:value}):
+                self.assertIsNone(self.proposal()[1])
+        for field, value in (('identity', identity('其他科技有限公司')), ('hash', ''), ('method', 'other')):
+            with self.subTest(field=field), patch.dict(self.fact, {field:value}):
+                self.assertIsNone(self.proposal()[1])
+        task['result']['sourceAssessments'].append(dict(owner, companyId='other'))
+        self.assertIsNone(self.proposal()[1])
+
     def test_source_and_text_must_still_match(self):
         for changes in (dict(title='不同的业务介绍'), dict(url=self.url+'/other')):
             self.assertEqual(self.proposal(**changes)[0], 'terms')

@@ -120,6 +120,23 @@ def pending_profile_recheck(key, row, task, sources):
             and bound_headline(key, dict(row, registeredName=legal), task, sources))
 
 
+def accepted_official_statement(key, legal, task, fact, previous):
+    """Keep a valid original only with the same approved text, URL and current owner."""
+    if (task.get('status') != 'rule_unmatched' or not fact or fact.get('method') != 'original'
+            or previous.get('url') != fact['url'] or previous.get('title') != fact['text']):
+        return False
+    matches = [item for item in (task['result'].get('sourceAssessments') or [])
+               if fact['url'] in (item.get('sourceUrl'), item.get('url'))]
+    if len(matches) != 1:
+        return False
+    owner = matches[0]
+    notice = r'(?:©|Copyright)\s*(?:[0-9]{4}\s*)?' + re.escape(legal) + r'\s*(?:版权所有)?'
+    return (owner.get('url') == owner.get('sourceUrl') == fact['url']
+            and owner.get('kind') == 'official' and owner.get('method') == 'copyright'
+            and owner.get('companyId') == key
+            and re.fullmatch(notice, (owner.get('ownerQuote') or '').strip(), re.I) is not None)
+
+
 def requeued_gap(key, row, task, sources, decision):
     # A new queued job has no diagnosis. Validate the persisted product decision
     # against its own ID and the approved name, without transferring its status.
@@ -359,6 +376,12 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 if (url in sources and PROFILE.fullmatch(url) and clean(title, True)
                         and title == sources[url][0]):
                     yield k, 'retained', dict(title=title, url=url, hash=sources[url][2])
+                    continue
+                # A new directory source must not displace an accepted official statement.
+                # The queue's valid_fact check already bound this record to the current ID and legal name.
+                fact = statements.get(k)
+                if accepted_official_statement(k, names[k], task, fact, previous):
+                    yield k, 'retained', dict(title=title, url=url, hash=fact['hash'])
                     continue
             yield k,'pending',None
             continue
