@@ -127,6 +127,27 @@ def held_product_headline(key, row, task, sources):
             and bound_headline(key,row,task,sources))
 
 
+def product_recheck(key, row, task):
+    """Only recheck an already accepted headline when the product verdict changed."""
+    old = row.get('classification') or {}
+    result = task.get('result') or {}
+    company = task.get('company') or {}
+    status = result.get('status')
+    if status == 'identity_conflict':
+        if not product_source_gap(task, row):
+            return False
+    elif status != 'rule_unmatched':
+        return False
+    return (task.get('active') is True and task.get('status') == status
+            and old.get('companyId') == result.get('companyId') == key
+            and company.get('id') == company.get('companyId') == key
+            and old.get('name') == result.get('name') == company.get('name') == row['name']
+            and LEGAL.fullmatch(row.get('registeredName') or '')
+            and not result.get('products')
+            and not (result.get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')
+            and product_source_gap(dict(task, result=old), row))
+
+
 def requeued_display_name(key, row, task, sources, decision):
     """An unchanged display name can outlive a product-only recheck.
     This only qualifies a prior statement for comparison, never a new one.
@@ -244,7 +265,8 @@ def evidence(state, rows, prior=None, *, recheck=None):
         if (public.get('status')=='identity_conflict' and not same_gap
                 and not held_product_headline(k,row,task,sources)
                 and not requeued_gap(k,row,task,sources,decision)):
-            if k not in pending and requeued_display_name(k,row,task,sources,decision):
+            if k not in pending and (product_recheck(k, row, task) or
+                                     requeued_display_name(k,row,task,sources,decision)):
                 if recheck is not None:
                     recheck.add(k)
                 accepted=(prior or {}).get(k) or {}

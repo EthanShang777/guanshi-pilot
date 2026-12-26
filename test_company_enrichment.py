@@ -140,6 +140,23 @@ class IndependentHeadline(unittest.TestCase):
             with self.subTest(field=field),patch.dict(obj,{field:value}):
                 self.assertEqual(self.check(),'identity')
 
+    def test_changed_product_reason_requires_bound_prior(self):
+        self.row['classification']['name'] = '测试'
+        prior = {'k':dict(title=self.fact['headline'],url=self.fact['url'])}
+        for status in ('identity_conflict', 'rule_unmatched'):
+            self.task['status'] = status
+            self.task['result'].update(name='测试',status=status,products=[],
+                reason='当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。')
+            self.assertEqual(self.check(),'identity')
+            def verdict():
+                return next(evidence(self.state,{'k':self.row},prior))[1]
+            self.assertEqual(verdict(),'retained')
+            for obj,field,value in [(self.task['result'],'companyId','other'),
+                    (prior['k'],'title','不一致'),(self.row['classification'],'reason','同名主体'),
+                    (self.task['result'],'products',[{}]),(self.row,'namesakes',['other'])]:
+                with unittest.mock.patch.dict(obj,{field:value}):
+                    self.assertEqual(verdict(),'identity')
+
     def test_requeued_alias_requires_exact_accepted_text_and_source(self):
         self.task['result']['name']='测试'
         old=self.row['classification']
