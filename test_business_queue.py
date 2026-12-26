@@ -20,6 +20,64 @@ PAGE=dict(finalUrl=URL,contentHash='f'*64,
 
 
 class Queue(TestCase):
+    @patch.object(b,'cohort',return_value=set())
+    @patch.object(b,'reviewed_names',return_value={})
+    def test_only_business_missing_outside_fixed_cohort(self,*_):
+        from tempfile import TemporaryDirectory
+        import json
+        row=dict(ROW,nameSources=[URL])
+        state={'companies':{K:dict(active=True,nextCheckAt=w.iso(NOW),company=INV[K],status='queued')},
+               'businessQueue':{'scan':{'next':'2027'}},'primaryReviewPending':[],
+               'issuerChecks':{},'profileChecks':{}}
+        receipt={'run':'123','rows':{K:[3,3,0]}}
+        f=b.SharedFetcher()
+        with TemporaryDirectory() as folder,patch.object(f,'json',return_value={K:row}),patch.object(f,'page',return_value=PAGE) as get:
+            b.run(state,INV,f,Path(folder),NOW)
+            get.assert_not_called()
+            report=b.run(state,INV,f,Path(folder),NOW,coverage=receipt)
+            self.assertEqual((report['total'],report['newRecords']),(0,0))
+            self.assertEqual(report['stats']['newProjectFacts'],1)
+            read=json.loads((Path(folder)/'business-report.json').read_bytes())['readDecisions'][0]
+            self.assertEqual((read['coverageRun'],read['singleGap']),('123',True))
+            self.assertEqual(list(publish.evidence(state,{K:row}))[0][2]['title'],'光通信芯片研发商')
+            b.run(state,INV,f,Path(folder),NOW,coverage=receipt)
+            get.assert_called_once_with(URL,NOW)
+
+    @patch.object(b,'cohort',return_value=set())
+    @patch.object(b,'reviewed_names',return_value={})
+    def test_new_business_candidates_cannot_promote_wrong_or_unusable_text(self,*_):
+        for wrong in ('另一芯片','抱歉,我无法回答这个问题。','未找到相关结果'):
+            f=b.SharedFetcher()
+            f.shards={'aa':{K:dict(ROW,nameSources=[URL])}}
+            task=dict(active=True,nextCheckAt=w.iso(NOW),company=INV[K],status='queued')
+            s={'companies':{K:task},'businessQueue':{'scan':{'next':'2027'}}}
+            orig='星蓝芯片' if wrong=='另一芯片' else '光通信芯片研发商'
+            page=dict(PAGE,text=PAGE['text'].replace(orig,wrong))
+            with TemporaryDirectory() as folder,patch.object(f,'page',return_value=page) as get:
+                b.run(s,INV,f,Path(folder),NOW,coverage=dict(run='123',rows={K:[3,3,0]}))
+                get.assert_called_once()
+                self.assertFalse(s.get('subsectorChecks'))
+
+    def test_business_scheduling_respects_frozen_reviewed_ambiguous_and_not_due(self):
+        from datetime import timedelta
+        rows={K:dict(ROW,nameSources=[URL])}
+        f=b.SharedFetcher()
+        task=dict(active=True,nextCheckAt=w.iso(NOW),company=INV[K],status='queued')
+        state=dict(companies={K:task},businessQueue={})
+        def links(value=None,freeze=()):
+            return b.published_profile_gaps(state,INV,rows,f,NOW,set(freeze),
+                    dict(run='123',rows={K:value or [3,3,0]}),Counter())
+        self.assertEqual(links(),{K:URL})
+        self.assertFalse(links(freeze={K}))
+        for row in ([3,3,3],[3,3,2],[1,3,0],[3,0,0]):
+            self.assertFalse(links(row))
+        for key,val in [('primaryReviewPending',[K]),('deferredPublication',{K:{}})]:
+            with patch.dict(state,{key:val}):self.assertFalse(links())
+        for key,val in [('nextCheckAt',w.iso(NOW+timedelta(hours=1))),('status','identity_conflict'),('active',False)]:
+            with patch.dict(task,{key:val}):self.assertFalse(links())
+        with patch.dict(rows[K],{'nameSources':[URL,URL.replace('218','219')]}):
+            self.assertFalse(links())
+
     def test_large_internal_taxonomy_does_not_lift_external_or_document_limits(self):
         fetcher = b.SharedFetcher()
         url = w.DEFAULT_BASE + 'records/industry-taxonomy.json'

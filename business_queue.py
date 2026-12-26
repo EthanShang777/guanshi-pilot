@@ -409,7 +409,63 @@ def cooldown_days(kind):
     return 3
 
 
-def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False):
+def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats):
+    """Check one already-linked publisher profile for a due, one-gap company.
+
+    A coverage ID permits scheduling only. Do not broaden discovery, change
+    the fixed cohort, or derive a description from classification labels.
+    """
+    if not coverage or coverage['rows'].keys()!=inventory.keys():
+        return {}
+    tasks=state['companies']
+    pending=set(state.get('primaryReviewPending',()))
+    skip=frozen|set(state.get('deferredPublication',{}))|pending
+    by_shard=defaultdict(list)
+    for key,levels in coverage['rows'].items():
+        if key in skip or levels!=[3,3,0] or not re.fullmatch('[a-f0-9]{24}',key):
+            continue
+        t=tasks.get(key,{})
+        if (not t.get('active') or t.get('status')=='identity_conflict'
+                or t.get('quarantinedClassifications') or not t.get('nextCheckAt')
+                or w.date_value(t['nextCheckAt'])>now or inventory[key].get('identityCandidates')
+                or (t.get('company') or {}).get('namesakes')
+                or (t.get('company') or {}).get('identityCandidates')
+                or ((t.get('result') or {}).get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
+            continue
+        by_shard[key[:2]].append(key)
+    queue=state['businessQueue']
+    # Reuse loaded shards, rotating the bounded extra reads over the remainder.
+    prefixes=sorted(p for p,keys in by_shard.items() if any(k not in rows for k in keys))
+    cut=sum(p<=queue.get('coverageCursor','') for p in prefixes)
+    for prefix in (prefixes[cut:]+prefixes[:cut])[:16]:
+        queue['coverageCursor']=prefix
+        try:
+            shard=fetcher.json(urljoin(w.DEFAULT_BASE,'records/company-'+prefix+'.json'))
+        except w.FetchError:
+            stats['coverageProfileErrors']+=1
+            continue
+        for key in by_shard[prefix]:
+            if key in shard and not shard[key].get('redirect'):
+                rows[key]=shard[key]
+    links={}
+    for keys in by_shard.values():
+        for k in keys:
+            row=rows.get(k,{})
+            legal=row.get('registeredName') or row.get('name','')
+            if (not row or row.get('redirect') or row.get('name')!=inventory[k]['name']
+                    or not LEGAL.fullmatch(legal or '') or row.get('namesakes') or row.get('legalCandidates')
+                    or row.get('identityCandidates') or (row.get('classification') or {}).get('status')=='identity_conflict'
+                    or inventory[k].get('registeredName') not in (None,'',legal)):
+                continue
+            urls={u for u in w.source_urls(row) if PE.fullmatch(u) or KR.fullmatch(u)}
+            if len(urls)==1:
+                links[k]=next(iter(urls))
+    counts=Counter(links.values())
+    stats['singleGapProfiles']=sum(n==1 for n in counts.values())
+    return {k:u for k,u in links.items() if counts[u]==1}
+
+
+def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None):
     queue=state.setdefault('businessQueue',{})
     base=cohort()
     # Stable baseline independent of later coverage and redirects.
@@ -425,6 +481,9 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     for shard in fetcher.shards.values():
         rows.update({k:r for k,r in shard.items() if k in current and not r.get('redirect')})
     frozen=set(protected)
+    gap_links=published_profile_gaps(state,inventory,rows,fetcher,now,frozen,coverage,stats)
+    additional=gap_links.keys()-target_ids
+    target_ids=target_ids|additional
     # Reviewed alternatives must not depend on which profiles a product scan
     # happened to open. Read only missing public profile shards through the
     # existing shared cache. Never request the article again or guess a binding.
@@ -515,7 +574,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             proofs[k]=archive_fact(row,k,line,url,digest,method,now)
             stats['reviewedReused' if reviewed else 'issuerReused']+=1
     missing=target_ids & current - blocked - cache - proofs.keys()
-    discover(inventory,missing,queue,fetcher,now,stats,limit=6 if bootstrap else 20)
+    discover(inventory,missing-additional,queue,fetcher,now,stats,limit=6 if bootstrap else 20)
     candidate=defaultdict(dict)
     excluded=set()
     cached_until={}
@@ -539,6 +598,10 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             return
         candidate[k][u]=min(priority,candidate[k].get(u,99))
     for k in sorted(missing):
+        if k in gap_links:
+            add(k,gap_links[k],0)
+        if k in additional:
+            continue
         if k in SOURCES and inventory[k]['name']==SOURCES[k][0]:
             add(k,SOURCES[k][3],0)
         for u in queue['directory'].get(k,[]):
@@ -581,7 +644,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     read_decisions=[]
     consecutive=Counter()
     # The first company may have populated the shared Future after ready was built.
-    for _,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,*x)):
+    for _,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,x[0],x[4] not in gap_links,*x[1:])):
         need_read=u not in fetcher.pending
         host=urlsplit(u).hostname
         bucket=source_stats[host]
@@ -615,6 +678,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         days=21
         adopted=False
         audit=dict(id=k,source=stamp,shared=not need_read,host=host)
+        if k in gap_links:
+            audit.update(coverageRun=coverage['run'],singleGap=True)
         read_decisions.append(audit)
         try:
             page=fetcher.page(u,now)
@@ -622,6 +687,14 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             if PE.fullmatch(u) or KR.fullmatch(u):
                 if LEGAL.fullmatch(names[k]):
                     fact=direct_page(names[k],u,page)
+                    if k in additional and fact:
+                        from company_enrichment import clean
+                        title=fact.get('headline') or ''
+                        if (fact.get('brand')!=row['name'] or not clean(title,True)
+                                or re.search(r'抱歉|无法回答|没有找到|未找到|无法提供|暂无|无法确定|问题[。，]',title)
+                                or not re.fullmatch('[a-f0-9]{64}',fact.get('row',''))
+                                or (state.get('profileChecks',{}).get(u) or {}).get('id',k)!=k):
+                            fact=None
                     if fact and (fact.get('headline') or fact.get('objects')):
                         check=state.setdefault('subsectorChecks',{}).get(u,{})
                         if check.get('id',k)==k:

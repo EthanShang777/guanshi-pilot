@@ -528,7 +528,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)
     state.update(subsectorProgress=progress,subsectorVersion=levels.VERSION,subsectorReport=level_report)
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):
-        business_queue.run(state,inventory,fetcher,output,now,sources,frozen)
+        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt)
     save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}
