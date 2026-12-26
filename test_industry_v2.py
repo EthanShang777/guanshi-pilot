@@ -19,6 +19,15 @@ class Unified(unittest.TestCase):
         for label in ('区块链','解决方案','物联网','机器人客户','芯片行业投资','具身智能'):
             self.assertEqual(resolve('k','人形机器人科技','unknown',label)[0],'unknown')
         self.assertEqual(resolve('k','示例','ai','',[('机器人整机','人形机器人'),('数据与评测','模型评测')])[-1],'多业务待核')
+    def test_reviewed_medical_device_company_can_have_two_robotics_paths(self):
+        key='1b0e76cb21cdcecacd81e4c6'
+        paths=[('机器人整机','外骨骼机器人'),('机器人整机','康复机器人')]
+        def result(k,name):
+            return resolve(k,name,'health','医疗器械',paths)
+        self.assertEqual(result(key,'迈步机器人'),('health','医疗器械与诊断','医疗器械','产品依据'))
+        self.assertEqual(result('different','迈步机器人')[-1],'多业务待核')
+        self.assertEqual(result(key,'同名公司')[-1],'多业务待核')
+
     def test_ids(self):
         for k,(name,code,leaf,url) in SOURCES.items():
             self.assertEqual(resolve(k,name,'unknown','')[:3],(*PATHS[code][:2],leaf))

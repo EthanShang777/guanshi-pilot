@@ -62,6 +62,8 @@ REVIEW={
  '0043154267d0b9469e96f8c3':('极目天舒GEMTRIX','07.03','机器人导航控制'),
  '4618316df8709dcc8a0c3168':('若愚科技','07.03','机器人控制软件')}
 SOURCES={
+ # Both product lines are medical rehabilitation devices for the same issuer.
+ '1b0e76cb21cdcecacd81e4c6':('迈步机器人','13.02','医疗器械','https://www.milebot.com.cn/zh-cn/news/4378/'),
  'f201b3f0ba10a4161dd3efa2':('鹿客科技（北京）股份有限公司','04.02','智能门锁','https://rent.lockin.com/pc/scenes/gongzu.html'),
  '3663fd4780086fc588c436f3':('哈啰出行','09.04','共享出行','https://hellobike.com/'),
  '588009851dfd0b68154e2351':('Databricks','06.06','数据与分析平台','https://www.databricks.com/company/about-us'),
