@@ -837,7 +837,7 @@ def monitor(t,s):
     s['main']=gh('commits/main')['sha']
     log=[json.loads(l) for l in (R/'events.jsonl').read_text().splitlines()[-36:]]
     age=lambda x:(t-dt.datetime.fromisoformat(x)).total_seconds()/60
-    live_events=[e for e in log if e.get('live',True)]
+    live_events=guard_events(log,s.get('guardMode'))
     if not live_events or age(live_events[-1]['time'])>(25 if 510<=t.hour*60+t.minute<=840 else 85):problems['守卫回执中断']='需检查云端调度'
 
     latest={}
@@ -1425,11 +1425,14 @@ def track_deferred_delivery(s,runs,jobs,problems):
         # A regular classification in the same or newer run may already have
         # superseded this intermediate release. Keep the newer live receipt.
         latest=s.get('lastPublishedClassification',{})
-        if pub['status']=='published' and (latest.get('run',0)<rid or not latest):
+        if pub['status']=='published' and (latest.get('run',0)<rid or
+                (latest.get('run')==rid and 'classification' not in s)):
             stats,issues=classify(files,rid)
             if not issues:
-                s['lastPublishedClassification']={'run':rid,'hash':stats['hash'],'heldCompanies':stats['heldCompanies'],'heldDependencies':stats['heldDependencies']}
-                s['classification'].update({k:stats[k] for k in ('status','hash','heldCompanies','heldDependencies','publishedProfiles','publishedSubsectors','companies','productRecords')})
+                fields=('status','hash','heldCompanies','heldDependencies','publishedProfiles','publishedSubsectors','companies','productRecords')
+                publication={k:stats[k] for k in fields}
+                s.setdefault('classification',{}).update(publication)
+                s['lastPublishedClassification']={'run':rid,**{k:publication[k] for k in ('hash','heldCompanies','heldDependencies')}}
             else:
                 problems.update(issues)
         s['deferredRelease']=delivery
@@ -1797,3 +1800,8 @@ def notify(s,current):
 def record(kind,obj):
     with (A/'events.jsonl').open('a') as f:
         print(json.dumps([now().isoformat(),kind,obj],ensure_ascii=False),file=f)
+
+
+def guard_events(log,mode):
+    # A rehearsal must never count as an armed guard heartbeat.
+    return [e for e in log if e.get('live') is (mode!='shadow')]

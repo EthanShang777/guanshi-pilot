@@ -82,6 +82,27 @@ class Offline(unittest.TestCase):
         state['alertAttempts']['42']=2
         routine.notify(state,{'页面刷新失败':42})
         self.assertEqual(len(thread_alert.outbox),2)
+    def test_deferred_cold_or_interrupted(self):
+        run=dict(id=9,path='/company-classification.yml',conclusion='failure')
+        stats=dict(status='published',hash='sample',heldCompanies=[],heldDependencies={},
+                   publishedProfiles=3,publishedSubsectors=2,companies=4,productRecords=7)
+        jobs=lambda _:dict(release_deferred=['success',{'Publish released deferred classifications':'success'}])
+        with patch.object(routine,'artifact',return_value={'publication-report':stats}), patch.object(routine,'classify',return_value=(stats,{})):
+            for state in [{},{'lastPublishedClassification':{'run':9}},{'classification':{'profiles':1}}]:
+                routine.track_deferred_delivery(state,[run],jobs,{})
+                self.assertEqual(state['classification']['hash'],'sample')
+                self.assertEqual(state['lastPublishedClassification']['run'],9)
+                self.assertNotIn('sample',state)
+                if 'profiles' in state['classification']:self.assertEqual(state['classification']['profiles'],1)
+            state={'lastPublishedClassification':{'run':10}}
+            routine.track_deferred_delivery(state,[run],jobs,{})
+            self.assertNotIn('classification',state)
+            self.assertEqual(state['lastPublishedClassification']['run'],10)
+    def test_heartbeat_isolation(self):
+        shadow,active={'live':False},{'live':True}
+        self.assertEqual(routine.guard_events([shadow,active],'shadow'),[shadow])
+        self.assertEqual(routine.guard_events([shadow,active],'active'),[active])
+        self.assertFalse(routine.guard_events([shadow],None))
     def test_delivery_recheck(self):
         issue={'页面刷新失败':42}
         state={'health':issue.copy(),'alertAttempts':{'42':1},'alertBasis':routine.run_basis([])}

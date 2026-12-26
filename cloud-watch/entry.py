@@ -78,16 +78,23 @@ def inspect(root,claim,post):
     watch.gh=reserve(watch.gh,post,enabled)
     state_path=monitor.A/'state.json'
     state=monitor.read(state_path) if state_path.exists() else {}
+    state['guardMode']='active' if enabled else 'shadow'
+    guard_failed=False
     now=monitor.now()
     if claim['guard']:
         try:watch.main(enabled)
         except SystemExit as status:
             if status.code!=1:raise
+            guard_failed=True
     if claim['inspect']:
         try:
             state['health']=monitor.monitor(now,state)
             state['errors']=0
         except Exception as err:
+            import traceback
+            frames=[(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(err.__traceback__)
+                    if Path(f.filename).parent==Path(__file__).parent]
+            print(json.dumps(dict(errorType=type(err).__name__,frames=frames[-4:])),flush=True)
             state['errors']=state.get('errors',0)+1
             if state['errors']>=2:
                 state.setdefault('health',{})['巡检连续失败']=monitor.check_failure(err)
@@ -103,9 +110,12 @@ def inspect(root,claim,post):
             raise ValueError('unconfirmed shadow checkpoint')
         print(json.dumps(dict(mode='shadow',run=os.getenv('GITHUB_RUN_ID'),latest=state.get('latest'),
             queueSize=(state.get('queue') or [None,None])[1],restore=bool(claim.get('data')),
+            guardFailed=guard_failed,levelsRun=state.get('levelsRun'),
+            financingRun=state.get('financingAudit',{}).get('run'),
+            deferredRun=state.get('deferredRelease',{}).get('run'),
             notices=len(thread_alert.outbox),checkpointBytes=len(encoded),readback=True,
             error=state.get('errors',0)),sort_keys=True))
-        if state.get('errors') or not state.get('latest'):raise RuntimeError('incomplete shadow read')
+        if guard_failed or state.get('errors') or not state.get('latest'):raise RuntimeError('incomplete shadow read')
     return result
 if __name__=='__main__':
     if os.environ.get('GITHUB_REPOSITORY')!=watch.REPO or os.environ.get('GITHUB_REF')!='refs/heads/main' or os.environ.get('GITHUB_RUN_ATTEMPT')!='1':
