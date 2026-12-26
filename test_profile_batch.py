@@ -101,6 +101,112 @@ class SourceTests(unittest.TestCase):
 
 
 class BatchTests(unittest.TestCase):
+    def test_reviewed_path_requires_the_exact_prior_source_and_no_true_conflict(self):
+        from profile_batch import retain_reviewed_paths
+        from copy import deepcopy
+        root='chips-computing'
+        item=dict(companyId=A,id=A,rootId=root,name='星蓝芯片',originalDirection='芯片半导体')
+        d=dict(root=root,raw=item['originalDirection'],legal=LEGAL,url=LINK,hash='b'*64,
+               headline='毫米波雷达芯片研发商',group='半导体',direction='毫米波雷达芯片')
+        prior=dict(companies={A:dict(item,status='queued')},subsectorDecisions={A:d})
+        check=dict(id=A,legal=LEGAL,next=w.iso(NOW+timedelta(days=1)),
+                   fact=dict(url=LINK,provider='direct',brand=item['name'],row=d['hash'],headline=d['headline']))
+        state=dict(companies={A:dict(active=True,company=item)},subsectorChecks={LINK:check})
+        approved=[item['name'],d['hash'],LINK,root,'芯片设计',d['direction']]
+        tax=dict(companyLevels={A:0},levelPaths=[[root,d['raw'],d['group'],d['direction']]])
+        def attempt(ambiguous=0,reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',frozen=()):
+            v=deepcopy(prior)
+            v['companies'][A].update(status='identity_conflict',reason=reason,
+                                    diagnostics=dict(counts=dict(ambiguousMatches=ambiguous)))
+            original=deepcopy(state)
+            with patch('industry_v2.approved_product_index',return_value={A:approved}):
+                kept=retain_reviewed_paths(v,prior,state,{A:item},tax,{A:LEGAL},frozen,NOW)
+            self.assertEqual(state,original)
+            self.assertEqual(v==prior,bool(kept))
+            return kept
+        self.assertTrue(attempt())
+        self.assertFalse(attempt(ambiguous=1))
+        self.assertFalse(attempt(reason='证据不足以区分同名主体并核准产品。'))
+        self.assertFalse(attempt(frozen={A}))
+        check['fact']['row']='1'*64
+        self.assertFalse(attempt())
+        check['fact']['row']=d['hash']
+        check['next']=w.iso(NOW)
+        self.assertFalse(attempt())
+
+    def test_retaining_a_reviewed_header_cannot_change_it_or_bypass_a_missing_legal_binding(self):
+        import profile_subsectors as levels
+        from profile_batch import retain_reviewed_paths
+        root='health'
+        row=dict(companyId=A,id=A,rootId=root,name=LEGAL,originalDirection='医疗器械',status='queued')
+        d=dict(root=root,raw='医疗器械',legal=LEGAL,url=LINK,hash='d'*64,
+               headline='耳鼻咽喉科医疗器械制造商',group='医疗器械与诊断',direction='耳鼻咽喉科医疗器械')
+        pin=levels.title_binding(A,root,d['raw'],LEGAL,LINK,d['hash'],d['headline'],d['group'],d['direction'])
+        check=dict(id=A,legal=LEGAL,next=w.iso(NOW+timedelta(days=1)),
+                   fact=dict(url=LINK,provider='direct',brand=LEGAL,row=d['hash'],headline=d['headline']))
+        state=dict(companies={A:dict(active=True,company=row)},profileChecks={LINK:check})
+        tax=dict(companyLevels={A:0},levelPaths=[[root,d['raw'],d['group'],d['direction']]])
+        prior=dict(companies={A:row},subsectorDecisions={A:d})
+        with patch.object(levels,'title_reviews',return_value={A:[d['group'],d['direction'],pin]}):
+            for legal,expected in [(LEGAL,True),('不同主体',False)]:
+                v=dict(companies={A:row})
+                result=retain_reviewed_paths(v,prior,state,{A:row},tax,{A:legal},set(),NOW)
+                self.assertEqual(bool(result),expected)
+                self.assertEqual(v==prior,expected)
+
+    def test_homepages_require_complete_same_run_and_unique_bound_eligible_owner(self):
+        from profile_batch import homepage_leads
+        from website_index import keyhash
+        co=dict(companyId=A,id=A,name='星蓝芯片',registeredName=LEGAL)
+        other=dict(co,companyId=B,id=B,name='小星',registeredName='小星信息科技有限公司')
+        receipt=dict(run='22',rows={A:[1,3,3],B:[3,3,3]})
+        url='https://www.example.com/'
+        site=dict(url=url,identity=keyhash(co))
+        parts=['website-'+h+'.json'for h in '0123456789abcdef']
+        files={n:dict(run='22',facts={})for n in parts}
+        files['website-progress.json']=dict(run='22',shards=parts,verified=1)
+        files['company-coverage.json']=dict(run='22')
+        files[parts[1]]['facts'][A]=site
+        task=dict(active=True,status='queued',nextCheckAt=w.iso(NOW))
+        def run(frozen=(),leads=None,**kw):
+            return homepage_leads(lambda u:files[u.split('/')[-1]],receipt,{A:co,B:other},
+                                  dict(companies={A:dict(task,**kw)}),NOW,frozen,leads or {})
+        self.assertEqual(run(),{A:(url,keyhash(co))})
+        for options in [dict(frozen=[A]),dict(leads={A:'more'}),dict(status='identity_conflict'),
+                        dict(nextCheckAt=w.iso(NOW+timedelta(days=1))),dict(lastVerified={'products':[1]})]:
+            self.assertEqual(run(**options),{})
+        files[parts[0]]['run']='20'
+        self.assertEqual(run(),{})
+        files[parts[0]]['run']='22'
+        site.update(identity=keyhash(other))
+        self.assertEqual(run(),{})
+        site.update(identity=keyhash(co),url='https://www.qcc.com/')
+        self.assertEqual(run(),{})
+        site.update(url=url)
+        files[parts[2]]['facts'][B]=dict(url='https://example.com/',identity=keyhash(other))
+        files['website-progress.json']['verified']=2
+        self.assertEqual(run(),{})
+
+    def test_homepage_is_a_fresh_lead_only_and_never_overrides_another_binding(self):
+        from profile_batch import homepage_profile
+        co=dict(companyId=A,id=A,name='星蓝芯片',registeredName=LEGAL)
+        url='https://www.example.com/'
+        from website_index import keyhash
+        lead=(url,keyhash(co))
+        result=homepage_profile(A,co,co,lead)
+        self.assertEqual(result,dict(co,websiteUrl=url))
+        compact=dict(co,registeredName='')
+        self.assertEqual(homepage_profile(A,co,compact,lead),result)
+        self.assertIs(homepage_profile(A,compact,compact,lead),compact)
+        self.assertIs(homepage_profile(A,co,compact,(url,keyhash(compact))),co)
+        context=w.company_context(co,result)
+        self.assertEqual(context['officialDomains'],[])
+        self.assertEqual(context['sourceUrls'][0],url)
+        for row in [dict(co,id=B),dict(co,name='另一家公司'),dict(co,registeredName='其他有限公司'),
+                    dict(co,namesakes=[B]),dict(co,website='https://company.example/'),
+                    dict(co,classification=dict(status='identity_conflict'))]:
+            self.assertIs(homepage_profile(A,row,co,lead),row)
+
     def test_coverage_requires_a_complete_stable_online_version(self):
         from profile_batch import coverage_snapshot
         anchor=dict(run='20',publicationGuard=1,companies=1)

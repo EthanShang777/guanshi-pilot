@@ -170,6 +170,71 @@ def coverage_snapshot(fetch, inventory, recent):
         return
 
 
+def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
+    """Use a verified homepage only as a URL to check again, never as product evidence."""
+    from website_index import home, keyhash, allowed
+    if not receipt:
+        return {}
+    run=receipt['run']
+    def load(name):
+        return fetch(urljoin(w.DEFAULT_BASE,'records/'+name+'.json'))
+    try:
+        marker=load('website-progress')
+        shards=['website-'+h for h in '0123456789abcdef']
+        if marker['run']!=run or marker['shards']!=[name+'.json' for name in shards]:
+            return {}
+        facts={}
+        for name in shards:
+            data=load(name)
+            if (data['run']!=run or not isinstance(data['facts'],dict)
+                    or any(k not in inventory or k[0]!=name[-1] for k in data['facts'])):
+                return {}
+            facts.update(data['facts'])
+        if (len(facts)!=marker['verified'] or load('company-coverage')['run']!=run
+                or marker!=load('website-progress')):
+            return {}
+        counts=Counter(home(f.get('url','')).removeprefix('https://').removeprefix('www.')
+                       for f in facts.values())
+        found={}
+        held=set(state.get('deferredPublication',{})) | set(frozen)
+        for key,fact in facts.items():
+            task=state['companies'].get(key,{})
+            co=inventory[key]
+            url=fact.get('url','')
+            if (key in leads or key in held or receipt['rows'][key]==[3,3,3]
+                    or not task.get('active') or task.get('lastVerified') or task.get('quarantinedClassifications')
+                    or task.get('status') not in ('queued','rule_unmatched','fetch_error','evidence_gap')
+                    or task.get('requeueReason') or w.date_value(task.get('nextCheckAt'))>now
+                    or not allowed(co) or co.get('companyId')!=key or co.get('id')!=key
+                    or not re.fullmatch('[0-9a-f]{20}',fact.get('identity',''))
+                    or (co.get('registeredName') and keyhash(co)!=fact['identity'])
+                    or not url or home(url)!=url
+                    or counts[url.removeprefix('https://').removeprefix('www.')]!=1):
+                continue
+            try:
+                found[key]=(w.source_document(url),fact['identity'])
+            except w.FetchError:
+                continue
+        return found
+    except (w.FetchError,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError):
+        return {}
+
+
+def homepage_profile(key,source,company,lead):
+    from website_index import allowed, keyhash
+    url,expected=lead
+    # The compact inventory can omit the legal name. The canonical profile
+    # must bind the exact owner used when the site was originally verified.
+    legal=source.get('registeredName')
+    if (not allowed(source) or source.get('name')!=company.get('name')
+            or source.get('id',key)!=key or keyhash(source)!=expected
+            or (company.get('registeredName') and company['registeredName']!=legal)
+            or (keyhash(company)!=expected and not LEGAL.fullmatch(legal or ''))
+            or any(source.get(f) for f in ('websiteUrl','officialWebsite','website'))):
+        return source
+    return dict(source,websiteUrl=url)
+
+
 def gap_rank(row):
     industry,company,business=row
     missing=sum(x!=3 for x in row)
@@ -267,11 +332,14 @@ def select(state, now, limit, leads, *, coverage=None, sample=None):
 
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
-    def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None):
+    def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None):
         if self.calibrating:
             limit=min(limit,self.calibration_limit)
         groups={}
-        batch=select(self.state,self.now(),limit,leads,coverage=coverage,sample=groups)
+        homepages=homepages or {}
+        batch=select(self.state,self.now(),limit,{**homepages,**leads},coverage=coverage,sample=groups)
+        self.report['homepageCandidates']=len(homepages)
+        self.report['homepageSelected']=len(set(batch)&homepages.keys())
         self.coverage_sample={'run':(coverage or {}).get('run'),'attempted':{}}
         self.report.update(selected=len(batch),batchLimit=limit,timeLimitReached=False,firstChecks=0)
         def one(k):
@@ -283,9 +351,11 @@ class ParallelReview(w.Worker):
             local.cache_lock,local.host_limits=self.cache_lock,self.host_limits
             local.documents,local.document_errors=self.documents,self.document_errors
             local.shards=self.shards
-            if k in leads:
+            if k in leads or k in homepages:
                 def profile(t):
                     source=w.Worker.profile(local,t)
+                    if k not in leads:
+                        return homepage_profile(k,source,t['company'],homepages[k])
                     return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
                 local.profile=profile
             local.process(k)
@@ -335,6 +405,74 @@ def unattributed_product(product, company):
     # A press release may quote a partner describing its own industry.
     return bool(not product.get('productName') and company and company not in text
                 and re.match(r'^[“「"‘][^，,。！？]{2,60}[，,]\s*(?:我们|我司|本公司)',text))
+
+
+def retain_reviewed_paths(value, prior, state, inventory, live, bindings, frozen, now):
+    """Keep the last published view when an unrelated product check lacks an owner.
+
+    Never change the worker checkpoint. A new product, genuine ambiguity, or
+    changed source must go to normal review, even if it blocks publication.
+    """
+    from industry_v2 import approved_product_index, approved_product
+    approvals=approved_product_index()
+    titles=levels.title_reviews()
+    old=prior.get('subsectorDecisions',{})
+    new=value.setdefault('subsectorDecisions',{})
+    held={}
+    protected_ids=set(frozen) | set(state.get('deferredPublication',{}))
+    for key in sorted(((set(approvals)|set(titles)) & old.keys() & inventory.keys()) - protected_ids):
+        d=old[key]
+        row=inventory[key]
+        task=state['companies'].get(key,{})
+        previous=prior.get('companies',{}).get(key,{})
+        current=value.get('companies',{}).get(key,{})
+        if (not task.get('active') or task.get('quarantinedClassifications')
+                or any((task.get('company') or {}).get(f) for f in ('identityCandidates','namesakes','legalCandidates'))
+                or row.get('id')!=key or row.get('companyId')!=key or row.get('identityCandidates')
+                or row.get('namesakes') or row.get('legalCandidates')
+                or not d.get('legal') or bindings.get(key)!=d['legal']
+                or row.get('registeredName') not in (None,'',d['legal'])
+                or not d.get('url') or not d.get('headline') or d.get('method')
+                or previous.get('companyId')!=key or current.get('companyId')!=key
+                or previous.get('name')!=row['name'] or current.get('name')!=row['name']
+                or previous.get('rootId')!=d['root'] or current.get('rootId')!=d['root']
+                or any(e.get('products') or e.get('usingLastVerified') or e.get('lastVerified')
+                       or (e.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                       for e in (previous,current))
+                or (d['root'],d['raw'])!=levels.current(row,value.get('profileDecisions',{}).get(key,{}))
+                or levels.public_path(live,key,d['root'],d['raw'])!=(d['root'],d['group'],d['direction'])
+                or key in new and new[key]!=d):
+            continue
+        checks=[state.get(f,{}).get(d['url']) for f in ('profileChecks','subsectorChecks')]
+        checks=[c for c in checks if c]
+        def matches(c):
+            fact=c.get('fact') or {}
+            return (c.get('id')==key and c.get('legal')==d['legal']
+                    and w.date_value(c.get('next'))>now and fact.get('provider')=='direct'
+                    and fact.get('url')==d['url'] and fact.get('headline')==d['headline']
+                    and fact.get('row')==d.get('hash') and fact.get('brand') in (row['name'],d['legal']))
+        if not checks or not all(map(matches,checks)):
+            continue
+        levels.validate(d,key)
+        if (key in titles and key not in new and previous==current
+                and current.get('status')!='identity_conflict'
+                and levels.reviewed_title(key,d['root'],d['raw'],d['legal'],d['url'],d['hash'],
+                                         d['headline'])==(d['group'],d['direction'])):
+            new[key]=dict(d)
+            held[key]='retained_reviewed_header'
+        elif (key in approvals and new.get(key)==d and previous.get('status')=='queued'
+              and current.get('status')=='identity_conflict'
+              and not current.get('evidence') and not previous.get('evidence')
+              and (current.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')==0
+              and current.get('reason') in ('已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
+                                             '当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。')
+              and approved_product(key,row['name'],d['root'],d['raw'],[(d['group'],d['direction'])],
+                                   d,approvals)):
+            value['companies'][key]=deepcopy(previous)
+            held[key]='awaiting_official_product'
+    if not new:
+        value.pop('subsectorDecisions',None)
+    return held
 
 
 def hold_ambiguous_lines(value, prior, frozen):
@@ -452,6 +590,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
             w.atomic_json(statefile,value)
             checkpoint(statefile.parent)
     receipt=coverage_snapshot(fetcher.json,inventory,recent) if not verify and not gate_changed else None
+    homepages=homepage_leads(fetcher.json,receipt,inventory,state,now,frozen,leads)
     worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
     if gate_changed and not worker.calibrating:
         worker.report['batchMode']='quality_calibration'
@@ -465,7 +604,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         issuers=pool.submit(evidence.stocks,isolated,directory['tickers'],legal,roots,fetcher,now,
                             4 if verify else 96 if gate_changed else 288)
         lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96 if gate_changed else 288)
-        worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'],coverage=receipt)
+        worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'],
+                         coverage=receipt,homepages=homepages)
         w.atomic_json(output/'coverage-sample.json',worker.coverage_sample)
         worker.report['selectionRun']=worker.coverage_sample['run']
         worker.report['selectionGroups']=dict(Counter(r[0] for r in worker.coverage_sample['attempted'].values()))
@@ -492,6 +632,28 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
         sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts,legal,
         retained=old_details,bindings=bindings)
+    if details:
+        value['subsectorDecisions']=details
+    retained_paths=retain_reviewed_paths(value,prior,state,inventory,live,bindings,frozen|set(conflicts),now)
+    w.atomic_json(output/'retained-paths.json',retained_paths)
+    details=value.get('subsectorDecisions',{})
+    for k,reason in retained_paths.items():
+        if reason!='retained_reviewed_header':
+            continue
+        missing.pop(k,None)
+        projected=progress.pop(k,None)
+        if projected is None:
+            continue
+        level_report['candidateLosses'].pop(k,None)
+        for level in range(projected+1,4):
+            tag='L'+str(level)
+            level_report['projected'][tag]['covered']+=1
+            level_report['projected'][tag]['missing']-=1
+            level_report[tag]['lostVsLive']-=1
+            if state.get('subsectorProgress',{}).get(k,3)>=level:
+                level_report[tag]['lostVsCheckpoint']-=1
+            else:
+                level_report[tag]['newVsCheckpoint']+=1
     applied={k for k,d in details.items() if d.get('url')}
     direct_ids={k for k in applied if details[k].get('method','header') in ('header','intro')}
     listed_ids={k for k in applied if details[k].get('method')=='listed'}
@@ -516,8 +678,6 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     w.atomic_json(output/'subsector-sample.json',dict(projects=sorted(attempted_ids),listed=sorted(new_stocks)))
     level_report.update(verifyOnly=verify,run=summary['run'],archiveRevision=summary['archiveRevision'],
                         sourceLeads=len(sources),direct=checks)
-    if details:
-        value['subsectorDecisions']=details
     from primary_review import audit
     review,totals=audit(inventory,value,missing,leads_by_id,frozen)
     state['primaryReviewPending']=sorted(k for k,row in review.items() if row[3]=='needs_evidence')
@@ -532,7 +692,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}
-    report={**worker.report,
+    report={**worker.report,'retainedPaths':dict(Counter(retained_paths.values())),
             'profileQualityVersion':quality.VERSION,
             'priorFactsHeld':sum(map(len,held.values())),
             'verifiedProductIds':len({p['id'] for t in checked.values() for p in t['result']['products']}),

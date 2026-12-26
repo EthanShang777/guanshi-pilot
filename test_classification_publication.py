@@ -117,6 +117,16 @@ class ClassificationPublication(unittest.TestCase):
         fetch = lambda *args, **kwargs: BytesIO(json.dumps({'sourceHash': source_hash(value)}).encode())
         self.assertTrue(already_published(value, fetch))
 
+    def test_slow_pages_upload_must_still_match_the_expected_source(self):
+        value={'schemaVersion':1,'companies':{}}
+        clock=[0]
+        def pause(seconds):
+            clock[0]+=seconds
+        result=wait_for_publication(value,check=lambda data:data==value and clock[0]>=466,
+                                    monotonic=lambda:clock[0],pause=pause)
+        self.assertEqual(result,source_hash(value))
+        self.assertEqual(clock[0],468)
+
     def test_publication_waits_for_exact_live_data_without_re_dispatching(self):
         value = {'schemaVersion': 1, 'companies': {}}
         clock, reads = [0], []
