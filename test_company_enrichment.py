@@ -111,6 +111,38 @@ class Projection(unittest.TestCase):
 
 
 class IndependentHeadline(unittest.TestCase):
+    def test_current_direct_introduction_needs_bound_proof_even_after_a_review(self):
+        from company_enrichment import intro_binding
+        u=self.fact['url']
+        legal=self.row['registeredName']
+        self.fact.update(source=u,provider='direct',brand='测试')
+        linked='https://m.pedaily.cn/vc/invest/v9999'
+        self.row['nameSources']=[u,linked]
+        self.state['primaryReviewPending']=['k']
+        self.task['status']='fetch_error'
+        for r in (self.row['classification'],self.task['result']):
+            r.update(name='测试',status='fetch_error',inputFingerprint='9'*64,
+                     diagnostics=dict(counts=dict(ambiguousMatches=0)))
+        proof=[dict(provider='direct',row=self.fact['row'],source=u,url=u),
+               dict(provider='pedaily',row='1234',source=linked,url=u)]
+        self.row['profileEvidence']['proof']=proof
+        self.state['profileDecisions']['k']['proof']=proof
+        pin=intro_binding('k','测试',legal,u,self.fact['headline'],self.fact['row'])
+        self.assertEqual(self.check(),'pending')
+        with unittest.mock.patch('company_enrichment.introduction_reviews',return_value={'k':pin}):
+            item,why,fact=next(evidence(self.state,{'k':self.row}))
+            self.assertEqual((item,why,fact['title'],fact['url']),('k','headline',self.fact['headline'],u))
+            self.assertEqual(self.state['primaryReviewPending'],['k'])
+            for record,field,value in ((self.state,'deferredPublication',{'k':{}}),
+                        (self.row,'nameSources',[u]),(self.row,'legalCandidates',['其他']),
+                        (self.task['company'],'identityCandidates',['其他']),
+                        (self.task['result'],'inputFingerprint','2'*64),
+                        (self.fact,'headline','用于另一个行业'),(self.fact,'brand','其他品牌'),
+                        (self.fact,'row','3'*64),(proof[1],'source',u),
+                        (self.state['profileDecisions']['k'],'legal','其他材料有限公司')):
+                with self.subTest(field=field),unittest.mock.patch.dict(record,{field:value}):
+                    self.assertIn(self.check(),('pending','identity'))
+
     def setUp(self):
         url='https://m.pedaily.cn/vc/company/123.html'
         legal='测试科技有限公司'

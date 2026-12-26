@@ -1,5 +1,6 @@
 """Project existing evidence onto company pages. No collection, identity or ledger writes."""
 from collections import Counter, defaultdict
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -98,6 +99,53 @@ def bound_headline(key, row, task, sources):
             and not company.get('namesakes') and not company.get('identityCandidates')
             and not (result.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
             and len({h for url,(h,_,_) in sources.items() if PROFILE.fullmatch(url) and clean(h,True)})==1)
+
+
+@lru_cache(maxsize=1)
+def introduction_reviews():
+    path=Path(__file__).with_name('profile-intro-reviews.json')
+    return json.loads(path.read_bytes())['companies'] if path.is_file() else {}
+
+
+def intro_binding(key, name, legal, url, title, fingerprint):
+    return sha256(json.dumps([key,name,legal,url,title,fingerprint],ensure_ascii=False,
+                             separators=(',',':')).encode()).hexdigest()
+
+
+def reviewed_introduction(key,row,state,sources):
+    """A direct issuer header with its own listing evidence does not resolve a product."""
+    from profile_evidence import PE,LISTING
+    pin=introduction_reviews().get(key)
+    if not pin or len(sources)!=1 or key in state.get('deferredPublication',{}):
+        return
+    url,(title,_,fingerprint)=next(iter(sources.items()))
+    evidence=row.get('profileEvidence') or {}
+    binding=state.get('profileDecisions',{}).get(key,{})
+    legal=row.get('registeredName')
+    if (not legal or binding.get('legal')!=legal or not PE.fullmatch(url)
+            or evidence.get('name')!=row['name'] or binding.get('name')!=row['name']
+            or not same_profile_proof(evidence,binding)
+            or url not in row.get('nameSources',[]) or not clean(title,True)
+            or re.search('抱歉|未找到|没有找到|无法回答|无法提供|服务服务|未识别',title)
+            or not HASH.fullmatch(fingerprint or '')
+            or pin!=intro_binding(key,row['name'],legal,url,title,fingerprint)):
+        return
+    proof=evidence['proof']
+    if (not any(p.get('provider')=='direct' and p.get('url')==p.get('source')==url
+                and p.get('row')==fingerprint for p in proof)
+            or not any(p.get('provider')=='pedaily' and p.get('url')==url
+                       and p.get('source') in row['nameSources'] and LISTING.fullmatch(p.get('source',''))
+                       and str(p.get('row','')).isdigit() for p in proof)):
+        return
+    checks=[state.get(field,{}).get(url) for field in ('profileChecks','subsectorChecks')]
+    for check in filter(None,checks):
+        fact=check.get('fact') or {}
+        if (check.get('id')!=key or check.get('legal')!=legal or fact.get('provider')!='direct'
+                or fact.get('url')!=url or fact.get('source')!=url or fact.get('brand')!=row['name']
+                or fact.get('row')!=fingerprint or fact.get('headline')!=title):
+            return
+    if any(checks):
+        return dict(title=title,url=url,hash=fingerprint)
 
 
 def pending_profile_recheck(key, row, task, sources):
@@ -383,6 +431,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 if accepted_official_statement(k, names[k], task, fact, previous):
                     yield k, 'retained', dict(title=title, url=url, hash=fact['hash'])
                     continue
+                if not previous and not fact:
+                    approved=reviewed_introduction(k,row,state,sources)
+                    if approved:
+                        yield k,'headline',approved
+                        continue
             yield k,'pending',None
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}

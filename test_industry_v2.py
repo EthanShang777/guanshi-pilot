@@ -4,6 +4,19 @@ from sector_atlas import PROOFS
 from primary_review import audit
 
 class Unified(unittest.TestCase):
+    def test_direct_product_crosswalk_requires_the_existing_family(self):
+        from industry_v2 import documented_product
+        for key,parent,leaf,family in [
+            ('chips-computing','半导体','射频微波集成电路','芯片设计'),
+            ('chips-computing','设备与材料','半导体封装测试设备','半导体设备'),
+            ('materials','基础材料与化工','半导体湿电子化学品','专用化学品'),
+            ('communications-electronics','电子器件','温度传感器','感知与光电'),
+            ('industrial','零部件与材料加工','电梯零部件','通用零部件')]:
+            self.assertEqual(documented_product(key,parent,leaf),(key,family,leaf))
+            self.assertIsNone(documented_product(key,'待细分',leaf))
+            self.assertIsNone(documented_product(key,parent,leaf+'配套'))
+            self.assertIsNone(documented_product(key,parent,'用于'+leaf))
+
     def test_one_parent(self):
         self.assertEqual((22,86),(len(SLUGS),len(PATHS)-len(SLUGS)))
         self.assertEqual(len(set(LABELS.values())),23)
