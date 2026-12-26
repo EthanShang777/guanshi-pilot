@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 from urllib.parse import urljoin
@@ -241,20 +242,30 @@ class ParallelReview(w.Worker):
 
 
 def hold_ambiguous_lines(value, prior, frozen):
-    """Keep mixed, unnamed offerings in the checkpoint until primary attribution is clear."""
+    """Keep unattributed offerings in the checkpoint until the subject is clear."""
     from classification_scope import refresh_coverage
     from industry_v2 import SOURCES
     held=[]
     for key,entry in list(value['companies'].items()):
-        if key in frozen or len({r for r,_,_ in levels.verified(entry)})<2:
+        if key in frozen:
             continue
-        if any(p.get('productName') for p in entry['products']):
+        products=entry.get('products',[])
+        # Release articles may quote a partner speaking about its own industry.
+        # An opening first-person testimonial cannot identify the issuer's product.
+        testimonial=any(
+            not p.get('productName') and entry.get('name') and entry['name'] not in quote
+            and re.match(r'^[“「"‘][^，,。！？]{2,60}[，,]\s*(?:我们|我司|本公司)',quote)
+            for p in products for quote in [(p.get('description') or '').strip()])
+        if not testimonial and len({r for r,_,_ in levels.verified(entry)})<2:
+            continue
+        if not testimonial and any(p.get('productName') for p in products):
             continue
         # An independently pinned company path takes precedence over products.
-        if key in SOURCES and SOURCES[key][0]==entry.get('name'):
+        if not testimonial and key in SOURCES and SOURCES[key][0]==entry.get('name'):
             continue
         old=prior.get('companies',{}).get(key)
-        if old and (old.get('products') or old.get('name')!=entry.get('name')):
+        if old and (old.get('name')!=entry.get('name') or
+                    (old.get('products') and (not testimonial or old['products']==products))):
             continue
         if old:
             value['companies'][key]=deepcopy(old)

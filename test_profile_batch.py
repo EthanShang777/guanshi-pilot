@@ -440,6 +440,20 @@ class CompoundDisclosureTests(unittest.TestCase):
 
 
 class PublicationStability(unittest.TestCase):
+    def test_hold_unattributed_testimonial_even_for_one_industry(self):
+        from profile_batch import hold_ambiguous_lines
+        def entry(quote):
+            return dict(name='示例半导体',status='verified',products=[
+                dict(description=quote,productName='',pathVerified=True,
+                     rootId='industrial',group='工业软件与集成',direction='工业互联网')])
+        other=entry('“合作通信在工业领域已深耕多年,我们深刻感知这款产品的意义。')
+        own=entry('“示例半导体在工业领域深耕多年,我们推出工业处理器。')
+        old=dict(name='示例半导体',status='verified',products=[dict(productName='处理器')])
+        out=dict(companies={A:other,B:other,C:other,D:own})
+        self.assertEqual(hold_ambiguous_lines(out,dict(companies={B:old}),{C}),sorted([A,B]))
+        self.assertEqual(out['companies'],{B:old,C:other,D:own})
+        self.assertEqual(out['coverage']['total'],3)
+
     def test_hold_only_unattributed_cross_industry_products(self):
         from profile_batch import hold_ambiguous_lines
         products=[dict(pathVerified=True,rootId=r,group='业务',direction='技术') for r in ('health','ai')]
