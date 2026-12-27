@@ -15,6 +15,12 @@ INDEX = 'publication-coverage.json'
 FIELDS = ('industry', 'company', 'business')
 
 
+class ProjectionMismatch(ValueError):
+    def __init__(self, field, ids):
+        self.ids = ids
+        super().__init__(field + ' mismatch ' + str(ids[:10]))
+
+
 def read(path):
     return json.loads(path.read_bytes())
 
@@ -121,7 +127,7 @@ def snapshot(root, run, *, candidate=False, assets_only=False):
         for field, verify in [('profileDecisions', verify_profiles), ('subsectorDecisions', verify_index)]:
             check = verify(source.get(field, {}), index_file)
             if check['notConfirmed']:
-                raise ValueError(field + ' mismatch ' + str(check['notConfirmed'][:10]))
+                raise ProjectionMismatch(field, check['notConfirmed'])
     covered = sorted(k for k,v in recent['items'].items()
                      if v['status'] in ('existing','verified','event-only'))
     if any(not rows[k][2] for k in covered):

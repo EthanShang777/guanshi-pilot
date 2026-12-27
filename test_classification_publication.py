@@ -281,3 +281,23 @@ class ReadOnlyContinuation(unittest.TestCase):
                 self.assertFalse(accepted_trigger('repo','123',title,get))
         with patch.dict(run,run_attempt=2):
             self.assertFalse(accepted_trigger('repo','123',title,get))
+
+class IsolatedPublication(unittest.TestCase):
+    def test_local_loss_or_projection_mismatch_restores_only_one_company(self):
+        from classification_preflight import isolate
+        a,b='5aac9ce32ed65fdad48d86e2','62c9007ac980d77cf127ee9a'
+        companies={k:dict(companyId=k,name=k,status='queued') for k in (a,b)}
+        old=dict(companies=companies,subsectorDecisions={a:dict(direction='耳鼻咽喉科医疗器械')})
+        new=dict(companies=companies,subsectorDecisions={b:dict(group='新材料')})
+        for failure,key in [(dict(losses=[dict(id=a,target=a,fields=['industry'])]),a),
+                            (dict(conflicts=[b]),b)]:
+            report=dict(failure,baseline='1',run='2')
+            result,held=isolate(old,new,report,'1','2',set())
+            self.assertEqual(held,[key])
+            self.assertEqual(result['subsectorDecisions'],{} if key==b else
+                             old['subsectorDecisions']|new['subsectorDecisions'])
+            for changes,reserved in [({}, {key}),({'baseline':'0'},set()),
+                                     ({'financingErrors':1},set()),
+                                     ({'losses':[dict(id=a,target=b,fields=['industry'])]},set())]:
+                with self.assertRaises(ValueError):
+                    isolate(old,new,report|changes,'1','2',reserved)

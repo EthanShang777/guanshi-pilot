@@ -49,7 +49,11 @@ def render(state, run, report):
         raise ValueError('Unexpected source request or broken event linkage')
     if load(root / 'company-classifications.json')['sourceHash'] != digest(load(Path('company-classifications.json'))):
         raise ValueError('Wrong candidate projection')
-    after = guard.snapshot(root, run, candidate=True)
+    try:
+        after = guard.snapshot(root, run, candidate=True)
+    except guard.ProjectionMismatch as error:
+        save(Path(report), dict(baseline=before['run'], run=run, conflicts=error.ids))
+        raise
     check_result(before, after, load(root / 'identity.json')['company'], Path(report))
 
 
@@ -97,3 +101,31 @@ def preflight(repository, get, snapshot, value, scope, report):
 
 if __name__ == '__main__':
     render(*sys.argv[1:])
+
+
+def isolate(old, value, report, snapshot, run, reserved):
+    from classification_scope import partial_result
+    if (report.get('baseline') != str(snapshot) or report.get('run') != str(run)
+            or report.get('financingErrors') or report.get('financing')):
+        raise ValueError('Unrelated or stale preflight failure')
+    ids = set(report.get('conflicts', []))
+    for loss in report.get('losses', []):
+        if loss['id'] != loss.get('target') or not set(loss['fields']) <= set(guard.FIELDS):
+            raise ValueError('Cross-company or event regression')
+        ids.add(loss['id'])
+    if not ids or ids & set(reserved):
+        raise ValueError('No independent company changes')
+    for key in ids:
+        a = old['companies'].get(key, {})
+        b = value['companies'].get(key, {})
+        if (not key or a.get('companyId') != key or b.get('companyId') != key
+                or a.get('name') != b.get('name')):
+            raise ValueError('Company identity changed')
+    result, changed = partial_result(old, value, ids)
+    if changed != ids:
+        raise ValueError('Failure outside candidate changes')
+    # History holds are tracked separately and must retain their exact scope.
+    result.pop('publicationScope', None)
+    if 'publicationScope' in value:
+        result['publicationScope'] = value['publicationScope']
+    return result, sorted(ids)

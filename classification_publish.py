@@ -261,6 +261,24 @@ def publish(output, repository):
         except Exception:
             publication_report(output,value,'unlock_blocked',snapshotRun=run_id,**scope_details)
             raise
+    elif old and old != value and already_published(old):
+        from classification_preflight import preflight, isolate
+        report = path.with_name('candidate-preflight.json')
+        report.unlink(missing_ok=True)
+        try:
+            preflight(repository,api,run_id,value,scope,report)
+        except subprocess.CalledProcessError:
+            if not report.exists():
+                raise
+            value, isolated = isolate(old,value,json.loads(report.read_bytes()),run_id,
+                                      os.environ['GITHUB_RUN_ID'],set(ledger)|held)
+            scope_details['isolatedCompanies'] = isolated
+            print('Retaining published companies pending review', isolated, flush=True)
+            preflight(repository,api,run_id,value,scope,path.with_name('isolated-preflight.json'))
+            path.with_name('publication-value.json').write_text(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')))
+        if (blocked(repository,api,scoped=True) or accepted_snapshot(repository)!=run_id
+                or not already_published(old)):
+            raise ValueError('Deployment changed during candidate preflight')
     # Keep released entries alongside new holds through deployment, including
     # the empty-next-ledger case. Only confirmed Pages acceptance can retire them.
     if next_ledger and not plan:
