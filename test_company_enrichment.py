@@ -4,6 +4,49 @@ from company_enrichment import evidence, relations, clean
 
 
 class Projection(unittest.TestCase):
+    def test_publisher_error_is_never_a_new_business_statement(self):
+        from business_queue import suitable, shared_keys
+        for error in ('抱歉,没有找到相关的结果。','抱歉,我无法回答这个问题。','这个问题未找到相关结果。'):
+            self.fact.update(headline=error,objects=[])
+            self.assertFalse(clean(error,True))
+            self.assertFalse(suitable(error))
+            self.assertFalse(shared_keys(self.state,{'k':self.check['legal']}))
+            requested=set()
+            self.assertEqual(list(evidence(self.state,{'k':self.row},recheck=requested)),
+                             [('k','fragment',None)])
+            self.assertEqual(requested,{'k'})
+            prior={'k':dict(title=error,url=self.url)}
+            self.assertEqual(list(evidence(self.state,{'k':self.row},prior))[0][1],'retained')
+            prior['k']['url']=self.url+'1'
+            self.assertEqual(list(evidence(self.state,{'k':self.row},prior))[0][1],'fragment')
+
+    def test_reviewed_body_requires_identical_owner_roster_and_both_page_digests(self):
+        from company_enrichment import body_reviews
+        k,item=next(iter(body_reviews().items()))
+        url=item['url']
+        proof=[dict(provider='pedaily',url=url,source='https://m.pedaily.cn/vc/invest/v'+str(i),
+                    row=str(i)) for i in (123,456)]
+        profile=dict(name=item['name'],legal=item['legal'],proof=proof)
+        row=dict(name=item['name'],registeredName=item['legal'],profileEvidence=profile,
+                 nameSources=[url]+[p['source'] for p in proof])
+        fact=dict(brand=row['name'],headline=item['error'],provider='direct',source=url,
+                  url=url,row=item['archiveHash'],objects=[])
+        state=dict(companies={k:dict(active=True)},profileDecisions={k:profile},
+                   profileChecks={url:dict(id=k,legal=item['legal'],fact=fact)},
+                   subsectorChecks={},issuerChecks={},primaryReviewPending=[])
+        def result():
+            return list(evidence(state,{k:row}))
+        self.assertEqual(result()[0][2],dict(title=item['title'],url=url,hash=item['contentHash']))
+        for field in ('title','url','legal','name','archiveHash','contentHash','error'):
+            with unittest.mock.patch.dict(item,{field:item[field]+'1'}):
+                self.assertNotEqual(result()[0][1],'headline',field)
+        for target,delta in [(row,dict(nameSources=row['nameSources'][:2])),
+                             (fact,dict(row='a'*64)),(fact,dict(brand='同名企业')),
+                             (state,dict(deferredPublication={k:True})),
+                             (state['companies'][k],dict(quarantinedClassifications=['pending']))]:
+            with unittest.mock.patch.dict(target,delta):
+                self.assertNotEqual(result()[0][1],'headline')
+
     def setUp(self):
         self.url='https://m.pedaily.cn/vc/company/706042.html'
         self.row={'name':'泽攸仪器','registeredName':'测试仪器有限公司'}

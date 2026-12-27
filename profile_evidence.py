@@ -12,6 +12,7 @@ from company_names import reviewed_names
 from sector_taxonomy import ROOTS
 
 PE = re.compile(r'https://m\.pedaily\.cn/vc/company/\d+\.html')
+UNAVAILABLE = re.compile(r'抱歉|对不起|无法回答|无法提供|无法确定|没有找到|未找到|未查到|没有相关结果|请稍后重试')
 LISTING = re.compile(r'https://m\.pedaily\.cn/vc/(?:invest/v|vc/)(\d+)(?:\.html|-p\d+)?/?')
 QCC = re.compile(r'https://www\.qcc\.com/investor/([a-f0-9]{32})\.html')
 KR = re.compile(r'https://pitchhub\.36kr\.com/project/\d+')

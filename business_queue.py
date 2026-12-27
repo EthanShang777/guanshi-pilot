@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, urljoin
 
 import classification_worker as w
 from company_names import reviewed_names
-from profile_evidence import direct_page, PE, KR, LEGAL
+from profile_evidence import direct_page, PE, KR, LEGAL, UNAVAILABLE
 from profile_sources import identity, issuer, SINA
 from unicodedata import normalize
 from record_identity import normalized_name
@@ -117,7 +117,7 @@ class SharedFetcher(w.PublicFetcher):
 
 
 def suitable(line):
-    return (isinstance(line,str) and 8<=len(line)<=104 and not BAD.search(line)
+    return (isinstance(line,str) and 8<=len(line)<=104 and not BAD.search(line) and not UNAVAILABLE.search(line)
             and not re.search('对照|比较|案例称|收入|订单|市占|评估|版本号|已用于|本次|试点|团队成员|投资方|创始人|目标价|推荐|获奖|客户案例|为例|寻求|定增|招股|截至|用户协议|隐私|第三方|路线图',line))
 
 
@@ -408,7 +408,7 @@ def shared_keys(state,inventory):
             fact=check.get('fact') or {}
             key=check.get('id')
             if (key in inventory and check.get('legal')==inventory[key] and fact.get('url')==url
-                    and (fact.get('headline') or fact.get('objects'))):
+                    and (fact.get('objects') or (fact.get('headline') and not UNAVAILABLE.search(fact['headline'])))):
                 out.add(key)
     for key,check in state.get('issuerChecks',{}).items():
         if (key in inventory and check.get('identity')==identity(inventory[key])

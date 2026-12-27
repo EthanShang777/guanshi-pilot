@@ -4,6 +4,13 @@ from sector_atlas import PROOFS
 from primary_review import audit
 
 class Unified(unittest.TestCase):
+    def test_reviewed_products_do_not_classify_adjacent_buyers(self):
+        from industry_v2 import term_path
+        for leaf,code in [('智能驾驶新能源重卡','09.01'),('AR智能眼镜光学模组','03.03'),
+                          ('放射治疗系统','13.02'),('器官芯片技术','13.03')]:
+            self.assertEqual(term_path(leaf),(*PATHS[code][:2],leaf))
+            self.assertIsNone(term_path(leaf+'客户'))
+
     def test_design_tools_instruments_and_battery_materials_are_distinct(self):
         from industry_v2 import term_path
         for term,code in [('板级EDA软件','01.04'),('微纳米级测控产品','08.02'),

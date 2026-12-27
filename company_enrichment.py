@@ -9,7 +9,7 @@ import re
 import sys
 
 from record_identity import normalized_name
-from profile_evidence import LEGAL
+from profile_evidence import LEGAL, UNAVAILABLE
 
 ID = re.compile(r'institution\.html\?id=[0-9a-f]{24}')
 PROFILE = re.compile(r'https://(?:m\.pedaily\.cn/vc/company/\d+\.html|pitchhub\.36kr\.com/project/\d+)')
@@ -22,7 +22,7 @@ GENERIC = set('控制 制造商 研发生产 租赁 批发 零售 品牌 组装 
 def clean(value, headline=False):
     if not isinstance(value, str):
         return False
-    if not (2 <= len(value) <= (48 if headline else 18)) or NOISE.search(value):
+    if not (2 <= len(value) <= (48 if headline else 18)) or NOISE.search(value) or UNAVAILABLE.search(value):
         return False
     if value in GENERIC or not re.search(r'[\u4e00-\u9fffA-Za-z]{2}', value):
         return False
@@ -110,6 +110,53 @@ def introduction_reviews():
 def intro_binding(key, name, legal, url, title, fingerprint):
     return sha256(json.dumps([key,name,legal,url,title,fingerprint],ensure_ascii=False,
                              separators=(',',':')).encode()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def body_reviews():
+    path=Path(__file__).with_name('profile-intro-reviews.json')
+    return json.loads(path.read_bytes()).get('bodyCorrections',{}) if path.is_file() else {}
+
+
+def reviewed_body(key,row,state,url,error,digest):
+    """Replace only a known publisher error with a separately reviewed literal excerpt."""
+    from profile_evidence import LISTING, PE
+    review=body_reviews().get(key)
+    if not review or not PE.fullmatch(url) or not UNAVAILABLE.search(error):
+        return
+    legal=row.get('registeredName')
+    decision=state.get('profileDecisions',{}).get(key,{})
+    profile=row.get('profileEvidence') or {}
+    task=state['companies'].get(key,{})
+    title=review.get('title')
+    fresh=review.get('contentHash')
+    if (not legal or not LEGAL.fullmatch(legal) or not clean(title,True)
+            or not HASH.fullmatch(fresh or '') or not task.get('active')
+            or key in state.get('deferredPublication',{}) or task.get('quarantinedClassifications')
+            or row.get('identityCandidates') or row.get('redirect') or row.get('namesakes') or row.get('legalCandidates')
+            or any(x.get('status')=='identity_conflict' for x in
+                   (task,task.get('result') or {},row.get('classification') or {}))
+            or decision.get('legal')!=legal or decision.get('name')!=row['name']
+            or profile.get('name')!=row['name'] or not same_profile_proof(profile,decision)
+            or url not in row.get('nameSources',[])
+            or any(review.get(f)!=v for f,v in dict(name=row['name'],legal=legal,url=url,
+                                                     error=error,archiveHash=digest).items())
+            or review.get('pin')!=intro_binding(key,row['name'],legal,url,title,[digest,fresh,error])):
+        return
+    sources={p['source'] for p in profile['proof'] if p.get('provider')=='pedaily'
+             and p.get('url')==url and p.get('source') in row['nameSources']
+             and LISTING.fullmatch(p['source']) and str(p.get('row','')).isdigit()}
+    if len(sources)<2:
+        return
+    checks=[state[field][url] for field in ('profileChecks','subsectorChecks') if url in state[field]]
+    for check in checks:
+        fact=check.get('fact') or {}
+        if (check.get('id')!=key or check.get('legal')!=legal or fact.get('provider')!='direct'
+                or fact.get('url')!=url or fact.get('source')!=url or fact.get('brand')!=row['name']
+                or fact.get('row')!=digest or fact.get('headline')!=error):
+            return
+    if checks:
+        return dict(title=title,url=url,hash=fresh)
 
 
 def reviewed_introduction(key,row,state,sources):
@@ -481,6 +528,24 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             yield k,'pending',None
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}
+        if not headlines and len(sources)==1 and k not in statements:
+            url,(title,_,digest)=next(iter(sources.items()))
+            if PROFILE.fullmatch(url) and UNAVAILABLE.search(title or ''):
+                replacement=reviewed_body(k,row,state,url,title,digest)
+                if replacement:
+                    yield k,'headline',replacement
+                    continue
+                # Preserve only the site's exact previous pair while the owner
+                # or body is under review. A failed response is never new proof.
+                if recheck is not None:
+                    recheck.add(k)
+                previous=(prior or {}).get(k) or {}
+                if (previous.get('url')==url and previous.get('title')==title
+                        and LEGAL.fullmatch(names[k]) and not row.get('identityCandidates')):
+                    yield k,'retained',dict(title=title,url=url,hash=digest,terms=previous.get('terms',[]))
+                else:
+                    yield k,'fragment',None
+                continue
         if not headlines and k not in statements and k in issuer_reviews():
             expansion=reviewed_issuer(k,row,state,sources)
             if expansion:
@@ -623,7 +688,9 @@ def project(records, state, audit=None, *, prior=None):
                    introduced=status['headline']+status['terms'], funds=len(funds),
                    brandCompanies=len(companies), events=len(events), ambiguous=len(multi))
     progress['inactive']=len(baseline-seen)
-    summary['headlineReview'] = dict(conflicts=len(conflicts),retained=sorted(retained))
+    summary['headlineReview'] = dict(conflicts=len(conflicts),retained=sorted(retained),
+                                     quarantined=sorted(k for k in retained
+                                                        if UNAVAILABLE.search(candidates[k][1]['title'])))
     summary['businessQueue']=dict(total=len(baseline),covered=sum(progress[k] for k in ('headline','terms','existing')),
                                   status=dict(progress),checkpoint=state.get('businessQueue',{}).get('report',{}).get('run'))
     if audit:
