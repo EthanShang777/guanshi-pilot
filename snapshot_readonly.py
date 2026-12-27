@@ -121,6 +121,107 @@ def reviewed_view(rows,scope):
     return independent_rows(rows,prior,receipt,scope,approved),prior,approved
 
 
+def keep_separate(kind, key, old, new, prior, added):
+    """A frozen entity may only use its last signed copy if its edges are independent."""
+    if not old or not new or old.get('redirect') or new.get('redirect'):
+        raise ValueError('Missing or redirected frozen entity')
+    href=kind+'.html?id='+key
+    if any(d[0]==href or any(href==uri for _,uri in d[4]) for d in added.values()):
+        raise ValueError('Reviewed event touches pending entity')
+    if not old.get('name') or old['name']!=new.get('name'):
+        raise ValueError('Name changed')
+    def edges(row):
+        links={}
+        for event in row['events']:
+            eid=event[0].removeprefix('deal.html?id=')
+            fact=prior.get(eid)
+            if event[0]!='deal.html?id='+eid or eid in links or not fact or fact[0]=='redirect':
+                raise ValueError('Changed event identity')
+            if kind=='company':
+                if len(event)!=8 or fact!=(href,*event[1:4],tuple(sorted(map(tuple,event[4]))),
+                                            tuple(sorted(event[5]))):
+                    raise ValueError('Company no longer matches its published event')
+            elif (len(event)!=9 or (event[7],*event[2:5])!=fact[:4]
+                  or (row['name'],href) not in fact[4]):
+                raise ValueError('Investor no longer matches its published event')
+            links[eid]=fact
+        return links
+    if not old.get('events') or edges(old)!=edges(new):
+        raise ValueError('Different historical relationships')
+    # Do not allow a change of subject, approved classification, fund disclosures
+    # or any additional ownership edges. Event labels can be rendered differently
+    # after a full rebuild, but each term and both endpoints were checked above.
+    variable={'events'}
+    if kind=='company':
+        variable.update(('nameSources','aliases','formerNames'))
+        for field in ('aliases','formerNames','nameSources'):
+            if sorted(old.get(field,[]))!=sorted(new.get(field,[])):
+                raise ValueError('Different historical '+field)
+    def rest(r):
+        return {k:v for k,v in r.items() if k not in variable}
+    if rest(old)!=rest(new):
+        raise ValueError('Different protected facts')
+    return old
+
+
+def retain_independent_entities(root, temp, scope, prior, additions):
+    """Choose the original frozen rows before downstream projections and the exact final gate."""
+    from collections import Counter,defaultdict
+    from classification_scope import snapshots
+    from history_queue import digest
+    stamp=json.loads((temp/'classification-scope.json').read_bytes())
+    source=temp/'prior-public-snapshot'
+    frozen=stamp['scope']
+    if frozen['fingerprint']!=scope or snapshots(frozen,source)!=stamp['records']:
+        raise ValueError('Changed source for independent entities')
+    current=snapshots(frozen,root)
+    grouped=defaultdict(list)
+    for ref,pin in stamp['records'].items():
+        if current[ref]!=pin:
+            path,key=ref.rsplit(':',1)
+            grouped[path].append(key)
+    changes=Counter()
+    refused=Counter()
+    errors=[]
+    planned=defaultdict(dict)
+    for path,keys in grouped.items():
+        match=re.fullmatch(r'records/(company|institution)-[0-9a-f]{2}\.json',path)
+        if not match:
+            refused['protected event/index']+=len(keys)
+            continue
+        kind=match[1]
+        def load(base):
+            file=base/path
+            return json.loads(file.read_bytes()) if file.is_file() else {}
+        before=load(source)
+        after=load(root)
+        for key in keys:
+            old=before.get(key) or {}
+            new=after.get(key) or {}
+            fields=','.join(sorted(k for k in old.keys()|new.keys() if old.get(k)!=new.get(k)))
+            changes[(kind,fields)]+=1
+            try:
+                copy=keep_separate(kind,key,old,new,prior,additions)
+                if digest(copy)!=stamp['records'][path+':'+key]:
+                    raise ValueError('Wrong baseline')
+                planned[path][key]=copy
+            except ValueError as exc:
+                refused[(kind,fields,str(exc))]+=1
+                if len(errors)<8:
+                    errors.append([kind,key,fields,str(exc)])
+    print('Frozen row differences:',changes,'blocked:',refused,errors,flush=True)
+    if refused:
+        raise ValueError('Cannot prove independent frozen records')
+    for path,kept in planned.items():
+        target=root/path
+        data=json.loads(target.read_bytes())
+        data.update(kept)
+        target.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
+    if snapshots(frozen,root)!=stamp['records']:
+        raise ValueError('Frozen row selection did not preserve the exact receipt')
+    print('Original independent records selected:',sum(map(len,planned.values())))
+
+
 def check_fund_view(full, published, deferred):
     """Only undisclosed references to queued events may be absent on Pages."""
     if not full or full.keys()!=published.keys():
@@ -187,7 +288,10 @@ def main(*, inspect_rows=None):
         Path('public').rename(Path(os.environ['RUNNER_TEMP'])/'audited-full-snapshot')
         projected=build(view,facts,institution_facts=evidence)
         check_fund_view(coverage,projected,deferred)
-        check_events(prior,event_inventory(Path('public/records')),approved)
+        current=event_inventory(Path('public/records'))
+        check_events(prior,current,approved)
+        retain_independent_entities(Path('public'),Path(os.environ['RUNNER_TEMP']),scope,prior,
+                                    {k:current[k] for k in approved})
 
 
 if __name__=='__main__':

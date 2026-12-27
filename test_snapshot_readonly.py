@@ -166,3 +166,66 @@ class SnapshotReadOnly(unittest.TestCase):
                 check_fund_view({'fund':invalid},{'fund':scoped},{'pending'})
         with self.assertRaises(ValueError):
             check_fund_view({'fund':base},{'fund':scoped},{'other'})
+
+    def test_entity_selection_is_independent_of_the_four_new_edges(self):
+        from snapshot_readonly import keep_separate
+        key='a'*24
+        investor='b'*24
+        eid='c'*24
+        who='company.html?id='+key
+        party='institution.html?id='+investor
+        link='deal.html?id='+eid
+        terms=['2026-11-01','A轮','未披露']
+        fact=(who,*terms,(('fund',party),),('a','b'))
+        prior={eid:fact}
+        other={'d'*24:('different',*terms,(),())}
+        old=dict(name='firm',primaryId='materials',events=[[link,*terms,[['fund',party]],['a','b'],'旧行业','']])
+        changed=dict(old,events=[[link,*terms,[['fund',party]],['b','a'],'新标签','']])
+        self.assertEqual(keep_separate('company',key,old,changed,prior,other),old)
+        inst=dict(name='fund',events=[[link,'firm',*terms,'旧行业','',who,[]]])
+        rebuilt=dict(inst,events=[[link,'firm',*terms,'新标签','',who,[]]])
+        self.assertEqual(keep_separate('institution',investor,inst,rebuilt,prior,other),inst)
+        for rejected in ({},dict(old,name='other'),dict(old,events=[]),dict(old,primaryId='unknown'),
+                         dict(old,events=old['events']*2),dict(old,aliases=['another']),
+                         dict(old,profileEvidence={'root':'other'}),dict(old,redirect=investor),
+                         dict(old,events=[[link,*terms,[],['a','b'],'','']]),
+                         dict(old,events=[[link,*terms,[['fund',party]],['b'],'','']])):
+            with self.assertRaises(ValueError):
+                keep_separate('company',key,old,rejected,prior,other)
+        for typ,k,before,after in [('company',key,old,changed),('institution',investor,inst,rebuilt)]:
+            with self.assertRaises(ValueError):
+                keep_separate(typ,k,before,after,prior,{'new':fact})
+        with self.assertRaises(ValueError):
+            keep_separate('institution',investor,inst,dict(inst,fundCoverage={}),prior,other)
+
+    def test_signed_frozen_entity_selection_cannot_modify_its_receipt(self):
+        from snapshot_readonly import retain_independent_entities
+        from history_queue import digest
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as d:
+            temp=Path(d)
+            original=temp/'prior-public-snapshot'
+            out=temp/'candidate'
+            name='records/company-aa.json'
+            key='a'*24
+            old=dict(name='one',events=[['deal.html?id=x','date','stage','amount',[],[],'prior','']])
+            fresh=dict(old,events=[['deal.html?id=x','date','stage','amount',[],[],'rebuilt','']])
+            prior=dict(x=('company.html?id='+key,'date','stage','amount',(),()))
+            sig='e'*64
+            ref=name+':'+key
+            receipt=dict(scope=dict(fingerprint=sig,refs=[ref]),records={ref:digest(old)})
+            marker=temp/'classification-scope.json'
+            marker.write_text(json.dumps(receipt))
+            for place,record in [(original,old),(out,fresh)]:
+                (place/'records').mkdir(parents=True)
+                (place/name).write_text(json.dumps({key:record,'other':dict(name='two')}))
+            retain_independent_entities(out,temp,sig,prior,{})
+            self.assertEqual(json.loads((out/name).read_bytes()),{key:old,'other':dict(name='two')})
+            self.assertEqual(json.loads(marker.read_bytes()),receipt)
+            (out/name).write_text(json.dumps({key:dict(fresh,name='wrong')}))
+            with self.assertRaises(ValueError):
+                retain_independent_entities(out,temp,sig,prior,{})
+            self.assertEqual(json.loads((out/name).read_bytes())[key]['name'],'wrong')
+            (original/name).write_text(json.dumps({key:fresh}))
+            with self.assertRaises(ValueError):
+                retain_independent_entities(out,temp,sig,prior,{})
