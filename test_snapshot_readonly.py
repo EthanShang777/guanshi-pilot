@@ -277,3 +277,25 @@ class SnapshotReadOnly(unittest.TestCase):
                 target.write_text('{}')
                 with self.assertRaises(ValueError):verify_disclosures(a,b)
                 target.write_bytes(keep)
+
+    def test_only_duplicate_verified_holding_url_retains_the_existing_name_projection(self):
+        from company_names import reviewed_names
+        from snapshot_readonly import prior_name_projection
+        from institution_evidence import SEED
+        key='9bf9fcc938e3b86ab7bd4335'
+        label=reviewed_names()[key]
+        evidence=[r for r in json.loads(SEED.read_bytes()) if r.get('companyId')==key]
+        portfolio,=[r['source'] for r in evidence if r['kind']=='portfolio']
+        parties=[dict(source=r['source'],name=r['institution']) for r in evidence if r['kind']=='holding']
+        holding=parties[0]['source']
+        old=dict(name=label['name'],registeredName=label['registeredName'],archiveEvidence=label['archiveEvidence'],
+                 nameSources=[portfolio],portfolioDisclosures=[dict(source=portfolio)],shareholdingDisclosures=parties)
+        new=dict(old,nameSources=[holding,portfolio])
+        self.assertEqual(prior_name_projection(key,old,new),old)
+        for invalid in (dict(new,name='other'),dict(new,registeredName='other'),dict(new,nameSources=[holding]),
+                        dict(new,nameSources=[portfolio,'https://unknown.invalid/']),dict(new,shareholdingDisclosures=[])):
+            with self.assertRaises(ValueError):prior_name_projection(key,old,invalid)
+        for attr in (dict(shareholdingDisclosures=[]),dict(portfolioDisclosures=[]),
+                     dict(shareholdingDisclosures=[dict(name='incorrect',source=holding)])):
+            with self.assertRaises(ValueError):
+                prior_name_projection(key,dict(old,**attr),dict(new,**attr))

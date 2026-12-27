@@ -121,6 +121,37 @@ def reviewed_view(rows,scope):
     return independent_rows(rows,prior,receipt,scope,approved),prior,approved
 
 
+def prior_name_projection(key, old, new):
+    """Retain the published display sources when full builds add a duplicate holding URL."""
+    from company_names import reviewed_names
+    from institution_evidence import SEED
+    from record_identity import stable_id
+    label=reviewed_names().get(key)
+    if (not label or not old.get('registeredName') or not old.get('nameSources')
+            or old!=dict(new,nameSources=old['nameSources'])
+            or any(old.get(field)!=label.get(field) for field in ('registeredName','name','archiveEvidence'))):
+        raise ValueError('Changed subject or disclosure')
+    # Reproduce company_names.refresh_snapshot from the same reviewed
+    # display label, preserving each published portfolio source in order.
+    portfolio={r['source'] for r in old.get('portfolioDisclosures',[])}
+    expected=list(dict.fromkeys([*label['sources'],*(u for u in new['nameSources'] if u in portfolio)]))
+    previous=set(old['nameSources'])
+    complete=set(new['nameSources'])
+    if (expected!=old['nameSources'] or not previous<complete
+            or len(new['nameSources'])!=len(complete)):
+        raise ValueError('Changed prior name source')
+    # A new name URL must already be published on this very card, bound
+    # to the legal company and investor in the verified holdings ledger.
+    direct={(r['source'],r['name']) for r in old.get('shareholdingDisclosures',[])}
+    proven={row['source'] for row in json.loads(SEED.read_bytes())
+            if row.get('kind')=='holding' and row.get('companyId')==key and row.get('companyKey')
+            and row.get('companyName')==old['registeredName']
+            and stable_id('company',row['companyKey'])==key and (row['source'],row['institution']) in direct}
+    if not complete-previous<=proven:
+        raise ValueError('Unverified name source addition')
+    return dict(new,nameSources=expected)
+
+
 def keep_separate(kind, key, old, new, prior, added):
     """A frozen entity may only use its last signed copy if its edges are independent."""
     if not old or not new or old.get('redirect') or new.get('redirect'):
@@ -153,6 +184,8 @@ def keep_separate(kind, key, old, new, prior, added):
     # after a full rebuild, but each term and both endpoints were checked above.
     variable={'events'}
     if kind=='company':
+        if sorted(old.get('nameSources',[]))!=sorted(new.get('nameSources',[])):
+            new=prior_name_projection(key,old,new)
         variable.update(('nameSources','aliases','formerNames'))
         for field in ('aliases','formerNames','nameSources'):
             if sorted(old.get(field,[]))!=sorted(new.get(field,[])):
