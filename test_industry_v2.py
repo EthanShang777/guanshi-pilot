@@ -4,6 +4,14 @@ from sector_atlas import PROOFS
 from primary_review import audit
 
 class Unified(unittest.TestCase):
+    def test_published_specialties_keep_the_exact_output(self):
+        from industry_v2 import term_path
+        for term,code in [('机器人精密减速器','07.02'),('晶圆级先进封装检测设备','01.03'),
+                          ('软件定义卫星','10.02'),('光学工程仿真软件','06.04')]:
+            self.assertEqual(term_path(term),(*PATHS[code][:2],term))
+        self.assertIsNone(term_path('机器人精密减速器客户'))
+        self.assertIsNone(term_path('晶圆级先进封装检测设备代理商'))
+
     def test_literal_activity_distinguishes_generation_supply_and_recycling(self):
         from industry_v2 import term_path
         for term,code in [('太阳能光伏电站发电','11.01'),('城市集中供热','11.03'),
