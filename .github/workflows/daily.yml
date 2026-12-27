@@ -193,7 +193,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
-          fetch-depth: 0
+          # A scoped Pages replay restores a verified artifact and reads the
+          # classification checkpoint by explicit fetch. Other jobs need history.
+          fetch-depth: ${{ inputs.classification_queue != '' && inputs.published_run != '' && '1' || '0' }}
       - name: Resolve production activation
         id: rollout
         env:
