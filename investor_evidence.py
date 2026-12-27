@@ -579,6 +579,42 @@ def dots_receipts(batches, redirects=None):
     return events, scanned_at
 
 
+def recovered_dots(rows, through, *, now):
+    """Recover the original successful intake after a failed Pages upload.
+
+    The coverage cutoff is the time of the actual scan, never the latest
+    announcement date. Reuse only a complete, still-matching batch, and never
+    override a current scan or replace an older snapshot's own evidence.
+    """
+    path=Path(__file__).with_name('investor-dots-recovery.json')
+    data=path.read_bytes()
+    if sha256(data).hexdigest()!='8adaef61cfc77c5ceafeab59c527292eb9409d56947e9da3881a1deec0f0e09c':
+        raise ValueError('Unverified historical Dots receipt')
+    recovery=json.loads(data)
+    batch=recovery['receipt']
+    stamp=batch['scanned_at']
+    if ((through or '')>=stamp[:10] or datetime.fromisoformat(now)<datetime.fromisoformat(stamp)):
+        return []
+    matches=defaultdict(list)
+    for row in rows:
+        if row.get('event_id') in recovery['claims']:
+            matches[row['event_id']].append(row)
+    if not matches:
+        return []
+    for item in batch['candidates']:
+        eid=item['event_id']
+        if len(matches[eid])!=1:
+            return []
+        row=matches[eid][0]
+        if (not row.get('company_id') or item['status']!='added'
+                or eid!='dots:daily:'+sha256(item['candidate_id'].encode()).hexdigest()[:24]
+                or [row.get(k) for k in ('company_name','round','amount')]!=recovery['claims'][eid]
+                or row.get('date')!=item['announced_on'] or row.get('date_key')!=item['announced_on']
+                or not set(item['sources'])<=set(json.loads(row.get('sources_json') or '[]'))):
+            return []
+    return [batch]
+
+
 def copy_assets(out):
     for asset in ASSETS:
         shutil.copyfile(asset, out / asset)
@@ -602,7 +638,10 @@ def publish(out, deals, *, rows=(), identity_version=0, deal_redirects=None):
             or not all(isinstance(state, dict) and isinstance(state.get('urls'), list) for state in basis['states'].values())
             or (prior and prior['coverage'].get('snapshotAt') != basis.get('observedAt'))):
         basis = {}
-    receipts, dots_scan_at = dots_receipts(safe_json(os.environ.get('INVESTOR_DOTS_RECEIPT'), []), deal_redirects)
+    batches=safe_json(os.environ.get('INVESTOR_DOTS_RECEIPT'), [])
+    if not batches:
+        batches=recovered_dots(rows,basis.get('dotsThrough'),now=now)
+    receipts, dots_scan_at = dots_receipts(batches, deal_redirects)
     dots_day = max(filter(None, [(dots_scan_at or '')[:10], basis.get('dotsThrough')]), default=None)
     asset, next_basis = evidence_snapshot(deals, now=now, ledger_through=parse_day(ledger.get('through')),
                                           historical=historical_batches(directory, since),

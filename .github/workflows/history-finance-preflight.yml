@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Test linkage and read-only guards
-        run: ACCOUNT=offline python3 -m unittest test_snapshot_readonly test_recent_company test_qcc_packet test_linkage_audit
+        run: ACCOUNT=offline python3 -m unittest test_snapshot_readonly test_recent_company test_qcc_packet test_linkage_audit test_dots_recovery test_investor_evidence
       - name: Inspect the synchronized snapshot without enqueue or publication
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

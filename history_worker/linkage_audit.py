@@ -47,6 +47,14 @@ def check_indexes(root):
     if sum(row[0]==event for row in company['events'])!=1 or key not in decisions or key in failed:
         raise ValueError('Materials company event or index missing')
     print('Materials company event and reviewed index confirmed',key)
+    eid='6a6a91fc901c3e340090f181'
+    deal=read('deal-6a.json')[eid]
+    cid=recent_company.identifier(deal['companyHref'],'company')
+    overview=read('company-overview-'+cid[:2]+'.json')[cid]
+    if (deal['day']!='2026-12-26' or deal['stage']!='Seed' or deal['amount']!='250万美元'
+            or len(deal['parties'])!=7 or overview['events'].count(eid)!=1):
+        raise ValueError('Seed event missing from company overview or terms changed')
+    print('Seed event, seven participants and overview confirmed',eid,'through',read('today.json')['through'])
     summary=recent_company.project(root,date.today(),limit=0)
     print('Recent institution backlinks',summary['institutionBacklinks'])
     if failed:
