@@ -78,6 +78,30 @@ class Queue(TestCase):
         with patch.dict(rows[K],{'nameSources':[URL,URL.replace('218','219')]}):
             self.assertFalse(links())
 
+    def test_deployment_verifier_can_read_pinned_taxonomy_only(self):
+        url = w.DEFAULT_BASE + 'records/industry-taxonomy.json'
+        pinned = url + '?verification=' + 'ac' * 32
+        budgets = []
+        def transport(target, addresses, timeout, limit):
+            budgets.append(limit)
+            return 200, {'content-type': 'application/json'}, b'{"ok":true}'
+        from classification_publish import publication_fetcher
+        for fetcher in (publication_fetcher(), b.SharedFetcher()):
+            fetcher.resolver = lambda host, port, **kwargs: [(2,1,6,'',('93.184.216.34',port))]
+            fetcher.transport = transport
+            budgets.clear()
+            for name in (pinned, pinned[:-1], pinned+'&x=1', pinned+'#tag',
+                         pinned.replace('ethanshang777.github.io','example.org'),
+                         pinned.replace('industry-taxonomy', 'identity')):
+                self.assertTrue(fetcher.json(name)['ok'])
+            self.assertEqual(budgets, [48_000_000]+[24_000_000]*5)
+            fetcher.json_max_bytes = 512
+            fetcher.json(pinned)
+            self.assertEqual(budgets[-1], 512)
+            fetcher.transport = lambda *args: (302, {'location':url}, b'')
+            with self.assertRaisesRegex(w.FetchError,'redirected'):
+                fetcher.json(pinned)
+
     def test_large_internal_taxonomy_does_not_lift_external_or_document_limits(self):
         fetcher = b.SharedFetcher()
         url = w.DEFAULT_BASE + 'records/industry-taxonomy.json'

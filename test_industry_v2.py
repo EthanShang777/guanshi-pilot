@@ -21,6 +21,13 @@ class Unified(unittest.TestCase):
             ('chips-computing','设备与材料','半导体封装测试设备','半导体设备'),
             ('materials','基础材料与化工','半导体湿电子化学品','专用化学品'),
             ('communications-electronics','电子器件','温度传感器','感知与光电'),
+            ('robotics-automation','核心零部件','机器人精密减速器电动关节','执行与传动'),
+            ('materials','新材料','半导体清洁材料','专用化学品'),
+            ('health','生物技术','工具病毒载体','生命科学工具与服务'),
+            ('chips-computing','半导体','晶圆测试MEMS探针','半导体设备'),
+            ('agriculture-food','农业科技','农林业自动化设备','农资与农机'),
+            ('industrial','先进制造','精密铸造','加工与代工'),
+            ('energy-environment','新能源','太阳能光伏电站','能源开发'),
             ('industrial','零部件与材料加工','电梯零部件','通用零部件')]:
             self.assertEqual(documented_product(key,parent,leaf),(key,family,leaf))
             self.assertIsNone(documented_product(key,'待细分',leaf))

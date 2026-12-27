@@ -407,6 +407,19 @@ class SubsectorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.validate(d,k)
 
+    def test_preserve_complete_compound_and_reject_dangling_title_fragments(self):
+        import profile_subsectors as p
+        k='a'*24
+        fields=(k,'energy-environment','公用事业',LEGAL,LINK,'b'*64)
+        group='供能与公用设施'
+        for term,suffix,accept in [('燃气综合开发','商',True),('燃气项目','商',False),
+                                   ('供热与','开发商',False),('燃气第三方','服务商',False)]:
+            headline=term+suffix
+            pin=p.title_binding(*fields,headline,group,term)
+            with patch.object(p,'title_reviews',return_value={k:[group,term,pin]}):
+                self.assertEqual(bool(p.reviewed_title(*fields,headline)),accept)
+                self.assertFalse(p.reviewed_title(*fields,headline+'兼营'))
+
     def test_compound_roles_still_require_one_pinned_specialty(self):
         import profile_subsectors as p
         k='a'*24

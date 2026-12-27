@@ -19,6 +19,11 @@ CODE = ('main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'hist
         'industry_disclosures.py', 'industry-disclosures.json', 'sector_taxonomy.py', 'profile_quality.py', 'profile_batch.py', 'profile_evidence.py', 'profile_projection.py', 'company_names.py', 'investor_publication.py', 'release_order.py', 'classification_publish.py', 'classification_scope.py', 'classification_deferred.py', 'classification_recovery.py', 'classification_preflight.py', 'classification_checkpoint.py', 'company_enrichment.py', 'publication_guard.py', 'refresh_public_views.py', 'daily_profile.py', 'daily-profile-review.json', 'daily_source_profiles.py', 'classification_worker.py', 'classification_rules.py', 'company_classification.py', 'industry_taxonomy.py', 'embodied_taxonomy.py')
 
 
+def publication_fetcher():
+    from business_queue import SharedFetcher
+    return SharedFetcher()
+
+
 def source_hash(value):
     return sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
@@ -319,8 +324,8 @@ if __name__ == '__main__':
         if delivered['status'] == 'published':
             from functools import lru_cache
             import profile_projection, profile_subsectors
-            from classification_worker import PublicFetcher, DEFAULT_BASE
-            fetcher = PublicFetcher()
+            from classification_worker import DEFAULT_BASE
+            fetcher = publication_fetcher()
             @lru_cache(None)
             def read(f):
                 return fetcher.json(DEFAULT_BASE + 'records/' + f + '?verification=' + delivered['expectedSourceHash'])

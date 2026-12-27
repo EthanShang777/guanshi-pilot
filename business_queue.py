@@ -66,10 +66,12 @@ class SharedFetcher(w.PublicFetcher):
         return super()._request(url,*args)
 
     def raw(self, url, max_bytes=None, document=False, static_json=False):
-        # The full Pages taxonomy embeds the classifications of all companies.
-        # Only that fixed, non-redirectable index needs the larger read budget.
-        if (static_json and not document and max_bytes == self.json_max_bytes
-                and url == urljoin(w.DEFAULT_BASE, 'records/industry-taxonomy.json')):
+        # Both the discovery scan and publication verification read this
+        # full Pages index. The verifier pins its request to a source SHA.
+        path, sep, query = url.partition('?')
+        if (static_json and not document and max_bytes == self.json_max_bytes == 24_000_000
+                and path == urljoin(w.DEFAULT_BASE, 'records/industry-taxonomy.json')
+                and (not sep or re.fullmatch(r'verification=[0-9a-f]{64}',query))):
             max_bytes = 48_000_000
         return super().raw(url, max_bytes, document=document, static_json=static_json)
 
