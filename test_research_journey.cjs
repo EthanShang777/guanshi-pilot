@@ -100,6 +100,25 @@ async function walk(browser,width,height){
    const proof=await find('#financing td:last-child a').boundingBox();
    if(width<761)assert(proof.height>=40,JSON.stringify(proof));
    assert.match(await find('#business').innerText(),/元器件/);
+   await go('companies.html','.company-pager button:enabled');
+   const firstCompany=()=>find('#company-results article h2 a').getAttribute('href');
+   const original=await firstCompany(),next=page.getByRole('button',{name:'下一页',exact:true});
+   // The archive theme used to place dark text on a near-black background.
+   const ratio=await next.evaluate(el=>{
+     const luminance=rgb=>rgb.match(/\d+/g).slice(0,3).map(Number).reduce((sum,n,i)=>{
+       const v=n/255;
+       return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+     },0);
+     const style=getComputedStyle(el),a=luminance(style.color),b=luminance(style.backgroundColor);
+     return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+   });
+   assert(ratio>=4.5,'company pagination contrast '+ratio);
+   await next.click();await page.waitForURL(/page=2/);assert.notEqual(await firstCompany(),original);
+   await page.getByRole('button',{name:'上一页',exact:true}).click();
+   await page.waitForURL('**/companies.html');assert.equal(await firstCompany(),original);
+   await go('companies.html?q=美心通','#company-results article');
+   await page.getByText(/^1 份档案/).waitFor();
+   assert(!await find('.company-pager').isVisible());
    console.log({width,proof,count,errors});assert.deepEqual(errors,[]);
  }catch(e){
     console.error(page.url(),errors);if(output)await page.screenshot({path:path.join(output,'failure-'+width+'.jpg')});throw e;
