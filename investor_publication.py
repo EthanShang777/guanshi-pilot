@@ -47,7 +47,7 @@ def header(area, search_version=''):
     return ('<header class="top" data-investor-shell="1"><a class="brand" href="index.html" aria-label="观势今日"><span class="desk-mark" aria-hidden="true"></span>观势</a>'
             '<form class="site-lookup" action="answer-work.html" method="get" role="search">'
             '<label for="site-query" class="sr-only">搜索对象或问题</label>'
-            f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜索公司、机构、赛道或研究问题" required maxlength="500">'
+            f'<input id="site-query" name="q" type="search" data-index="{search_version}" placeholder="搜公司、机构、赛道、产品或论文" required maxlength="500">'
             '<button type="submit">搜索</button></form>'
             f'<nav aria-label="工作导航"><a href="index.html"{home}>今日</a><a href="search.html">融资</a>'
             '<a href="institutions.html">机构</a><a href="sectors.html">赛道</a><a href="innovation.html">发现</a>'
@@ -128,6 +128,7 @@ def publish_shell(out, page):
     from investor_scope import scope_script, search_slices
     for asset in (*ASSETS, 'investor-directory.js', 'investor-directory.css', 'watch-reader.js', 'watch-reader.css', 'desk-flow.css', 'investor-brief.js', 'investor-judgments.js', 'fa-store.js', 'fa-match.js', 'fa-projects.js', 'fa-navigation.js', 'investor-evidence.js', 'watch-work.js', 'investor-today.js', 'investor-switch.js', 'investor-today.css', 'investor-desk.css', 'industry-layout.js', 'industry-layout.css'):
         shutil.copyfile(asset,out / asset)
+    shutil.copyfile('canvas/src/publicMaterial.js', out / 'public-material.js')
     detail_version = sha256((out / 'master-detail.js').read_bytes()).hexdigest()[:12]
     desk_revision = sha256(Path('investor-desk.css').read_bytes()).hexdigest()[:12]
     timeline = (out / 'index.html').read_text()

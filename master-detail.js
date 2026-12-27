@@ -223,6 +223,9 @@
       // The dated source classification belongs in disclosures, not the current profile.
       showMetadata([]);
       root.append(summary,metadata);
+      const tools=el('nav','');tools.className='material-tools';tools.setAttribute('aria-label','引用本次披露');
+      tools.append(link('judgments.html?cite=deal:'+row.key,'引用到判断'),link('canvas.html?cite=deal:'+row.key,'加入画布'));
+      root.append(tools);
       const reviewed=row.partyAllocations?.length||row.identityDecision?.scopeReviewed;
       if(!row.sharedBrand && reviewed && row.identityDecision?.reason)
         root.append(el('p',row.identityDecision.reason));

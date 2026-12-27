@@ -141,8 +141,9 @@
     const s = p.signals[0],
       n = note(p, s),
       cn = s.summary?.match(/[一-龥]/g)?.length >= 4;
-    const desc =
-      n?.desc || (cn ? s.summary.split(/ LLM-powered/)[0] : s.zh) || "";
+    const translation=(cn?s.summary:s.zh)||"";
+    const broken=/\bOK\b|[一-龥][。，、]?\s*[A-Za-z]+(?: [a-z-]+){3,}|^Generate /i.test(translation);
+    const desc=n?.desc||(!broken&&translation)||s.summary||"";
     const title =
       n?.name || (s.source === "GitHub" ? p.name.split("/").pop() : p.name);
     if (n) ids[n.name] = p.id;
@@ -152,7 +153,7 @@
       title,
       desc,
       why: n?.why,
-      machine: !n && !cn && !!s.zh,
+      machine: !n && !cn && !!s.zh && desc===s.zh,
       search: [
         title,
         p.name,
@@ -729,7 +730,7 @@
           : open.title,
         open.title === "cinetic"
           ? compare
-          : (open.desc || "").slice(0, 44) + " " + compare,
+          : (open.desc && open.desc.length<=64 ? open.desc+" " : "") + compare,
       ) +
       story2 +
       "</div></div>"
@@ -1196,6 +1197,7 @@
       '</span><h2 id="heading">' +
       str(p.title) +
       "</h2>" +
+      (/^[a-f0-9]{20}$/.test(p.id)?'<nav class="material-tools" aria-label="引用产品"><a href="judgments.html?cite=product:'+p.id+'">引用到判断</a><a href="canvas.html?cite=product:'+p.id+'">加入画布</a></nav>':'') +
       (p.desc
         ? '<p class="intro">' +
           str(p.desc) +

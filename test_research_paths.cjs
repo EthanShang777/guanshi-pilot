@@ -26,3 +26,14 @@ test('完整标签、不同轮次和未识别方向',async()=>{
  assert.equal((await window.answerWorkResolve('投过内容工具的机构')).spec.conditions.sector,'内容工具');
  assert.equal((await window.answerWorkEvaluate(parse('近一年投过未核实方向的机构'))).unrecognized,'未核实');
 });
+test('同名项目保留不同材料类型，精确产品名可直达',async()=>{
+ const row=['Galbot ET1',[],'product','p','CES','innovation.html#p'];
+ data['answer-suggest-103']=[row];
+ const result=await window.answerWorkResolve('Galbot ET1');
+ assert.equal(result.mode,'direct');
+ assert.equal(result.options[0].href,row[5]);
+ data['answer-suggest-103'].push([row[0],[],'paper','p','AI','papers.html?id=p']);
+ const multi=await window.answerWorkResolve('Galbot ET1');
+ assert.equal(multi.mode,'ambiguous');
+ assert.equal(multi.options.length,2);
+});

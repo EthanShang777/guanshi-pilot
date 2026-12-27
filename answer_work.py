@@ -128,6 +128,7 @@ def publish(out):
             label = name
             aliases = sorted(set([name, *lookup_row[1]]) - {label})
             companies.append([key, label, aliases, location, direction])
+    commercial = {}
     registered, classification_inputs, details = {}, {}, {}
     for path in sorted(records.glob('company-??.json')):
         for key, row in json.loads(path.read_bytes()).items():
@@ -139,6 +140,10 @@ def publish(out):
             if row.get('subsector'):
                 details[key]=row['subsector']
             if research := row.get('research'):
+                for item in (research.get('fields') or {}).get('commercial', []):
+                    if item.get('sources') and item.get('text'):
+                        commercial[key] = item
+                        break
                 for document in research.get('documents', []):
                     profiles.append({'companyId':key, 'company':row['name'], 'domain':row.get('sub') or row.get('primary',''),
                         'name':document['name'], 'href':document['href'], 'date':document.get('date',''),
@@ -220,6 +225,8 @@ def publish(out):
         spellings = {unicodedata.normalize('NFKC', v).strip().lower() for v in [name, *aliases] if v}
         for bucket in sorted({ord(v[0]) % 128 for v in spellings if v}):
             suggestions[bucket].append([name, aliases, kind, identity, context, href])
+    from research_material import publish as publish_material
+    publish_material(records, companies, save, suggest, commercial)
     for suggestion in company_suggestions(companies, latest_records, registered):
         suggest(*suggestion)
     directory = read('institution-directory')

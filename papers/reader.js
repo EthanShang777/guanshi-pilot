@@ -91,16 +91,23 @@ function openStudy(w){
   const buttons=(items,key)=>items.map((t,i)=>`<button data-${key}="${i}">${esc(t)}</button>`).join('');
   study.innerHTML=`<div class="byline"><span>${esc(w.company)}　·　${w.frames?'机构收录 ':''}${w.date}　·　${esc(w.type)}</span>${outside(w.source,'阅读原文')}</div>
   <h1>${esc(w.question)}</h1><p class="lead">${esc(w.intro)}</p>
-  <figure><div class="sequence">${buttons(w.steps.map((t,i)=>(i+1)+' '+t[0]),'step')}<button id="play">播放</button></div>
+  <nav class="study-jumps" aria-label="论文导航">
+    <a href="?id=${w.id}#mechanism">机制</a>
+    ${w.id==='paper-6f16340ca6b081b4'?'<a href="?id='+w.id+'#part-7">实验</a><a href="?id='+w.id+'#part-11">局限</a>':''}
+    <a href="?id=${w.id}#chapters">章节</a>
+    ${authors.length?'<a href="?id='+w.id+'#authors">作者 · '+authors.length+'</a>':''}
+    <a href="judgments.html?cite=paper:${w.id}">引用到判断</a><a href="canvas.html?cite=paper:${w.id}">加入画布</a>
+  </nav>
+  <figure id="mechanism"><div class="sequence">${buttons(w.steps.map((t,i)=>(i+1)+' '+t[0]),'step')}<button id="play">播放</button></div>
   <svg viewBox="0 0 560 278" id="experiment" role="img" aria-label="${esc(w.name+' · '+w.topic)}"></svg>
   <div id="readout" aria-live="polite"></div>
   <div class="knobs"><span>${esc(w.control)}</span>${w.range?`<input type="range" aria-label="${esc(w.control)}" min="${w.range[0]}" max="${w.range[1]}" value="${value}"><output id="level"></output>`:buttons(w.options,'pick')}</div>
   ${intervention?`<div class="knobs"><span>${intervention[0]}</span>${buttons(intervention.slice(1),'variant')}</div>`:''}</figure>
   <p id="explain" aria-live="polite"></p><p class="caveat">${esc(w.note)}</p>
-  ${w.references?`<details class="contents"><summary>跳到章节 · ${w.sections.length} 节</summary><nav>${w.sections.map(([h],i)=>`<a href="?id=${w.id}#part-${i}">${String(i+1).padStart(2,'0')}　${esc(h)}</a>`).join('')}</nav></details>`:''}
+  ${w.sections.length?`<details class="contents" id="chapters"><summary>跳到章节 · ${w.sections.length} 节</summary><nav>${w.sections.map(([h],i)=>`<a href="?id=${w.id}#part-${i}">${String(i+1).padStart(2,'0')}　${esc(h)}</a>`).join('')}</nav></details>`:''}
   ${w.sections.map((section,i)=>studySection(w,section,i)).join('')}
   <details><summary>${esc(w.quiz[0])}</summary><p>${esc(w.quiz[1])}</p></details>
-  ${authors.length?`<div class="authors"><a href="talent.html?work=${w.id}">相关人才 · ${authors.length} 人 →</a>
+  ${authors.length?`<div class="authors" id="authors"><a href="talent.html?work=${w.id}">相关人才 · ${authors.length} 人 →</a>
   <div>${authors.map(p=>`<a href="talent.html?work=${w.id}&amp;person=${encodeURIComponent(p.name)}">${esc(p.zh||p.name)}</a>`).join('')}</div></div>`:''}
   <footer>${outside(w.source,w.title)}<br>${esc(w.ref)} ${w.extra?outside(w.extra,'团队解读'):''} ${w.preprint?outside(w.preprint.url,'预印本首发 '+w.preprint.date):''}</footer>`;
   if(w.lab)sensitivityLab(w.lab);
@@ -174,6 +181,7 @@ function render(){
     return `<a href="?${esc(link)}"${w===activeWork?' aria-current="page"':''}><small>${esc(w.company)} · ${w.date.slice(0,4)}</small><strong>${esc(w.name)}</strong><span>${esc(w.topic)}</span></a>`;
   }).join('');
   openStudy(activeWork);
+  if(params.has('id')&&location.hash)requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'start'}));
   const here=shelf.querySelector('[aria-current]');
   shelf.scrollLeft=Math.max(0,here.offsetLeft);
   shelf.scrollTop=Math.max(0,here.offsetTop);

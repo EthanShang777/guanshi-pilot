@@ -5,6 +5,7 @@ import { ArrowUp, ArrowUpRight, ArrowRight, Plus, Minus, PanelRight, PanelLeft, 
 import { listBoards, getBoard, saveBoard, manageBoard } from './api.js';
 import { requestFullscreen, exportResearchFile, openResearchSource } from './bridge.js';
 import { KINDS, uid, emptyBoard, makeNode, fitNodeText, cleanBoard, absolutePosition, nodeBounds, addCandidate, isCandidateAccepted, withCandidateIdentity, removeNodes, duplicateNodes, groupNodes, ungroupNodes, arrangeSelection, validateImport, demoBoard } from './canvasState.js';
+import { publicMaterial } from './publicMaterial.js';
 import ResearchPanel from './ResearchPanel.jsx';
 import SourceList from './SourceList.jsx';
 import BoardSidebar from './BoardSidebar.jsx';
@@ -153,7 +154,19 @@ function Studio() {
   const [query, setQuery] = useState('');
   const [prompt, setPrompt] = useState('');
   const [sending, setSending] = useState(false);
-  const [chatOpen, setChatOpen] = useState(() => window.matchMedia('(min-width: 1121px)').matches);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [incoming,setIncoming] = useState(null);
+  useEffect(() => {
+    let current = true;
+    const key = new URLSearchParams(window.location.search).get('cite');
+    if (key) publicMaterial(key).then(row => {
+      if (current && row) setIncoming({id:'material-'+row.id, kind:'source', claim:row.title, evidence:row.excerpt,
+        scope:[row.date,row.attribute].filter(Boolean).join(' · '), sourceTitle:row.title,
+        sourceUrl:new URL(row.href, location.href).href,
+        sources:[...row.sources,...row.targets.filter(t=>t.type==='company').map(t=>({title:t.name,url:new URL('company.html?id='+t.id,location.href).href}))]});
+    }).catch(error=>{if(current)setIncoming({error:error.message});});
+    return () => {current=false;};
+  }, []);
   const [readingFocus, setReadingFocus] = useState(false);
   const layoutRef = useRef(null);
   const [chatRequest, setChatRequest] = useState(null);
@@ -826,6 +839,14 @@ function Studio() {
     sidebar={<BoardSidebar open={sidebarOpen} onToggle={setSidebarOpen} boards={displayedBoards} trash={trashList} currentId={board.id} loading={directoryLoading} busy={Boolean(workflow) || loading} pending={managementPending} error={managementError} researchBoardId={researchBoardId} onSelect={loadBoard} onNew={newBoard} onManage={runManagement} onRetry={() => runManagement(null, null, null, true)} onRefresh={refreshDirectory} onImport={() => fileRef.current?.click()} onDismissError={() => setManagementError('')} />}
     research={<ResearchPanel open={chatOpen} board={board} chosen={chosen} externalRequest={chatRequest} blocked={managementLocked || loading} canResearch={canResearch} readingFocus={readingFocus} onToggleReading={() => setReadingFocus(value => !value)} onClose={() => { setReadingFocus(false); setChatOpen(false); }} onCandidates={stageCandidates} onAccept={acceptCandidate} onApplyGraph={applyGraph} onBusyChange={researchBusyChanged} onNotify={notify} />}>
     <main className="workspace" ref={canvasRef} inert={readingFocus} aria-hidden={readingFocus || undefined}>
+      {incoming && !loading && <div className="material-preview" role="region" aria-label="待加入的材料">
+        {incoming.error ? <span role="alert">{incoming.error}</span> : <>
+          <div><a href={incoming.sourceUrl}>{incoming.claim}</a><small>{incoming.scope}</small></div>
+          <button type="button" disabled={managementLocked || !!loadError || isCandidateAccepted(board,incoming)} onClick={()=>acceptCandidate(incoming)}>
+            {isCandidateAccepted(board,incoming)?'已在此画布':'加入当前画布'}
+          </button></>}
+        <button type="button" aria-label="关闭材料" onClick={()=>{setIncoming(null);const u=new URL(location.href);u.searchParams.delete('cite');history.replaceState(history.state,'',u);}}><X size={16}/></button>
+      </div>}
       {board.question && <div className="workspace-caption"><span className="workspace-subtitle">{board.question}</span></div>}
       {overviewGraph && !loading && <div className="graph-reading-toolbar" aria-label="逻辑图阅读方式">
         <DismissibleDetails className="graph-layout-picker">
@@ -856,7 +877,7 @@ function Studio() {
         </ReactFlow>
       </NodeActions.Provider>
 
-      {!loading && !loadError && board.nodes.length === 0 && <section className="empty-state"><h1>从一个想法开始</h1><p>也可以从上方搜索结果加入研究材料</p><button className="empty-add-button" onClick={() => insertNode('insight')}><Plus size={17} />写下想法</button></section>}
+      {!loading && !loadError && board.nodes.length === 0 && <section className="empty-state"><h1>从一个想法开始</h1><p>搜索公司、产品或论文，把材料放到这里。</p><button className="empty-add-button" onClick={() => document.getElementById('site-query')?.focus()}><Search size={17} />找材料</button> <button className="empty-add-button" onClick={() => insertNode('insight')}><Plus size={17} />写下想法</button></section>}
       {loading && <div className="loading-overlay"><LoaderCircle className="spin" size={22} /><span>正在打开研究空间</span></div>}
       {managementLocked && <div className="board-management-lock" role="status">{workflow ? <><LoaderCircle size={20} className="spin" /><span>{workflow}</span></> : <><CloudOff size={20} /><span>上次画布操作的结果待确认</span><button onClick={() => runManagement(null, null, null, true)}>重试并确认结果</button></>}</div>}
       {loadError && <div className="error-panel"><CloudOff size={26} /><h2>画布暂时未能打开</h2><p>{loadError}</p><button className="primary-button" onClick={() => loadBoard(requestedBoardRef.current, true)}>重新连接</button></div>}

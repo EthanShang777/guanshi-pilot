@@ -5,7 +5,7 @@
   const localId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
   const sectorId = /^[a-z][a-z0-9-]{0,48}$/;
   const reportAnchor = /^report-[a-z0-9-]+\.html#evidence-[a-z0-9-]+$/;
-  const internalEvidence = /^(?:deal\.html\?id=[a-f0-9]{24}|changes\.html\?signal=[a-f0-9]{24}|compare\.html\?id=[a-f0-9-]{36})$/;
+  const internalEvidence = /^(?:deal\.html\?id=[a-f0-9]{24}|papers\.html\?id=[a-z0-9-]{1,96}|innovation\.html#[a-f0-9]{20}|changes\.html\?signal=[a-f0-9]{24}|compare\.html\?id=[a-f0-9-]{36})$/;
   const labels = {company:'公司', institution:'机构', sector:'赛道', comparison:'公司比较', project:'融资项目'};
   const params = new URLSearchParams(location.search);
   const fields = [
@@ -100,6 +100,10 @@
   }
 
   async function incomingEvidence() {
+    if(params.has('cite')){
+      const {publicMaterial}=await import('./public-material.js');
+      return publicMaterial(params.get('cite'));
+    }
     let id=params.get('evidence');
     const old=params.get('source');
     if (!id && reportAnchor.test(old || '')) {
@@ -270,6 +274,7 @@
     const inputs = {};
     if (!note && !fromWatch && citations.length) {
       const initial=el('details','','flow-citation');
+      if(params.has('cite'))initial.open=true;
       initial.append(el('summary','引用 · '+citations[0].title),...citations.map(citationBlock));
       const existing=notes.filter(row=>row.evidence?.some(entry=>entry.evidenceId===sourceContext?.id));
       if (sourceContext?.id && existing.length) {

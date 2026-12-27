@@ -241,7 +241,7 @@
     return {receive, dirty:()=>Boolean(Object.keys(draftPatch()).length || saving)};
   }
 
-  function createForm(company, id) {
+  function createForm(company, id, primary) {
     const wrap = el('section');
     wrap.append(el('h2', '新建融资项目'));
     const source = el('p', null, 'fa-muted');
@@ -253,9 +253,16 @@
     const form = el('form', null, 'fa-form');
     const name = projectControl(...projectFields[0], '');
     form.append(name);
+    const current=primary?.[3]||'';
+    if(current){
+      const label=projectControl('keywords','业务关键词',current);
+      const hint=el('small','取自公司当前主业 · '+primary.slice(1,3).filter(Boolean).join(' / ')+'　');
+      hint.append(link(companyUrl(id)+'#business','查看依据'));
+      label.append(hint);form.append(label);
+    }
     const more = el('details', null, 'fa-editor');
     const grid = el('div', null, 'fa-grid-form');
-    for (const [key, label] of projectFields.slice(1)) grid.append(projectControl(key, label, ''));
+    for (const [key, label] of projectFields.slice(1)) if(key!=='keywords'||!current)grid.append(projectControl(key, label, ''));
     more.append(el('summary', '补充本轮条件'), grid);
     form.append(more);
     const actions = el('div', null, 'fa-form-actions');
@@ -455,7 +462,10 @@
       const related = projects.filter(project => project.companyId === id);
       setTitle(company.name);
       panel.append(breadcrumb([['我的项目', 'projects.html'], ['公司档案', companyUrl(id)]]));
-      if (args.get('new') === '1' || !related.length) panel.append(createForm(company, id));
+      if (args.get('new') === '1' || !related.length) {
+        const primary=await fetch('records/primary-'+id[0]+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
+        panel.append(createForm(company, id, primary?.[id]));
+      }
       else {
         const row = el('div', null, 'fa-list-label');
         row.append(el('h2', '已有融资项目'), buttonLink('创建新项目', route('projects.html', {company:id, new:'1'}), true));

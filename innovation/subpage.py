@@ -28,6 +28,11 @@ def build(out):
     html=(ROOT/'index.html').read_text().replace('<!--header-->',shell)
     html=html.replace('<link rel="stylesheet" href="innovation.css" />','<style>'+(ROOT/'style.css').read_text()+'</style>')
     html=html.replace('<script defer src="innovation.js"></script>',MARK)
+    lookup=out/'answer-work.js'
+    if lookup.exists():
+        from hashlib import sha256
+        rev=sha256(lookup.read_bytes()).hexdigest()[:12]
+        html=html.replace('</head>',f'<script defer src="answer-work.js?v={rev}"></script></head>')
     html=html.replace('</body>',f'<script type="application/json" id="snapshot">{encoded}</script><script>{js}</script></body>')
     assert "<style>" in html and MARK in html and data["boards"]["gh"] and data['boards']['ph'] and html.count('id="snapshot"')==1
     page=out/'innovation.html'
