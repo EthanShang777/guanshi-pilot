@@ -828,6 +828,18 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_issuer_products_cannot_break_a_tie_or_cross_industries(self):
+        from profile_sources import choose
+        def resolve(root, *terms):
+            issuer=dict(url='https://example.com/issuer',hash='a'*64,terms=list(terms))
+            return choose({A:root},{A:LEGAL},{},{A:issuer})
+        found,conflicts=resolve('auto-mobility','汽车车轮')
+        self.assertFalse(conflicts)
+        self.assertEqual(found[A]['term'],'汽车车轮')
+        self.assertEqual(resolve('auto-mobility','汽车车轮','汽车车身覆盖件模具'),({},{A}))
+        self.assertEqual(resolve('industrial','汽车车轮'),({},set()))
+        self.assertEqual(resolve('auto-mobility','为客户提供汽车车轮'),({},set()))
+
     def test_issuer_output_is_literal_and_sector_specific(self):
         from profile_business import disclosure_product
         term='焊接钢管产品研发'
