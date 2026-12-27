@@ -135,6 +135,37 @@ class Queue(TestCase):
                      '宁波星蓝芯片有限公司提供光通信芯片研发',quote+'电话12345678901']:
             self.assertIsNone(read(line))
 
+    def test_paused_source_keeps_cache_without_spending_request_slots(self):
+        for status in (403,429):
+            f=b.SharedFetcher()
+            with patch.object(b.time,'monotonic',return_value=50),patch.object(b.time,'sleep') as wait,\
+                    patch.object(w.PublicFetcher,'page',side_effect=[PAGE,w.FetchError(f'source HTTP {status}')]) as get:
+                self.assertEqual(f.page(URL,NOW),PAGE)
+                with self.assertRaisesRegex(w.FetchError,str(status)):
+                    f.page(URL.replace('218','219'),NOW)
+                self.assertAlmostEqual(wait.call_args.args[0],1.2)
+                wait.reset_mock()
+                self.assertEqual(f.page(URL,NOW),PAGE)
+                for n in range(220,225):
+                    with self.assertRaisesRegex(w.FetchError,'paused after rate limit'):
+                        f.page(URL.replace('218',str(n)),NOW)
+                wait.assert_not_called()
+                self.assertEqual(get.call_count,2)
+
+    def test_pause_while_waiting_skips_request_and_does_not_advance_slot(self):
+        f=b.SharedFetcher()
+        f.next_pe=51
+        with patch.object(b.time,'monotonic',return_value=50),\
+                patch.object(b.time,'sleep',side_effect=lambda _:f.paused.add('m.pedaily.cn')) as wait,\
+                patch.object(w.PublicFetcher,'page',return_value=PAGE) as get:
+            with self.assertRaisesRegex(w.FetchError,'paused after rate limit'):
+                f.page(URL,NOW)
+            wait.assert_called_once_with(1)
+            self.assertEqual(f.next_pe,51)
+            get.assert_not_called()
+            self.assertEqual(f.page('https://example.org/about',NOW),PAGE)
+            get.assert_called_once()
+
     def test_one_get_even_concurrent(self):
         f=b.SharedFetcher()
         with patch.object(w.PublicFetcher,'page',return_value=PAGE) as get:

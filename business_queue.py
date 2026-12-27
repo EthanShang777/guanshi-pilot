@@ -90,6 +90,18 @@ class SharedFetcher(w.PublicFetcher):
                 future.set_exception(exc)
         return future.result()
 
+    def _pace_pedaily(self,host):
+        # Only a live request should spend a slot. Another reader can receive
+        # a 403/429 while this one waits for the lock or for the interval.
+        with self.pe_lock:
+            if host in self.paused:
+                return
+            delay=self.next_pe-time.monotonic()
+            if delay>0:
+                time.sleep(delay)
+            if host not in self.paused:
+                self.next_pe=time.monotonic()+1.2
+
     def page(self,url,now):
         url=w.source_document(url)
         if not allowed(url):
@@ -102,10 +114,8 @@ class SharedFetcher(w.PublicFetcher):
                 self.reused+=1
         if first:
             try:
-                if host=='m.pedaily.cn':
-                    with self.pe_lock:
-                        time.sleep(max(0,self.next_pe-time.monotonic()))
-                        self.next_pe=time.monotonic()+1.2
+                if host=='m.pedaily.cn' and host not in self.paused:
+                    self._pace_pedaily(host)
                 if host in self.paused:
                     raise w.FetchError('source paused after rate limit')
                 future.set_result(super().page(url,now))
