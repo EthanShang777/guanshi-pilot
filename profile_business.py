@@ -251,6 +251,20 @@ def concrete(root,phrase,role=False):
 # Whole, literal outputs found in verified business descriptions. Do not
 # apply the header role/qualifier stripping logic to these additional nouns.
 DISCLOSED_OUTPUT = {
+    ('auto-mobility', '汽车内外饰件设计'): '整车与零部件',
+    ('communications-electronics', '移动通信产业中射频金属元器件'): '通信设备与网络',
+    ('health', '化学药品的研究开发'): '药品与生物制品',
+    ('health', '婴儿保育设备研发'): '医疗器械与诊断',
+    ('health', '现代中药研发'): '药品与生物制品',
+    ('industrial', 'PCB精密加工检测自动化设备'): '生产装备',
+    ('industrial', '子午线轮胎生产成套装备'): '生产装备',
+    ('materials', '日用化学品原料'): '基础材料与化工',
+    ('materials', '焊接钢管产品研发'): '基础材料与化工',
+    ('materials', '锆系列制品的研究'): '基础材料与化工',
+    ('property-construction', '定制化节能铝包木窗研发'): '开发与工程',
+    ('property-construction', '新型建筑防水材料研发'): '开发与工程',
+    ('property-construction', '照明工程施工'): '开发与工程',
+    ('property-construction', '预应力混凝土管桩产品研发'): '开发与工程',
     ('auto-mobility', '新能源汽车动力电池热管理'): '整车与零部件',
     ('auto-mobility', '轮胎气门嘴'): '整车与零部件',
     ('industrial', 'HVLS风扇'): '生产装备',

@@ -828,6 +828,25 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_issuer_output_is_literal_and_sector_specific(self):
+        from profile_business import disclosure_product
+        term='焊接钢管产品研发'
+        self.assertEqual(disclosure_product('materials',term),('基础材料与化工',term))
+        self.assertIsNone(disclosure_product('health',term))
+        self.assertIsNone(disclosure_product('materials','客户从事'+term))
+
+    def test_mcu_title_requires_the_reviewed_record_and_original_spacing(self):
+        import profile_subsectors as levels
+        record=('176532d2e932cd328836e7f3','chips-computing','芯片半导体',
+                '海速芯（杭州）科技有限公司','https://m.pedaily.cn/vc/company/658928.html',
+                'e8ac7024c81b3ad68ab26bf4bf2f8e43ac3b3150960210407be2b7a9a408a79f',
+                'IC设计 MCU方案服务商')
+        self.assertEqual(levels.reviewed_title(*record),('半导体','IC设计 MCU方案'))
+        for field,value in [(0,'0'*24),(3,'另一家科技有限公司'),(5,'0'*64),(6,'IC设计MCU方案服务商')]:
+            changed=list(record)
+            changed[field]=value
+            self.assertIsNone(levels.reviewed_title(*changed))
+
     def test_issuer_outputs_need_literal_terms_and_their_industry(self):
         from profile_business import disclosure_product
         self.assertEqual(disclosure_product('auto-mobility','汽车轴承'),('整车与零部件','汽车轴承'))
