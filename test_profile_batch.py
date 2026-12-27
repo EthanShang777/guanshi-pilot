@@ -505,6 +505,28 @@ class SubsectorTests(unittest.TestCase):
                 self.assertEqual(bool(p.reviewed_title(*fields,title)),acceptable)
                 self.assertFalse(p.reviewed_title(*fields,term+'生产经营商'))
 
+    def test_reviewed_first_party_business_never_transfers_to_a_namesake(self):
+        from profile_subsectors import REVIEWED_BUSINESS, decide, validate
+        for key, pin in REVIEWED_BUSINESS.items():
+            if pin['raw']:
+                continue
+            with self.subTest(key=key):
+                record=dict(rootId=pin['root'],originalDirection='',name=pin['legal'])
+                tax={'rows':{pin['root']:{'':['','待细分','']}}}
+                def evaluate(owner, legal, conflict=(), frozen=(), **changes):
+                    inventory={owner:dict(record,**changes)}
+                    return decide(inventory,tax,{}, {}, {}, {},set(frozen),{},
+                                  conflicts=conflict,legal_names={owner:legal})[0]
+                self.assertEqual(evaluate(key,pin['legal']),{key:pin})
+                self.assertFalse(evaluate('0'*24,pin['legal']))
+                self.assertFalse(evaluate(key,pin['legal']+'分公司'))
+                self.assertFalse(evaluate(key,pin['legal'],conflict={key}))
+                self.assertFalse(evaluate(key,pin['legal'],frozen={key}))
+                self.assertFalse(evaluate(key,pin['legal'],identityCandidates=[pin['legal']]))
+                for change in ({'url':pin['url']+'x'}, {'hash':'0'*64}, {'legal':'不同主体'}):
+                    with self.assertRaises(ValueError):
+                        validate(dict(pin,**change),key)
+
     def test_independent_review_requires_exact_identity_and_path(self):
         from profile_subsectors import REVIEWED_BUSINESS,decide,validate
         k,d=next(iter(REVIEWED_BUSINESS.items()))

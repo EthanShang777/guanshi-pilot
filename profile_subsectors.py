@@ -419,6 +419,16 @@ REVIEWED_BUSINESS = {
         url='https://www.gongdalaser.com/company_news/119.html',
         hash='f7f5564235c7c8ec2113020f164f033c3b66e61f8511524dd94f414c226d53a3',
         root='industrial', raw='智能装备', group='生产装备', direction='短波长全光纤激光器'),
+    'c4abe2b14779c2c6c571fc3c': dict(
+        method='reviewed', legal='Tradomate One Private Limited',
+        url='https://tradomate.one/about-us/',
+        hash='37720e9cfd1eef39d61d9ec2b97f1bfb66cba64c06fd939c6b0ea54166231c22',
+        root='finance', raw='', group='证券与交易服务', direction='AI交易平台'),
+    'bb62a66baaa74b6222689cf0': dict(
+        method='reviewed', legal='北京海舶无人船科技有限公司',
+        url='https://aquahelpers.com/about/',
+        hash='5698c469eafe0890aa4dbf083a3fef949fb37531cd5cd8d6ee698c19ee284a76',
+        root='robotics-automation', raw='', group='机器人整机', direction='智能无人船'),
 }
 
 

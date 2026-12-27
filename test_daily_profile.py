@@ -64,8 +64,23 @@ class DailyProfileTests(TestCase):
 
     def test_review(self):
         review=json.loads(Path(__file__).with_name('daily-profile-review.json').read_bytes())
-        # The two identical Shengwu profiles now follow one verified round.
-        self.assertEqual(len(review),274)
+        from profile_subsectors import REVIEWED_BUSINESS
+        from urllib.parse import urlsplit
+        additions = {
+            'd0f0045d3dc617013b2b185a': ('bb62a66baaa74b6222689cf0', '2026-12-24', 'https://aquahelpers.com/about/', '07.01'),
+            '6a6a91fc901c3e340090f181': ('c4abe2b14779c2c6c571fc3c', '2026-12-26', 'https://tradomate.one/about-us/', '17.04'),
+        }
+        self.assertEqual(len(review), 276)
+        self.assertEqual(len(review.keys() - additions.keys()), 274)
+        for eid, (cid, day, url, code) in additions.items():
+            evidence, item = REVIEWED_BUSINESS[cid], review[eid]
+            self.assertEqual((item['company'], item['day'], item['linkedSource'], item['code']), (cid, day, url, code))
+            self.assertEqual((item['name'], item['leaf']), (evidence['legal'], evidence['direction']))
+            self.assertEqual(evidence['url'], url)
+            self.assertEqual(item['sources'][0], url)
+            self.assertIn(item['website'], item['sources'])
+            self.assertEqual(urlsplit(item['website']).hostname, urlsplit(url).hostname)
+            self.assertTrue(item['business'])
         labels=json.loads(Path('company-display-names.json').read_bytes())
         for eid,cid in [('c026f2419933fd8bad770d3c','5a368a9e6541ac7add9fe2de'),
                         ('65537c710bdfd8788867efb9','ba372d7c9135256338400e4e'),
