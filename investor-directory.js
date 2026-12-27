@@ -312,7 +312,7 @@
     try{
       for(const e of form.elements)e.disabled=true;
       const filtered=[...params.keys()].some(k=>['basis','explicit','currency','sample','entity','industry','q','role','phase','sector','sub','letter','page','type'].includes(k));
-      data=await load(filtered?'investor-directory':'investor-start');
+      data=!filtered&&window.guanshiInstitutions||await load(filtered?'investor-directory':'investor-start');
       for(const e of form.elements)e.disabled=false;
       setup(data);draw();
       const expand=app.querySelector('#id-expand');

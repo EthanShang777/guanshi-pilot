@@ -43,7 +43,7 @@ const institutionPortfolio = (() => {
     return [...map.values()].sort((a,b)=>String(b.date||'').localeCompare(a.date||'')||a.id.localeCompare(b.id));
   };
   const currentShanghaiDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',dateStyle:'short'}).format(new Date());
-  async function scope(id,archive,roles,params){
+  async function scope(id,archive,roles,params,opening){
     const funds=[...(roles.managed||[]),...(roles.related||[])].filter(f=>f.id!==id);
     const selected=params.get('vehicle')||'';
     const fund=funds.find(f=>f.id===selected);
@@ -56,7 +56,9 @@ const institutionPortfolio = (() => {
     // Old snapshots, mixed caches and incomplete views use the full archive.
     const version=document.querySelector('meta[name="portfolio-version"]')?.content;
     let projection;
-    if(all.length&&version){
+    if(version&&legalId===id&&opening?.revision===version&&opening.map?.revision===version&&
+       ids.every(k=>opening.companies?.[k]&&opening.primary?.[k]))projection=opening;
+    if(all.length&&version&&!projection){
       try{
         const read=async key=>{
           const response=await fetch('delivery/'+key+'.json?v='+encodeURIComponent(version));

@@ -107,8 +107,10 @@ const institutionWork = (() => {
     const layoutPage=params.get('mode')==='company'||params.has('selected')||['layout','disclosed-investments','disclosed-holdings','disclosed-portfolio'].includes(legacyTarget);
     const page=capitalPage?'capital':layoutPage?'company':'event';
     params.set('mode',page==='company'?'company':'event');
-    const [archiveRead,rolesRead,signalsRead]=await Promise.allSettled([
-      load('institution-'+id.slice(0,2)),load('institution-roles-'+id.slice(0,2)),load('investor-facts-'+id.slice(0,2))]);
+    const opened=await globalThis.guanshiOpening;
+    const [archiveRead,rolesRead,signalsRead]=await Promise.allSettled(opened?.id===id
+      ? [opened.row,opened.roles,opened.facts].map(value=>({[id]:value}))
+      : [load('institution-'+id.slice(0,2)),load('institution-roles-'+id.slice(0,2)),load('investor-facts-'+id.slice(0,2))]);
     const missing=[];
     if(archiveRead.status==='rejected')missing.push('投资记录');
     if(rolesRead.status==='rejected')missing.push('基金关系');
@@ -126,7 +128,7 @@ const institutionWork = (() => {
     }
     const managed=roles.managed||[], affiliated=roles.related||[], lpKeys=roles.lpKeys||[];
     const [scope,lpReads]=await Promise.all([
-      institutionPortfolio.scope(id,row,roles,params),
+      institutionPortfolio.scope(id,row,roles,params,opened?.id===id?opened.projection:null),
       Promise.allSettled(lpKeys.map(async key=>(await load('capital-lp-'+key.slice(0,2)))[key]))
     ]);
     const lpRecords=lpReads.map(result=>result.value);

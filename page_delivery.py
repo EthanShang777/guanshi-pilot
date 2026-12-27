@@ -7,7 +7,7 @@ import re
 import shutil
 import sys
 
-PAGES = ('index', 'search', 'institutions', 'institution', 'company', 'deal', 'reports', 'sectors', 'innovation')
+PAGES = ('index', 'search', 'institutions', 'institution', 'company', 'deal', 'reports', 'sectors', 'innovation', 'answer-work', 'companies')
 CSS = re.compile(r'<link rel="stylesheet" href="([\w.-]+\.css)(?:\?[^"]*)?"\s*/?>')
 SCRIPT = re.compile(r'<script (defer )?src="([\w.-]+\.js)(?:\?[^"]*)?"></script>')
 BLOCK = re.compile(r'<!--delivery:(.*?)-->.*?<!--/delivery-->', re.S)
@@ -130,7 +130,14 @@ def startup(name, html, root, out, revision):
     """Start only the resources that the selected route will consume."""
     if name == 'search':
         data = preview(root / 'records', out)
-        return '<script>window.guanshiPreview=' + compact(data) + '</script>' if data else ''
+        if not data:
+            return ''
+        return ('<script>window.guanshiPreview=' + compact(data) + """;
+        (()=>{const days=Number(new URLSearchParams(location.search).get('days'));
+        if(days>0&&days<=30&&window.guanshiPreview.recent)
+          document.head.append(Object.assign(document.createElement('link'),{rel:'preload',as:'fetch',crossOrigin:'anonymous',
+            href:'delivery/month.json?v='+window.guanshiPreview.recent}));
+        })();</script>""")
     prefix = ''
     if name == 'sectors':
         meta = json.loads(re.search(r'<script type="application/json" id="sector-data">(.*?)</script>', html, re.S)[1])
@@ -146,19 +153,55 @@ def startup(name, html, root, out, revision):
           hint('modulepreload',%s,'script');
           record(%s);
         }""" % (compact(image), compact(meta['explorer']), compact('sector-view-embodied.json?v=' + data[3]))
+    elif name == 'companies':
+        stamp = re.search(r'class="company-catalog"[^>]+data-revision="(\w+)"',html)
+        if not stamp:
+            return ''
+        action = """const v='.json?v='+%s;
+        record('directory-choices'+v);
+        const term=(q.get('q')||'').normalize('NFKC').trim().toLowerCase();
+        const old=q.get('basis')==='historical';
+        if(!old&&(term||q.get('sector')||q.get('sub')||Number(q.get('page'))>1))record('directory-current'+v);
+        if(!old&&term){
+          const k=term.codePointAt(0)%%256,rev=window.guanshiNames?.[k];
+          if(rev)hint('preload','delivery/directory-'+k+'.json?v='+rev,'fetch');
+        }""" % compact(stamp[1])
+    elif name == 'answer-work':
+        stamp = re.search(r'id="site-query"[^>]+data-index="(\w+)"',html)
+        if not stamp:
+            return ''
+        topics = [f.stem[15:] for f in sorted((root/'records').glob('answer-concept-*.json'))]
+        action = """const v='.json?v='+%s;
+        if(q.get('type')==='sector'&&id?.startsWith('topic-')&&%s.includes(id.slice(6))){
+          record('answer-topic-map-'+id.slice(6)+v);
+          record('answer-concept-'+id.slice(6)+v);
+        }else if(!q.has('type')&&!q.has('saved')){
+          const text=(q.get('q')||'').trim().normalize('NFKC').toLowerCase();
+          if(!/^https?:/.test(text)&&/投资机构|投过|谁投|机构|基金|投资方|投资人|在投|谁在看|谁.*布局|哪些.*投|投了|有哪些资本|vc|风投/u.test(text)){
+            record('answer-taxonomy'+v);
+            if(text.includes('具身智能')&&/投资机构|投过|投资方|哪些机构/.test(text))record('answer-activity-topic-embodied'+v);
+          }
+        }""" % (compact(stamp[1]),compact(topics))
     elif name == 'institutions':
-        action = """if(![...q.keys()].some(k=>['basis','explicit','currency','sample','entity','industry','q','role','phase','sector','sub','letter','page','type'].includes(k)))record('investor-start.json');"""
+        seed = root / 'records' / 'investor-start.json'
+        if seed.exists():
+            return '<script>window.guanshiInstitutions='+compact(json.loads(seed.read_bytes()))+'</script>'
+        return ''
     elif name == 'institution':
         if revision:
             prefix = '<meta name="portfolio-version" content="' + revision + '">'
-        action = """if(valid&&q.get('detail')!=='archive')for(const key of ['institution-','institution-roles-','investor-facts-'])record(key+id.slice(0,2)+'.json');"""
+        action = """if(valid&&!window.guanshiOpening&&q.get('detail')!=='archive'){
+          for(const key of ['institution-','institution-roles-','investor-facts-'])record(key+id.slice(0,2)+'.json');
+          const version=document.querySelector('meta[name="portfolio-version"]')?.content;
+          if(version&&!q.has('vehicle'))for(const key of ['classification','portfolio-'+id.slice(0,2)])hint('preload','delivery/'+key+'.json?v='+version,'fetch');
+        }"""
     elif name in ('deal', 'company'):
         release = re.search(r'<meta name="guanshi-release" content="([\w.-]+)">', html)
         if not release:
             return ''
         keys = ("['deal-'+id.slice(0,2),'institution-brands']" if name == 'deal' else
                 "['company-'+id.slice(0,2),'company-overview-'+id.slice(0,2),'primary-'+id[0],'answer-briefs']")
-        action = "if(valid)for(const key of "+keys+")record(key+'.json?v="+release[1]+"');"
+        action = "if(valid&&!window.guanshiOpening)for(const key of "+keys+")record(key+'.json?v="+release[1]+"');"
     else:
         return ''
     return prefix + """<script>(()=>{
@@ -205,15 +248,39 @@ def build(root):
     out.mkdir(exist_ok=True)
     revision = portfolios(root / 'records', out)
     sector = small_filter(root, out)
+    from fast_views import build as fast_views, names, directory, week
+    fast = fast_views(root / 'records', out, revision)
+    begin = Path(__file__).with_name('view_start.js').read_text()
+    records = root / 'records'
+    picks = names(records, out)
+    directory_files = directory(records, out) if (root/'companies.html').exists() else {}
+    current_week = week(records) if (root/'index.html').exists() else None
     for name in PAGES:
         page = root / (name + '.html')
         if not page.exists():
             continue
         source = page.read_text()
         extra = startup(name, source, root, out, revision)
+        if picks:
+            extra += '<meta name="lookup-version" content="'+picks+'">'
+        if name=='answer-work' and (records/'answer-version.json').exists():
+            initial = {'answer-version': read(records, 'answer-version')}
+            if (records/'answer-evidence-links.json').exists():
+                initial['answer-evidence-links'] = read(records,'answer-evidence-links')
+            if (records/'today.json').exists():
+                initial['through'] = read(records,'today')['through']
+            extra += '<script>window.guanshiQuery='+compact(initial)+'</script>'
+        elif name=='companies' and directory_files:
+            first = read(records,'company-summary-0') if (records/'company-summary-0.json').exists() else None
+            extra = '<script>window.guanshiNames='+compact(directory_files)+';window.guanshiFirst='+compact(first)+'</script>'+extra
+        elif name=='index' and current_week is not None and 'id="funding-through"' in source:
+            extra += '<script>window.guanshiWeek='+compact(current_week)+'</script>'
+        if name in fast:
+            js = begin.replace('/* VIEW_SPEC */ null', compact(fast[name]))
+            extra = '<script>' + js + '</script>' + extra
         scripts = SCRIPT.findall(source)
         for deferred, asset in scripts:
-            if not deferred and asset not in {'fa-store.js','fa-navigation.js','sector-filter.js','shelf.js'}:
+            if not deferred and asset not in {'fa-store.js','fa-navigation.js','sector-filter.js','shelf.js','company-history.js'}:
                 raise ValueError('Check parser dependency: ' + asset)
         if scripts:
             # Classic scripts share global bindings. Preserve parser-before-defer
@@ -222,8 +289,18 @@ def build(root):
             body = '\n;\n'.join(sector if f == 'sector-filter.js' else (root / f).read_text() for _, f in files)
             url = 'view-' + name + '.js'
             (root / url).write_text(body)
-            extra = '<script defer src="' + url + '?v=' + digest(body.encode()) + '"></script>' + extra
+            # These two entry pages can render the entire first list from
+            # one response. Keep the bundle for old links and non-inline builds.
+            single = name in ('search','institutions') and '</script' not in body.lower() and '</html>' in source
+            if not single:
+                extra = '<script defer src="' + url + '?v=' + digest(body.encode()) + '"></script>' + extra
         html = SCRIPT.sub(lambda m: wrap(m[0], ''), source)
+        if name=='index' and current_week is not None and 'id="funding-through"' in source:
+            tag = '<link rel="preload" as="fetch" crossorigin href="records/today.json">'
+            html = html.replace(tag,wrap(tag,''))
+        if scripts and single:
+            pos = html.rindex('</html>')
+            html = html[:pos]+wrap('', '<script>'+body+'\n</script>')+html[pos:]
         def inline(match):
             css = (root / match[1]).read_text()
             if '</style' in css.lower() or '@import' in css:

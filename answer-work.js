@@ -7,13 +7,40 @@
   const searchVersion=document.getElementById('site-query')?.dataset?.index;
   const releaseVersion=document.querySelector?.('meta[name="guanshi-release"]')?.content;
   const objectId = /^[a-f0-9]{24}$/;
+  const opening=window.guanshiQuery;
+  const sliceVersion=document.querySelector?.('meta[name="lookup-version"]')?.content;
+  const picks=new Map();
+  function suggestions(q){
+    const first=q.codePointAt(0),slot=first%1024;
+    const fallback=()=>record('answer-suggest-'+(first%128));
+    if(!sliceVersion)return fallback();
+    if(!picks.has(slot))picks.set(slot,fetch('delivery/pick-'+slot+'.json?v='+sliceVersion).then(async r=>{
+      const data=r.ok&&await r.json();
+      if(data.revision!==sliceVersion||!Array.isArray(data.rows))throw Error();
+      return data.rows;
+    }).catch(()=>{picks.delete(slot);return fallback();}));
+    return picks.get(slot);
+  }
+  async function readPublic(url){
+    // A truncated or unavailable index must never be reported as an empty list.
+    // One retry for a transient transport/server error, never for a missing file.
+    for(let attempt=0;attempt<2;attempt++){
+      let response;
+      try{
+        response=await fetch(url,attempt?{cache:'reload'}:{});
+        if(response.ok)return await response.json();
+      }
+      catch(error){if(attempt||globalThis.navigator?.onLine===false)throw error;response=null;}
+      if(attempt||response&&![408,500,502,503,504].includes(response.status))throw Error('公开索引暂时无法读取，请重试');
+      await new Promise(done=>setTimeout(done,180));
+    }
+  }
   const record = key => {
+    if(opening&&Object.hasOwn(opening,key))return Promise.resolve(opening[key]);
     const release=releaseVersion&&/^(?:company-overview-|company-[a-f0-9]{2}$|primary-|answer-briefs$)/.test(key);
     const revision=release?'?v='+encodeURIComponent(releaseVersion):searchVersion&&/^(?:company-overview-|sector-view-|primary-|answer-(?:topic-map-|source-links|evidence-links|primary|taxonomy|activity-|concept-|version$|players-v2-|events-v2-|terms-|suggest-|companies$))/.test(key)?'?v='+searchVersion:'';
-    if (!cache.has(key)) cache.set(key, fetch('records/'+key+'.json'+revision).then(response => {
-      if (!response.ok) throw Error('公开数据暂时无法读取：'+key);
-      return response.json();
-    }).catch(error => {cache.delete(key); throw error;}));
+    if (!cache.has(key)) cache.set(key, readPublic('records/'+key+'.json'+revision)
+      .catch(error=>{cache.delete(key);throw error;}));
     return cache.get(key);
   };
   const url = values => 'answer-work.html?'+new URLSearchParams(Object.entries(values).filter(([,v]) => v != null && v !== ''));
@@ -155,12 +182,13 @@
   async function industryScope(c){
     const {id,group='',dir='',sub='',scope='',domain='',tech='',scene='',form='',model=''}=c,basis=c.basis==='historical'?'historical':'current';
     const concept=/^topic-[a-z0-9-]+$/.test(id);
-    const [map,tax]=await Promise.all([
+    const [map,tax,data]=await Promise.all([
       concept?record('answer-topic-map-'+id.slice(6)).catch(()=>industryLayout.mapping()):industryLayout.mapping(),
-      record('answer-taxonomy')]);
-    let data,players,events,title;
+      concept&&!sub?{}:record('answer-taxonomy'),
+      concept?record('answer-concept-'+id.slice(6)):null]);
+    let players,events,title;
     if(concept){
-      data=await record('answer-concept-'+id.slice('topic-'.length));title=data.name;
+      title=data.name;
       players=data.players;events=basis==='historical'?data.events.filter(e=>e[10]==='事件业务标签'):data.currentEvents;
     }else if(tax.primary?.[id]){
       title=tax.primary[id];
@@ -276,10 +304,11 @@
       const same=v=>key(v)===term;
       const space=term==='商业航天';
       const scopes=new Map();
+      const topic=term==='具身智能'&&c.memberScope==='research';
       const roots={...tax.roots};
       if(tax.activity)for(const [key,name] of Object.entries(tax.primary||{}))roots[key.replace(/^v2-/,'')]=name;
       const exactRoot=Object.keys(roots).find(id=>same(id)||same(roots[id])||same('v2-'+id));
-      for(const id of Object.keys(roots)){
+      if(!topic)for(const id of Object.keys(roots)){
         if(exactRoot&&id!==exactRoot)continue;
         const root=id===exactRoot||same(tax.roots[id]);
         const branches=Object.entries(tax.branches).filter(([key,[r,name]])=>r===id&&(same(key)||same(name))).map(([key])=>key);
@@ -292,14 +321,12 @@
         const accepts=matched?v=>matched.has(v):matches;
         if(root||branches.length||hasLabel)scopes.set(id,e=>root||branches.some(k=>e[4].includes(k))||accepts(e[3])||(e[8]&&accepts(e[8])));
       }
-      const topic=term==='具身智能'&&c.memberScope==='research';
       if(topic){
         if(c.days){
-          const through=(await record('today')).through;
+          const through=opening?.through||(await record('today')).through;
           result.windowEnd=through;
           result.windowStart=new Date(Date.parse(through)-(c.days-1)*86400000).toISOString().slice(0,10);
         }
-        scopes.clear();
         scopes.set('topic-embodied',()=>true);
       }
       if(!scopes.size||!term){result.unrecognized=c.sector;return result;}
@@ -549,15 +576,20 @@
     const funding=await fundingIntent(question);
     if(funding)return funding;
     const q=normalize(question);
+    if(!q)return {mode:'unknown',options:[]};
+    const pending=suggestions(q);
+    // Fetch both independent resources together without hiding an index error.
+    pending.catch(()=>{});
     const spec=/投资机构|投过|谁投|机构|基金|投资方|投资人|在投|谁在看|谁.*布局|哪些.*投|投了|有哪些资本|vc|风投/u.test(q)
       ? parse(question,knownSectors(await record('answer-taxonomy'))) : parse(question);
-    if(!q)return {mode:'unknown',options:[]};
+    if(spec.mode==='portfolio'&&spec.conditions.memberScope==='research'&&spec.conditions.sector==='具身智能')
+      record('answer-activity-topic-embodied').catch(()=>{});
     if(spec.mode==='portfolio'&&/(基金|风投|vc|pe)$/u.test(q)){
-      const named=exactIntent(question,await record('answer-suggest-'+(q.codePointAt(0)%128)));
+      const named=exactIntent(question,await pending);
       if(named.mode!=='unknown')return named;
     }
     const collection=['capital','portfolio','evidence'].includes(spec.mode);
-    const entries=await record('answer-suggest-'+(q.codePointAt(0)%128)).catch(error=>{if(collection)return [];throw error;});
+    const entries=await pending.catch(error=>{if(collection)return [];throw error;});
     if(collection&&!entries.some(([name,aliases,kind])=>['paper','author','briefing','product'].includes(kind)&&[name,...aliases].some(s=>normalize(s)===q)))return {mode:'collection',spec};
     const intent=exactIntent(question,entries);
     for(const v of intent.options)if(v.scope){
@@ -653,7 +685,7 @@
             if(current===generation&&document.activeElement===input)show(options);
             return;
           }
-          const items=await record('answer-suggest-'+(q.codePointAt(0)%128));
+          const items=await suggestions(q);
           if(current!==generation||document.activeElement!==input)return;
           const matches=items.filter(([name,aliases])=>[name,...aliases].some(v=>normalize(v).startsWith(q))).sort((a,b)=>Number(normalize(b[0])===q)-Number(normalize(a[0])===q));
           const options=uniqueOptions(matches.map(option)).sort((a,b)=>Number(b.id.startsWith('topic-')&&normalize(b.name)===q)-Number(a.id.startsWith('topic-')&&normalize(a.name)===q));
@@ -667,7 +699,7 @@
             if(current===generation&&document.activeElement===input&&more.length>options.length)show(more);
           }
         }catch{/* Full search retains explicit error/retry feedback. */}
-      },160);
+      },q.length>1?65:160);
     });
     input.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='ArrowDown'&&!list.hidden){e.preventDefault();list.querySelector('a')?.focus();}});
     list.addEventListener('keydown',e=>{
@@ -1077,7 +1109,10 @@
   }
   async function company(id){
     if(!objectId.test(id))throw Error('公司 ID 无效');
-    const [shard,briefs,weekly,paths,overview,linked]=await Promise.all([
+    const opened=await window.guanshiOpening;
+    const [shard,briefs,weekly,paths,overview,linked]=opened?.id===id
+      ? [opened.row,opened.brief,opened.weekly,opened.primary,opened.overview,opened.linked].map(value=>({[id]:value}))
+      : await Promise.all([
       record('company-'+id.slice(0,2)),record('answer-briefs'),record('weekly-companies').catch(()=>null),
       record('primary-'+id[0]),record('company-overview-'+id.slice(0,2)).catch(()=>null),record('answer-evidence-links').catch(()=>null)
     ]);

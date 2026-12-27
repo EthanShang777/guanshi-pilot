@@ -4,6 +4,7 @@
   const [select,basis]=root.querySelectorAll('select'),sub=root.querySelector('[list]'),options=root.querySelector('datalist');
   const list=root.querySelector('#company-results'),status=root.querySelector('[role=status]');
   const [prev,next]=root.querySelectorAll('nav button'),cache=new Map();
+  if(window.guanshiFirst)cache.set('company-summary-0',Promise.resolve(window.guanshiFirst));
   const compare=typeof investorCompare==='undefined'?null:investorCompare;
   compare?.mountTray(root.querySelector('.company-tools'));
   if(compare)list.querySelectorAll('.company-entry header').forEach(header=>{
@@ -21,6 +22,17 @@
   function load(name){
     if(!cache.has(name))cache.set(name,fetch('records/'+name+'.json?v='+root.dataset.revision).then(r=>{if(!r.ok)throw Error();return r.json();}).catch(e=>{cache.delete(name);throw e;}));
     return cache.get(name);
+  }
+  const names=new Map();
+  async function candidates(q){
+    const k=q.codePointAt(0)%256,revision=window.guanshiNames?.[k];
+    if(!revision)return null;
+    if(!names.has(k))names.set(k,fetch('delivery/directory-'+k+'.json?v='+revision).then(async res=>{
+      const payload=res.ok&&await res.json();
+      if(payload.revision!==revision||!Array.isArray(payload.data))throw Error();
+      return payload.data;
+    }).catch(()=>{names.delete(k);return null;}));
+    return names.get(k);
   }
   function card([key,name,area,sector,day,stage,amount,parties,count,url,coverage]){
     const a=el('article');a.className='company-entry';
@@ -51,7 +63,10 @@
   async function start(){
     for(const el of [input,sub,select,basis,next])el.disabled=true;
     try{
-      choices=await load('directory-choices');
+      const initial=normalize(input.value);
+      if(initial&&!historical())candidates(initial);
+      if(!historical()&&(initial||page>1||params.has('sector')||sub.value))load('directory-current').catch(()=>{});
+      [choices]=await Promise.all([load('directory-choices'),sectorFilter.prepare?.(params)]);
       const requested=params.get('sector')||'';
       if(requested&&!params.has('basis')&&!Object.hasOwn(choices.current,requested)&&Object.hasOwn(choices.historical,requested))basis.value='historical';
       industries(requested);
@@ -64,15 +79,17 @@
     const seq=++version,q=normalize(input.value),s=select.value,d=normalize(sub.value),old=historical();
     const request=sectorFilter.resolve(s,sub.value.trim());
     try{
-      if(!old)current=await load('directory-current');
+      const [paths,subset]=await Promise.all([old?null:load('directory-current'),q&&!old?candidates(q):null]);
+      if(!old)current=paths;
       if(seq!==version)return;
       const pathAt=i=>current.paths[current.lookup[i]];
       let ids,total=Number(root.dataset.total);
       if(q||s||d){
-        const index=(q||old)?await load('company-lookup'):null;
+        const index=(old||q&&!subset)?await load('company-lookup'):null;
         ids=[];
-        for(let i=0;i<total;i++){
-          if(q&&![index[i][0],...index[i][1]].some(n=>normalize(n).includes(q)))continue;
+        for(let j=0;j<(subset?subset.length:total);j++){
+          const i=subset?subset[j][0]:j;
+          if(q&&!(subset?subset[j][1].some(n=>n.includes(q)):[index[i][0],...index[i][1]].some(n=>normalize(n).includes(q))))continue;
           if(old){
             if((s||d)&&!index[i][3].some(path=>sectorFilter.matches(request,...path)||
                ((!s||path[0]===s)&&d&&normalize(path[1]).includes(d))))continue;

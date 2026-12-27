@@ -17,6 +17,14 @@
     location.replace(location.hash==='#edition-research'?'reports.html#archive':'search.html?days='+days);
   }
   legacy();window.addEventListener('hashchange',legacy);
+  function matches(first){
+    const rendered=[...host.querySelectorAll(':scope > div')];
+    return rendered.length&&rendered.length===first.length&&rendered.every((div,i)=>{
+      const row=first[i],links=div.querySelectorAll('a');
+      return links[0]?.getAttribute('href')===row.objectHref&&links[0].textContent===row.title&&
+        links[1]?.getAttribute('href')===row.href&&links[1].textContent===([row.stage,row.amount].filter(Boolean).join(' · ')||'事件详情')&&div.querySelector('time')?.dateTime===row.day;
+    });
+  }
   async function preview(){
     try {
       const read=async key=>{
@@ -31,14 +39,9 @@
       const rows=week.flatMap((items,i)=>items.filter(r=>r.kind==='融资').map(r=>({...r,day:days[i]})));
       const stamp=document.getElementById('funding-through');
       const first=rows.slice(0,3);
-      const rendered=[...host.querySelectorAll(':scope > div')];
       if(stamp){stamp.dateTime=manifest.through;stamp.textContent='截至 '+manifest.through;}
       host.dataset.empty=String(!rows.length);
-      if(rendered.length&&rendered.length===first.length&&rendered.every((div,i)=>{
-        const row=first[i],links=div.querySelectorAll('a');
-        return links[0]?.getAttribute('href')===row.objectHref&&links[0].textContent===row.title&&
-          links[1]?.getAttribute('href')===row.href&&links[1].textContent===([row.stage,row.amount].filter(Boolean).join(' · ')||'事件详情')&&div.querySelector('time')?.dateTime===row.day;
-      })){window.investorBrief?.edition(rows);return;}
+      if(matches(first)){window.investorBrief?.edition(rows);return;}
       host.replaceChildren();
       for(const row of first){
         const item=element('div'), name=link('',row.objectHref), terms=element('small');
@@ -59,7 +62,12 @@
       message.setAttribute('role','status');message.append(retry);host.append(message);
     }
   }
-  preview();
+  const week=window.guanshiWeek;
+  if(week&&week.through===document.getElementById('funding-through')?.dateTime&&
+      matches(week.first)){
+    host.dataset.empty=String(!week.rows.length);
+    window.investorBrief?.edition(week.rows);
+  }else preview();
   function startTracking(){
     if(!window.watchWork)return;
     const tracking=document.getElementById('today-tracking');

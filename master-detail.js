@@ -174,12 +174,12 @@
   if(!id && root.dataset.default){location.replace(root.dataset.default);return;}
   try{
     if(!/^[a-f0-9]{24}$/.test(id||''))throw Error();
-    const [res,brands]=await Promise.all([
-      fetch(recordUrl(kind+'-'+id.slice(0,2))),
+    const opened=kind==='deal'?await globalThis.guanshiOpening:null;
+    const [row,brands]=opened?.id===id?[opened.row,opened.brands]:await Promise.all([
+      fetch(recordUrl(kind+'-'+id.slice(0,2))).then(async res=>res.ok?(await res.json())[id]:null),
       kind==='deal'?fetch(recordUrl('institution-brands')).then(r=>r.ok?r.json():{}).catch(()=>({})):{}
     ]);
-    if(!res.ok)throw Error();
-    const row=(await res.json())[id];if(!row)throw Error();
+    if(!row)throw Error();
     if(row.redirect){
       if(!/^[a-f0-9]{24}$/.test(row.redirect)||row.redirect===id)throw Error();
       const destination=new URL(location.href);
@@ -250,7 +250,9 @@
             return response.ok?(await response.json())[cid]:null;
           } catch {return null;}
         };
-        const [company,overview,primary,brief]=await Promise.all([
+        const packed=opened?.id===id&&opened.context;
+        const [company,overview,primary,brief]=packed
+          ? [packed.company,packed.overview,packed.primary,packed.brief] : await Promise.all([
           get('company-'+cid.slice(0,2)),get('company-overview-'+cid.slice(0,2)),get('primary-'+cid[0]),get('answer-briefs')
         ]);
         const recent=overview?.recentBusiness, intro=overview?.intro;
