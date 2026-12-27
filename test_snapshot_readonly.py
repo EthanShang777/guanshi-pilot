@@ -70,9 +70,11 @@ class SnapshotReadOnly(unittest.TestCase):
         import os
         expected=dict(publicationGuard=1,run='3456',companies=4)
         with patch.dict(os.environ,PUBLISHED_RUN='3456',GITHUB_RUN_ID='1234'), \
-                patch('pathlib.Path.read_bytes',return_value=json.dumps(expected).encode()), \
+                patch('snapshot_readonly.Path') as local_path, \
                 patch('publication_guard.live',return_value=expected) as current:
+            local_path.return_value.read_bytes.return_value=json.dumps(expected).encode()
             check_baseline()
+            local_path.assert_called_once_with('public/records/company-coverage.json')
             current.return_value=dict(expected,run='9999')
             with self.assertRaises(ValueError):
                 check_baseline()

@@ -199,7 +199,7 @@ jobs:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           # A scoped Pages replay restores a verified artifact and reads the
           # classification checkpoint by explicit fetch. Other jobs need history.
-          fetch-depth: ${{ inputs.classification_queue != '' && inputs.published_run != '' && '1' || '0' }}
+          fetch-depth: ${{ (inputs.classification_queue != '' || inputs.synced_links_scope != '') && inputs.published_run != '' && '1' || '0' }}
       - name: Check the read-only company link refresh before any intake
         if: inputs.synced_links_scope != ''
         env:
