@@ -259,6 +259,24 @@ def recent_hot_research(timeline, now, stories):
     return '<div id="ai-reviewed">'+''.join(rows)+'</div>'
 
 
+def financing_preview(days, through):
+    """Ship only the same three dated links as the hydrated view."""
+    start = (date.fromisoformat(through) - timedelta(days=6)).isoformat()
+    rows = []
+    for day in sorted(days, reverse=True):
+        if start <= day <= through:
+            for obj in days[day]:
+                if obj['kind'] != '融资':
+                    continue
+                terms = ' · '.join(filter(None,[obj.get('stage'),obj.get('amount')])) or '事件详情'
+                rows.append(f'<div><a href="{h(obj["objectHref"])}"><strong>{h(obj["title"])}</strong></a>'
+                            f'<small><a href="{h(obj["href"])}">{h(terms)}</a></small>'
+                            f'<time datetime="{day}">{day[5:].replace("-", ".")}</time></div>')
+                if len(rows) == 3:
+                    return ''.join(rows)
+    return ''.join(rows) or '<p>近 7 天暂无已收录的融资披露。</p>'
+
+
 def home(out):
     reports = json.loads(Path('research-index.json').read_bytes())
     root = out/'records'
@@ -297,6 +315,8 @@ def home(out):
         html = f'<p>{fallback} <a href="reports.html">回看周报</a></p>'
     return (Path('investor-workbench.html').read_text()
             .replace('__BRIEF_DATE__',edition)
+            .replace('__THROUGH__',through)
+            .replace('<!--funding-preview-->',financing_preview(days,through))
             .replace('<!--research-leads-->',html)
             .replace('<!--recent-hot-research-->',recent_hot_research(timeline,now,stories))
             .replace('<!--watch-topics-data-->',watch_topics(reports)))

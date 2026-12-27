@@ -1,12 +1,12 @@
 <section id="investor-workbench" aria-label="个人投资工作台">
   <div id="brief-status" role="status" hidden></div>
-  <div id="brief-personal" hidden></div>
   <div class="brief-grid">
     <div class="brief-column">
       <section id="brief-leads" data-edition="__BRIEF_DATE__" aria-label="值得跟进的研究问题"><!--research-leads--></section>
     </div>
     <div class="flow-side">
-      <section id="flow-funding" aria-label="最新披露"><header><h2>最新融资</h2></header><div id="flow-latest"><p>读取最新披露…</p></div></section>
+      <div id="brief-personal" hidden></div>
+      <section id="flow-funding" aria-label="最新披露"><header><h2>最新融资</h2><time id="funding-through" datetime="__THROUGH__">截至 __THROUGH__</time></header><div id="flow-latest"><!--funding-preview--></div><a class="all-funding" href="search.html?days=7">查看近 7 天披露 →</a></section>
       <section id="ai-news" aria-labelledby="ai-news-title">
         <header><h2 id="ai-news-title">AI 热点</h2></header>
         <!--recent-hot-research-->
@@ -15,15 +15,16 @@
   </div>
   <!--watch-topics-data-->
   <section id="watch-view" aria-label="关注动态" hidden>
+    <section id="watch-files" aria-label="我的记录">
+      <nav aria-label="研究工具"><a href="compare.html">比较清单</a><a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a><a href="canvas.html">研究画布</a><a href="index.html#workbench-backup">数据与备份</a></nav>
+      <details id="watch-history"><summary>最近浏览</summary><div data-work-recent></div></details>
+    </section>
     <div id="today-tracking"></div>
     <div id="watch-reader">
       <aside id="watch-rail"><div id="watch-selection"></div><div id="watch-manage"></div></aside>
       <div id="watch-reading" aria-live="polite"></div>
     </div>
-    <section id="watch-files" aria-label="我的记录">
-      <nav aria-label="研究工具"><a href="compare.html">比较清单</a><a href="judgments.html">研究判断</a><a href="projects.html">融资项目</a><a href="index.html#workbench-backup">数据与备份</a></nav>
-      <details id="watch-history"><summary>最近浏览</summary><div data-work-recent></div></details>
-    </section>
+    <div id="watch-tasks"></div>
   </section>
   <div class="workbench-layout" hidden>
     <section class="workbench-panel workbench-changes" aria-labelledby="workbench-change-title">

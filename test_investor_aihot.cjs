@@ -78,7 +78,10 @@ const base='https://localhost/';
     if(width>960){
       const lead=await p.locator('#brief-leads').boundingBox(),hot=await q('news').boundingBox();
       assert(hot.width>=lead.width*.9);
-      assert((await p.locator('#flow-funding').boundingBox()).y>=lead.y+lead.height-1);
+      const funding=await p.locator('#flow-funding').boundingBox();
+      assert(funding.x>=lead.x+lead.width-1);
+      assert(funding.y+funding.height<=hot.y+1);
+      assert.equal(await p.locator('#flow-latest>div').count(),3);
     }
     assert(await q('stream').evaluate(e=>e.clientHeight===e.scrollHeight));
     for(const mode of ['normal','wide']){

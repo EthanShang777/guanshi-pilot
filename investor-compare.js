@@ -539,7 +539,7 @@ const investorCompare = (() => {
       description.textContent = '正在查找…';
       list.replaceChildren();
       try {
-        const directory = await records('company-lookup');
+        const [directory,current] = await Promise.all([records('company-lookup'),records('directory-current').catch(()=>null)]);
         if (request !== serial) return;
         const exact = [];
         const prefix = [];
@@ -553,11 +553,14 @@ const investorCompare = (() => {
         }
         const hits = await Promise.all([...exact, ...prefix, ...includes].slice(0, 8).map(async index => {
           const page = await records('company-summary-' + Math.floor(index / 30));
-          return page[index % 30];
+          const item=page[index % 30], alias=(directory[index][1]||[]).find(n=>normalize(n)===query);
+          const labels=current?.lookup?.length===directory.length&&current.paths?.[current.lookup[index]];
+          return {item,alias,labels};
         }));
         if (request !== serial) return;
         description.textContent = hits.length ? '选择公司' : '没有匹配的公司';
-        for (const [id, name, area, sector, , , , , count, , researchCoverage] of hits) {
+        for (const {item:fields,alias,labels} of hits) {
+          const [id, name, area, sector, , , , , count, , researchCoverage]=fields;
           const item = make('li');
           const pick = command(name, async () => {
             const added = await add({id,name});
@@ -567,7 +570,7 @@ const investorCompare = (() => {
               input.focus();
             }
           }, 'cmp-picker-option');
-          const info = make('small', 'cmp-muted', [researchCoverage || (count ? '目前主要覆盖融资' : '研究资料待补'), area, sector].filter(Boolean).join(' · '));
+          const info = make('small', 'cmp-muted', [alias!==name&&alias, researchCoverage || (count ? '目前主要覆盖融资' : '研究资料待补'), area, labels?labels.join(' / '):sector].filter(Boolean).join(' · '));
           pick.append(info);
           item.append(pick);
           list.append(item);

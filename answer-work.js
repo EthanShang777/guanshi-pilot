@@ -1141,7 +1141,7 @@
     if(products?.length){
       const news=make('div',null,'co-products');
       news.append(make('strong','产品动态'));
-      for(const p of products)news.append(anchor(p.name+' · '+p.source+(p.day?' · '+p.day:'')+' →',p.href));
+      for(const p of products)news.append(anchor(p.name+' · '+p.source+(p.day?' · '+p.day+' '+(p.dateKind||'收录'):'')+' →',p.href));
       biz.body.append(news);
     }
     if(recent?.text&&recent.text!==business?.text){
@@ -1555,7 +1555,20 @@
     }else if(spec.mode==='search'){
       selector('对象类型','kind',[['all','全部'],...Object.entries(types)],spec.conditions.kind);
     }
-    if(form.querySelector('select')){form.append(make('button','应用条件'));host.append(form);}
+    if(form.querySelector('select')){
+      form.append(make('button','应用条件'));
+      if(spec.mode==='portfolio'){
+        const c=spec.conditions,selected=selectedRounds(c.roundGroup);
+        const names=new Map([...roundChoices,...exactStages]);
+        const label=[c.memberScope==='research'&&c.sector==='具身智能'?'专题成员':'按方向',selected.map(k=>names.get(k)).join('、')||'全部轮次',c.days===365?'近一年':c.days?'近 '+c.days+' 天':'不限时间'].join(' · ');
+        const panel=details(label+'　调整筛选');
+        panel.className='portfolio-options';
+        const narrow=matchMedia('(max-width:760px)');
+        panel.open=!narrow.matches;
+        narrow.addEventListener('change',()=>{panel.open=!narrow.matches});
+        panel.append(form);host.append(panel);
+      }else host.append(form);
+    }
   }
   async function search(spec){
     if(!spec){heading('统一搜索','查对象或研究问题');paragraph(host,'输入公司简称、机构全称、基金、LP、赛道方向或想核实的问题。');return;}
@@ -1578,6 +1591,7 @@
     criteria(spec);
     const result=await evaluate(spec);
     if(result.unrecognized){
+      const filter=host.querySelector('.portfolio-options');if(filter)filter.open=true;
       const area=section('请确认投资方向');
       paragraph(area,'没有识别出「'+result.unrecognized+'」。时间和轮次已保留，修改方向后可重新查询。');
       const hints=[...knownSectors(await record('answer-taxonomy')).values()]
@@ -1599,7 +1613,7 @@
     }
     const bar=make('div',null,'aw-actions');host.append(bar);
     if(window.watchWork&&result.complete&&!result.unrecognized)bar.append(watchWork.queryButton(spec,result));
-    if(spec.mode==='portfolio')host.querySelector('.aw-filters').append(bar);
+    if(spec.mode==='portfolio')host.querySelector('.portfolio-options').after(bar);
     if(spec.mode==='capital')paragraph(host,'按具体基金及对应管理人的历史案例交叉筛选。关键条件缺失 '+result.unknown+' 只；当前投资策略、可投余额与接洽意愿需另行核实。');
     if(spec.mode==='evidence')paragraph(host,'仅核对已关注公司的商业化资料和具名研究证据。已关注公司 '+spec.targets.length+' 家；具体方向 '+(spec.conditions.focus||'不限')+'。时间范围：'+spec.timeRange+'。首次检索列出现有证据，保存后区分新增、修订与历史补录。');
     if(spec.mode==='research')paragraph(host,'已有研究按主题「'+tokens(q).join('、')+'」检索；公司研究按问题选取商业、竞争或技术依据。周报保留原期判断和证据。');
@@ -1625,7 +1639,7 @@
           const first=group[0],tr=body.insertRow();
           tr.insertCell().append(anchor(first.date,first.evidenceHref));
           const firms=tr.insertCell();
-          group.forEach((r,i)=>{if(i)firms.append('、');firms.append(anchor(r.label,r.href));});
+          group.forEach((r,i)=>{if(i)firms.append(make('span','、','co-investor-sep'));firms.append(anchor(r.label,r.href));});
           const company=first.companyHref?anchor(first.facts.最近已披露投资,first.companyHref):make('span',first.facts.最近已披露投资);
           if(first.companyHref)company.title='查看公司档案';const cell=tr.insertCell();cell.append(company);cell.dataset.sector=first.direction||'';
           tr.insertCell().append(anchor(first.stage,first.evidenceHref));

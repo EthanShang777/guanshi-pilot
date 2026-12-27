@@ -29,12 +29,23 @@
       const days=manifest.days.filter(d=>d>=start&&d<=manifest.through).sort().reverse();
       const week=await Promise.all(days.map(d=>manifest.week?.[d]||read('today-'+d)));
       const rows=week.flatMap((items,i)=>items.filter(r=>r.kind==='融资').map(r=>({...r,day:days[i]})));
+      const stamp=document.getElementById('funding-through');
+      const first=rows.slice(0,3);
+      const rendered=[...host.querySelectorAll(':scope > div')];
+      if(stamp){stamp.dateTime=manifest.through;stamp.textContent='截至 '+manifest.through;}
+      host.dataset.empty=String(!rows.length);
+      if(rendered.length&&rendered.length===first.length&&rendered.every((div,i)=>{
+        const row=first[i],links=div.querySelectorAll('a');
+        return links[0]?.getAttribute('href')===row.objectHref&&links[0].textContent===row.title&&
+          links[1]?.getAttribute('href')===row.href&&links[1].textContent===([row.stage,row.amount].filter(Boolean).join(' · ')||'事件详情')&&div.querySelector('time')?.dateTime===row.day;
+      })){window.investorBrief?.edition(rows);return;}
       host.replaceChildren();
-      for(const row of rows.slice(0,3)){
+      for(const row of first){
         const item=element('div'), name=link('',row.objectHref), terms=element('small');
         name.append(element('strong',row.title));
         terms.append(link([row.stage,row.amount].filter(Boolean).join(' · ')||'事件详情',row.href));
-        item.append(name,terms,element('time',row.day.slice(5).replace('-','.')));
+        const time=element('time',row.day.slice(5).replace('-','.'));time.dateTime=row.day;
+        item.append(name,terms,time);
         host.append(item);
       }
       host.dataset.empty=String(!rows.length);
@@ -42,7 +53,10 @@
       window.investorBrief?.edition(rows);
     }catch{
       const retry=element('button','重新读取');
-      retry.onclick=preview;host.replaceChildren(element('p','最新融资暂时无法读取。'),retry);
+      retry.onclick=preview;
+      host.querySelector('[role=status]')?.remove();
+      const message=element('p',host.querySelector('a')?'更新失败，保留本版披露。':'最新融资暂时无法读取。');
+      message.setAttribute('role','status');message.append(retry);host.append(message);
     }
   }
   preview();
@@ -74,11 +88,10 @@
   const $ = id => document.getElementById('ai-' + id);
   const panel = $('news');
   if (!panel) return;
-  // Let funding follow the research, keeping the reading column uninterrupted.
+  // Keep the reading column aligned with the adjacent feed.
   const column = document.querySelector('.brief-column');
   const funding = document.getElementById('flow-funding');
   if (column && funding) {
-    column.append(funding);
     new ResizeObserver(([entry]) => {
       column.style.setProperty('--column-height', Math.ceil(entry.contentRect.height) + 'px');
     }).observe(column);
@@ -86,15 +99,24 @@
   // Keep the full text in the same paragraph for tracking and saved citations.
   for (const copy of document.querySelectorAll('#brief-leads .brief-copy > p:first-child')) {
     const text = copy.textContent;
-    if (text.length < 110 || copy.childElementCount) continue;
+    if (text.length < 85 || copy.childElementCount) continue;
     const cuts = [...text.matchAll(/。/g)].map(m => m.index + 1)
       .filter(i => i >= 36 && i <= text.length - 32);
     if (!cuts.length) continue;
-    const cut = cuts.sort((a,b) => Math.abs(a-text.length/2)-Math.abs(b-text.length/2))[0];
+    const cut = cuts.sort((a,b)=>Math.abs(a-text.length/2)-Math.abs(b-text.length/2))[0];
     const rest = document.createElement('span');
     rest.className = 'reading-break';
     rest.textContent = text.slice(cut);
     copy.replaceChildren(text.slice(0,cut),rest);
+    // Keep the full quotation in the first paragraph for saving and tracking.
+    // A retrospective opening needs a current sentence on the narrow screen.
+    const sentences=text.split(/(?<=[。！？])/u).map(s=>s.trim()).filter(Boolean);
+    const lead=sentences.find(s=>! /^(?:上期|上周|此前|上一期|上次|前文|前一期)/u.test(s))||sentences[0];
+    if(!lead||lead.length>132)continue;
+    const preview=document.createElement('div');
+    preview.className='brief-preview';
+    preview.textContent=lead;
+    copy.after(preview);
   }
   // Older published snapshots contain a list of our reviewed briefs here.
   // Keep that list and its watch handlers intact when refreshing assets only.
@@ -107,7 +129,7 @@
             <button type="button" id="ai-expand" hidden>放大阅读</button>
           </header>
           <div id="ai-intro">
-            <p>开启后由本机直连 AIHOT，可在这里阅读近三天的精选摘要。</p>
+            <p>开启后，本机直连 AIHOT 读取近三天的精选。</p>
             <button type="button" id="ai-enable" hidden>在本机开启</button>
           </div>
           <div id="ai-feed" hidden>

@@ -529,10 +529,10 @@ const industryLayout = (() => {
         }
         const tr=body.insertRow();tr.dataset.companyId=row.id;
         const identity=node('th',null,'industry-product-company');identity.scope='row';
-        const link=node('a',row.name||'名称未收录');link.href='company.html?id='+encodeURIComponent(row.id);
+        const link=node('a',row.name||'名称未收录');link.title='查看公司档案';link.href='company.html?id='+encodeURIComponent(row.id);
         identity.append(link);
         if(hints.has(row.id))identity.append(node('small',hints.get(row.id),'industry-identity'));
-        const view=node('a','查看公司');view.href=link.href;view.className='industry-product-view';identity.append(view);tr.append(identity);
+        const view=node('a','查看公司');view.href=link.href;view.className='industry-product-view';if(!simple)identity.append(view);tr.append(identity);
         const cells={};
         fields.forEach((field,index)=>{
           const td=tr.insertCell();td.dataset.label=headings[index+1];cells[field]=td;

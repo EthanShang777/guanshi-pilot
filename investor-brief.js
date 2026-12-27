@@ -141,10 +141,21 @@
   // A save must not collapse the question being read or move the button under the pointer.
   let keepPosition=false;
   const divider=$('brief-more');
+  const narrow=matchMedia('(max-width:960px)');
+  function positionUpdates(){
+    const latest=$('flow-funding'),side=document.querySelector('.flow-side');
+    const first=leads.querySelector('.brief-item');
+    if(!latest||!side)return;
+    if(narrow.matches&&first){
+      first.after(latest);
+      leads.before(personal);
+    }else side.prepend(personal,latest);
+  }
+  narrow.addEventListener('change',positionUpdates);positionUpdates();
   function orderStories(main){
     const present=[...leads.querySelectorAll('.brief-item')];
     if(main.every((m,i)=>m===present[i]))return false;
-    leads.append(...main);
+    leads.append(...main);positionUpdates();
     if(divider&&main[4])leads.insertBefore(divider,main[4]);
     return true;
   }
@@ -186,12 +197,13 @@
     personal.hidden=active||!watches.length||(!unread.length&&!related.length&&matches.length>0);
     if(!personal.hidden){
       const first=watches.find(w=>w.brief||w.focus)||watches[0];
-      const text=unread.length?unread[0].change.label:related.length?
+      const change=unread[0]?.change;
+      const text=unread.length?[change.label,change.date||change.day].filter(Boolean).join(' · '):related.length?
         related[0].title+' · '+related[0].day:followTopics.length?
         followTopics[0].querySelector('span').textContent:first.focus||first.target?.name;
       const state=unread.length?unread.length+' 条新变化':related.length?'近期相关':followTopics.length?'关注的周报':'继续跟踪';
       const a=link('','#today-tracking');
-      a.append(el('b',state),el('span',text),el('strong','我的关注'));
+      a.append(el('b',unread.length?'关注有变化 · '+state:state),el('span',text),el('strong','我的关注 →'));
       personal.append(a);
     }
     if(!active)return;
@@ -282,9 +294,10 @@
     const reveal=el('button','核验方法与来源','flow-inspect');
     reveal.type='button';reveal.setAttribute('aria-controls',check.id+' '+links.id);
     const show=expanded=>{
+      copy.classList.toggle('show-evidence',expanded);
       check.hidden=links.hidden=!expanded;reveal.hidden=!phone.matches;
       reveal.setAttribute('aria-expanded',String(expanded));
-      reveal.textContent=expanded?'收起方法与来源':'核验方法与来源';
+      reveal.textContent=expanded?'收起正文与来源':'展开正文与来源';
     };
     reveal.onclick=()=>show(check.hidden);
     action.insertBefore(reveal,links);

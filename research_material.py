@@ -66,7 +66,7 @@ def publish(records, companies, save, suggest, commercial):
             cid = archive['id']
             if names.get(cid) == archive['name']:
                 targets.append(dict(type='company', id=cid, name=archive['name']))
-                links[cid].setdefault('products', []).append(dict(name=name, href=href, source=first['source'], day=first.get('published') or first.get('seen','')))
+                links[cid].setdefault('products', []).append(dict(name=name, href=href, source=first['source'], day=first.get('published') or first.get('seen',''), dateKind='发布' if first.get('published') else '收录'))
         source('product', key, name, href, first.get('published') or first.get('seen',''),
                first.get('summary') or ' · '.join(filter(None,[p.get('company'),p.get('track'),first['source']])),
                [dict(title=s['source'],url=s['url']) for s in p['signals'] if s.get('url')], targets)

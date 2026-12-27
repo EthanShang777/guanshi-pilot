@@ -99,3 +99,14 @@ body #investor-workbench #watch-rail #workbench-watch{padding:0;margin:5px 0}
  #watch-view #watch-files{gap:2px}
  #watch-view #watch-rail:has(#watch-selection h2 button) #watch-selection .wr-select{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#watch-view #watch-files{margin:0 0 20px;padding:2px 0 8px;border-top:0;border-bottom:1px solid var(--subtle);align-items:center}
+#watch-view #watch-files nav a,#watch-view #watch-history summary{display:inline-flex;align-items:center;min-height:42px;box-sizing:border-box;color:#203da7;font-weight:520;font-size:15px;cursor:pointer}
+#watch-history summary::after{content:'⌄';margin-left:6px}
+#watch-history[open] summary::after{transform:rotate(180deg)}
+#watch-view #watch-tasks .workbench-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:15px}
+#watch-view #watch-tasks .workbench-layout{grid-template-columns:1fr;margin-top:22px}
+@media(max-width:760px){
+ #watch-view #watch-files{flex-wrap:wrap;gap:0 16px;justify-content:start;margin-bottom:14px}
+ #watch-view #watch-files nav{display:contents}
+ #watch-view #watch-files nav a,#watch-view #watch-history summary{font-size:14px;min-height:44px}
+}

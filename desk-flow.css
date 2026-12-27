@@ -277,3 +277,21 @@ main .proof-object p{margin:0}
 .co-products{border-top:1px solid #dce2ec;padding-top:12px}
 .material-tools,.study-jumps{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:14px}
 .material-tools a,.study-jumps a{color:#1e41ae;display:inline-flex;align-items:center;min-height:36px}
+.portfolio-options{border:0;padding:0;margin:12px 0}
+.portfolio-options>summary{display:none;color:#193ab6}
+@media(max-width:760px){
+ .portfolio-options>summary{display:list-item;cursor:pointer;background:#f3f6fc;padding:12px 10px;line-height:1.5;font-weight:550;font-size:14px}
+ body main .portfolio-options .round-picker :is(button,select),body main .portfolio-options .aw-filters :is(input,button,select){min-height:42px}
+ body.flow-finance .finance-grid tbody tr :is(th,td) a,
+ body #aw-result .company-profile #financing td a,
+ body #aw-result.portfolio-view tbody a,
+ body main .study-jumps a,body main .material-tools a,
+ #aw-result .co-proof a,#aw-result .co-products a,
+ .industry-compact td a{display:inline-flex;align-items:center;min-height:42px;min-width:40px;max-width:100%;box-sizing:border-box;vertical-align:middle;overflow-wrap:anywhere}
+ body.flow-finance .finance-grid tbody tr{row-gap:3px;padding:12px 0}
+ body #aw-result .company-profile #financing td:last-child a{justify-content:center}
+ body #aw-result.portfolio-view td:nth-child(2) .co-investor-sep{display:none}
+ body #aw-result.portfolio-view td:nth-child(2) a{display:flex}
+ body #aw-result.portfolio-view .portfolio-tools{margin-top:10px;gap:6px}
+ body #aw-result.portfolio-view>p{line-height:1.65;font-size:14px}
+}

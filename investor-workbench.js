@@ -120,7 +120,7 @@
   window.addEventListener('hashchange',routeBackup);
   routeBackup();
   $('watch-rail').append($('workbench-watch'));
-  $('watch-files').append(root.querySelector('.workbench-layout'));
+  $('watch-tasks').append(root.querySelector('.workbench-layout'));
   $('workbench-changes').closest('section').hidden=true;
   const watchForm=$('workbench-watch-form');
   let sectors=[];
