@@ -103,6 +103,28 @@ if __name__ == '__main__':
     render(*sys.argv[1:])
 
 
+def _reviewed_only_loss(key, old, value, report):
+    """A first failed scan may drop a published specialty that predates the worker row."""
+    from profile_subsectors import REVIEWED_BUSINESS
+    pin = REVIEWED_BUSINESS.get(key)
+    if (not pin or old.get('subsectorDecisions', {}).get(key) != pin
+            or key in old['companies'] or key in old.get('profileDecisions', {})
+            or key in value.get('subsectorDecisions', {}) or key in report.get('conflicts', [])):
+        return False
+    candidate = value['companies'].get(key, {})
+    alias = value.get('profileDecisions', {}).get(key)
+    if (candidate.get('companyId') != key or candidate.get('status') != 'identity_conflict'
+            or candidate.get('name') != pin['legal'] or candidate.get('rootId') != pin['root']
+            or (alias is not None and alias.get('legal') != pin['legal'])):
+        return False
+    losses = [loss for loss in report.get('losses', []) if loss.get('id') == key]
+    if len(losses) != 1 or losses[0].get('fields') != ['industry'] or losses[0].get('target') != key:
+        return False
+    before, after = losses[0].get('before'), losses[0].get('after')
+    return (isinstance(before, list) and isinstance(after, list) and len(before) == len(after) == 3
+            and before[0] == 3 and after[0] in (1, 2) and before[1:] == after[1:])
+
+
 def isolate(old, value, report, snapshot, run, reserved):
     from classification_scope import partial_result
     if (report.get('baseline') != str(snapshot) or report.get('run') != str(run)
@@ -116,6 +138,10 @@ def isolate(old, value, report, snapshot, run, reserved):
     if not ids or ids & set(reserved):
         raise ValueError('No independent company changes')
     for key in ids:
+        # Drop the entire new scan and any proposed alias for this ID. The
+        # original signed decision and all other maps are restored below.
+        if key not in old['companies'] and _reviewed_only_loss(key, old, value, report):
+            continue
         a = old['companies'].get(key, {})
         b = value['companies'].get(key, {})
         if (not key or a.get('companyId') != key or b.get('companyId') != key

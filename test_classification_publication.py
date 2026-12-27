@@ -283,6 +283,42 @@ class ReadOnlyContinuation(unittest.TestCase):
             self.assertFalse(accepted_trigger('repo','123',title,get))
 
 class IsolatedPublication(unittest.TestCase):
+    def test_first_conflicting_scan_keeps_the_exact_reviewed_industry_without_a_new_profile(self):
+        from classification_preflight import isolate
+        from profile_subsectors import REVIEWED_BUSINESS
+        for key in ('c4abe2b14779c2c6c571fc3c','bb62a66baaa74b6222689cf0'):
+            decision=REVIEWED_BUSINESS[key]
+            old=dict(companies={},subsectorDecisions={key:decision},profileDecisions={})
+            scan=dict(companyId=key,name=decision['legal'],rootId=decision['root'],status='identity_conflict')
+            extra=dict(companyId='other',name='Independent',status='queued')
+            new=dict(companies={key:scan,'other':extra},subsectorDecisions={},
+                     profileDecisions={key:dict(legal=decision['legal'],name='Unverified alias')})
+            loss=dict(id=key,target=key,fields=['industry'],before=[3,3,3],after=[2,3,3])
+            report=dict(baseline='1',run='2',losses=[loss],financingErrors=[])
+            result,held=isolate(old,new,report,'1','2',set())
+            self.assertEqual(held,[key])
+            self.assertEqual(result['subsectorDecisions'],old['subsectorDecisions'])
+            self.assertEqual(result['profileDecisions'],{})
+            self.assertEqual(result['companies'],{'other':extra})
+            self.assertIn(key,new['companies'])
+            for left,right,receipt in [
+                (old|{'subsectorDecisions':{}},new,report),
+                (old|{'subsectorDecisions':{key:decision|dict(hash='0'*64)}},new,report),
+                (old|{'profileDecisions':{key:dict(name='Different issuer')}},new,report),
+                (old,new|{'profileDecisions':{key:dict(legal='Different issuer')}},report),
+                (old,new,report|dict(losses=[loss|dict(target='other')])),
+                (old,new,report|dict(losses=[loss|dict(fields=['business'])])),
+                (old,new,report|dict(losses=[],conflicts=[key])),
+                (old,new,report|dict(financingErrors=['owner'])),
+            ]:
+                with self.assertRaises(ValueError):
+                    isolate(left,right,receipt,'1','2',set())
+            for change in (dict(companyId='other'),dict(name='Other'),dict(status='verified'),dict(rootId='other')):
+                with self.assertRaises(ValueError):
+                    isolate(old,new|dict(companies={key:scan|change}),report,'1','2',set())
+            with self.assertRaises(ValueError):
+                isolate(old,new,report,'1','2',{key})
+
     def test_local_loss_or_projection_mismatch_restores_only_one_company(self):
         from classification_preflight import isolate
         a,b='5aac9ce32ed65fdad48d86e2','62c9007ac980d77cf127ee9a'
