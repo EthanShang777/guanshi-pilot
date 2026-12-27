@@ -828,6 +828,21 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_bound_compound_business_roles_require_the_original_subject_and_action(self):
+        from profile_subsectors import reviewed_title
+        cases = (
+            (('2ac9fffc220749058fef05d4', 'consumer-retail', '批发零售', '江苏苏豪纺织集团有限公司', 'https://m.pedaily.cn/vc/company/22610.html', 'e7e0ceb10eedb4e44b5f4bc645ff58fb7d7f0d8d2bdb98b9c20b6fe25a1946e6'), '纺织品进出口贸易商', '零售与交易平台', '纺织品进出口贸易'),
+            (('4c971f0f5d0b07e07ce951a2', 'health', '医药', '北京凯悦宁医药科技有限公司', 'https://m.pedaily.cn/vc/company/28934.html', '24180271b3ea40652db4002fe0e718b1baee87c7d6d9b070d967b8cad12c6d03'), '生物医药创新药物研发生产营销', '药品与生物制品', '生物医药创新药物'),
+            (('abb8390b498c1d2366a70454', 'industrial', '智能装备', '深圳市智佳能自动化有限公司', 'https://m.pedaily.cn/vc/company/195348.html', '44cbd10498366bd136420c1b43605ede0c752dc57f16f86e1a8fa2d5fd9a7013'), '高端装备及锂电后段设备集成商', '生产装备', '高端装备及锂电后段设备'),
+        )
+        for record, title, group, term in cases:
+            with self.subTest(title=title):
+                self.assertEqual(reviewed_title(*record,title),(group,term))
+                for other in (term, term+'经销商', '客户是'+title, title+'及代理'):
+                    self.assertIsNone(reviewed_title(*record,other))
+                self.assertIsNone(reviewed_title(*record[:-1],'0'*64,title))
+                self.assertIsNone(reviewed_title(*record[:3],'另一家科技有限公司',*record[4:],title))
+
     def test_full_publisher_title_includes_the_reviewed_service_role(self):
         from profile_subsectors import reviewed_title
         record=('9773114a542c071af1d60330','robotics-automation','通用服务机器人',
