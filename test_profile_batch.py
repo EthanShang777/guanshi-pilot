@@ -250,6 +250,44 @@ class BatchTests(unittest.TestCase):
                          [0,1,1,2,3,4])
         self.assertEqual(new[:10],select(state,NOW,10,{keys[0]:LINK},coverage=coverage))
 
+    def test_unverified_rule_rechecks_prioritize_missing_fields_without_moving_identity_reviews(self):
+        from profile_batch import order_by_coverage
+        keys=[f'{i:024x}' for i in range(100,175)]
+        state=make_state(*keys)
+        tasks=state['companies']
+        # These due placeholders already have a cursor from a previous
+        # classification rule. The fresh queue has no applicable verdict.
+        for k in keys:
+            tasks[k].update(attempts=2,result=dict(companyId=k,status='queued'))
+            tasks[k]['company']['seedSourceUrls']=[]
+        state['recentFinancing']=[keys[0]]
+        state['deferredPublication']={keys[1]:{}}
+        tasks[keys[2]]['lastVerified']={'decision':'accepted'}
+        tasks[keys[3]]['company']['identityCandidates']=['x']
+        tasks[keys[4]]['status']='identity_conflict'
+        tasks[keys[5]]['result']['status']='identity_conflict'
+        tasks[keys[6]]['quarantinedClassifications']=['x']
+        tasks[keys[7]]['result']['companyId']=keys[-1]
+        tasks[keys[8]]['requeueReason']='followup'
+        tasks[keys[9]]['nextCheckAt']=w.iso(NOW+timedelta(hours=1))
+        tasks[keys[10]]['nextCheckAt']=w.iso(NOW-timedelta(days=2))
+        tasks[keys[11]]['result']['products']=['x']
+        tasks[keys[12]]['result']['diagnostics']={'status':'unknown'}
+        tasks[keys[13]]['status']='fetch_error'
+        tasks[keys[14]].update(attempts=0,result={})
+        rows={k:[3,3,3] if i<45 else [2,3,3] for i,k in enumerate(keys)}
+        sample={}
+        changed=list(order_by_coverage(keys,state,NOW,rows,lambda k:2,sample))
+        self.assertCountEqual(changed,keys)
+        self.assertEqual(changed[:15],keys[:15])
+        self.assertEqual(set(sample),set(keys[15:]))
+        self.assertEqual(sum(x[0]=='original' for x in sample.values()),12)
+        for i,k in enumerate(keys[15:],15):
+            if sample[k][0]=='original':
+                self.assertEqual(changed[i],k)
+        self.assertGreater(sum(rows[k]==[2,3,3] for k in changed[:35]),0)
+        self.assertEqual(changed,list(order_by_coverage(keys,state,NOW,rows,lambda k:2,{})))
+
     def test_calibration_and_serial_checkpoint(self):
         state=make_state(A,B,C,D)
         seen=[]
@@ -295,6 +333,22 @@ class ProductQualityTests(unittest.TestCase):
     def setUp(self):
         from profile_quality import risk, review
         self.risk, self.review = risk, review
+
+    def test_sensor_workflow_is_not_a_system_integration_product(self):
+        text='我们把器件研发、系统集成和数据采集连接起来。'
+        p=dict(direction='系统集成',productName='',description=text)
+        self.assertEqual(self.risk(p),'development_workflow')
+        self.assertFalse(self.risk(dict(p,description='公司为制造企业提供系统集成服务。')))
+        self.assertFalse(self.risk(dict(p,description=text+'另向客户交付系统集成项目。')))
+        self.assertFalse(self.risk(dict(p,productName='触觉采集仪')))
+        self.assertFalse(self.risk(dict(p,direction='力传感器')))
+        task=self.task()
+        task['result']['products'][0].update(p)
+        self.assertFalse(self.review(task,dict(products=[dict(id='p1')]),NOW))
+        holds=self.review(task,{},NOW)
+        self.assertEqual(holds['p1']['product']['description'],text)
+        self.assertEqual(task['status'],'evidence_gap')
+        self.assertNotIn('lastVerified',task)
 
     def test_unsupported_labels_and_internal_tasks(self):
         for name in ['Built-in','AI-powered','Introducing Atlas 2','L4']:

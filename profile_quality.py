@@ -29,6 +29,12 @@ def risk(product):
         return 'report_not_product'
     if direction and re.search(re.escape(direction)+r'(?:工厂|行业客户|企业|领域客户).{0,25}(?:解决方案|服务|系统|设备)',text):
         return 'customer_industry'
+    # An engineering step in a sensor development workflow is not evidence
+    # of a standalone systems integration service.
+    if (not name and direction=='系统集成' and text.count(direction)==1
+            and re.search(r'(?:把|将)[^。！？]{1,40}[、,，]系统集成(?:和|与|及)数据采集(?:连接起来|串联起来|相结合)',text)
+            and not re.search(r'(?:提供|交付|承接)[^。！？]{0,20}系统集成(?:服务|项目)',text)):
+        return 'development_workflow'
     if direction in ('建筑','社交','自动驾驶') and not name:
         if not DELIVERY.search(text) or re.search(r'建筑物|社交.{0,6}酒店|自动驾驶级别',text):
             return 'application_only'

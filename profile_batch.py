@@ -253,7 +253,15 @@ def order_by_coverage(queue, state, now, rows, source_rank, sample):
     for i,key in enumerate(ordered):
         t=state['companies'][key]
         rank=source_rank(key)
-        if (key in protected_ids or rank==2 or t.get('requeueReason')
+        # Coverage also matters within a due cohort of unverified listings.
+        # A placeholder queued after a rule change is not an identity result.
+        # Never use it as a lead, or move prior approvals or active conflicts.
+        result=t.get('result') or {}
+        unverified=(t['status']=='queued' and not t.get('lastVerified') and
+                    ((not t.get('attempts') and not result) or
+                     (result.get('status')=='queued' and result.get('companyId')==key
+                      and not result.get('products') and not result.get('diagnostics'))))
+        if (key in protected_ids or (rank==2 and not unverified) or t.get('requeueReason')
                 or t.get('quarantinedClassifications') or t.get('company',{}).get('identityCandidates')):
             continue
         due=w.date_value(t.get('nextCheckAt'))
