@@ -425,6 +425,69 @@ class ProductQualityTests(unittest.TestCase):
 
 
 class SubsectorTests(unittest.TestCase):
+    def test_reviewed_spaced_title_is_bound_to_the_whole_record(self):
+        import profile_subsectors as p
+        key='a'*24
+        root,raw,group='chips-computing','芯片半导体','半导体'
+        term='ASIC MEMS传感芯片'
+        title=term+'设计商'
+        fields=(key,root,raw,LEGAL,LINK,'b'*64)
+        approval=[group,term,p.title_binding(*fields,title,group,term)]
+        decision=dict(root=root,raw=raw,group=group,direction=term,legal=LEGAL,
+                      url=LINK,hash='b'*64,headline=title)
+        unapproved='Mini LED驱动芯片'
+        other=unapproved+'研发销售商'
+        trial=[group,unapproved,p.title_binding(*fields,other,group,unapproved)]
+        with patch.object(p,'title_reviews',return_value={key:trial}):
+            self.assertIsNone(p.reviewed_title(*fields,other))
+        with patch.object(p,'title_reviews',return_value={}):
+            self.assertIsNone(p.reviewed_title(*fields,title))
+        with patch.object(p,'title_reviews',return_value={key:approval}):
+            self.assertEqual(p.reviewed_title(*fields,title),(group,term))
+            p.validate(decision,key)
+            for field,bad in [('hash','d'*64),('legal','成都同名科技有限公司'),('raw','集成电路'),
+                              ('url',LINK.replace('152','456')),('headline',term+'代销商')]:
+                with self.assertRaises(ValueError):
+                    p.validate(dict(decision,**{field:bad}),key)
+            with self.assertRaises(ValueError):
+                p.validate(decision,'d'*24)
+            tax={'rows':{root:{raw:['芯片与算力',group,'']}}}
+            source=dict(provider='direct',url=LINK,headline=title,row='b'*64)
+            def proposed(fact=source,frozen=(),conflicts=()):
+                result=p.decide({key:dict(rootId=root,originalDirection=raw)},tax,{},{},
+                                {key:(LEGAL,LINK)},{key:fact},set(frozen),{},conflicts=set(conflicts))[0]
+                return result.get(key,{}).get('direction')
+            self.assertEqual(proposed(),term)
+            self.assertFalse(proposed(dict(source,provider='listing')))
+            self.assertFalse(proposed(dict(source,row='c'*64)))
+            self.assertFalse(proposed(frozen=[key]))
+            self.assertFalse(proposed(conflicts=[key]))
+
+    def test_nonstandard_boundaries_never_transfer_between_families_or_roles(self):
+        import profile_subsectors as p
+        key='e'*24
+        for root,group,term,suffix in p.REVIEWED_TITLE_FORMS:
+            self.assertTrue(term and suffix)
+            self.assertNotIn('代理',term+suffix)
+            raw={'chips-computing':'芯片半导体','health':'医疗服务'}.get(root,'')
+            fields=(key,root,raw,LEGAL,LINK,'f'*64)
+            title=term+suffix
+            def approved(t,word=term,family=group):
+                pin=p.title_binding(*fields,t,family,word)
+                with patch.object(p,'title_reviews',return_value={key:[family,word,pin]}):
+                    return p.reviewed_title(*fields,t)
+            self.assertEqual(approved(title),(group,term))
+            self.assertIsNone(approved(title+'兼营'))
+            self.assertIsNone(approved(term+'代理商'))
+            self.assertIsNone(approved('客户'+title))
+            self.assertIsNone(approved(title,term,'其他二级'))
+            self.assertIsNone(approved('相似 业务'+suffix,'相似 业务'))
+            pin=p.title_binding(*fields,title,group,term)
+            with patch.object(p,'title_reviews',return_value={key:[group,term,pin]}):
+                self.assertIsNone(p.reviewed_title(*fields,'相似业务'+suffix))
+                self.assertIsNone(p.reviewed_title('1'*24,*fields[1:],title))
+
+
     def test_reviewed_title_is_bound_to_one_record_and_one_family(self):
         import profile_subsectors as p
         k='a'*24

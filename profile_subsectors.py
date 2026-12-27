@@ -254,6 +254,58 @@ def title_binding(key, root, raw, legal, url, fingerprint, headline, group, dire
     return sha256(json.dumps(fields,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 
 
+# Nonstandard word boundaries in direct publisher titles. The final component
+# is the complete remaining text, including punctuation. Never split a new
+# title on a suffix alone. These forms still require an exact per-ID review.
+REVIEWED_TITLE_FORMS = frozenset({
+    ('aerospace', '动力与航空部件', '航空航天管路部件配套', '服务'),
+    ('aerospace', '航天运营与在轨服务', '中轨道中继卫星测控数传', '服务'),
+    ('agriculture-food', '农资与装备', '农药制剂', '制造及服务提供商'),
+    ('chips-computing', '半导体', 'AI EDA软件', '研发商'),
+    ('chips-computing', '半导体', 'ASIC MEMS传感芯片', '设计商'),
+    ('chips-computing', '半导体', 'SDH+SDR芯片', '设计研发商'),
+    ('chips-computing', '半导体', '数字集成电路EDA IP', '研发生产商'),
+    ('chips-computing', '半导体', '模拟、混合信号集成电路', '研发商'),
+    ('chips-computing', '半导体', '消费工业级MCU/DSP芯片', '设计服务商'),
+    ('chips-computing', '半导体', '玻璃基射频芯片', '研发量产商'),
+    ('chips-computing', '半导体', '集成电路芯片设计', '及服务商'),
+    ('chips-computing', '半导体', '集成电路芯片设计', '及研发商'),
+    ('consumer-retail', '零售与交易平台', '图书报刊批发零售', '商'),
+    ('consumer-retail', '零售与交易平台', '日用百货零售', '商'),
+    ('consumer-retail', '零售与交易平台', '连锁便利店管理', '服务'),
+    ('consumer-retail', '零售与交易平台', '食杂折扣连锁零售', '商'),
+    ('energy-environment', '发电与能源开发', '火力发电及煤炭开采', '商'),
+    ('energy-environment', '发电与能源开发', '钻完井工具及油气田技术', '服务'),
+    ('energy-environment', '环境保护', '工业废物处理', '商'),
+    ('health', '医疗器械与诊断', '心律管理(CRM)系统', '开发商'),
+    ('health', '医疗器械与诊断', '植入式心律管理医疗器械', '商'),
+    ('health', '药品与生物制品', '原料药、成品药', '研发生产商'),
+    ('health', '诊疗与健康服务', '脑及神经康复医疗', '服务'),
+    ('industrial', '生产装备', '半导体芯片与模组精密封装设备', '商'),
+    ('industrial', '生产装备', '工业激光设备', '研发及定制服务'),
+    ('industrial', '生产装备', '生物制药设备', '设计生产安装服务'),
+    ('industrial', '生产装备', '锂电池安全测试设备', '及服务商'),
+    ('logistics', '运输与履约', '进出口货物汽车运输', '商'),
+    ('materials', '基础材料与化工', '有色金属冶炼', '商'),
+    ('materials', '基础材料与化工', '铝型材', '研发与生产商'),
+    ('materials', '新材料', '太阳能电极浆料', '研发供应商'),
+    ('materials', '新材料', '搪瓷釉料', '生产厂商'),
+    ('materials', '新材料', '真空镀膜材料', '研发生产回收商'),
+    ('materials', '新材料', '铝碳化硅', '研发、生产商'),
+    ('materials', '新材料', '高端覆铜板', '生产、销售商'),
+    ('media', '内容制作与发行', '图书策划及文化传媒', '服务'),
+    ('media', '内容制作与发行', '少数民族歌舞剧创排演出', '商'),
+    ('media', '内容制作与发行', '影视话剧喜剧内容创作', '商'),
+    ('media', '内容制作与发行', '生活类图书出版', '商'),
+    ('media', '活动与互动平台', '二次元兴趣社交平台', '服务'),
+    ('media', '活动与互动平台', '社交K歌应用', '服务'),
+    ('property-construction', '开发与工程', '公路工程承包', '商'),
+    ('property-construction', '开发与工程', '公路桥梁建设', '商'),
+    ('property-construction', '开发与工程', '园林绿化工程承包', '商'),
+    ('property-construction', '物业与交易服务', '商贸物流园区物业', '服务'),
+})
+
+
 def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
     """A reviewed literal specialty belongs to one exact publisher record only."""
     approval=title_reviews().get(key)
@@ -266,12 +318,13 @@ def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
     real_estate = (root, group, direction) == ('property-construction', '开发与工程', '房地产开发')
     if (direction.endswith('综合开发') or real_estate) and headline == direction+'商':
         boundary -= len('开发')
-    if (not re.fullmatch(r'[一-龥A-Za-z0-9-]{3,22}',direction)
+    ordinary = (re.fullmatch(r'[一-龥A-Za-z0-9-]{3,22}',direction)
+                and re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研产销|研制|制作|发行|运营|产销){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商|'
+                                 r'研发(?:及产业化|推广商|经营商|生产供应|、生产提供商|制备商|及临床应用|转化商)|生产(?:经销商|经营商|销售及精密加工))',
+                                 headline[boundary:]))
+    if (not headline.startswith(direction)
             or direction.endswith(('与','及','和','的','第三方'))
-            or not headline.startswith(direction)
-            or not re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研产销|研制|制作|发行|运营|产销){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商|'
-                                r'研发(?:及产业化|推广商|经营商|生产供应|、生产提供商|制备商|及临床应用|转化商)|生产(?:经销商|经营商|销售及精密加工))',
-                                headline[boundary:])
+            or not (ordinary or (root, group, direction, headline[len(direction):]) in REVIEWED_TITLE_FORMS)
             or depth(root,group,direction)!=3 or depth(root,*source_path(root,raw))>=3
             or not (LEGAL.fullmatch(legal or '') and (PE.fullmatch(url or '') or KR.fullmatch(url or '')))
             or not re.fullmatch('[0-9a-f]{64}',fingerprint or '')
