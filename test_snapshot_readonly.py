@@ -42,3 +42,58 @@ class SnapshotReadOnly(unittest.TestCase):
         self.assertIn("inputs.resume_pages_run == ''", step)
         self.assertIn('python ledger_resume.py verify-synced',y)
         self.assertIn('python snapshot_readonly.py',y)
+
+    def test_readonly_link_rebuild_cannot_mix_with_other_modes_or_run_on_stale_code(self):
+        from snapshot_readonly import check_request
+        inputs=dict(published_run='1234',synced_links_scope='a'*64,automatic_day='',
+                    reconcile_all=False,institution_assets_only=False,history_queue_check=False)
+        env=dict(GITHUB_REF='refs/heads/main',GITHUB_RUN_ATTEMPT='1',
+                 GITHUB_EVENT_NAME='workflow_dispatch',GITHUB_SHA='b'*40)
+        check_request(inputs,env,'b'*40)
+        for field in ('history_queue_snapshot','issuer_batch_run','dots_comment_id','automatic_day',
+                      'resume_ledger_run','resume_pages_run','classification_queue','reconcile_all',
+                      'institution_assets_only','history_queue_check','unknown_option'):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                check_request(dict(inputs,**{field:'1'}),env,'b'*40)
+        for change in (dict(synced_links_scope=''),dict(synced_links_scope='z'*64),
+                       dict(published_run='0'),dict(published_run='')):
+            with self.assertRaises(ValueError):
+                check_request(dict(inputs,**change),env,'b'*40)
+        for change in (dict(GITHUB_RUN_ATTEMPT='2'),dict(GITHUB_REF='refs/heads/test'),
+                       dict(GITHUB_EVENT_NAME='push'),dict(GITHUB_SHA='c'*40)):
+            with self.assertRaises(ValueError):
+                check_request(inputs,dict(env,**change),'b'*40)
+
+    def test_readonly_links_must_restore_the_same_live_receipt(self):
+        from snapshot_readonly import check_baseline
+        from unittest.mock import patch
+        import os
+        expected=dict(publicationGuard=1,run='3456',companies=4)
+        with patch.dict(os.environ,PUBLISHED_RUN='3456',GITHUB_RUN_ID='1234'), \
+                patch('pathlib.Path.read_bytes',return_value=json.dumps(expected).encode()), \
+                patch('publication_guard.live',return_value=expected) as current:
+            check_baseline()
+            current.return_value=dict(expected,run='9999')
+            with self.assertRaises(ValueError):
+                check_baseline()
+            current.return_value=expected
+            with patch.dict(os.environ,PUBLISHED_RUN='1234'),self.assertRaises(ValueError):
+                check_baseline()
+
+    def test_readonly_links_workflow_is_scoped_and_does_not_sync(self):
+        flow=Path('.github/workflows/daily.yml').read_text()
+        check=flow.index('s.require_refresh()')
+        for action in ('python ledger_resume.py','python dots_intake.py apply','python sync_financing.py',
+                       'python history_queue.py prepare'):
+            self.assertLess(check,flow.index(action))
+        for name in ('Sync changed disclosures to financing master','Sync reviewed historical financing batches'):
+            self.assertIn("inputs.synced_links_scope == ''",flow.split('- name: '+name+'\n')[1].split('env:')[0])
+        before=flow.index('python classification_scope.py before')
+        after=flow.index('python classification_scope.py after')
+        self.assertEqual(flow.count('inputs.classification_queue || inputs.synced_links_scope'),2)
+        self.assertLess(before,flow.index('s.check_baseline()'))
+        self.assertLess(flow.index('s.check_baseline()'),flow.index('REPLAY_ACCEPTED_PROFILES=true python snapshot_readonly.py'))
+        self.assertLess(flow.index('REPLAY_ACCEPTED_PROFILES=true python snapshot_readonly.py'),after)
+        self.assertLess(after,flow.index('verify_links(Path('))
+        self.assertLess(flow.index('verify_links(Path('),flow.index('python3 publication_guard.py'))
+        self.assertLess(flow.index('python3 publication_guard.py'),flow.index('uses: actions/upload-pages-artifact@'))

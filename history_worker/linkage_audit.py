@@ -73,7 +73,7 @@ def coverage_check(root, state, audit):
         raise ValueError('Read-only publication comparison failed')
 
 
-def check_indexes(root):
+def verify_links(root):
     import profile_subsectors
     import recent_company
     def read(filename):
@@ -96,8 +96,15 @@ def check_indexes(root):
             or len(deal['parties'])!=7 or overview['events'].count(eid)!=1):
         raise ValueError('Seed event missing from company overview or terms changed')
     print('Seed event, seven participants and overview confirmed',eid,'through',read('today.json')['through'])
+    if failed:
+        raise ValueError('Unconfirmed subsector decisions')
+
+
+def check_indexes(root):
+    import recent_company
     import company_enrichment as enrichment
     import publication_guard as guard
+    verify_links(root)
     read_state=Path('classification-input/classification-state.json')
     state=guard.read(read_state)
     def prior(keys):
@@ -108,8 +115,6 @@ def check_indexes(root):
         audit=guard.read(report)['items']
     summary=recent_company.project(root,date.today(),prior=recent_company.reviewed_previous(),limit=0)
     print('Recent institution backlinks',summary['institutionBacklinks'])
-    if failed:
-        raise ValueError('Unconfirmed subsector decisions')
     coverage_check(root,state,audit)
 
 

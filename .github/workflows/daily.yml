@@ -102,6 +102,10 @@ on:
         description: Refresh interface from the current successful Pages artifact (run ID)
         type: string
         required: false
+      synced_links_scope:
+        description: Rebuild already synchronized company links using SELECT only (requires published_run and exact historical scope fingerprint)
+        type: string
+        required: false
       classification_queue:
         description: Exact historical ready-scope fingerprint for a classification-only Pages refresh
         type: string
@@ -153,7 +157,7 @@ jobs:
   automatic:
     if: >-
       github.workflow == 'Daily financing update' && inputs.paper_views_only != true && inputs.issuer_batch_run == '' &&
-      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.automatic_day != '' && github.ref == 'refs/heads/main'))
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.synced_links_scope == '' && inputs.automatic_day != '' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -196,6 +200,14 @@ jobs:
           # A scoped Pages replay restores a verified artifact and reads the
           # classification checkpoint by explicit fetch. Other jobs need history.
           fetch-depth: ${{ inputs.classification_queue != '' && inputs.published_run != '' && '1' || '0' }}
+      - name: Check the read-only company link refresh before any intake
+        if: inputs.synced_links_scope != ''
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B -m unittest test_snapshot_readonly
+          python3 -B -c "import snapshot_readonly as s; s.require_refresh()"
       - name: Resolve production activation
         id: rollout
         env:
@@ -276,27 +288,27 @@ jobs:
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: python dots_intake.py apply "$RUNNER_TEMP/dots-receipt.json"
       - name: Restore supplemental disclosures
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
+        if: inputs.synced_links_scope == '' && steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         continue-on-error: true
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
         run: python feed_history.py
       - name: Fetch ChinaVenture and supplemental disclosures
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
+        if: inputs.synced_links_scope == '' && steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         run: |
           cp ledger.json "$RUNNER_TEMP/previous-ledger.json"
           python update.py --replay-check --ingest-only
           echo "INVESTOR_CV_CHECKED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Preserve exact ledger before database synchronization
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
+        if: inputs.synced_links_scope == '' && steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         uses: actions/upload-artifact@v4
         with:
           name: financing-ledger-${{ github.run_attempt }}
           path: ledger.json
           if-no-files-found: error
       - name: Sync changed disclosures to financing master
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
+        if: inputs.synced_links_scope == '' && steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -308,7 +320,7 @@ jobs:
             python sync_financing.py "$RUNNER_TEMP/previous-ledger.json"
           fi
       - name: Save ledger and pages
-        if: steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
+        if: inputs.synced_links_scope == '' && steps.mode.outputs.dots != 'true' && inputs.published_run == '' && github.event_name != 'push' && inputs.resume_ledger_run == ''
         run: |
           git config user.name github-actions[bot]
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -344,7 +356,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - name: Sync reviewed historical financing batches
-        if: inputs.resume_pages_run == '' && steps.mode.outputs.dots != 'true' && ((inputs.published_run == '' && github.event_name != 'push') || steps.batches.outputs.changed == 'true')
+        if: inputs.synced_links_scope == '' && inputs.resume_pages_run == '' && steps.mode.outputs.dots != 'true' && ((inputs.published_run == '' && github.event_name != 'push') || steps.batches.outputs.changed == 'true')
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -368,7 +380,8 @@ jobs:
         id: restored
         if: steps.mode.outputs.dots != 'true' && inputs.published_run != ''
         env:
-          CLASSIFICATION_QUEUE: ${{ inputs.classification_queue }}
+          CLASSIFICATION_QUEUE: ${{ inputs.classification_queue || inputs.synced_links_scope }}
+          SYNCED_LINKS: ${{ inputs.synced_links_scope }}
           PUBLISHED_RUN: ${{ inputs.published_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -386,6 +399,12 @@ jobs:
           cmp public/records/manifest.json /tmp/live-manifest
           if [ -n "$CLASSIFICATION_QUEUE" ]; then
             python classification_scope.py before "$CLASSIFICATION_QUEUE" "$RUNNER_TEMP/classification-scope.json"
+          fi
+          if [ -n "$SYNCED_LINKS" ]; then
+            python3 -c "import snapshot_readonly as s; s.check_baseline()"
+            mv public "$RUNNER_TEMP/prior-public-snapshot"
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [ "${{ inputs.institution_assets_only }}" = "true" ]; then
           python - <<'PYTHON'
@@ -429,6 +448,7 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           RESUME_PAGES: ${{ inputs.resume_pages_run }}
+          SYNCED_LINKS: ${{ inputs.synced_links_scope }}
           INVESTOR_DOTS_RECEIPT: ${{ runner.temp }}/dots-receipt.json
           INVESTOR_PRIOR_EVIDENCE: ${{ runner.temp }}/investor-evidence.json
           INVESTOR_PRIOR_BASIS: ${{ runner.temp }}/investor-evidence-basis.json
@@ -439,7 +459,10 @@ jobs:
               -o "$RUNNER_TEMP/$asset.part" && mv "$RUNNER_TEMP/$asset.part" "$RUNNER_TEMP/$asset" || true
           done
           export DISCLOSURE_REVIEW_PATH="$RUNNER_TEMP/disclosure-review.json"
-          if [ -n "$RESUME_PAGES" ]; then
+          if [ -n "$SYNCED_LINKS" ]; then
+            unset RESUME_PAGES
+            REPLAY_ACCEPTED_PROFILES=true python snapshot_readonly.py
+          elif [ -n "$RESUME_PAGES" ]; then
             python snapshot_readonly.py
           else
             python publish_master.py
@@ -502,11 +525,14 @@ jobs:
           python3 -m unittest test_website_index test_site_discovery
           python3 website_index.py "$RUNNER_TEMP/company-input.json"
       - name: Verify frozen historical records stayed unchanged
-        if: inputs.classification_queue != ''
+        if: inputs.classification_queue != '' || inputs.synced_links_scope != ''
         env:
-          CLASSIFICATION_QUEUE: ${{ inputs.classification_queue }}
+          CLASSIFICATION_QUEUE: ${{ inputs.classification_queue || inputs.synced_links_scope }}
           GH_TOKEN: ${{ github.token }}
         run: python classification_scope.py after "$CLASSIFICATION_QUEUE" "$RUNNER_TEMP/classification-scope.json"
+      - name: Verify the synchronized company links against reviewed event IDs
+        if: inputs.synced_links_scope != ''
+        run: python3 -c "from history_worker.linkage_audit import verify_links; from pathlib import Path; verify_links(Path('public/records'))"
       - name: Prepare browser assets before final coverage verification
         if: steps.mode.outputs.dots != 'true' || steps.dots.outputs.has_records == 'true'
         run: |
@@ -677,7 +703,7 @@ jobs:
     if: >-
       github.workflow == 'Daily financing update' && github.event_name == 'workflow_dispatch' &&
       github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' &&
-      github.actor == 'github-actions[bot]' && github.run_attempt == 1 && inputs.issuer_batch_run != '' &&
+      github.actor == 'github-actions[bot]' && github.run_attempt == 1 && inputs.synced_links_scope == '' && inputs.issuer_batch_run != '' &&
       (vars.GUANSHI_ISSUER_PUBLICATION == 'true' || vars.GUANSHI_ISSUER_PUBLICATION == '') && (vars.GUANSHI_ISSUER_SNAPSHOTS == 'true' || vars.GUANSHI_ISSUER_SNAPSHOTS == '') &&
       (vars.GUANSHI_SYNCED_RECOVERY == 'true' || vars.GUANSHI_SYNCED_RECOVERY == '')
     permissions:
@@ -753,7 +779,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
   history-queue-check:
-    if: github.workflow == 'Daily financing update' && inputs.paper_views_only != true && inputs.issuer_batch_run == '' && github.event_name == 'workflow_dispatch' && inputs.history_queue_check
+    if: github.workflow == 'Daily financing update' && inputs.paper_views_only != true && inputs.issuer_batch_run == '' && github.event_name == 'workflow_dispatch' && inputs.synced_links_scope == '' && inputs.history_queue_check
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
