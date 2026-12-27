@@ -263,7 +263,8 @@ def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
     # In a compound such as 燃气综合开发商, 开发 is part of the activity
     # as well as the role. Still verify the full 开发商 suffix below.
     boundary = len(direction)
-    if direction.endswith('综合开发') and headline == direction+'商':
+    real_estate = (root, group, direction) == ('property-construction', '开发与工程', '房地产开发')
+    if (direction.endswith('综合开发') or real_estate) and headline == direction+'商':
         boundary -= len('开发')
     if (not re.fullmatch(r'[一-龥A-Za-z0-9-]{3,22}',direction)
             or direction.endswith(('与','及','和','的','第三方'))

@@ -420,6 +420,23 @@ class SubsectorTests(unittest.TestCase):
                 self.assertEqual(bool(p.reviewed_title(*fields,headline)),accept)
                 self.assertFalse(p.reviewed_title(*fields,headline+'兼营'))
 
+    def test_exact_development_title_needs_review_and_the_right_sector(self):
+        import profile_subsectors as p
+        k='a'*24
+        group,term='开发与工程','房地产开发'
+        for root,raw,headline,accept in [
+                ('property-construction','房地产','房地产开发商',True),
+                ('property-construction','房地产','房地产开发销售商',True),
+                ('property-construction','房地产','房地产开发',False),
+                ('property-construction','房地产','房地产开发代理商',False),
+                ('energy-environment','公用事业','房地产开发商',False)]:
+            fields=(k,root,raw,LEGAL,LINK,'b'*64)
+            pin=p.title_binding(*fields,headline,group,term)
+            with patch.object(p,'title_reviews',return_value={k:[group,term,pin]}):
+                self.assertEqual(bool(p.reviewed_title(*fields,headline)),accept)
+                self.assertFalse(p.reviewed_title('c'*24,*fields[1:],headline))
+                self.assertFalse(p.reviewed_title(*fields[:-1],'d'*64,headline))
+
     def test_compound_roles_still_require_one_pinned_specialty(self):
         import profile_subsectors as p
         k='a'*24
