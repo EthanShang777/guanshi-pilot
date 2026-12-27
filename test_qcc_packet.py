@@ -47,3 +47,23 @@ class TestQCC(unittest.TestCase):
         with patch.object(fb,'enqueue',side_effect=AssertionError('Shadow wrote queue')):
             self.assertEqual(len(fb.shadow_qcc([],[self.x])),1)
             self.assertEqual(fb.shadow_qcc([q.record(self.x)],[self.x]),[])
+    def test_offline_portfolio_subject_is_checked_before_simulating_insert(self):
+        from unittest.mock import patch
+        from record_identity import stable_id
+        x=self.x
+        key=stable_id('company',x['cid'])
+        other=stable_id('company','co:other')
+        for label in (x['company'],x['brand']):
+            with patch.object(q,'disclosed_subjects',return_value={q.short(label):{other}}), \
+                 patch.object(q.sync,'sync_rows',side_effect=AssertionError('Conflicting issuer reached replay')):
+                self.assertFalse(fb.shadow_qcc([],[x]))
+        with patch.object(q,'disclosed_subjects',return_value={q.short(x['company']):{key}}):
+            self.assertEqual(len(fb.shadow_qcc([],[x])),1)
+        with patch.object(q,'disclosed_subjects',return_value={q.short(x['company']):{key,other}}):
+            self.assertFalse(fb.shadow_qcc([],[x]))
+
+    def test_reviewed_disclosure_identity_does_not_require_a_published_round(self):
+        ids=q.disclosed_subjects()
+        for name,key in [('沈阳精合数控科技开发有限公司','3d597a9a1159600b588a8bb1'),
+                         ('万众一芯（苏州）生物科技集团股份有限公司','3cb02e0f1c81c86c39917ce4')]:
+            self.assertIn(key,ids[q.short(name)])

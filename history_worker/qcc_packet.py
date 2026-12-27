@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import date,timedelta
 import json,re
 from pathlib import Path
-from record_identity import normalized_name
+from record_identity import normalized_name, stable_id
 from reuse import fingerprint
 from institution_identity import participant
 from onboarding import stem
@@ -57,6 +57,22 @@ def inbox(queue):
     for tranche in zip_longest(*groups):
         yield from (x for x in tranche if x is not None)
 
+def disclosed_subjects():
+    """Include reviewed companies whose public card has no financing event yet."""
+    from institution_evidence import SEED, compile_evidence
+    root=SEED.parent
+    entries=json.loads(SEED.read_bytes())
+    compile_evidence(entries)  # verifies the reviewed company key against its public ID
+    subjects=defaultdict(set)
+    for row in entries:
+        if row.get('companyKey'):
+            subjects[short(row['companyName'])].add(row['companyId'])
+    registrations=json.loads((root/'reviewed-company-registrations.json').read_bytes())
+    for key,row in registrations.items():
+        subjects[short(row['registeredName'])].add(key)
+    return subjects
+
+
 def choose(items,rows,limit,db):
     if limit<=0:return []
     partial=defaultdict(set)
@@ -84,6 +100,7 @@ def choose(items,rows,limit,db):
         identity_key=(x['company'],x['brand'],x['firm'],x['cid'],x['day'],x['stage'])
         if not blocked(x):
             evidence[x['eid']].setdefault(identity_key,{}).setdefault(x['source'],x)
+    reviewed=disclosed_subjects()
     chosen=[]
     for x in items:
         cid=x['cid'];n=short(x['company']);u=x['firm'];d=date.fromisoformat(x['day'])
@@ -91,6 +108,10 @@ def choose(items,rows,limit,db):
         if len(evidence[x['eid']])!=1:continue
         if x['eid'] in existing or len(events[x['eid']])!=1 or len(by_name[n])!=1 or len(by_link[u])>1:continue
         if not n or (names[n]|names[short(x['brand'])]|links[u])-{cid}:continue
+        # A same-name legal ID must not duplicate a credit-code-based
+        # company. Do not guess the canonical entity or rewrite event IDs.
+        known=reviewed.get(n,set())|reviewed.get(short(x['brand']),set())
+        if known-{stable_id('company',cid)}:continue
         if cid not in names[n] and cid!=identity(x['company'],x['day'],x['stage'])[0]:continue
         if any(k in partial[cid] for day in (d-timedelta(days=14),d+timedelta(days=14)) for k in (day.isoformat()[:4],day.isoformat()[:7])):continue
         if any(abs((d-day).days)<=14 or (stage==x['stage'] and abs((d-day).days)<=730) for day,stage in timeline[cid]):continue
