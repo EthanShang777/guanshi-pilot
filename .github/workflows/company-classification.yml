@@ -120,7 +120,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          # Keep full ancestry for the deployment and concurrency checks.
+          # Read historical file contents only if a pending delivery needs them.
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
