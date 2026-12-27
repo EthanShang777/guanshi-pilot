@@ -30,7 +30,11 @@ def publish(repo, candidate=None, attempts=4):
         other=changed(base,tip)
         # A concurrent acknowledgment changes ready/ and receipts/. Recompute
         # from a fresh checkout, never rebase a stale plan over those changes.
-        if other & local or (not candidate and any(not x.startswith(PREFIX) for x in other)):
+        # A different candidate file can invalidate the whole preflight even
+        # when its Git path does not overlap the derived plan or packet.
+        depends_on_candidates=any(p in ('preparation/preflight-plan.json','preparation/preflight-proof.json')
+                                  or p.startswith(('ready/','blobs/')) for p in local)
+        if other & local or (not candidate and (depends_on_candidates or any(not x.startswith(PREFIX) for x in other))):
             import os
             if not candidate and os.environ.get('GITHUB_OUTPUT'):
                 with open(os.environ['GITHUB_OUTPUT'], 'a') as output:

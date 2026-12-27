@@ -402,6 +402,12 @@ jobs:
           fi
           if [ -n "$SYNCED_LINKS" ]; then
             python3 -c "import snapshot_readonly as s; s.check_baseline()"
+            if [ "$GITHUB_ACTOR" = 'github-actions[bot]' ]; then
+              python3 -c "import json; from record_identity import compatible_snapshot, reviewed_rules; raise SystemExit(not compatible_snapshot(json.load(open('public/records/identity.json')), reviewed_rules()))" || {
+                echo "::error::Automated refresh requires compatible snapshot identity rules"
+                exit 1
+              }
+            fi
             mv public "$RUNNER_TEMP/prior-public-snapshot"
             echo "rebuild=true" >> "$GITHUB_OUTPUT"
             exit 0

@@ -6,6 +6,32 @@ from record_identity import flatten, normalize_rows, reviewed_rules, stable_id
 
 
 class RecordIdentityTests(unittest.TestCase):
+    def test_event_lookup_keeps_disclosure_order_and_explicit_overrides(self):
+        from record_identity import _event_lookup, event_decision
+        row=dict(event_id='member',company_id='company',date_key='2020-02-03',date_kind='news',
+                 company_name='Issuer',round='A',amount='1',sources_json='["url"]')
+        early=dict(id='early',members=[],disclosure=dict(round='A',dateKinds=['news'],
+                   reportingFrom='2020-01-01',reportingThrough='2020-12-31',companyIds=['company'],
+                   companyNames=['Issuer'],urls=['url'],amounts=['1']))
+        direct=dict(id='direct',members=['member'])
+        for events in ([early,direct],[direct,early],[early],[direct],[]):
+            rules=dict(events=events)
+            lookup=_event_lookup(rules)
+            for change in ({},dict(amount='2'),dict(event_id='other'),dict(event_id='direct')):
+                self.assertEqual(lookup(row|change),event_decision(row|change,rules))
+
+    def test_indexed_events_never_cache_the_result_of_a_row_check(self):
+        from record_identity import _event_lookup
+        rule=dict(id='event',members=[],namedInvestors=['机构'],
+                  reportPins={'event':dict(companyId='co',name='公司',day='2020-01-01',round='A',url='u')})
+        lookup=_event_lookup(dict(events=[rule]))
+        row=dict(event_id='event',company_id='co',company_name='公司',date_key='2020-01-01',round='A',
+                 amount='',sources_json='["u"]',investors_json='[{"name":"机构"}]')
+        self.assertIs(lookup(row),rule)
+        for field in ('sources_json','investors_json'):
+            with self.assertRaisesRegex(ValueError,'Reviewed disclosure changed'):
+                lookup(row|{field:'[]'})
+
     def test_noematrix_reviewed_disclosures_replay_in_either_order(self):
         rules = reviewed_rules()
         group = next(g for g in rules['companies'] if g['name'] == '穹彻智能')

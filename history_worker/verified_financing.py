@@ -3,6 +3,19 @@ import re
 from collections import defaultdict
 from datetime import date
 
+def trial_insert(db, row):
+    """Try one candidate in the local preflight database, never retain a link or partial write."""
+    from sync_financing import sync_rows
+    db.execute('SAVEPOINT candidate')
+    inserted = False
+    try:
+        inserted = sync_rows(db, [row]) == (1, 0, 0)
+        return inserted
+    finally:
+        if not inserted:
+            db.execute('ROLLBACK TO candidate')
+        db.execute('RELEASE candidate')
+
 def blocked(x):
     day=x['day']
     name=x['company']
@@ -18,9 +31,13 @@ def blocked(x):
     if re.search(r'合计|累计|多轮|两轮|总融资|总计',x['amount']):return '非单轮披露'
     return ''
 
+def close_rounds(day, stage, other_day, other_stage):
+    days = abs((day - other_day).days)
+    return days <= 14 or (stage == other_stage and days <= 730)
+
 def overlaps(x,y):
-    days=abs((date.fromisoformat(x['day'])-date.fromisoformat(y['day'])).days)
-    return days<=14 or (x['stage']==y['stage'] and days<=730)
+    return close_rounds(date.fromisoformat(x['day']),x['stage'],
+                        date.fromisoformat(y['day']),y['stage'])
 
 def eligible(items,corroborated):
     """Keep one corroborated priced round; never collapse or rewrite the other rows."""

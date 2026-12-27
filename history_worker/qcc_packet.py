@@ -1,6 +1,7 @@
 """Candidate-only QCC inbox. Raw tables and browser state stay on the collector."""
 from collections import defaultdict
 from datetime import date,timedelta
+from functools import lru_cache
 import json,re
 from pathlib import Path
 from record_identity import normalized_name, stable_id
@@ -8,7 +9,7 @@ from reuse import fingerprint
 from institution_identity import participant
 from onboarding import stem
 import sync_financing as sync
-from verified_financing import blocked
+from verified_financing import blocked, close_rounds, trial_insert
 
 LEGAL=re.compile(r'(?:[A-Za-z].{2,}(?:\bInc\.?|\bAG|\bGmbH|\bLtd\.?|\bLimited|\bLLC)|.{3,}(?:香港|[體藥聯無康數術際滬麥]).*有限公司|.{3,}股份有限公司)$',re.I)
 ROUND=re.compile(r'(?:Pre-)?[A-H][0-9+]*轮|天使[+]?轮|种子轮|战略融资|股权融资|Pre-IPO|定向增发')
@@ -18,6 +19,12 @@ def identity(name,day,stage):
 
 def short(name):
     return re.sub(r'(?i)(?:inc|gmbh|limited|ltd|llc|ag)$','',re.sub(r'[\s.,，。]','',stem(name)))
+
+@lru_cache(maxsize=8192)
+def valid_actor(name):
+    actor=participant(name)
+    return (actor.status=='具名' and actor.name==name and participant(name,parse_news=True).name==name
+            and not re.search(r'未披露|匿名|不详|财务顾问|其他投资|未公开|等\d|…|，|、|\.\.\.',name))
 
 def valid(x):
     if not isinstance(x,dict) or set(x)!=set('company brand day stage amount actors source firm cid eid page row'.split()):return False
@@ -33,7 +40,7 @@ def valid(x):
         if not re.search('公司|合伙企业|研究院|中心',n):return False
         if not re.fullmatch(r'https://www.qcc.com/firm/[a-f0-9]{32}\.html',x['firm']):return False
     elif not LEGAL.fullmatch(n):return False
-    if any(participant(a,parse_news=True).name!=a or participant(a).status!='具名' or participant(a).name!=a or re.search(r'未披露|匿名|不详|财务顾问|其他投资|未公开|等\d|…|，|、|\.\.\.',a) for a in x['actors']):return False
+    if not all(valid_actor(a) for a in x['actors']):return False
     if len(set(x['actors']))!=len(x['actors']):return False
     return x['eid']=='public:historical-disclosure:'+fingerprint(f"{x['cid']}|{x['day']}|{x['stage']}",22)
 
@@ -50,6 +57,7 @@ def inbox(queue):
     for path in sorted((queue/'preparation/qcc-candidates').glob('*.json')):
         if not re.fullmatch('[a-f0-9]{32}',path.stem):raise ValueError('Invalid investor ID')
         items=json.loads(path.read_bytes())
+        if not isinstance(items,list):raise ValueError('Invalid QCC candidate table')
         for x in items:
             if not valid(x) or not x['source'].endswith('/'+path.stem+'.html'):raise ValueError('Invalid QCC candidate')
         groups.append([x for x in items if not blocked(x)])
@@ -73,7 +81,7 @@ def disclosed_subjects():
     return subjects
 
 
-def choose(items,rows,limit,db):
+def choose(items,rows,limit,db,*,held=frozenset()):
     if limit<=0:return []
     partial=defaultdict(set)
     names=defaultdict(set);links=defaultdict(set);timeline=defaultdict(list);existing=set()
@@ -89,24 +97,28 @@ def choose(items,rows,limit,db):
     for c in json.loads(Path('historical-financing/reviewed-identities.json').read_bytes())['companies']:
         for n in [c.get('name'),c.get('registeredName'),*c.get('aliases',[])]:
             if n:names[short(n)].add(c['id'])
+    # Index all observations before accepting anything. A second source may
+    # corroborate the first, disagree with it, or identify a competing round.
     by_name=defaultdict(set);by_link=defaultdict(set);events=defaultdict(set)
+    evidence=defaultdict(dict)
+    pending=defaultdict(dict)
     for x in items:
         if not valid(x):raise ValueError('Invalid QCC fields')
         by_name[short(x['company'])].add((x['cid'],x['firm']))
         if x['firm']:by_link[x['firm']].add(x['cid'])
-        events[x['eid']].add((x['amount'],tuple(sorted(x['actors']))))
-    evidence=defaultdict(dict)
-    for x in items:
-        identity_key=(x['company'],x['brand'],x['firm'],x['cid'],x['day'],x['stage'])
-        if not blocked(x):
-            evidence[x['eid']].setdefault(identity_key,{}).setdefault(x['source'],x)
+        eid=x['eid']
+        events[eid].add((x['company'],x['brand'],x['firm'],x['cid'],x['day'],x['stage'],
+                         x['amount'],tuple(sorted(x['actors']))))
+        if eid in existing or blocked(x):continue
+        evidence[eid].setdefault(x['source'],x)
+        pending[x['cid']][eid]=(date.fromisoformat(x['day']),x['stage'])
     reviewed=disclosed_subjects()
     chosen=[]
-    for x in items:
+    for eid,corroboration in evidence.items():
+        if eid in held:continue
+        x=next(iter(corroboration.values()))
         cid=x['cid'];n=short(x['company']);u=x['firm'];d=date.fromisoformat(x['day'])
-        if blocked(x):continue
-        if len(evidence[x['eid']])!=1:continue
-        if x['eid'] in existing or len(events[x['eid']])!=1 or len(by_name[n])!=1 or len(by_link[u])>1:continue
+        if len(events[eid])!=1 or len(by_name[n])!=1 or len(by_link[u])>1:continue
         if not n or (names[n]|names[short(x['brand'])]|links[u])-{cid}:continue
         # A same-name legal ID must not duplicate a credit-code-based
         # company. Do not guess the canonical entity or rewrite event IDs.
@@ -114,22 +126,18 @@ def choose(items,rows,limit,db):
         if known-{stable_id('company',cid)}:continue
         if cid not in names[n] and cid!=identity(x['company'],x['day'],x['stage'])[0]:continue
         if any(k in partial[cid] for day in (d-timedelta(days=14),d+timedelta(days=14)) for k in (day.isoformat()[:4],day.isoformat()[:7])):continue
-        if any(abs((d-day).days)<=14 or (stage==x['stage'] and abs((d-day).days)<=730) for day,stage in timeline[cid]):continue
+        if any(close_rounds(d,x['stage'],day,stage) for day,stage in timeline[cid]):continue
+        if any(other!=eid and close_rounds(d,x['stage'],day,stage)
+               for other,(day,stage) in pending[cid].items()):continue
         r=record(x)
-        corroboration=next(iter(evidence[x['eid']].values()))
         if len(corroboration)>1:
             urls=[x['source'],*sorted(set(corroboration)-{x['source']})]
             r['sources_json']=sync.packed(urls+([u] if u else []))
             r['date_kind']='企查查投资事件披露日期 '+ '；'.join(
                 f"来源{i}第{corroboration[url]['page']}页第{corroboration[url]['row']}行"
                 for i,url in enumerate(urls,1))
-        db.execute('SAVEPOINT qcc')
-        if sync.sync_rows(db,[r])!=(1,0,0):
-            db.execute('ROLLBACK TO qcc')
-            db.execute('RELEASE qcc')
-            continue
-        db.execute('RELEASE qcc')
-        chosen.append(r);existing.add(x['eid']);timeline[cid].append((d,x['stage']))
+        if not trial_insert(db,r):continue
+        chosen.append(r)
         names[n].add(cid)
         if len(chosen)>=limit:break
     return chosen

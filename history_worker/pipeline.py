@@ -44,15 +44,19 @@ def prepare(queue, ranked=None):
         ranked=candidates(queue,scan_state=state),state.get("docs",{})
     items,docs=ranked
     busy={r['event_id'] for r in prior}
-    ids=sorted(set(r['event_id'] for item in items if (r:=record(item))) - busy)
+    pedaily=[r for item in items if (r:=record(item))]
     from qcc_packet import inbox
-    ids=sorted(set(ids)|{x['eid'] for x in inbox(queue) if x['eid'] not in busy})
+    incoming=list(inbox(queue))
+    ids=sorted(({r['event_id'] for r in pedaily}|{x['eid'] for x in incoming})-busy)
     folder=queue/'preparation'
     funds=sorted(k for k,d in docs.items() if d.get('status')=='balanced-table')
     fund_pending=any('institution-fund-lps.json' in e['files'] for e in entries)
     accepted=pilot_accepted(queue)
     from main_scope import finance_key
-    signature=q.digest([finance_key(Path('.')),DAILY_LIMIT,accepted,ids,sorted(busy),funds,fund_pending])
+    # A second investor or a corrected amount keeps the same event ID. Bind
+    # the proof to the evidence and its selection order, without storing raw rows.
+    evidence=q.digest([pedaily,incoming,prior])
+    signature=q.digest([finance_key(Path('.')),DAILY_LIMIT,accepted,ids,sorted(busy),funds,fund_pending,evidence])
     last=folder/'preflight-proof.json'
     checked=q.load(last) if last.exists() else {}
     same=checked.get('signature')==signature

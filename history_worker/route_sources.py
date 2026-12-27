@@ -7,7 +7,7 @@ import sys
 from history_queue import save, pending
 from knowledge import Knowledge
 from reuse import Decisions, raw_table
-from qcc import historical_index
+from qcc import csv_index, queued_csv
 from review_memory import Reviews
 
 
@@ -19,27 +19,30 @@ def route(queue, directory):
     master=folder/'financing-master.csv'
     decisions=Decisions(directory,master=master if master.is_file() else None)
     knowledge=Knowledge(decisions,directory.parent)
-    for table_path in tables:
-        for page in json.loads(table_path.read_bytes())['pages']:
-            for row in page['rows']:
-                fields=dict(zip(page['headers'],row,strict=True))
-                for a in fields['工商全称']['links']:
-                    knowledge.registry.observe(fields['工商全称']['text'],a['url'],fields['投资日期']['text'],fields['投资轮次']['text'])
+    # Observe and resolve the same validated bytes, even if a collector resumes meanwhile.
+    snapshots=[]
+    for path in tables:
+        raw=path.read_bytes()
+        data=raw_table(json.loads(raw),decisions)
+        snapshots.append((path,sha256(raw).hexdigest(),data))
+        for row in data['rows']:
+            for link in row['companyLinks']:
+                knowledge.registry.observe(row['company'],link['url'],row['date'],row['round'])
     for archive in sorted((folder/'reviewed-links').glob('*.json')):
         for row in json.loads(archive.read_bytes())['rows']:
             decisions.add_review(row)
     # Resolve queued versions for exact events. Hold in-flight source changes for reconciliation.
-    index=historical_index(directory,queue=queue)
+    entries=pending(queue)
+    # Decisions has already indexed every local CSV, including reviewed corrections.
+    index=csv_index(queued_csv(queue,entries).values())
     for (name,day,stage), candidates in index.items():
         for cid,eid in candidates:
             # Don't restore obsolete versions of a corrected date, round or issuer.
             if eid not in decisions.rows:
                 decisions.events[cid,day,stage].add(eid)
     reviews=Reviews.read(folder/"reviewed-observations.json")
-    moving=any(any(path.startswith('historical-financing/') for path in e['files']) for e in pending(queue))
-    for path in tables:
-        raw=path.read_bytes()
-        data=raw_table(json.loads(raw),decisions)
+    moving=any(any(path.startswith('historical-financing/') for path in e['files']) for e in entries)
+    for path,digest,data in snapshots:
         rows=data['rows']
         selected=[reviews.resolve(row,decisions.rows) or knowledge.resolve(row) for row in rows]
         seen=Counter(eid for action,_,eid in selected if action=='candidate')
@@ -51,7 +54,7 @@ def route(queue, directory):
                 action='defer'
             output.append(dict(action=action,companyId=cid,result=value,
                                needsReview=action in ('review','cross_reference'),sourceRow=row))
-        report=dict(masterAvailable=master.is_file(),source=data['source'],sha256=sha256(raw).hexdigest(),counts=dict(Counter(x['action'] for x in output)),
+        report=dict(masterAvailable=master.is_file(),source=data['source'],sha256=digest,counts=dict(Counter(x['action'] for x in output)),
                     needsFullPreflight=True,rows=output)
         target=folder/'routed'/(path.stem+'.json')
         if not target.exists() or json.loads(target.read_bytes())!=report:

@@ -5,32 +5,11 @@ from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from record_identity import stable_id
-
 
 def qcc_replay(rows, queue):
-    import finance_batch
-    import qcc_packet
-    incoming=list(qcc_packet.inbox(queue))
-    existing={r['event_id'] for r in rows}
-    pending={x['eid'] for x in incoming}-existing
-    db=finance_batch.database(rows)
-    try:
-        chosen=qcc_packet.choose(incoming,rows,len(incoming),db)
-    finally:
-        db.close()
-    selected={r['event_id'] for r in chosen}
-    if len(selected)!=len(chosen) or not selected<=pending:
-        raise ValueError('Duplicate or unbound QCC replay')
-    if chosen:
-        with TemporaryDirectory() as t:
-            finance_batch.replay(rows,chosen,Path(t)/'isolated.csv')
-    print('QCC candidate rows',len(incoming),'distinct',len({x['eid'] for x in incoming}),
-          'outside D1',len(pending),'isolated replay',len(selected),'held',len(pending-selected))
-    for label,group in [('held',pending-selected),('replayed',selected)]:
-        for key in sorted(group):
-            print('QCC',label,stable_id('event',key))
-    return selected
+    from finance_batch import shadow_qcc
+    from qcc_packet import inbox
+    return {row['event_id'] for row in shadow_qcc(rows, inbox(queue))}
 
 
 def diagnostic_flags(company, profile, task, audit, matches, isolated):

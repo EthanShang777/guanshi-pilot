@@ -113,6 +113,27 @@ class Contracts(TestCase):
             with self.assertRaises(ValueError):
                 recovery.verify_snapshot(receipt,frozen,frozen,root)
 
+    def test_synced_link_rebuild_checks_identity_before_moving_the_snapshot(self):
+        import json
+        import subprocess
+        from record_identity import reviewed_rules, snapshot_revision
+        daily=yaml.load(Path('.github/workflows/daily.yml').read_text(), Loader=yaml.BaseLoader)
+        step=next(s for s in daily['jobs']['update']['steps'] if s.get('id')=='restored')
+        block=step['run'].split('s.check_baseline()"',1)[1].split('mv public',1)[0]
+        revision=snapshot_revision(reviewed_rules())
+        with TemporaryDirectory() as folder:
+            identity=Path(folder)/'public/records/identity.json'
+            identity.parent.mkdir(parents=True)
+            for data,ok in ((None,False),({},False),(revision,True),
+                            (revision|{'reviewHash':'0'*64},False),(revision|{'version':-1},False)):
+                if data is not None:
+                    identity.write_text(json.dumps(data))
+                env=dict(os.environ,GITHUB_ACTOR='github-actions[bot]',PYTHONPATH=str(Path.cwd()))
+                result=subprocess.run(['bash','-e','-c',block],cwd=folder,env=env,capture_output=True,text=True)
+                self.assertEqual(result.returncode==0,ok,result.stderr)
+                if not ok:
+                    self.assertIn('Automated refresh requires',result.stdout)
+
     def test_workflow_permissions_and_interlocks(self):
         def load(name):
             return yaml.load(Path('.github/workflows/'+name+'.yml').read_text(), Loader=yaml.BaseLoader)

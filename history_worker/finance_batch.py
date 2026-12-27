@@ -1,5 +1,7 @@
 """Build a replayable financing packet. All production SQL here is read only."""
 from collections import Counter, defaultdict
+from contextlib import closing
+from itertools import islice
 from datetime import date, datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +13,7 @@ from institution_identity import participant, public_participant
 from record_identity import normalized_name, stable_id
 from reuse import fingerprint
 from onboarding import stem
+from verified_financing import close_rounds, trial_insert
 
 ROOT=Path('historical-financing')
 SOURCE=re.compile(r'https://m\.pedaily\.cn/vc/(?:invest/v|vc/)(\d+)(?:\.html|-p\d+)?/?')
@@ -116,36 +119,91 @@ def database(rows):
                    ([r[k] for k in sync.FIELDS] for r in rows))
     return db
 
-def choose(items,rows,limit):
-    names=set()
-    ids=set()
-    links=set()
-    for r in rows:
-        ids.add(r['company_id'])
-        names.update(stem(n) for n in [r['company_name'],*re.split('[;；]',r['raw_company_key'] or '')] if n)
-        links.update(json.loads(r['sources_json'] or '[]'))
-    for c in q.load(ROOT/'reviewed-identities.json')['companies']:
-        names.update(stem(n) for n in [c.get('name'),c.get('registeredName'),*c.get('aliases',[])] if n)
-    db=database(rows)
-    chosen=[]
-    for item in items:
-        r=record(item)
-        if not r or r['company_id'] in ids or stem(r['company_name']) in names or item[1]['companyLinks'][0]['url'] in links:continue
-        brand=item[1].get('sourceBrand')
-        if brand and stem(brand) in names:continue
-        db.execute('SAVEPOINT candidate')
-        if sync.sync_rows(db,[r])!=(1,0,0):
-            db.execute('ROLLBACK TO candidate')
-            db.execute('RELEASE candidate')
-            continue
-        db.execute('RELEASE candidate')
-        chosen.append(r)
-        ids.add(r['company_id'])
-        names.add(stem(r['company_name']))
-        if brand:names.add(stem(brand))
-        if len(chosen)>=limit:break
-    db.close()
-    return chosen
+class PedailyIssuers:
+    """Track issuer names, brands and sources across both portions of a mixed batch."""
+
+    def __init__(self, rows):
+        self.ids = set()
+        self.names = set()
+        self.links = set()
+        self.reserve(rows)
+        for c in q.load(ROOT/'reviewed-identities.json')['companies']:
+            for name in [c.get('name'), c.get('registeredName'), *c.get('aliases', [])]:
+                if name:
+                    self.names.add(stem(name))
+
+    def reserve(self, rows):
+        for row in rows:
+            self.ids.add(row['company_id'])
+            self.names.update(stem(n) for n in [row['company_name'],
+                              *re.split('[;；]',row['raw_company_key'] or '')] if n)
+            self.links.update(json.loads(row['sources_json'] or '[]'))
+
+    def select(self, items, db):
+        for item in items:
+            row = record(item)
+            brand = item[1].get('sourceBrand')
+            if (not row or row['company_id'] in self.ids or stem(row['company_name']) in self.names
+                    or item[1]['companyLinks'][0]['url'] in self.links
+                    or (brand and stem(brand) in self.names)):
+                continue
+            if not trial_insert(db, row):
+                continue
+            self.reserve([row])
+            if brand:
+                self.names.add(stem(brand))
+            yield row
+
+
+def disputed_events(items, incoming):
+    """An overlapping source cannot win a conflicting disclosure by getting the first slot."""
+    by_company = defaultdict(list)
+    for _, row, actors, _ in items:
+        by_company[row['companyId']].append((row, sorted(actors)))
+    held = set()
+    for x in incoming:
+        for row, actors in by_company.get(x['cid'], ()):
+            if row['result'] == x['eid']:
+                if (row['company'], row['amount'], actors) != (x['company'], x['amount'], sorted(x['actors'])):
+                    held.add(x['eid'])
+            elif close_rounds(date.fromisoformat(row['date']), row['round'],
+                              date.fromisoformat(x['day']), x['stage']):
+                held.update((row['result'], x['eid']))
+    return held
+
+
+def choose_batch(items, incoming, rows, slots):
+    """Split slots between providers, then fill vacancies from the same validated stream."""
+    if slots <= 0 or not (items or incoming):
+        return []
+    held = set()
+    if items and incoming:
+        items, incoming = list(items), list(incoming)
+        held = disputed_events(items, incoming)
+        if held:
+            print('Cross-source conflicts held', len(held), flush=True)
+            items = [item for item in items if item[1]['result'] not in held]
+    with closing(database(rows)) as db:
+        if items:
+            issuers = PedailyIssuers(rows)
+            stream = issuers.select(items, db)
+            if not incoming:
+                return list(islice(stream, slots))
+            chosen = list(islice(stream, slots // 2))
+        else:
+            chosen = []
+        import qcc_packet
+        extra = qcc_packet.choose(incoming, rows + chosen, slots - len(chosen), db, held=held)
+        print('QCC candidates', len(incoming), 'selected', len(extra), flush=True)
+        chosen.extend(extra)
+        if items and len(chosen) < slots:
+            issuers.reserve(extra)
+            chosen.extend(islice(stream, slots - len(chosen)))
+        return chosen
+
+
+def choose(items, rows, limit):
+    return choose_batch(items, [], rows, limit)
 
 
 def replay(rows,chosen,path):
@@ -332,24 +390,24 @@ def evidence_keys(queue,entries):
     return {normalized_name(o['companyName']):o['companyKey'] for o in q.load(seed) if 'companyKey' in o}
 
 
-def shadow_qcc(rows,incoming):
-    # Check only against the current read-only snapshot. Never stage from a shadow run.
-    import qcc_packet
-    db=database(rows)
-    try:
-        selected=qcc_packet.choose(incoming,rows,len(incoming),db)
-    finally:
-        db.close()
-    print('QCC isolated D1 snapshot',len(rows),'candidates',len(incoming),'selected',len(selected),flush=True)
-    accepted={r['event_id'] for r in selected}
-    existing={r['event_id'] for r in rows}
-    for x in incoming:
-        if x['eid'] not in accepted:
-            print('QCC held',stable_id('event',x['eid']),'existing ID' if x['eid'] in existing else 'identity or event collision',flush=True)
+def shadow_qcc(rows, incoming):
+    """One non-staging replay for the linkage audit and manual preflight."""
+    incoming = list(incoming)
+    ids = {x['eid'] for x in incoming}
+    pending = ids - {row['event_id'] for row in rows}
+    selected = choose_batch([], incoming, rows, len(ids))
+    accepted = {row['event_id'] for row in selected}
+    if len(accepted) != len(selected) or not accepted <= pending:
+        raise ValueError('Duplicate or unbound QCC replay')
     if selected:
-        with TemporaryDirectory() as t:
-            replay(rows,selected,Path(t)/'isolated.csv')
-        print('QCC replay verified events',len(selected),'same-input writes 0; no enqueue',flush=True)
+        with TemporaryDirectory() as tmp:
+            replay(rows, selected, Path(tmp)/'isolated.csv')
+    held = pending - accepted
+    print('QCC candidate rows',len(incoming),'distinct',len(ids),'outside D1',len(pending),
+          'isolated replay',len(accepted),'held',len(held),'no enqueue',flush=True)
+    for label, group in [('held',held), ('replayed',accepted)]:
+        for key in sorted(group):
+            print('QCC',label,stable_id('event',key))
     return selected
 
 
@@ -397,21 +455,7 @@ def main(queue,limit):
             return
         with TemporaryDirectory() as tmp:
             replay(rows,prior,Path(tmp)/'outstanding.csv')
-    slots=limit-len(prior)
-    chosen=choose(items,rows+prior,max(1,slots//2)) if incoming and items and slots>1 else []
-    if incoming:
-        db_local=database(rows+prior+chosen)
-        try:
-            extra=qcc_packet.choose(incoming,rows+prior+chosen,slots-len(chosen),db_local)
-            chosen.extend(extra)
-        finally:
-            db_local.close()
-        print('QCC candidates',len(incoming),'selected',len(extra),flush=True)
-    if not incoming or not extra:
-        chosen=choose(items,rows+prior,slots)
-    elif items and len(chosen)<slots:
-        # Rebuild the deduplication index including every selected QCC row.
-        chosen.extend(choose(items,rows+prior+chosen,slots-len(chosen)))
+    chosen=choose_batch(items,incoming,rows+prior,limit-len(prior))
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1

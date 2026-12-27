@@ -7,10 +7,11 @@ import sys
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).parent / 'cloud-watch'))
-import daily_status as status
-import page_recovery as pages
-import routine
+# Keep the observer's own financing_scope.py out of later publisher imports.
+with patch.object(sys, 'path', [str(Path(__file__).parent / 'cloud-watch'), *sys.path]):
+    import daily_status as status
+    import page_recovery as pages
+    import routine
 import publish_research as research
 
 

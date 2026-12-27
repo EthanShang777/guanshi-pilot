@@ -52,3 +52,11 @@ class Race(unittest.TestCase):
         self.commit(self.source,'receipts/old','existing')
         with self.assertRaises(ValueError):publish(self.client)
         self.assertFalse((self.source/'ready/001.json').exists())
+
+    def test_candidate_change_invalidates_derived_checkpoint(self):
+        self.commit(self.client,'preparation/preflight-plan.json','stale')
+        self.commit(self.source,self.key,'fresh')
+        with self.assertRaisesRegex(ValueError,'recompute'):
+            publish(self.client)
+        self.assertEqual((self.source/self.key).read_text(),'fresh')
+        self.assertFalse((self.source/'preparation/preflight-plan.json').exists())

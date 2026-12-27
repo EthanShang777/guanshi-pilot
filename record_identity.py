@@ -71,10 +71,40 @@ def validate_disclosure(row, decision):
         raise ValueError('Reviewed disclosure changed: ' + row['event_id'])
 
 
+def _event_lookup(rules):
+    """Skip unrelated IDs, keeping earlier disclosure rules in their original order."""
+    direct = {}
+    signatures = ()
+    for decision in rules['events']:
+        candidates = (*signatures, decision)
+        for key in (decision['id'], *decision['members']):
+            direct.setdefault(key, candidates)
+        if decision.get('disclosure'):
+            signatures = candidates
+
+    def lookup(row):
+        return _match_event(row, direct.get(row['event_id'], signatures))
+    return lookup
+
+
+@lru_cache(maxsize=1)
+def _current_event_lookup():
+    rules = reviewed_rules()
+    return rules, _event_lookup(rules)
+
+
 def event_decision(row, rules=None):
     """Return a reviewed event only for explicit IDs or a reviewed disclosure signature."""
-    rules = reviewed_rules() if rules is None else rules
-    for decision in rules["events"]:
+    if rules is None:
+        rules = reviewed_rules()
+        snapshot, lookup = _current_event_lookup()
+        if rules is snapshot:
+            return lookup(row)
+    return _match_event(row, rules["events"])
+
+
+def _match_event(row, candidates):
+    for decision in candidates:
         if row["event_id"] in (decision["id"], *decision["members"]):
             validate_disclosure(row, decision)
             return decision
@@ -132,12 +162,13 @@ def reviewed_company_id(row):
 def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
     rules = reviewed_rules() if rules is None else rules
     indexes=company_indexes(rules)
+    decide=_event_lookup(rules)
     sourced_keys = {normalized_name(name): key for name, key in (sourced_company_keys or {}).items()}
     active, company_redirects, event_redirects = {}, {}, {}
     observations = defaultdict(list)
     for original in sorted(rows, key=lambda row: row["event_id"]):
         raw_company_id = original["company_id"] or original["event_id"]
-        decision = event_decision(original, rules)
+        decision = decide(original)
         event_id = decision["id"] if decision else original["event_id"]
         identity = company_rule(original,indexes,decision)
         current = original
@@ -158,7 +189,7 @@ def normalize_rows(rows, rules=None, *, sourced_company_keys=None):
         if event_id not in active:
             raise ValueError(f"Missing reviewed transaction: {event_id}")
         preferred = active[event_id]
-        decision = event_decision(preferred, rules)
+        decision = decide(preferred)
         originals.sort(key=lambda row: (row["event_id"] != event_id, row["event_id"]))
         if decision.get("disclosure") and any(row["round"] != decision["disclosure"]["round"] for row in originals):
             raise ValueError(f"Reviewed transaction no longer has the expected round: {event_id}")

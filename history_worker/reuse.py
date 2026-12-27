@@ -290,12 +290,6 @@ def raw_table(table, history):
     if isinstance(table,list):
         count=int(re.search(r'\d+',table[0]['visibleTotal'])[0])
         table=dict(pages=table,declaredRows=count,complete=True)
-    if table.get('declaredPages',len(table['pages']))!=len(table['pages']):
-        raise ValueError('Missing source pages')
-    by_company=defaultdict(list)
-    for eid, old in history.rows.items():
-        if old['company_id'] and re.fullmatch(r'\d{4}-\d{2}-\d{2}',old['date_key']):
-            by_company[old['company_id']].append(old)
     rows=[]
     for saved in read_table(table,{}):
         f=saved['fields']
@@ -310,16 +304,18 @@ def raw_table(table, history):
         names={a['text'] for a in actors+partners}
         candidates=[]
         manager=table['pages'][0].get('title','').split('_')[0].strip()
-        brand=f['品牌产品']['text'].splitlines()[0].strip()
+        brand=(f['品牌产品']['text'].splitlines() or [''])[0].strip()
         if not ids and len(brand)>=4 and brand in company:
             possible=history.names.get(normalized_name(brand),set())
-            if len(possible)==1 and any(old['date_key']==day and old['round']==stage for old in by_company[next(iter(possible))]):
+            if len(possible)==1 and any(when.isoformat()==day and prior_stage==stage
+                    for when,prior_stage,_ in history.timeline.get(next(iter(possible)),())):
                 ids.update(possible)
         for cid in sorted(ids):
-            for old in by_company[cid]:
-                delta=abs((date.fromisoformat(day)-date.fromisoformat(old['date_key'])).days)
+            for when,_,eid in history.timeline.get(cid,()):
+                delta=abs((date.fromisoformat(day)-when).days)
                 if delta>90:
                     continue
+                old=history.rows[eid]
                 old_names={a['name'] for a in json.loads(old['investors_json'] or '[]') if isinstance(a,dict) and a.get('name')}
                 candidates.append(dict(companyId=cid,eventId=old['event_id'],date=old['date_key'],
                                        daysApart=delta,round=old['round'],amount=old['amount'],managerOverlap=len(manager)>=3 and any(n in (manager,manager+'集团') for n in old_names),sourceOverlap=sorted(names&old_names)))
