@@ -463,6 +463,20 @@ class SubsectorTests(unittest.TestCase):
         self.assertFalse(links_for(legal,{}, {LINK:{'冲突'}},{},manual))
         self.assertFalse(links_for(legal,{}, {},{A:{LINK.replace('152','153')}},manual))
 
+    def test_industry_only_uses_ties_without_displacing_recent_or_due_reviews(self):
+        from profile_subsectors import lookup
+        first,last=sorted((A,B))
+        inv={k:dict(rootId='chips-computing',originalDirection='芯片半导体') for k in (A,B)}
+        sources={first:(LEGAL,LINK),last:(LEGAL,LINK.replace('152','135'))}
+        for flags,expected in [({},first),({'industryOnly':{last}},last),
+                               ({'industryOnly':{last},'recentFinancing':[first]},first),
+                               ({'industryOnly':{last},'primaryReviewPending':[first]},first)]:
+            with patch.object(w.PublicFetcher,'page',side_effect=w.FetchError('source HTTP 429')) as get:
+                _,stats,ids=lookup(inv,{},sources,flags,w.PublicFetcher(),NOW,1)
+                self.assertEqual(ids,{expected})
+                self.assertEqual(stats['industryOnlyAttempted'],int(expected==last))
+                self.assertEqual(get.call_count,1)
+
     def test_cached_retries_and_source_pause(self):
         from profile_subsectors import lookup
         inv={k:dict(rootId='chips-computing',originalDirection='芯片半导体') for k in (A,B)}

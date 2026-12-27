@@ -365,8 +365,13 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     last=0
     attempted_ids=set()
     paused=set()
-    # Preserve oldest-first within each source cycle, prioritize unresolved industries on ties.
-    for _,k,r,legal,url,check in sorted(queue,key=lambda row:(row[0],row[1] not in priority,row[1])):
+    # Change only ties in the same retry and review cohort. No extra requests.
+    one_gap=set(state.get('industryOnly',()))
+    recent=set(state.get('recentFinancing',()))
+    def order(row):
+        due,key=row[:2]
+        return due,key not in priority,key not in recent,key not in one_gap,key
+    for _,k,r,legal,url,check in sorted(queue,key=order):
         host=url.split('/')[2]
         if (stats['attempted']>=limit or host in paused or time.monotonic()-start>budget):
             usable(check.get('fact'),k,r)
@@ -391,6 +396,8 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
         cache[url]=dict(id=k,legal=legal,fact=fact,next=w.iso(now+timedelta(days=days)))
         usable(fact,k,r)
         stats['matched']+=int(k in facts and bool(headline_path(r,facts[k]['headline'])))
+    stats['industryOnlyAttempted']=len(attempted_ids & one_gap)
+    stats['industryOnlyWithFact']=len(attempted_ids & one_gap & facts.keys())
     stats.update({'dueRemaining':len(queue)-stats['attempted'],'availableHeaders':len(facts),
                   'seconds':round(time.monotonic()-start,2)})
     return facts,dict(stats),attempted_ids

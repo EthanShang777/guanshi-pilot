@@ -11,6 +11,7 @@ on:
       - 'embodied_taxonomy.py'
   schedule:
     - cron: '25 * * * *'
+    - cron: '55 * * * *'
   workflow_dispatch:
     inputs:
       saved_run:
@@ -71,6 +72,7 @@ jobs:
           persist-credentials: false
       - id: check
         env:
+          EXTRA_SCAN: ${{ github.event.schedule == '55 * * * *' }}
           SOURCE_RUN: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
           SOURCE_FLOW: ${{ github.event.workflow_run.name }}

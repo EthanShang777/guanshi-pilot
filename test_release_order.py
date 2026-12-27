@@ -73,3 +73,27 @@ class DeploymentChecks(unittest.TestCase):
             self.assertFalse(accepted(**{step:'failure'}))
         self.assertFalse(accepted(**{'Allow time for artifact indexing':'success'}))
         self.assertTrue(accepted(**{'Deploy published pages':'failure','Retry Pages deployment':'success'}))
+
+
+class ExtraScanTests(unittest.TestCase):
+    def test_only_idle_after_success(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        from release_order import extra_scan
+        now=datetime.fromisoformat('2026-12-27T03:55:00+00:00')
+        job=dict(name='classify',conclusion='success',completed_at='2026-12-27T03:42:00Z')
+        def fetch(path):
+            if '/jobs?' in path:
+                return dict(jobs=[job])
+            return dict(workflow_runs=[dict(id=2,conclusion=None,status='in_progress'),
+                                       dict(id=1,conclusion='success',status='completed')])
+        with patch('release_order.blocked',return_value='') as busy:
+            self.assertTrue(extra_scan('repo','2',fetch,now))
+            self.assertFalse(extra_scan('repo','3',fetch,now))
+            busy.return_value='daily.yml is busy'
+            self.assertFalse(extra_scan('repo','2',fetch,now))
+            busy.return_value=''
+            job['conclusion']='failure'
+            self.assertFalse(extra_scan('repo','2',fetch,now))
+            job.update(conclusion='success',completed_at='2026-12-27T03:54:00Z')
+            self.assertFalse(extra_scan('repo','2',fetch,now))

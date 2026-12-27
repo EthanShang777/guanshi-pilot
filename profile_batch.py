@@ -599,6 +599,12 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     isolated['issuerChecks']=deepcopy(state.get('issuerChecks',{}))
     isolated['pressChecks']=deepcopy(state.get('pressChecks',{}))
     isolated['primaryReviewPending']=state.get('primaryReviewPending',[])
+    # Derived from the validated live receipt only, never saved as evidence.
+    if receipt:
+        isolated['industryOnly']={k for k,(i,c,b) in receipt['rows'].items()
+                                  if i<3 and c==b==3 and k not in frozen
+                                  and k not in state.get('deferredPublication',{})}
+        isolated['recentFinancing']=state.get('recentFinancing',[])
     with ThreadPoolExecutor(max_workers=3) as pool:
         releases=pool.submit(evidence.press_batch,isolated,directory,inventory,roots,fetcher,now,2 if verify else 24)
         issuers=pool.submit(evidence.stocks,isolated,directory['tickers'],legal,roots,fetcher,now,

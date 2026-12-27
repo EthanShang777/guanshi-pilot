@@ -67,6 +67,26 @@ def blocked(repo, get, *, scoped=False):
     return ''
 
 
+def extra_scan(repo, current, fetch, now):
+    """Do not spend a second source budget after a recent or failed scan."""
+    from datetime import datetime, timedelta
+    if blocked(repo, fetch, scoped=True):
+        return False
+    base = f'repos/{repo}/actions'
+    prior = fetch(base+'/workflows/company-classification.yml/runs?branch=main&per_page=20')
+    for run in prior['workflow_runs']:
+        if str(run['id']) == str(current) or run['conclusion'] == 'skipped':
+            continue
+        if run['status'] != 'completed':
+            return False
+        jobs = fetch(base+f"/runs/{run['id']}/jobs?per_page=100")
+        for job in jobs['jobs']:
+            if job['name'] == 'classify' and job['conclusion'] != 'skipped':
+                return (job['conclusion'] == 'success'
+                        and now-datetime.fromisoformat(job['completed_at']) >= timedelta(minutes=10))
+    return False
+
+
 def get(path):
     return json.loads(subprocess.check_output(['gh','api',path]))
 
@@ -75,6 +95,9 @@ if __name__=='__main__':
     repo = os.environ['GITHUB_REPOSITORY']
     run = os.environ.get('SOURCE_RUN','')
     ok = gate(repo,run,sys.argv[1]=='automatic',get) if run else sys.argv[1]=='automatic'
+    if ok and os.getenv('EXTRA_SCAN') == 'true':
+        from datetime import datetime, timezone
+        ok = extra_scan(repo,os.environ['GITHUB_RUN_ID'],get,datetime.now(timezone.utc))
     print('Eligible deployment:',ok)
     with open(os.environ['GITHUB_OUTPUT'],'a') as out:
         print('eligible='+str(ok).lower(),file=out)
