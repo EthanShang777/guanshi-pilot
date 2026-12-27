@@ -6,6 +6,13 @@ import fast_views as views
 
 
 class PublicViews(unittest.TestCase):
+    def test_event_context_preserves_the_intro_review_marker(self):
+        intro = {'title': '你好,我无法给到相关内容。', 'url': 'https://example.org/'}
+        entry = dict(row={}, primary=[], overview={'intro': intro, 'introUnderReview': True})
+        self.assertEqual(views.deal_context(entry)['overview'], entry['overview'])
+        entry['overview'].pop('introUnderReview')
+        self.assertEqual(views.deal_context(entry)['overview'], {'intro': intro})
+
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)

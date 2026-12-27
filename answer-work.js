@@ -1121,7 +1121,7 @@
     if(row.redirect){if(!objectId.test(row.redirect)||row.redirect===id)throw Error('历史身份待核实');location.replace(route('company',row.redirect)+location.hash);return;}
     const brief=briefs[id],display=row.name,fields=row.research?.fields||{},docs=row.research?.documents||[];
     const rawClaims=docs.flatMap(d=>d.claims||[]).filter(c=>c.sources?.length);
-    const intro=info?.intro, recent=info?.recentBusiness;
+    const intro=info?.introUnderReview ? null : info?.intro, recent=info?.recentBusiness;
     const business=note?{text:note.business,sources:[note.url]}:fields.business?.[0]||(brief?.business&&{text:brief.business,sources:[brief.source]})
       ||(intro?.title&&{text:intro.title,sources:[intro.url]})
       ||(recent?.text&&!recent.eventOnly&&{text:recent.text,sources:[recent.url]});
@@ -1165,6 +1165,7 @@
     }
     const g=grid();
     const biz=card(g,'business','业务概览'),fin=card(g,'financing','融资历史'),comp=card(g,'competition','竞争位置'),progress=card(g,'progress','关键进展',false);
+    if(info?.introUnderReview && !business?.text)paragraph(biz.body,'原始页面返回异常，主营业务待复核。');
     const productPattern=/提供|支持|产品|部署|交付|研发|开发|服务|模型|平台|工具/u;
     // A model or platform mentioned in an analyst's question is not a delivery claim.
     const insight=fields.technology?.find(c=>matchingStatement(c,productPattern))||
@@ -1222,7 +1223,7 @@
     if(!diff.length){comp.s.remove();g.classList.add('sparse-grid');const adjacent=!primary&&row.sub&&row.primaryId?anchor('同方向公司',route('sector',row.primaryId,{sub:row.sub})):null;
       if(adjacent&&row.sub!=='待细分')more.append(adjacent);}
     if(row.sub&&row.primaryId)footer(comp.body,'查看同方向公司',route('sector',row.primaryId,primary?{group:primary[2],dir:primary[3]}:{sub:row.sub})+'#players');
-    refs(biz.h,[intro?.url,recent?.url,...(info?.financingProfile?.sources||[]),summary?.[3],...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[]),
+    refs(biz.h,[info?.intro?.url,recent?.url,...(info?.financingProfile?.sources||[]),summary?.[3],...(business?.sources||[]),...(insight?.sources||[]),...(price?.sources||[]),
       ...verifiedProducts.flatMap(p=>(p.evidenceRefs||[]).map(id=>productEvidence.get(id)?.url).filter(Boolean))]);
     refs(comp.h,diff.flatMap(c=>c.sources||[]));if(!biz.body.childElementCount){
       if(events.length){paragraph(biz.body,'主营业务资料待核');const source=events[0][5]?.[0];if(source)biz.body.append(anchor('查看近期融资原文',source));}

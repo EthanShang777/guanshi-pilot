@@ -6,7 +6,8 @@ from company_enrichment import evidence, relations, clean
 class Projection(unittest.TestCase):
     def test_publisher_error_is_never_a_new_business_statement(self):
         from business_queue import suitable, shared_keys
-        for error in ('抱歉,没有找到相关的结果。','抱歉,我无法回答这个问题。','这个问题未找到相关结果。'):
+        for error in ('抱歉,没有找到相关的结果。','抱歉,我无法回答这个问题。','这个问题未找到相关结果。',
+                      '你好,我无法给到相关内容。','无法给到信息。'):
             self.fact.update(headline=error,objects=[])
             self.assertFalse(clean(error,True))
             self.assertFalse(suitable(error))
@@ -19,6 +20,20 @@ class Projection(unittest.TestCase):
             self.assertEqual(list(evidence(self.state,{'k':self.row},prior))[0][1],'retained')
             prior['k']['url']=self.url+'1'
             self.assertEqual(list(evidence(self.state,{'k':self.row},prior))[0][1],'fragment')
+
+    def test_quarantined_intro_is_archived_and_marker_clears_on_replacement(self):
+        from company_enrichment import mark_review
+        source = dict(title='你好,我无法给到相关内容。', url=self.url)
+        info = {'intro': dict(source)}
+        self.assertTrue(mark_review(info, True))
+        self.assertTrue(info['introUnderReview'])
+        self.assertEqual(info['intro'], source)
+        info['intro'] = dict(title='精密传动系统研发商', url=self.url)
+        self.assertFalse(mark_review(info, True))
+        self.assertNotIn('introUnderReview', info)
+        info = {'introUnderReview': True}
+        self.assertFalse(mark_review(info, False))
+        self.assertEqual(info, {})
 
     def test_reviewed_body_requires_identical_owner_roster_and_both_page_digests(self):
         from company_enrichment import body_reviews

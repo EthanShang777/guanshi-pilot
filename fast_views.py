@@ -58,7 +58,7 @@ def deal_context(profile):
     fields = (row.get('research') or {}).get('fields') or {}
     return dict(company=dict(registeredName=row.get('registeredName'),
                              research=dict(fields=dict(business=(fields.get('business') or [])[:1]))),
-                overview={k:info[k] for k in ('recentBusiness','intro','financingProfile') if k in info},
+                overview={k:info[k] for k in ('recentBusiness','intro','introUnderReview','financingProfile') if k in info},
                 primary=profile['primary'],brief=profile.get('brief'))
 
 

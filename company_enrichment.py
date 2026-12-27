@@ -669,6 +669,16 @@ def write(path, data):
     path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
 
 
+def mark_review(info, retained):
+    """Preserve the accepted source pair, but never present its error as a claim."""
+    info.pop('introUnderReview', None)
+    title = (info.get('intro') or {}).get('title')
+    if retained and title and UNAVAILABLE.search(title):
+        info['introUnderReview'] = True
+        return True
+    return False
+
+
 def project(records, state, audit=None, *, prior=None):
     def read(name):
         return json.loads((records/(name+'.json')).read_bytes())
@@ -699,6 +709,8 @@ def project(records, state, audit=None, *, prior=None):
                 if reason=='retained' and k in needed:
                     candidates[k] = ('headline',obj)
                     retained.append(k)
+    retained_keys = set(retained)
+    quarantined = []
     status = Counter()
     from business_queue import cohort
     baseline, progress = cohort(), Counter()
@@ -715,6 +727,8 @@ def project(records, state, audit=None, *, prior=None):
                 reason = 'existing'
             elif obj:
                 info['intro'] = {a:v for a,v in obj.items() if a!='hash' and v}
+            if mark_review(info, k in retained_keys):
+                quarantined.append(k)
             status[reason]+=1
             if k in baseline:
                 progress[reason]+=1
@@ -747,8 +761,7 @@ def project(records, state, audit=None, *, prior=None):
                    brandCompanies=len(companies), events=len(events), ambiguous=len(multi))
     progress['inactive']=len(baseline-seen)
     summary['headlineReview'] = dict(conflicts=len(conflicts),retained=sorted(retained),
-                                     quarantined=sorted(k for k in retained
-                                                        if UNAVAILABLE.search(candidates[k][1]['title'])))
+                                     quarantined=sorted(quarantined))
     summary['businessQueue']=dict(total=len(baseline),covered=sum(progress[k] for k in ('headline','terms','existing')),
                                   status=dict(progress),checkpoint=state.get('businessQueue',{}).get('report',{}).get('run'))
     if audit:

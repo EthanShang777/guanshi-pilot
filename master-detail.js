@@ -255,7 +255,7 @@
           ? [packed.company,packed.overview,packed.primary,packed.brief] : await Promise.all([
           get('company-'+cid.slice(0,2)),get('company-overview-'+cid.slice(0,2)),get('primary-'+cid[0]),get('answer-briefs')
         ]);
-        const recent=overview?.recentBusiness, intro=overview?.intro;
+        const recent=overview?.recentBusiness, intro=overview?.introUnderReview ? null : overview?.intro;
         const business=company?.research?.fields?.business?.[0] || (brief?.business&&{text:brief.business,sources:[brief.source]})
           || (intro?.title&&{text:intro.title,sources:[intro.url]}) || (recent?.text&&{text:recent.text,sources:[recent.url]});
         const detail=el('section','');detail.className='counterparties deal-company-context';
@@ -272,8 +272,9 @@
         }
         if(business?.text){if(recent?.eventOnly&&business.text===recent.text)detail.append(el('small','本轮融资报道中的业务说明'));detail.append(el('p',business.text));}
         else if(intro?.terms?.length)detail.append(el('p',intro.terms.join('、')));
+        else if(overview?.introUnderReview)detail.append(el('p','原始页面返回异常，主营业务待复核。'));
         else detail.append(el('p','主营业务资料待核'));
-        const sources=[...new Set([...(business?.sources||[]),intro?.url,...(overview?.financingProfile?.sources||[])].map(x=>typeof x==='string'?x:x?.url).filter(x=>x&&/^https?:\/\//.test(x)))];
+        const sources=[...new Set([...(business?.sources||[]),overview?.intro?.url,...(overview?.financingProfile?.sources||[])].map(x=>typeof x==='string'?x:x?.url).filter(x=>x&&/^https?:\/\//.test(x)))];
         for(const source of sources)detail.append(link(source,'业务来源 ↗'));
         detail.append(link(row.companyHref,'查看完整公司档案 →'));
         root.append(detail);
