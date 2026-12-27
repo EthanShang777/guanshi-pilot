@@ -7,6 +7,16 @@ class Unified(unittest.TestCase):
     def test_direct_product_crosswalk_requires_the_existing_family(self):
         from industry_v2 import documented_product
         for key,parent,leaf,family in [
+            ('chips-computing','半导体','半导体AOI设备','半导体设备'),
+            ('chips-computing','半导体','半导体EDA软件','IP与设计工具'),
+            ('software-enterprise','管理与行业软件','工业制造仿真软件','行业软件'),
+            ('industrial','先进制造','金属3D打印机','生产设备'),
+            ('materials','新材料','固态电池硅碳负极材料','功能材料'),
+            ('materials','新材料','锂电池电解液添加剂','专用化学品'),
+            ('health','生物技术','基因治疗创新药物','药物与生物制品'),
+            ('health','生物技术','体外诊断器械','医疗器械与诊断'),
+            ('energy-environment','新能源','全固态钠离子电池','电池与储能'),
+            ('energy-environment','新能源','钙钛矿太阳能电池组件','能源转换设备'),
             ('chips-computing','半导体','射频微波集成电路','芯片设计'),
             ('chips-computing','设备与材料','半导体封装测试设备','半导体设备'),
             ('materials','基础材料与化工','半导体湿电子化学品','专用化学品'),
