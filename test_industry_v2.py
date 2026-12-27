@@ -4,6 +4,28 @@ from sector_atlas import PROOFS
 from primary_review import audit
 
 class Unified(unittest.TestCase):
+    def test_geography_cannot_cancel_or_create_a_reviewed_product(self):
+        from industry_v2 import profile_exclusions,classify_population
+        key='62c9007ac980d77cf127ee9a'
+        proof=dict(direction='锂电池硅基负极材料',group='新材料',raw='新材料',root='materials',
+                   headline='锂电池硅基负极材料生产商',legal='宁波物科金硅新材料科技有限责任公司',
+                   hash='745453640d125e1f9edfe0cf92f83b7f6539a9b61f53cfe569051f7574aa0f76',
+                   url='https://m.pedaily.cn/vc/company/657370.html')
+        geo=dict(area='宁波市',city='宁波市',province='浙江',country='中国',basis='主体名称属地',
+                 sources=[],legal=proof['legal'],areaEvent='c0854e0d1ad932e7051c767c')
+        tax=dict(companyLevels={key:0},levelPaths=[['materials','新材料','新材料',proof['direction']]])
+        def result(profile,claim=proof,holds=()):
+            ledger=dict(publicationScope={'heldCompanies':holds},subsectorDecisions={key:claim})
+            excluded=profile_exclusions({key:profile},ledger)
+            return classify_population({key:['materials','新材料','物科金硅']},tax,
+                                       details=ledger['subsectorDecisions'],exclude=excluded)[key]
+        self.assertEqual(result(geo)[:3],('materials','功能材料',proof['direction']))
+        self.assertEqual(result(geo,holds=[key])[1],'待细分')
+        self.assertEqual(result(geo,dict(proof,hash='f'*64))[1],'待细分')
+        for fields in [dict(pending='有争议'),dict(code='12.01'),dict(legal='另一家公司'),
+                       dict(sources=['https://example.org/']),dict(areaEvent=''),dict(business='另一项业务')]:
+            self.assertEqual(result(geo|fields)[1],'待细分')
+
     def test_reviewed_products_do_not_classify_adjacent_buyers(self):
         from industry_v2 import term_path
         for leaf,code in [('智能驾驶新能源重卡','09.01'),('AR智能眼镜光学模组','03.03'),

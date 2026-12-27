@@ -6,6 +6,28 @@ from industry_v2 import PATHS
 from update import apply
 
 class DailyProfileTests(TestCase):
+    def test_live_discovery_preserves_held_company_and_reads_independent_peer(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import daily_source_profiles as cards
+        keys=['a'*24,'b'*24]
+        rows=[]
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'company-lookup.json').write_text('[]')
+            (root/'financing-profiles.json').write_text('{}')
+            for index,k in enumerate(keys):
+                legal=['通源量智（上海）量子科技有限公司','上海样本信息科技有限公司'][index]
+                eid=str(index+1)*24
+                rows.append([eid,legal,None,'2026-12-24']+[None]*7+['company.html?id='+k])
+                co=dict(name=legal,events=[['deal.html?id='+eid,rows[-1][3],None,None,[],['https://example.org/']]])
+                (root/('company-'+k[:2]+'.json')).write_text(json.dumps({k:co}))
+            with patch.dict(cards.os.environ,GITHUB_ACTIONS='true',RESUME_PAGES='',ACCOUNT='test',GITHUB_RUN_ATTEMPT='1'), \
+                    patch.object(cards,'recent_rows',return_value=rows),patch.object(cards,'held_companies',return_value={keys[0]},create=True), \
+                    patch('company_names.reviewed_names',return_value={}),patch('official_discovery.discover',side_effect=lambda *args:args[-1].update(search='unavailable')) as discover:
+                cards.prepare(root,{}, {})
+                self.assertEqual([call.args[1] for call in discover.call_args_list],[keys[1]])
+
     def test_names_and_scope(self):
         self.assertEqual(legal_area('浙江甲乙机器人有限公司'),'浙江省')
         self.assertEqual(legal_area('甲乙（成都）科技有限公司'),'成都市')

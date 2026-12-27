@@ -197,7 +197,9 @@ test('deal overview and investor filters use only the current company sector, ke
   const id='a'.repeat(24), cid='b'.repeat(24);
   const source=readFileSync('master-detail.js','utf8');
   for (const state of ['unknown','verified','unavailable']) {
-    const element=tag=>({tag,dataset:{},textContent:'',children:[],append(...kids){this.children.push(...kids);}});
+    const element=tag=>({tag,dataset:{},textContent:'',children:[],attributes:{},
+      setAttribute(name,value){this.attributes[name]=String(value);},
+      append(...kids){this.children.push(...kids);}});
     const root=element('section');
     root.dataset.kind='deal';
     const row={key:id,company:'样本',companyHref:'company.html?id='+cid,sector:'原行业',sub:'原方向',
@@ -219,6 +221,7 @@ test('deal overview and investor filters use only the current company sector, ke
     assert.equal(heading.children[0].href,row.companyHref);
     assert.equal(text(heading),row.company);
     assert.doesNotMatch(visible,/原行业|原方向|加载失败/);
+    assert.ok(root.children.some(n=>n.tag==='nav'&&n.attributes['aria-label']==='引用本次披露'));
     assert.match(visible,/生产部件/);
     assert.match(text(root.children.find(n=>n.tag==='details')),/原行业.*原方向/);
     if(state==='verified')assert.match(visible,/工业 · 零部件 · 驱动器.*只看工业/);

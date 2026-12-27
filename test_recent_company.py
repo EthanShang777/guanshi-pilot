@@ -10,6 +10,19 @@ URL='https://m.pedaily.cn/first/123.shtml'
 BODY='甲乙科技有限公司近日完成融资。该公司专注于机器人控制系统研发，为工业客户提供自动化设备。'
 
 class RecentCompany(TestCase):
+    def test_replay_restores_reviewed_seed_without_overwriting_live_evidence(self):
+        from unittest.mock import patch
+        from recent_company import reviewed_previous
+        key='e5ddec702c001e66a87a5d77'
+        with patch('recent_company.previous',return_value={}):
+            seeded=reviewed_previous()['facts'][key]
+            self.assertEqual(seeded['eventId'],'5ab9a63d79819ffb0aaa3d62')
+        newer={'facts':{key:{'eventId':'later'}},'attempts':{URL:'2026-12-27'}}
+        with patch('recent_company.previous',return_value=newer):
+            merged=reviewed_previous()
+            self.assertEqual(merged['facts'][key],newer['facts'][key])
+            self.assertEqual(merged['attempts'][URL],'2026-12-27')
+
     def fixture(self,root,identity=False,amount='1亿元',index_amount='1亿元'):
         row=[D,'甲乙科技',[], '2026-12-17','待归类','A轮',index_amount,['真格基金'],'','','','company.html?id='+A]
         parties=[['真格基金','institution.html?id='+I]]

@@ -35,6 +35,12 @@ def eligible(company):
                 or identity_conflict(company))
 
 
+def held_companies():
+    from pathlib import Path
+    result=Path(__file__).with_name('company-classifications.json')
+    return set(read(result).get('publicationScope',{}).get('heldCompanies',[]))
+
+
 def prepare(records, reviews, checks):
     """Normal full publication alone may read new issuer cards. UI refreshes only replay."""
     from official_discovery import discover
@@ -49,8 +55,10 @@ def prepare(records, reviews, checks):
             and not os.environ['RESUME_PAGES'] and os.environ.get('ACCOUNT') != 'offline'
             and os.environ.get('GITHUB_RUN_ATTEMPT') == '1')
     prior = read(path) if path.exists() else {}
-    if not path.exists() and os.environ.get('GITHUB_ACTIONS') == 'true' and 'RESUME_PAGES' in os.environ:
+    if (not path.exists() and os.environ.get('GITHUB_ACTIONS') == 'true'
+            and ('RESUME_PAGES' in os.environ or os.getenv('REPLAY_ACCEPTED_PROFILES')=='true')):
         prior = live('financing-profiles.json', os.environ['GITHUB_RUN_ID'])
+    held=held_companies() if full else set()
     manual = reviewed_names()
     rows = sorted(recent_rows(records,today()),key=lambda r:r[3],reverse=True)
     current = {row[0]:row[11].partition('=')[2] for row in rows}
@@ -89,7 +97,10 @@ def prepare(records, reviews, checks):
         previous = prior.get(key,{}).get('officialCheck',{})
         if previous.get('event')==eid and ('providers' in previous or previous.get('search')!='unavailable'):
             checks[key]=previous
-        if not full or count>=8 or time.monotonic()>=until:
+        # A new display name would sever the current legal-name evidence on
+        # a held company. Existing accepted cards still replay through the
+        # ordinary identity and source checks below.
+        if not full or key in held or count>=8 or time.monotonic()>=until:
             continue
         review = reviews.get(eid,{})
         if (review.get('hold') or key in manual

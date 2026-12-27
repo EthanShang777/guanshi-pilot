@@ -510,6 +510,20 @@ def previous():
         return {}
 
 
+def reviewed_previous():
+    """Restore the same verified evidence for both read-only and release builds."""
+    data=previous()
+    seed=Path('recent-company-reviewed.json')
+    if seed.exists():
+        verified=json.loads(seed.read_bytes())
+        if isinstance(data,dict) and 'facts' in data:
+            data=dict(facts={**verified.get('facts',{}),**data['facts']},
+                      attempts={**verified.get('attempts',{}),**data.get('attempts',{})})
+        elif not data:
+            data=verified
+    return data
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--records',default='public/records')
@@ -519,14 +533,7 @@ if __name__=='__main__':
     p.add_argument('--prior')
     args=p.parse_args()
     root=Path(args.records)
-    data=json.loads(Path(args.prior).read_bytes()) if args.prior else previous()
-    seed=Path('recent-company-reviewed.json')
-    if not args.prior and seed.exists():
-        verified=json.loads(seed.read_bytes())
-        if isinstance(data,dict) and 'facts' in data:
-            data=dict(facts={**verified.get('facts',{}),**data['facts']},attempts={**verified.get('attempts',{}),**data.get('attempts',{})})
-        elif not data:
-            data=verified
+    data=json.loads(Path(args.prior).read_bytes()) if args.prior else reviewed_previous()
     # A post-sync recovery may reuse accepted evidence but must not crawl again.
     receipt=Path(os.environ.get('RUNNER_TEMP','.'))/'history-receipt/continuation.json'
     if os.getenv('GITHUB_ACTIONS')=='true' and receipt.exists():

@@ -430,6 +430,23 @@ def refine(current, profile, entry, *, key=None, name=None):
     return root,group,leaf,'融资公司资料'
 
 
+def profile_exclusions(profiles,ledger):
+    """A same-issuer location on its own cannot supersede a signed product path."""
+    excluded=set(ledger.get('publicationScope',{}).get('heldCompanies',[]))
+    allowed={'area','areaEvent','basis','city','province','country','legal','sources'}
+    for key,profile in profiles.items():
+        proof=ledger.get('subsectorDecisions',{}).get(key,{})
+        if (profile.keys()<=allowed and profile.get('basis')=='主体名称属地'
+                and profile.get('area') and profile.get('legal')
+                and profile['legal']==proof.get('legal') and profile.get('sources')==[]
+                and re.fullmatch('[a-f0-9]{24}',profile.get('areaEvent',''))):
+            # classify_population still requires an exact reviewed name, hash,
+            # profile URL, unchanged taxonomy decision and no product conflict.
+            continue
+        excluded.add(key)
+    return excluded
+
+
 def publish(records,players,save):
     """Only build derived indexes. No changes to identity, event or classifier input shards."""
     tax=load(records/'industry-taxonomy.json')
@@ -438,7 +455,7 @@ def publish(records,players,save):
     profiles=load(reviews) if reviews.exists() else {}
     source=HERE/'company-classifications.json'
     ledger=load(source) if source.exists() else {}
-    excluded=set(profiles)|set(ledger.get('publicationScope',{}).get('heldCompanies',[]))
+    excluded=profile_exclusions(profiles,ledger)
     result=classify_population(companies,tax,details=ledger.get('subsectorDecisions'),exclude=excluded)
     if profiles:
         for key,profile in profiles.items():

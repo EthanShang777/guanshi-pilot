@@ -106,7 +106,7 @@ def check_indexes(root):
         report=Path(temp)/'enrichment.json'
         enrichment.project(root,state,report,prior=prior)
         audit=guard.read(report)['items']
-    summary=recent_company.project(root,date.today(),prior=recent_company.previous(),limit=0)
+    summary=recent_company.project(root,date.today(),prior=recent_company.reviewed_previous(),limit=0)
     print('Recent institution backlinks',summary['institutionBacklinks'])
     if failed:
         raise ValueError('Unconfirmed subsector decisions')
