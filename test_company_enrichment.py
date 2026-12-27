@@ -391,6 +391,57 @@ class HeadlineContinuity(unittest.TestCase):
 
 
 class IssuerStatementTests(unittest.TestCase):
+    def test_issuer_restore_is_bound_to_published_pair_after_failed_product_check(self):
+        from company_enrichment import issuer_reviews, ISSUER
+        from profile_sources import identity
+        from profile_business import objects
+        key='b6274e8aaa512db8736d72c9'
+        legal,code,digest,line=issuer_reviews()[key]
+        url=ISSUER.format(code)
+        registry='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
+        prior=dict(title=line,url=url)
+        common=dict(companyId=key,name='中持股份',rootId='energy-environment')
+        card=dict(common,status='queued',products=[])
+        row=dict(name=common['name'],registeredName=legal,primaryId=common['rootId'],
+                 nameSources=[registry+'?COMPANY_CODE='+code],classification=card,
+                 subsector=dict(url=url,direction='污水处理'))
+        result=dict(common,status='identity_conflict',products=[],
+                    reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
+                    diagnostics={'counts':{'ambiguousMatches':0,'matchedProducts':0}},
+                    sourceAssessments=[dict(companyId=key,url=registry,kind='regulatory',sourceUrl=registry)])
+        task=dict(active=True,status=result['status'],company=dict(common,id=key),result=result)
+        fact=dict(url=url,hash=digest,terms=objects(line,True))
+        issuer=dict(identity=identity(legal),code=code,fact=fact)
+        def evaluate(prev=prior,company=row,scan=task,check=issuer,extra=None,isolated=False):
+            state=dict(profileChecks={},subsectorChecks={},companies={key:scan},
+                       issuerChecks={key:check},primaryReviewPending=[])
+            state.update(extra or {})
+            recheck=set()
+            values=list(evidence(state,{key:company},{key:prev},recheck=recheck,
+                                 isolated={key} if isolated else set()))
+            return [obj for _,reason,obj in values if reason in ('headline','retained')],recheck
+        self.assertEqual(evaluate(None),([], {key}))
+        self.assertEqual(evaluate(),([dict(prior,hash=digest)], {key}))
+        for prev in [dict(prior,url=url+'x'),dict(prior,title=line+'扩产'),dict(prior,terms=['未审核'])]:
+            self.assertFalse(evaluate(prev)[0])
+        for changes in (dict(nameSources=[]),dict(registeredName='其他公司股份有限公司'),
+                        dict(classification=dict(card,status='identity_conflict')),
+                        dict(classification=dict(card,companyId='b'*24)),dict(identityCandidates=[key]),
+                        dict(subsector=dict(url=url,direction='电力工程')),dict(name='他人')):
+            self.assertFalse(evaluate(company=row|changes)[0])
+        for changes in (dict(reason='主体冲突'),dict(products=[{}]),dict(companyId='c'*24),
+                        dict(sourceAssessments=[]),dict(diagnostics={'counts':{'ambiguousMatches':1}})):
+            self.assertFalse(evaluate(scan=dict(task,result=result|changes))[0])
+        for changes in (dict(hash='1'*64),dict(url=url+'x'),dict(terms=['污水处理运营']),
+                        dict(businessCandidate=line+'其他')):
+            self.assertFalse(evaluate(check=dict(issuer,fact=fact|changes))[0])
+        for changes in (dict(identity='d'*64),dict(code='600000')):
+            self.assertFalse(evaluate(check=issuer|changes)[0])
+        for extra in (dict(primaryReviewPending=[key]),dict(deferredPublication={key:{}})):
+            self.assertFalse(evaluate(extra=extra)[0])
+        self.assertFalse(evaluate(isolated=True)[0])
+        self.assertFalse(evaluate(scan=dict(task,quarantinedClassifications=[key]))[0])
+
     def test_exact_issuer_statement_and_ambiguity_holds(self):
         import copy
         from company_enrichment import issuer_reviews, ISSUER

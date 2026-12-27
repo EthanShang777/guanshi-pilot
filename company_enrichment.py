@@ -364,7 +364,7 @@ def issuer_reviews():
     return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['companies']
 
 
-def reviewed_issuer(key, row, state, sources):
+def _issuer_line(key, row, state, sources):
     """Expand keywords only from the same approved issuer and page revision."""
     from business_queue import suitable
     from profile_business import objects
@@ -392,11 +392,65 @@ def reviewed_issuer(key, row, state, sources):
             or company.get('id')!=key or company.get('companyId')!=key or result.get('companyId')!=key
             or key in state.get('deferredPublication',{}) or key in state.get('primaryReviewPending',())
             or any(row.get(field) for field in ('namesakes','identityCandidates','legalCandidates','redirect'))
-            or any(obj.get('status')=='identity_conflict' for obj in (task,result,row.get('classification') or {}))):
+            or company.get('namesakes') or company.get('identityCandidates')
+            or company.get('registeredName') not in (None, '', legal)
+            or (result.get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')):
         return
-    claim=dict(text=line,url=url,hash=digest,method='original')
-    if statement_matches_sources(key,legal,task,claim,sources):
-        return dict(title=line,url=url,hash=digest)
+    return dict(title=line,url=url,hash=digest)
+
+
+def reviewed_issuer(key, row, state, sources):
+    """Only unconflicted companies may receive a new issuer statement."""
+    proof = _issuer_line(key, row, state, sources)
+    if not proof:
+        return
+    task = state['companies'][key]
+    if any(obj.get('status') == 'identity_conflict'
+           for obj in (task, task['result'], row.get('classification') or {})):
+        return
+    claim = dict(text=proof['title'], url=proof['url'], hash=proof['hash'], method='original')
+    if statement_matches_sources(key, row['registeredName'], task, claim, sources):
+        return proof
+
+
+def retained_issuer(key, row, state, sources, prior, recheck):
+    """Keep the exact accepted statement after a regulatory-only product scan.
+
+    The classification must already have rolled back to its queued version.
+    A third-party product check cannot approve a new issuer statement.
+    """
+    task = state['companies'].get(key) or {}
+    result = task.get('result') or {}
+    public = row.get('classification') or {}
+    if (task.get('status') != 'identity_conflict' or result.get('status') != 'identity_conflict'
+            or public.get('status') != 'queued' or public.get('products')
+            or (public.get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')
+            or not product_source_gap(task, row) or result.get('evidence')
+            or not (result.get('diagnostics') or {}).get('counts')
+            or result['diagnostics']['counts'].get('ambiguousMatches') != 0
+            or result['diagnostics']['counts'].get('matchedProducts') != 0):
+        return
+    proof = _issuer_line(key, row, state, sources)
+    if not proof:
+        return
+    registry = 'https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
+    code = state['issuerChecks'][key]['code']
+    checks = result.get('sourceAssessments') or []
+    direction = row['subsector'].get('direction')
+    if (not direction or not proof['title'].startswith(direction)
+            or registry + '?COMPANY_CODE=' + code not in (row.get('nameSources') or [])
+            or len(checks) != 1 or checks[0].get('kind') != 'regulatory'
+            or checks[0].get('companyId') != key or checks[0].get('url') != registry
+            or checks[0].get('sourceUrl') != registry
+            or not row.get('primaryId') or not row.get('name')
+            or any(obj.get('companyId') != key or obj.get('name') != row['name']
+                   or obj.get('rootId') != row['primaryId']
+                   for obj in (task['company'], public, result))):
+        return
+    if recheck is not None:
+        recheck.add(key)
+    if (prior or {}).get(key) == {'title': proof['title'], 'url': proof['url']}:
+        return proof
 
 
 def isolated_issuers(rows, profiles):
@@ -550,6 +604,10 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             expansion=reviewed_issuer(k,row,state,sources)
             if expansion:
                 yield k,'headline',expansion
+                continue
+            previous = retained_issuer(k, row, state, sources, prior, recheck)
+            if previous:
+                yield k,'retained',previous
                 continue
         # Keywords alone must not displace an independently verified statement.
         # Keep the accepted text and URL together, without borrowing other terms.

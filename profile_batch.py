@@ -342,6 +342,8 @@ class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
     def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None):
         if self.calibrating:
+            if not limit:
+                raise ValueError('Product calibration requires a normal scan')
             limit=min(limit,self.calibration_limit)
         groups={}
         homepages=homepages or {}
@@ -570,6 +572,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     w.restore_verified(state,prior['companies'])
     gate_changed=(state.get('profileQualityVersion')!=quality.VERSION or
                   state.get('subsectorVersion')!=levels.VERSION)
+    if not limit and (verify or gate_changed or not state.get('companies')):
+        raise ValueError('Profile-only refresh requires a calibrated product checkpoint')
     held={}
     frozen=protected(state)
     for key,task in state['companies'].items():
@@ -749,6 +753,9 @@ if __name__=='__main__':
     parser.add_argument('--state',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--sources',type=Path,required=True)
-    parser.add_argument('--verify-only',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--verify-only',action='store_true')
+    mode.add_argument('--profiles-only',action='store_true',
+                      help='Refresh profiles and revalidate the saved product checkpoint without new product scans')
     args=parser.parse_args()
-    run(args.sources,args.state,args.output,args.verify_only,8 if args.verify_only else 400)
+    run(args.sources,args.state,args.output,args.verify_only,0 if args.profiles_only else 8 if args.verify_only else 400)

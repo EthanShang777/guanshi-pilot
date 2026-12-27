@@ -22,6 +22,10 @@ on:
         description: Check exact historical receipts and release already-saved eligible companies only
         type: boolean
         default: false
+      profiles_only:
+        description: 'Refresh profiles and revalidate existing product checks without adding new product tasks'
+        type: boolean
+        default: false
       business_only:
         description: 'Scan current company sources and save only the business checkpoint'
         type: boolean
@@ -77,12 +81,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_FLOW: ${{ github.event.workflow_run.name }}
           SOURCE_TITLE: ${{ github.event.workflow_run.display_title }}
+          PROFILES_ONLY: ${{ inputs.profiles_only }}
           SAVED_RUN: ${{ inputs.saved_run }}
           DEFERRED_ONLY: ${{ inputs.deferred_only }}
           BUSINESS_ONLY: ${{ inputs.business_only }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
           REVIEW_BATCH: ${{ inputs.review_batch }}
         run: |
+          if [[ "$PROFILES_ONLY" == true ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$SAVED_RUN" && "$DEFERRED_ONLY" != true ]]
+            [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
+          fi
           if [[ "$DEFERRED_ONLY" == true || -n "$SAVED_RUN" ]]; then
             [[ -z "$SAVED_RUN" || ( "$DEFERRED_ONLY" != true && "$SAVED_RUN" =~ ^[1-9][0-9]*$ ) ]] || exit 1
             [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
@@ -269,6 +278,7 @@ jobs:
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
           VERIFY_ONLY: ${{ inputs.verify_only }}
           REVIEW_BATCH: ${{ inputs.review_batch }}
+          PROFILES_ONLY: ${{ inputs.profiles_only }}
         run: |
           if [ "$VERIFY_ONLY" = true ]; then
             state="$RUNNER_TEMP/company-classification/verification-state.json"
@@ -288,6 +298,10 @@ jobs:
               --output "$RUNNER_TEMP/company-classification/company-classifications.json" \
               --report "$RUNNER_TEMP/company-classification/report.json"
             exit
+          fi
+          if [[ "$PROFILES_ONLY" == true ]]; then
+            test -s "$state"
+            mode=(--profiles-only)
           fi
           export PROFILE_SOURCE_REF="$(git -C profile-input rev-parse HEAD)"
           python3 -u profile_batch.py --sources profile-input/preparation --state "$state" \

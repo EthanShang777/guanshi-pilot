@@ -101,6 +101,23 @@ class SourceTests(unittest.TestCase):
 
 
 class BatchTests(unittest.TestCase):
+    def test_profiles_only_keeps_zero_attempts_and_never_completes_a_calibration(self):
+        from copy import deepcopy
+        state=make_state(A,B)
+        worker=ParallelReview(state,Fetcher(),lambda s:None,now=lambda:NOW)
+        with self.assertRaisesRegex(ValueError,'calibration'):
+            worker.run_joint(0,{})
+        self.assertNotEqual(state['ruleCalibration']['status'],'completed')
+        state['ruleCalibration']['status']='completed'
+        before=deepcopy(state)
+        writes=[]
+        worker=ParallelReview(state,Fetcher(),lambda s:writes.append(deepcopy(s)),now=lambda:NOW)
+        worker.run_joint(0,{A:LINK})
+        self.assertEqual(worker.report['selected'],0)
+        self.assertEqual(worker.report['attempted'],0)
+        self.assertEqual(writes,[before])
+        self.assertEqual(state,before)
+
     def test_reviewed_path_requires_the_exact_prior_source_and_no_true_conflict(self):
         from profile_batch import retain_reviewed_paths
         from copy import deepcopy
