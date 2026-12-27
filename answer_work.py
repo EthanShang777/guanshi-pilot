@@ -96,6 +96,23 @@ def recent_examples(records, directory_rows):
     return examples
 
 
+def topic_map(taxonomy, concept):
+    """Use the same rules and source IDs, excluding unrelated companies' evidence."""
+    ids = {p[0] for p in concept['players']}
+    result = {k:taxonomy[k] for k in ('roots','sourceRoots','legacyGroups','primaryVersion') if k in taxonomy}
+    levels = taxonomy.get('companyLevels', {})
+    result['companyLevels'] = {cid:levels[cid] for cid in sorted(ids) if cid in levels}
+    result['levelPaths'] = {i:taxonomy['levelPaths'][i] for i in sorted(set(result['companyLevels'].values()))}
+    evidence = taxonomy.get('companyClassifications', {})
+    result['companyClassifications'] = {cid:evidence[cid] for cid in sorted(ids) if cid in evidence}
+    labels = {p[2] or '' for p in concept['players']}
+    for key in ('events','currentEvents'):
+        labels.update(e[5] or '' for e in concept[key])
+    result['rows'] = {root:{name:v for name,v in rules.items() if name in labels}
+                      for root,rules in taxonomy['rows'].items()}
+    return result
+
+
 def publish(out):
     out = Path(out)
     records = out / 'records'
@@ -215,6 +232,10 @@ def publish(out):
         facets['v2-'+slug]={v:1 for pair in sorted(pairs) for v in pair if v}
     reports = json.loads(Path('research-index.json').read_bytes())
     activity = build_relations(records, companies, players, event_groups, reports, briefs, save)
+    classification_map = read('industry-taxonomy')
+    for topic in TOPICS:
+        save('topic-map-'+topic,topic_map(classification_map, read('answer-concept-'+topic)))
+    del classification_map
     save('taxonomy', {'activity':activity, 'primary':{'v2-'+s:n for s,n in v2.LABELS.items()},'roots':ROOTS, 'branches':CHILDREN, 'aliases':DIRECTION_ALIASES, 'facets':facets, 'equivalents':FACET_EQUIVALENTS})
     save('research', reports)
     save('profiles', profiles)

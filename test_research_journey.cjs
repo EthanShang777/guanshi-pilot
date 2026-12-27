@@ -76,7 +76,9 @@ async function walk(browser,width,height){
    await snap('canvas');await adopt.click();
    await find('.react-flow__node').waitFor();await page.getByRole('button',{name:'已在此画布'}).waitFor();
    assert.equal(await page.locator('.react-flow__node').count(),1);
+   const startTopic=requests.length;
    await go('answer-work.html?type=sector&id=topic-embodied-intelligence','.industry-compact');
+   assert(!requests.slice(startTopic).some(([url])=>url.endsWith('/industry-taxonomy.json')));
    await find('[data-switch=proof]').click();await find('.industry-compact').waitFor();
    const count=await page.locator('.industry-compact tr[data-company-id]').count();
    assert(count>=5);

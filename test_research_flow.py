@@ -113,3 +113,18 @@ class ResearchFlow(unittest.TestCase):
                 for day in bundle:
                     self.assertEqual(bundle[day], json.loads((data/f'today-{day}.json').read_bytes()))
                 self.assertTrue((data/'today-2030-12-31.json').exists())
+
+
+class ScopedTaxonomy(unittest.TestCase):
+    def test_topic_map_preserves_both_bases_and_drops_unrelated_evidence(self):
+        from answer_work import topic_map
+        tax = dict(roots={},sourceRoots={}, companyLevels={'a':1,'b':0},levelPaths=[['unrelated'],['ok']],
+                   companyClassifications={'a':{'status':'verified'},'b':{'status':'queued'}},
+                   rows={'ai':{'current':1,'old':2,'also':3,'other':4}})
+        example = dict(players=[['a','Company','current']],
+                       events=[[None]*5+['old']], currentEvents=[[None]*5+['also']])
+        scoped = topic_map(tax, example)
+        self.assertEqual(scoped['companyLevels'], {'a':1})
+        self.assertEqual(scoped['levelPaths'], {1:['ok']})
+        self.assertEqual(set(scoped['companyClassifications']), {'a'})
+        self.assertEqual(scoped['rows']['ai'], {'current':1,'old':2,'also':3})

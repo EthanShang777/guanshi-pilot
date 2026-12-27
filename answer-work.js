@@ -9,7 +9,7 @@
   const objectId = /^[a-f0-9]{24}$/;
   const record = key => {
     const release=releaseVersion&&/^(?:company-overview-|company-[a-f0-9]{2}$|primary-|answer-briefs$)/.test(key);
-    const revision=release?'?v='+encodeURIComponent(releaseVersion):searchVersion&&/^(?:company-overview-|sector-view-|primary-|answer-(?:source-links|evidence-links|primary|taxonomy|activity-|concept-|version$|players-v2-|events-v2-|terms-|suggest-|companies$))/.test(key)?'?v='+searchVersion:'';
+    const revision=release?'?v='+encodeURIComponent(releaseVersion):searchVersion&&/^(?:company-overview-|sector-view-|primary-|answer-(?:topic-map-|source-links|evidence-links|primary|taxonomy|activity-|concept-|version$|players-v2-|events-v2-|terms-|suggest-|companies$))/.test(key)?'?v='+searchVersion:'';
     if (!cache.has(key)) cache.set(key, fetch('records/'+key+'.json'+revision).then(response => {
       if (!response.ok) throw Error('公开数据暂时无法读取：'+key);
       return response.json();
@@ -154,7 +154,10 @@
   }
   async function industryScope(c){
     const {id,group='',dir='',sub='',scope='',domain='',tech='',scene='',form='',model=''}=c,basis=c.basis==='historical'?'historical':'current';
-    const concept=/^topic-[a-z0-9-]+$/.test(id),[map,tax]=await Promise.all([industryLayout.mapping(),record('answer-taxonomy')]);
+    const concept=/^topic-[a-z0-9-]+$/.test(id);
+    const [map,tax]=await Promise.all([
+      concept?record('answer-topic-map-'+id.slice(6)).catch(()=>industryLayout.mapping()):industryLayout.mapping(),
+      record('answer-taxonomy')]);
     let data,players,events,title;
     if(concept){
       data=await record('answer-concept-'+id.slice('topic-'.length));title=data.name;
@@ -963,9 +966,22 @@
     }
   }
 
+  async function fundingScope(id){
+    if(!/^topic-[a-z0-9-]+$/.test(id))return industryScope({id});
+    // An unfiltered topic already contains its exact dated disclosures. Extra
+    // product and classification data is only needed on the sector page.
+    const data=await record('answer-concept-'+id.slice(6));
+    const members=new Map(data.players.map(r=>[r[0],r[1]])),unique=new Map();
+    for(const e of data.currentEvents){
+      if(members.has(e[8])&&!unique.has(e[0]))unique.set(e[0],{e,name:members.get(e[8])||e[1]});
+    }
+    const events=[...unique.values()].sort((a,b)=>b.e[2].localeCompare(a.e[2])||a.e[0].localeCompare(b.e[0]));
+    return {title:data.name,events};
+  }
+
   async function fundingAnswer(question,result){
     const id=result.sector;
-    const [scope,feed,weekly]=await Promise.all([industryScope({id}),record('today'),record('weekly-companies').catch(()=>null)]);
+    const [scope,feed,weekly]=await Promise.all([fundingScope(id),record('today'),record('weekly-companies').catch(()=>null)]);
     const end=feed.through;
     const chosen=params.get('days');
     const days=/^(0|[1-9]\d{0,2})$/.test(chosen||'') && Number(chosen)<=730?Number(chosen):result.days;
