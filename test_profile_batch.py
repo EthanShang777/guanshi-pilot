@@ -828,6 +828,17 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_full_publisher_title_includes_the_reviewed_service_role(self):
+        from profile_subsectors import reviewed_title
+        record=('9773114a542c071af1d60330','robotics-automation','通用服务机器人',
+                '佛山云未机器人科技有限公司','https://m.pedaily.cn/vc/company/822231.html',
+                'fb58d76de6662a8d99dbea181449b60643ee1331a5c4f6e6eee4bde415b49533')
+        title='高空幕墙清洗方案服务商'
+        self.assertEqual(reviewed_title(*record,title),('机器人整机','高空幕墙清洗方案'))
+        for text in ('高空幕墙清洗方案','高空幕墙清洗方案经销商','客户是'+title,title+'及其他'):
+            self.assertIsNone(reviewed_title(*record,text))
+        self.assertIsNone(reviewed_title(*record[:-1],'f'*64,title))
+
     def test_issuer_products_cannot_break_a_tie_or_cross_industries(self):
         from profile_sources import choose
         def resolve(root, *terms):
