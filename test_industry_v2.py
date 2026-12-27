@@ -4,6 +4,14 @@ from sector_atlas import PROOFS
 from primary_review import audit
 
 class Unified(unittest.TestCase):
+    def test_precise_terms_separate_components_from_systems_and_instruments(self):
+        from industry_v2 import term_path
+        for term,code in [('机器人关节谐波减速器','07.02'),('光学检测仪器设备','08.02'),
+                          ('临床研究数据库','13.03'),('倾转涵道翼eVTOL整机','10.01')]:
+            self.assertEqual(term_path(term),(*PATHS[code][:2],term))
+            self.assertIsNone(term_path('面向'+term+'客户'))
+        self.assertIsNone(term_path('机器人核心系统集成方案'))
+
     def test_direct_product_crosswalk_requires_the_existing_family(self):
         from industry_v2 import documented_product
         for key,parent,leaf,family in [
