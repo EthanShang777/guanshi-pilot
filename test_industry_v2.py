@@ -4,6 +4,14 @@ from sector_atlas import PROOFS
 from primary_review import audit
 
 class Unified(unittest.TestCase):
+    def test_design_tools_instruments_and_battery_materials_are_distinct(self):
+        from industry_v2 import term_path
+        for term,code in [('板级EDA软件','01.04'),('微纳米级测控产品','08.02'),
+                          ('机床部件','08.03'),('锂电池石墨负极材料','11.02')]:
+            self.assertEqual(term_path(term),(*PATHS[code][:2],term))
+            self.assertIsNone(term_path(term+'客户'))
+        self.assertIsNone(term_path('ASIC'))
+
     def test_published_specialties_keep_the_exact_output(self):
         from industry_v2 import term_path
         for term,code in [('机器人精密减速器','07.02'),('晶圆级先进封装检测设备','01.03'),
