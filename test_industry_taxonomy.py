@@ -101,3 +101,23 @@ class IndustryTaxonomyTests(unittest.TestCase):
                 path = classify('robotics-automation', raw)
                 self.assertEqual((path['group'], path['direction']), ('机器人整机', raw))
         self.assertEqual(classify('robotics-automation', '具身智能')['group'], '待细分')
+
+
+class CompanyBasisTests(unittest.TestCase):
+    def test_same_subject_keeps_prior_business_without_changing_disclosures(self):
+        from industry_disclosures import reviewed_company_basis
+        import copy
+        old = dict(key='697aa451d9c3b86bac5dbd03', day='2025-07-28', sectorId='materials',
+                   sub='新材料', sources=['https://m.pedaily.cn/vc/company/657370.html'])
+        recent = dict(key='c0854e0d1ad932e7051c767c', sectorId='materials', sub='')
+        args = ['62c9007ac980d77cf127ee9a', '物科金硅', dict(registeredName='宁波物科金硅新材料科技有限责任公司')]
+        visible = [recent, old]
+        before = copy.deepcopy(visible)
+        self.assertIs(reviewed_company_basis(*args, recent, visible), old)
+        self.assertEqual(before, visible)
+        for changed in [dict(key='other'),dict(sub='生物材料'),dict(sectorId='energy')]:
+            event = dict(recent, **changed)
+            self.assertIs(reviewed_company_basis(*args, event, [event,old]),event)
+        for rows in [[recent], [recent,dict(old,sources=[])], [recent,old,old]]:
+            self.assertIs(reviewed_company_basis(*args,recent,rows),recent)
+        self.assertIs(reviewed_company_basis(*args[:2],{},recent,visible),recent)

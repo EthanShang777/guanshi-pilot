@@ -20,3 +20,24 @@ def company_direction(key, recorded):
     if 'replacesDirection' in review:
         return review['currentDirection'] if recorded == review['replacesDirection'] else recorded
     return recorded or review['currentDirection']
+
+
+def reviewed_company_basis(key, name, identity, preferred, visible):
+    """Keep the issuer's sourced business separate from a later financing label.
+
+    The July 2025 event and the publisher's company header both identify the
+    silicon anode materials business. Never propagate this to event rows.
+    """
+    if (key != '62c9007ac980d77cf127ee9a' or name != '物科金硅'
+            or identity.get('registeredName') != '宁波物科金硅新材料科技有限责任公司'
+            or not preferred or preferred.get('key') != 'c0854e0d1ad932e7051c767c'
+            or preferred.get('sectorId') != 'materials'
+            or preferred.get('sub') not in ('', '材料与化工', '材料', '新材料', '硅基负极材料',
+                                            '锂电池硅基负极材料', '负极材料', '硅基负极')):
+        return preferred
+    matches = [row for row in visible
+               if row.get('key') == '697aa451d9c3b86bac5dbd03'
+               and row.get('day') == '2025-07-28' and row.get('sectorId') == 'materials'
+               and row.get('sub') == '新材料'
+               and 'https://m.pedaily.cn/vc/company/657370.html' in row.get('sources', [])]
+    return matches[0] if len(matches) == 1 else preferred
