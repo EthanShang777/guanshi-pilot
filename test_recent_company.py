@@ -34,6 +34,29 @@ class RecentCompany(TestCase):
         write(root,'deal-bb',{D:dict(companyHref=row[11],day=row[3],stage=row[5],amount=amount,parties=parties,sources=[URL])})
         write(root,'institution-cc',{I:dict(events=[[event[0],row[1],row[3],row[5],amount,'待归类','',row[11],[]]])})
         write(root,'answer-briefs',{})
+    def test_official_intro_requires_original_directory_and_matching_path(self):
+        from unittest.mock import patch
+        from industry_v2 import PATHS
+        slug, group, _=PATHS['07.01']
+        old=dict(title='船舶制造商',terms=['无人船'],url=URL)
+        edit=dict(prior=old['title'],priorIntro=old,title='制造智能无人船。',url='https://example.org/about/')
+        profile=dict(code='07.01',leaf='智能无人船',business=edit['title'],businessEvent=D,
+                     businessSource=edit['url'],sources=[edit['url']],introReview=edit)
+        for actual,leaf,replace in [(old,'智能无人船',True),(old,'其他船舶',False),
+                                    (dict(old,url=URL+'?new'),'智能无人船',False),
+                                    (dict(old,terms=['已更新']),'智能无人船',False)]:
+            with self.subTest(actual=actual,leaf=leaf),TemporaryDirectory() as t:
+                root=Path(t)
+                self.fixture(root)
+                write(root,'primary-a',{A:[slug,'机器人与自动化',group,leaf,'已核']})
+                write(root,'company-overview-aa',{A:dict(events=[D],intro=actual)})
+                write(root,'financing-profiles',{A:profile})
+                with patch('daily_profile.audit',return_value={}):
+                    project(root,date(2026,12,18),limit=0)
+                row=read(root,'company-overview-aa')[A]
+                self.assertEqual(row['intro'],dict(title=edit['title'],url=edit['url']) if replace else actual)
+                self.assertEqual(row['financingProfile']['introReview']['priorIntro'],old)
+
     def test_canonical_links_and_event_scope(self):
         for identity in [False,True]:
             with TemporaryDirectory() as t:

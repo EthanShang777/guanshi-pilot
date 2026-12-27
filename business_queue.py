@@ -546,13 +546,18 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     # Bound the extra public reads, rotating past unavailable prefixes.
     prefixes=sorted(by_prefix)
     offset=int(now.timestamp()//3600) % max(1,len(prefixes))
-    # A dedicated evidence run may consume a complete reviewed issuer batch.
-    # Ordinary scans and unrelated reviews still open at most four more shards.
+    # Ordinary scans still open at most four additional shards. In a dedicated
+    # pass, keep the issuer priority and fill unused slots with reviewed pairs.
+    # These are our own profile shards, never new requests to the publishers.
     ordered=prefixes[offset:]+prefixes[:offset]
     reads=ordered[:4]
     if bootstrap:
-        reads.extend(prefix for prefix in ordered[4:]
-                     if any('issuerCode' in REVIEWED[k] for k in by_prefix[prefix]))
+        issuers=[prefix for prefix in ordered[4:]
+                 if any('issuerCode' in REVIEWED[k] for k in by_prefix[prefix])]
+        reads.extend(issuers)
+        reads.extend(prefix for prefix in ordered[4:] if prefix not in issuers and
+                     any(REVIEWED[k].get('anchor') and REVIEWED[k].get('url')
+                         and REVIEWED[k]['anchor']!=REVIEWED[k]['url'] for k in by_prefix[prefix]))
     for prefix in reads[:32]:
         keys=by_prefix[prefix]
         url=urljoin(w.DEFAULT_BASE,'records/company-'+prefix+'.json')
@@ -600,6 +605,13 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     blocked=set()
     for k in current:
         row=rows.get(k,{})
+        # Never fall through to an article fetch while a reviewed binding is on hold.
+        if (k in REVIEWED and k not in proofs and
+                (k in pending or k in state.get('deferredPublication',{})
+                 or tasks.get(k,{}).get('quarantinedClassifications')
+                 or row.get('identityCandidates') or row.get('redirect')
+                 or not issuer_review_current(k,state))):
+            blocked.add(k)
         if (k in frozen or (k in bindings and bindings[k][2])
                 or inventory[k].get('identityCandidates') or row.get('namesakes')
                 or row.get('legalCandidates') or manual.get(k,{}).get('legalCandidates')
@@ -622,11 +634,6 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         # A checked annual report can supersede a stale issuer directory entry.
         # If its original binding changed, wait for review rather than substituting it.
         reviewed=k in REVIEWED
-        if reviewed and 'issuerCode' in REVIEWED[k] and (
-                k in pending or k in state.get('deferredPublication',{})
-                or tasks.get(k,{}).get('quarantinedClassifications')
-                or not issuer_review_current(k,state)):
-            continue
         choice=(reviewed_source(k,row) if reviewed else
                 issuer_source(names[k],state.get('issuerChecks',{}).get(k,{}),fetcher))
         if choice:

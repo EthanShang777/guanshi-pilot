@@ -463,6 +463,41 @@ class AdditionalBusinessSources(TestCase):
                 self.assertEqual(fetch.call_count,min(len(prefixes),32) if dedicated else 4)
                 self.assertEqual(len({k[:2] for k in state['businessQueue']['facts']}),fetch.call_count)
 
+    def test_dedicated_run_drains_event_reviews_without_refetching_or_relaxing_holds(self):
+        reviews={k:v for k,v in b.REVIEWED.items() if not v.get('issuerCode') and v['url']!=v['anchor']}
+        by_shard={k[:2]:k for k in reviews}
+        chosen=list(by_shard.values())[:14]
+        self.assertGreaterEqual(len(chosen),12)
+        rows={k:dict(name=reviews[k]['name'],registeredName=reviews[k]['legal'],
+                     events=[['deal.html?id='+K,'2026-12-17','','',[],[reviews[k]['anchor']]]])
+              for k in chosen}
+        inv={k:dict(row,companyId=k) for k,row in rows.items()}
+        def state():
+            return dict(companies={k:dict(active=True) for k in chosen},businessQueue={'scan':{'next':'2027'}})
+        def run(s,dedicated,protected=()):
+            f=b.SharedFetcher()
+            def shard(url):
+                return {k:v for k,v in rows.items() if k[:2]==url[-7:-5]}
+            with TemporaryDirectory() as d, patch.object(b,'cohort',return_value=set(rows)), patch.object(
+                    f,'json',side_effect=shard) as fetch, patch.object(f,'page',side_effect=AssertionError):
+                b.run(s,inv,f,Path(d),NOW,bootstrap=dedicated,protected=protected)
+                return fetch.call_count,set(s['businessQueue']['facts'])
+        ordinary=state()
+        self.assertEqual(run(ordinary,False)[0],4)
+        dedicated=state()
+        self.assertEqual(run(dedicated,True),(len(chosen),set(chosen)))
+        self.assertEqual(run(dedicated,True),(0,set(chosen)))
+        held=state()
+        held['primaryReviewPending']=chosen[:1]
+        held['deferredPublication']={chosen[1]:{}}
+        held['companies'][chosen[2]]['quarantinedClassifications']=['hold']
+        rows[chosen[3]]['events']=[]
+        rows[chosen[4]]['namesakes']=[K]
+        rows[chosen[5]]['classification']=dict(status='identity_conflict')
+        rows[chosen[6]]['registeredName']='另一主体'
+        rows[chosen[7]]['identityCandidates']=[K]
+        self.assertEqual(run(held,True,chosen[8:9])[1],set(chosen[9:]))
+
     def test_review_once_without_io_or_relaxing_holds(self):
         k,item=next(iter(b.REVIEWED.items()))
         row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']],events=[])

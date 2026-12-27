@@ -460,7 +460,9 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         info['financingProfile']=profile
         # Replace only the stale directory sentence reviewed with this path.
         edit=profile.get('introReview')
-        if edit and (info.get('intro') or {}).get('title')==edit['prior']:
+        # For reviews pinned to a specific directory entry, keep new or changed evidence untouched.
+        if (edit and (info.get('intro') or {}).get('title')==edit['prior']
+                and ('priorIntro' not in edit or info['intro']==edit['priorIntro'])):
             from industry_v2 import PATHS
             path=load('primary',cid,1)
             if tuple(path[2:4])==(PATHS[profile['code']][1],profile['leaf']) and path[0]==PATHS[profile['code']][0]:
