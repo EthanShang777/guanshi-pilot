@@ -367,6 +367,71 @@ class AdditionalBusinessSources(TestCase):
             for attr,val in [('id',K),('url',URL),('text',line+'服务'),('hash','a'*64)]:
                 self.assertFalse(b.valid_fact(k,row,dict(entry,**{attr:val})))
 
+    def test_reviewed_issuer_binds_original_profile_and_exchange(self):
+        k,item=next((k,it) for k,it in b.REVIEWED.items() if 'issuerCode' in it)
+        row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']])
+        record=b.archive_fact(row,k,*b.reviewed_source(k,row),'reviewed',NOW)
+        for change in (dict(contentHash=''),dict(issuerCode=''),dict(contentHash='b'*64),
+                       dict(issuerCode='300000'),dict(url=b.SINA.format('600000')),
+                       dict(text='子公司提供研发服务')):
+            with patch.dict(b.REVIEWED,{k:item|change}):
+                self.assertFalse(b.valid_fact(k,row,record))
+                if change!=dict(contentHash='b'*64):
+                    self.assertIsNone(b.reviewed_source(k,row))
+        for change in (dict(identityCandidates=['another']),dict(redirect=K),
+                       dict(namesakes=[K]),dict(classification=dict(status='identity_conflict')),
+                       dict(nameSources=[],sourceUrls=[item['anchor']])):
+            self.assertFalse(b.valid_fact(k,row|change,record))
+
+    def test_reviewed_issuer_requires_current_unique_roster_at_adoption_and_publication(self):
+        k,item=next((k,it) for k,it in b.REVIEWED.items() if 'issuerCode' in it)
+        row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']],events=[])
+        inv={k:dict(row,companyId=k)}
+        code=item['issuerCode']
+        state=dict(companies={k:dict(active=True)},primaryReviewPending=[],issuerChecks={},
+                   profileChecks={},subsectorChecks={},businessQueue={'scan':{'next':'2027'}})
+        f=b.SharedFetcher()
+        with TemporaryDirectory() as d, patch.object(b,'cohort',return_value={k}), patch.object(
+                f,'json',return_value={k:row}), patch.object(f,'page',side_effect=AssertionError):
+            def run(tickers):
+                state['sourceDirectory']=dict(tickers=tickers)
+                return b.run(state,inv,f,Path(d),NOW,bootstrap=True)['newRecords']
+            self.assertEqual(run({}),0)
+            self.assertEqual(run({k:'000000'}),0)
+            self.assertEqual(run({k:code,K:code}),0)
+            for field in ('primaryReviewPending','deferredPublication'):
+                state[field]=[k]
+                self.assertEqual(run({k:code}),0)
+                state[field]=[]
+            state['companies'][k]['quarantinedClassifications']=['held']
+            self.assertEqual(run({k:code}),0)
+            del state['companies'][k]['quarantinedClassifications']
+            self.assertEqual(run({k:code}),1)
+            self.assertEqual(run({k:code}),0)
+            self.assertEqual(list(publish.evidence(state,{k:row}))[0][1],'headline')
+            state['sourceDirectory']['tickers'][K]=code
+            self.assertFalse(list(publish.evidence(state,{k:row})))
+            self.assertIn(k,state['businessQueue']['facts'])
+
+    def test_only_dedicated_bootstrap_reads_additional_reviewed_issuer_shards(self):
+        reviews={k:v for k,v in b.REVIEWED.items() if v.get('issuerCode')}
+        rows={k:dict(name=v['name'],registeredName=v['legal'],nameSources=[v['anchor']])
+              for k,v in reviews.items()}
+        inv={k:dict(row,companyId=k) for k,row in rows.items()}
+        prefixes={k[:2] for k in rows}
+        self.assertGreater(len(prefixes),4)
+        for dedicated in (False,True):
+            f=b.SharedFetcher()
+            state=dict(companies={},businessQueue={'scan':{'next':'2027'}},
+                       sourceDirectory={'tickers':{k:v['issuerCode'] for k,v in reviews.items()}})
+            def shard(url):
+                return {k:v for k,v in rows.items() if k[:2]==url[-7:-5]}
+            with TemporaryDirectory() as d, patch.object(b,'cohort',return_value=set(rows)), patch.object(
+                    f,'json',side_effect=shard) as fetch, patch.object(f,'page',side_effect=AssertionError):
+                b.run(state,inv,f,Path(d),NOW,bootstrap=dedicated)
+                self.assertEqual(fetch.call_count,min(len(prefixes),32) if dedicated else 4)
+                self.assertEqual(len({k[:2] for k in state['businessQueue']['facts']}),fetch.call_count)
+
     def test_review_once_without_io_or_relaxing_holds(self):
         k,item=next(iter(b.REVIEWED.items()))
         row=dict(name=item['name'],registeredName=item['legal'],nameSources=[item['anchor']],events=[])

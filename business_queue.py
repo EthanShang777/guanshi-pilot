@@ -251,12 +251,35 @@ def reviewed_source(k,row):
     This fingerprint covers the reviewed record, not the contents of a remote page.
     """
     item=REVIEWED.get(k)
+    if item and ('issuerCode' in item or 'contentHash' in item):
+        code=item.get('issuerCode')
+        if not isinstance(code,str) or not re.fullmatch('[036][0-9]{5}',code):
+            return
+        anchor=('https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code
+                if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
+        if (item.get('anchor')!=anchor or anchor not in (row.get('nameSources') or [])
+                or item.get('url')!=SINA.format(code)
+                or not re.fullmatch('[a-f0-9]{64}',str(item.get('contentHash','')))
+                or not row.get('registeredName') or not issuer_line(item.get('text',''))
+                or any(row.get(f) for f in ('redirect','namesakes','identityCandidates','legalCandidates'))
+                or (row.get('classification') or {}).get('status')=='identity_conflict'):
+            return
     if (item and row.get('name')==item['name']
             and (row.get('registeredName') or row['name'])==item['legal']
             and item['anchor'] in w.source_urls(row)
             and item['url'].startswith('https://') and allowed(item['url']) and suitable(item['text'])):
         payload=json.dumps([k,item],sort_keys=True,ensure_ascii=False).encode()
         return item['text'],item['url'],sha256(payload).hexdigest()
+
+
+def issuer_review_current(k,state):
+    """The Shenzhen list URL is shared. Recheck the unique ID-to-ticker link."""
+    item=REVIEWED.get(k,{})
+    if 'issuerCode' not in item and 'contentHash' not in item:
+        return True
+    code=item.get('issuerCode')
+    tickers=state.get('sourceDirectory',{}).get('tickers',{})
+    return bool(code and tickers.get(k)==code and sum(v==code for v in tickers.values())==1)
 
 
 def issuer_source(name,check,fetcher):
@@ -286,6 +309,10 @@ def issuer_statement(page):
     if not re.search('↑|返回页顶',field):
         return
     line=re.split('↑|返回页顶',field,1)[0].strip().rstrip('。')
+    return issuer_line(line)
+
+
+def issuer_line(line):
     if (suitable(line) and OBJECT.search(line) and re.search('研发|制造|生产|服务|销售|开发|经营|运营|设计',line)
             and not re.search(r'[:：。;；]|一站式|全方位|行业首|董事|股东|公司名称|联系|地址|代码|证券|原主营|子公司|范围变更|不再|不含|非主营|正积极|拓展|停止|暂停|终止|转让|剥离|曾经|不涉及|许可项目|一般项目|法定代表|注册资本|\d{5,}',line)):
         return line
@@ -503,12 +530,20 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     for k in sorted(needed):
         if (tasks.get(k,{}).get('active') is not False
                 and inventory[k]['name']==REVIEWED[k]['name']
+                and issuer_review_current(k,state)
                 and not inventory[k].get('identityCandidates')):
             by_prefix[k[:2]].append(k)
     # Bound the extra public reads, rotating past unavailable prefixes.
     prefixes=sorted(by_prefix)
     offset=int(now.timestamp()//3600) % max(1,len(prefixes))
-    for prefix in (prefixes[offset:]+prefixes[:offset])[:4]:
+    # A dedicated evidence run may consume a complete reviewed issuer batch.
+    # Ordinary scans and unrelated reviews still open at most four more shards.
+    ordered=prefixes[offset:]+prefixes[:offset]
+    reads=ordered[:4]
+    if bootstrap:
+        reads.extend(prefix for prefix in ordered[4:]
+                     if any('issuerCode' in REVIEWED[k] for k in by_prefix[prefix]))
+    for prefix in reads[:32]:
         keys=by_prefix[prefix]
         url=urljoin(w.DEFAULT_BASE,'records/company-'+prefix+'.json')
         try:
@@ -577,6 +612,11 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         # A checked annual report can supersede a stale issuer directory entry.
         # If its original binding changed, wait for review rather than substituting it.
         reviewed=k in REVIEWED
+        if reviewed and 'issuerCode' in REVIEWED[k] and (
+                k in pending or k in state.get('deferredPublication',{})
+                or tasks.get(k,{}).get('quarantinedClassifications')
+                or not issuer_review_current(k,state)):
+            continue
         choice=(reviewed_source(k,row) if reviewed else
                 issuer_source(names[k],state.get('issuerChecks',{}).get(k,{}),fetcher))
         if choice:

@@ -200,6 +200,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # Preserve all commit ancestry. Fetch file bodies for the current
+          # worktrees and any historical versions actually used by verification.
+          filter: blob:none
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
