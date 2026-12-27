@@ -121,6 +121,26 @@ def reviewed_view(rows,scope):
     return independent_rows(rows,prior,receipt,scope,approved),prior,approved
 
 
+def check_fund_view(full, published, deferred):
+    """Only undisclosed references to queued events may be absent on Pages."""
+    if not full or full.keys()!=published.keys():
+        raise ValueError('Fund inventory changed in the independent view')
+    held=0
+    for fund, state in full.items():
+        missing=state['missingEventIds']
+        if any(deal['key'] in deferred for deal in state['cases']):
+            raise ValueError('Deferred event has a disclosed fund allocation')
+        keep=[key for key in missing if key not in deferred]
+        count=len(missing)-len(keep)
+        if len(set(missing))!=len(missing) or state['totalEvents']!=len(missing)+state['disclosedEvents']:
+            raise ValueError('Invalid fund event inventory')
+        expected=dict(state,missingEventIds=keep,totalEvents=state['totalEvents']-count)
+        if expected!=published[fund]:
+            raise ValueError('Unrelated fund relationship changed: '+fund)
+        held+=count
+    print('All fund allocations preserved. Undisclosed links held in history queue:',held)
+
+
 def main(*, inspect_rows=None):
     import d1
     import fund_master as funds
@@ -147,15 +167,27 @@ def main(*, inspect_rows=None):
         inspect_rows(rows)
     scope=os.environ.get('SYNCED_LINKS')
     if scope:
-        rows,prior,approved=reviewed_view(rows,scope)
+        from copy import deepcopy
+        from record_identity import stable_id
+        view,prior,approved=reviewed_view(rows,scope)
+        included={r['event_id'] for r in view}
+        deferred={stable_id('event',r['event_id']) for r in rows if r['event_id'] not in included}
+        if Path('public').exists():
+            raise ValueError('Prior Pages artifact has not been isolated')
+        # Audit all synchronized rows first, including queued events. Do not
+        # reuse any of their output files or mutated records for the release.
+        rows=deepcopy(rows)
     coverage=build(rows,facts,institution_facts=evidence)
-    if scope:
-        check_events(prior,event_inventory(Path('public/records')),approved)
     existing={row[0]:row for row in facts if row[1] in ('coverage','deal_link')}
     expected={row[0]:row for row in funds.coverage_facts(coverage)}
     if existing!=expected:
         raise ValueError('Fund relationships differ from the prior synchronized build')
     print('Read-only full snapshot, verified fund relationships:',len(existing))
+    if scope:
+        Path('public').rename(Path(os.environ['RUNNER_TEMP'])/'audited-full-snapshot')
+        projected=build(view,facts,institution_facts=evidence)
+        check_fund_view(coverage,projected,deferred)
+        check_events(prior,event_inventory(Path('public/records')),approved)
 
 
 if __name__=='__main__':

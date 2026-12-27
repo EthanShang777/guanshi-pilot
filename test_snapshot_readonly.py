@@ -145,3 +145,24 @@ class SnapshotReadOnly(unittest.TestCase):
             (base/'manifest.json').write_text('{"events":2}')
             with self.assertRaises(ValueError):
                 event_inventory(base)
+
+    def test_only_queued_undisclosed_fund_references_are_isolated(self):
+        from snapshot_readonly import check_fund_view
+        base=dict(missingEventIds=['old','pending'],totalEvents=3,disclosedEvents=1,
+                  cases=[dict(key='signed',amountFen=1500)],totalsFen={'cash':1500},lpStatus='reviewed')
+        scoped=dict(base,missingEventIds=['old'],totalEvents=2)
+        check_fund_view({'fund':base},{'fund':scoped},{'pending'})
+        self.assertEqual(base['missingEventIds'],['old','pending'])
+        for changed in ({}, {'fund':base}, {'fund':dict(scoped,totalEvents=3)},
+                        {'fund':dict(scoped,missingEventIds=['pending'])},
+                        {'fund':dict(scoped,totalsFen={'cash':0})},
+                        {'fund':dict(scoped,cases=[dict(key='signed',amountFen=1)])},
+                        {'fund':dict(scoped,lpStatus='changed')}):
+            with self.assertRaises(ValueError):
+                check_fund_view({'fund':base},changed,{'pending'})
+        for invalid in (dict(base,missingEventIds=['old','old']),dict(base,totalEvents=4),
+                        dict(base,cases=[dict(key='pending',amountFen=1500)])):
+            with self.assertRaises(ValueError):
+                check_fund_view({'fund':invalid},{'fund':scoped},{'pending'})
+        with self.assertRaises(ValueError):
+            check_fund_view({'fund':base},{'fund':scoped},{'other'})
