@@ -28,12 +28,14 @@ def reviewed_company_basis(key, name, identity, preferred, visible):
     The July 2025 event and the publisher's company header both identify the
     silicon anode materials business. Never propagate this to event rows.
     """
-    if (key != '62c9007ac980d77cf127ee9a' or name != '物科金硅'
-            or identity.get('registeredName') != '宁波物科金硅新材料科技有限责任公司'
+    legal = '宁波物科金硅新材料科技有限责任公司'
+    # The latest disclosure can use the legal name before archive names are applied.
+    if (key != '62c9007ac980d77cf127ee9a' or name not in ('物科金硅', legal)
+            or identity.get('name') != '物科金硅' or identity.get('registeredName') != legal
+            or identity.get('legalCandidates')
             or not preferred or preferred.get('key') != 'c0854e0d1ad932e7051c767c'
-            or preferred.get('sectorId') != 'materials'
-            or preferred.get('sub') not in ('', '材料与化工', '材料', '新材料', '硅基负极材料',
-                                            '锂电池硅基负极材料', '负极材料', '硅基负极')):
+            or preferred.get('day') != '2026-12-25'
+            or preferred.get('sectorId') != 'materials' or preferred.get('sub') != ''):
         return preferred
     matches = [row for row in visible
                if row.get('key') == '697aa451d9c3b86bac5dbd03'

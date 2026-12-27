@@ -109,13 +109,15 @@ class CompanyBasisTests(unittest.TestCase):
         import copy
         old = dict(key='697aa451d9c3b86bac5dbd03', day='2025-07-28', sectorId='materials',
                    sub='新材料', sources=['https://m.pedaily.cn/vc/company/657370.html'])
-        recent = dict(key='c0854e0d1ad932e7051c767c', sectorId='materials', sub='')
-        args = ['62c9007ac980d77cf127ee9a', '物科金硅', dict(registeredName='宁波物科金硅新材料科技有限责任公司')]
+        recent = dict(key='c0854e0d1ad932e7051c767c', day='2026-12-25', sectorId='materials', sub='')
+        args = ['62c9007ac980d77cf127ee9a', '物科金硅', dict(name='物科金硅', registeredName='宁波物科金硅新材料科技有限责任公司')]
         visible = [recent, old]
         before = copy.deepcopy(visible)
         self.assertIs(reviewed_company_basis(*args, recent, visible), old)
+        args[1] = args[2]['registeredName']
+        self.assertIs(reviewed_company_basis(*args, recent, visible), old)
         self.assertEqual(before, visible)
-        for changed in [dict(key='other'),dict(sub='生物材料'),dict(sectorId='energy')]:
+        for changed in [dict(key='other'),dict(day='2026-12-26'),dict(sub='生物材料'),dict(sectorId='energy')]:
             event = dict(recent, **changed)
             self.assertIs(reviewed_company_basis(*args, event, [event,old]),event)
         for rows in [[recent], [recent,dict(old,sources=[])], [recent,old,old]]:
