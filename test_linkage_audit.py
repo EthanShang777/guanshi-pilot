@@ -11,6 +11,25 @@ from history_worker.linkage_audit import qcc_replay
 
 
 class LinkageAuditTest(unittest.TestCase):
+    def test_read_only_comparison_requires_all_levels_and_totals(self):
+        import publication_guard as guard
+        from history_worker.linkage_audit import coverage_check
+        before=dict(run='1',rows={'id':[3,3,3]},introduced=1,cohort=1,recent=[],window=[])
+        after=dict(before,run='2')
+        with TemporaryDirectory() as d, patch.dict(os.environ,GITHUB_RUN_ID='2'), \
+                patch.object(guard,'baseline',return_value=before), patch.object(guard,'live',return_value={}), \
+                patch.object(guard,'snapshot',return_value=after) as check:
+            root=Path(d)
+            (root/'identity.json').write_text('{"company":{}}')
+            (root/'financing-profiles.json').write_text('{}')
+            coverage_check(root,{}, {})
+            check.assert_called_once_with(root,'2',candidate=True)
+            for change in (dict(rows={'id':[3,1,3]}),dict(rows={'id':[3,3,0]}),
+                           dict(introduced=0),dict(cohort=0),dict(financing={'errors':['broken']})):
+                check.return_value=after|change
+                with self.assertRaises(ValueError):
+                    coverage_check(root,{}, {})
+
     def test_diagnostic_preserves_every_link(self):
         parties=[['A','institution.html?id='+'a'*24]]
         row=['a','name',[],'2026-12-26','sector','Seed','250万美元',['A'],'','','','company']
@@ -56,6 +75,8 @@ class LinkageAuditTest(unittest.TestCase):
         flow=Path('.github/workflows/history-finance-preflight.yml').read_text()
         probe,other=flow.split('  links:\n')[1].split('\n  verify:\n')
         self.assertIn('inputs.linkage_only && !inputs.enqueue',probe)
+        self.assertIn('ref: codex/company-classification-state',probe)
+        self.assertIn('sparse-checkout: classification-state.json',probe)
         self.assertIn('!inputs.linkage_only',other.splitlines()[0])
         for forbidden in ('contents: write','git push','publish_master.py','sync_financing.py','enqueue.py'):
             self.assertNotIn(forbidden,probe)

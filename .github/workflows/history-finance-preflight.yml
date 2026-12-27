@@ -35,6 +35,13 @@ jobs:
           path: queue
           sparse-checkout: preparation/qcc-candidates
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/company-classification-state
+          path: classification-input
+          sparse-checkout: classification-state.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

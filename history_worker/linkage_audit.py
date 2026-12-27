@@ -1,5 +1,6 @@
 """Read-only historical preflight. Only event IDs and aggregate checks leave the runner."""
 import json
+import os
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -32,6 +33,46 @@ def qcc_replay(rows, queue):
     return selected
 
 
+def diagnostic_flags(company, profile, task, audit, matches, isolated):
+    """Expose evidence conditions for a failed comparison without exporting the source records."""
+    return dict(profileFields=sorted(profile), companyStatus=(company.get('classification') or {}).get('status'),
+                taskStatus=task.get('status'), businessStatus=audit.get('status'), isolated=isolated,
+                duplicateNames=matches, namesakes=bool(company.get('namesakes')),
+                disputed=bool(company.get('legalCandidates') or company.get('identityCandidates')),
+                taskName=task.get('company',{}).get('name')==company.get('name'),
+                alias=bool(company.get('registeredName')), profileEvidence=bool(company.get('profileEvidence')))
+
+
+def coverage_check(root, state, audit):
+    """Run the real comparison on the runner's disposable build, never on a writable database."""
+    from collections import Counter
+    import company_enrichment as enrichment
+    import publication_guard as guard
+    run=os.environ['GITHUB_RUN_ID']
+    marker=guard.live('company-coverage.json',run)
+    with TemporaryDirectory() as tmp:
+        before=guard.baseline(marker,Path(tmp))
+    rows={k:r for shard in root.glob('company-??.json')
+          for k,r in guard.read(shard).items() if not r.get('redirect')}
+    profiles=guard.read(root/'financing-profiles.json')
+    isolated=enrichment.isolated_issuers(rows,profiles)
+    names={k:enrichment.normalized_name(r.get('registeredName') or r['name']) for k,r in rows.items()}
+    counts=Counter(names.values())
+    for k in ('62c9007ac980d77cf127ee9a','34f508d7834ce050afe6da6d'):
+        if k in rows:
+            print('Coverage dependencies',k,diagnostic_flags(rows[k],profiles.get(k,{}),
+                  state['companies'].get(k,{}),audit[k],counts[names[k]],k in isolated),
+                  'current path',guard.read(root/('primary-'+k[0]+'.json'))[k][:5],flush=True)
+    after=guard.snapshot(root,run,candidate=True)
+    report=guard.compare(before,after,guard.read(root/'identity.json')['company'])
+    if guard.live('company-coverage.json',run)!=marker:
+        raise ValueError('Published baseline changed during preflight')
+    print('Read-only coverage',report['baseline'],report['checked'],'companies',
+          len(report['losses']),'losses',report['losses'][:8],report['reducedTotals'],flush=True)
+    if report['losses'] or report['reducedTotals'] or after.get('financing',{}).get('errors'):
+        raise ValueError('Read-only publication comparison failed')
+
+
 def check_indexes(root):
     import profile_subsectors
     import recent_company
@@ -55,10 +96,21 @@ def check_indexes(root):
             or len(deal['parties'])!=7 or overview['events'].count(eid)!=1):
         raise ValueError('Seed event missing from company overview or terms changed')
     print('Seed event, seven participants and overview confirmed',eid,'through',read('today.json')['through'])
-    summary=recent_company.project(root,date.today(),limit=0)
+    import company_enrichment as enrichment
+    import publication_guard as guard
+    read_state=Path('classification-input/classification-state.json')
+    state=guard.read(read_state)
+    def prior(keys):
+        return enrichment.accepted_intros(keys,lambda name:guard.live(name,os.environ['GITHUB_RUN_ID']+'-intro'))
+    with TemporaryDirectory() as temp:
+        report=Path(temp)/'enrichment.json'
+        enrichment.project(root,state,report,prior=prior)
+        audit=guard.read(report)['items']
+    summary=recent_company.project(root,date.today(),prior=recent_company.previous(),limit=0)
     print('Recent institution backlinks',summary['institutionBacklinks'])
     if failed:
         raise ValueError('Unconfirmed subsector decisions')
+    coverage_check(root,state,audit)
 
 
 if __name__=='__main__':
