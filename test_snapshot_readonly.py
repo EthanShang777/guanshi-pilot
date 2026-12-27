@@ -99,3 +99,49 @@ class SnapshotReadOnly(unittest.TestCase):
         self.assertLess(after,flow.index('verify_links(Path('))
         self.assertLess(flow.index('verify_links(Path('),flow.index('python3 publication_guard.py'))
         self.assertLess(flow.index('python3 publication_guard.py'),flow.index('uses: actions/upload-pages-artifact@'))
+
+    def test_unpublished_history_stays_out_of_the_readonly_view(self):
+        from snapshot_readonly import independent_rows,check_events
+        rows=[dict(event_id=x) for x in ('prior','pending','added')]
+        old,pending,added=[stable_id('event',r['event_id']) for r in rows]
+        prior={old:('company',)}
+        key='records/deal-'+pending[:2]+'.json:'+pending
+        known='records/deal-'+old[:2]+'.json:'+old
+        scope=dict(fingerprint='x',refs=[key,known])
+        receipt=dict(scope=scope,records={key:None,known:'old hash'})
+        actual=independent_rows(rows,prior,receipt,'x',{added})
+        self.assertEqual(actual,[rows[0],rows[2]])
+        self.assertEqual(len(rows),3)
+        self.assertIsNone(receipt['records'][key])
+        accepted=prior|{added:('company',)}
+        check_events(prior,accepted,{added})
+        for altered in (prior,accepted|{pending:('unexpected',)},accepted|{old:('changed',)},
+                        {added:('company',)},accepted|{added:('redirect',old)}):
+            with self.assertRaises(ValueError):
+                check_events(prior,altered,{added})
+        for source,base,stamp,approved in [(rows,prior,'y',{added}),(rows,prior,'x',{pending}),
+                (rows,prior,'x',{old}),(rows[:2],prior,'x',{added}),
+                (rows+rows,prior,'x',{added}),(rows,prior|{pending:('other',)},'x',{added})]:
+            with self.assertRaises(ValueError):
+                independent_rows(source,base,receipt,stamp,approved)
+
+    def test_scoped_links_preserve_deals_and_redirects(self):
+        from snapshot_readonly import event_inventory
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as name:
+            base=Path(name)
+            key='a'*24
+            alias='b'*24
+            (base/'manifest.json').write_text('{"events":1}')
+            (base/'deal-aa.json').write_text(json.dumps({key:dict(key=key,companyHref='company.html?id='+'c'*24,
+                day='2026-12-01',stage='Seed',amount='未披露',parties=[],sources=[])}))
+            (base/'deal-bb.json').write_text(json.dumps({alias:dict(redirect=key)}))
+            other='c'*24
+            (base/'deal-cc.json').write_text(json.dumps({other:dict(key=other,companyHref='company.html?id='+'d'*24,
+                day='2026-12-01',stage='股权转让',amount='未披露',parties=[],sources=[])}))
+            inventory=event_inventory(base)
+            self.assertEqual(inventory[alias],('redirect',key))
+            self.assertEqual(set(inventory),{key,alias,other})
+            (base/'manifest.json').write_text('{"events":2}')
+            with self.assertRaises(ValueError):
+                event_inventory(base)
