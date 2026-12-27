@@ -407,6 +407,20 @@ class SubsectorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.validate(d,k)
 
+    def test_compound_roles_still_require_one_pinned_specialty(self):
+        import profile_subsectors as p
+        k='a'*24
+        term='泌尿手术机器人'
+        g='医疗器械与诊断'
+        fields=(k,'health','医疗器械',LEGAL,LINK,'b'*64)
+        for suffix,acceptable in [('研发推广商',True),('研发制备商',True),('研发代理商',False),
+                                   ('研发及材料销售',False),('研发推广商兼医院',False)]:
+            title=term+suffix
+            pin=p.title_binding(*fields,title,g,term)
+            with patch.object(p,'title_reviews',return_value={k:[g,term,pin]}):
+                self.assertEqual(bool(p.reviewed_title(*fields,title)),acceptable)
+                self.assertFalse(p.reviewed_title(*fields,term+'生产经营商'))
+
     def test_independent_review_requires_exact_identity_and_path(self):
         from profile_subsectors import REVIEWED_BUSINESS,decide,validate
         k,d=next(iter(REVIEWED_BUSINESS.items()))

@@ -269,7 +269,16 @@ def issuer_source(name,check,fetcher):
     page=future.result()
     if issuer(name,code,page)!=fact:
         return
+    line=issuer_statement(page)
+    if line:
+        return line,fact['url'],fact['hash']
+
+
+def issuer_statement(page):
+    """Extract only the delimited business field of a previously bound issuer page."""
     text=normalize('NFKC',' '.join(page['text'].split()))
+    if text.count('主营业务:')!=1:
+        return
     field=text.split('主营业务:',1)[1]
     # No clipping, page footers or speculative text. Require the field terminator.
     if not re.search('↑|返回页顶',field):
@@ -277,7 +286,7 @@ def issuer_source(name,check,fetcher):
     line=re.split('↑|返回页顶',field,1)[0].strip().rstrip('。')
     if (suitable(line) and OBJECT.search(line) and re.search('研发|制造|生产|服务|销售|开发|经营|运营|设计',line)
             and not re.search(r'[:：。;；]|一站式|全方位|行业首|董事|股东|公司名称|联系|地址|代码|证券|原主营|子公司|范围变更|不再|不含|非主营|正积极|拓展|停止|暂停|终止|转让|剥离|曾经|不涉及|许可项目|一般项目|法定代表|注册资本|\d{5,}',line)):
-        return line,fact['url'],fact['hash']
+        return line
 
 
 def archive_fact(row,k,line,url,digest,method,now):

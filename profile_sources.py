@@ -170,6 +170,12 @@ def stocks(state,tickers,names,roots,fetcher,now,limit):
         try:
             page=fetcher.page(SINA.format(code),now)
             fact=issuer(names[k],code,page)
+            if fact and fact['terms']:
+                # Preserve the bound field for review during the same public read.
+                from business_queue import issuer_statement
+                line=issuer_statement(page)
+                if line and all(t in line for t in fact['terms']):
+                    fact['businessCandidate']=line
             stats['bound' if fact else 'unbound']+=1
             failures=0 if fact else failures+1
             days=30 if fact else 7

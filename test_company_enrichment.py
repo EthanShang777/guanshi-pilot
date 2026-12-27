@@ -345,3 +345,41 @@ class HeadlineContinuity(unittest.TestCase):
         self.assertEqual(accepted_intros([self.k],data.get),{})
         marker['run']='12'
         with self.assertRaises(ValueError):accepted_intros([self.k],data.get)
+
+
+class IssuerStatementTests(unittest.TestCase):
+    def test_exact_issuer_statement_and_ambiguity_holds(self):
+        import copy
+        from company_enrichment import issuer_reviews, ISSUER
+        from profile_sources import identity
+        from profile_business import objects
+        k,(legal,code,digest,text)=next(iter(issuer_reviews().items()))
+        url=ISSUER.format(code)
+        row=dict(name='受核验主体',registeredName=legal,subsector=dict(url=url))
+        company=dict(companyId=k,id=k,registeredName=legal)
+        task=dict(active=True,company=company,result=dict(companyId=k))
+        fact=dict(url=url,hash=digest,terms=objects(text,True))
+        check=dict(identity=identity(legal),code=code,fact=fact)
+        s=dict(companies={k:task},profileChecks={},subsectorChecks={},primaryReviewPending=[],
+               issuerChecks={k:check})
+        def project(state,r=row):
+            return list(evidence(state,{k:r},isolated=set()))
+        self.assertEqual(project(s),[(k,'headline',dict(title=text,url=url,hash=digest))])
+        for field,value in [('hash','0'*64),('terms',['电力巡检机器人']),('businessCandidate',text+'另有其他业务')]:
+            changed=copy.deepcopy(s)
+            changed['issuerChecks'][k]['fact'][field]=value
+            self.assertEqual(project(changed)[0][1],'terms')
+        for field,value in [('identityCandidates',[k]),('subsector',{}),
+                            ('classification',{'status':'identity_conflict'})]:
+            self.assertFalse(any(reason=='headline' for _,reason,_ in project(s,row|{field:value})))
+        for field,value in [('deferredPublication',{k:{}}),('primaryReviewPending',[k])]:
+            self.assertFalse(any(reason=='headline' for _,reason,_ in project(s|{field:value})))
+        for field,value in [('quarantinedClassifications',[k]),('company',dict(company,id='b'*24))]:
+            self.assertFalse(any(reason=='headline' for _,reason,_ in project(s|{'companies':{k:task|{field:value}}})))
+
+    def test_issuer_field_requires_the_delimiter_and_rejects_other_sections(self):
+        from business_queue import issuer_statement
+        line='储能电池的研发、生产和销售'
+        for tail in ('','。其他业务 ↑',' 已停止经营 ↑',' 主营业务:其他 ↑'):
+            self.assertIsNone(issuer_statement({'text':'主营业务:'+line+tail}))
+        self.assertEqual(issuer_statement({'text':'主营业务:'+line+' ↑'}),line)

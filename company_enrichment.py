@@ -312,6 +312,46 @@ def statement_matches_sources(key, legal, task, fact, sources):
     return source[2] == fact['hash'] and not source[0]
 
 
+@lru_cache(None)
+def issuer_reviews():
+    return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['companies']
+
+
+def reviewed_issuer(key, row, state, sources):
+    """Expand keywords only from the same approved issuer and page revision."""
+    from business_queue import suitable
+    from profile_business import objects
+    expected=issuer_reviews().get(key)
+    if not expected or len(sources)!=1:
+        return
+    legal,code,digest,line=expected
+    url=ISSUER.format(code)
+    check=state.get('issuerChecks',{}).get(key,{})
+    fact=check.get('fact') or {}
+    task=state.get('companies',{}).get(key,{})
+    company=task.get('company') or {}
+    result=task.get('result') or {}
+    if (not LEGAL.fullmatch(legal) or row.get('registeredName')!=legal
+            or (row.get('subsector') or {}).get('url')!=url
+            or not re.fullmatch('[036][0-9]{5}',code) or check.get('code')!=code
+            or check.get('identity')!=sha256(normalized_name(legal).encode()).hexdigest()
+            or not HASH.fullmatch(digest) or fact.get('hash')!=digest or fact.get('url')!=url
+            or not fact.get('terms') or fact['terms']!=objects(line,True)
+            or any(word not in line for word in fact['terms'])
+            or sources.get(url)!=(None,fact['terms'],digest)
+            or fact.get('businessCandidate',line)!=line
+            or not clean(line,True) or not suitable(line) or re.search('布局|筹备|预期|有意|拟开展',line)
+            or task.get('active') is not True or task.get('quarantinedClassifications')
+            or company.get('id')!=key or company.get('companyId')!=key or result.get('companyId')!=key
+            or key in state.get('deferredPublication',{}) or key in state.get('primaryReviewPending',())
+            or any(row.get(field) for field in ('namesakes','identityCandidates','legalCandidates','redirect'))
+            or any(obj.get('status')=='identity_conflict' for obj in (task,result,row.get('classification') or {}))):
+        return
+    claim=dict(text=line,url=url,hash=digest,method='original')
+    if statement_matches_sources(key,legal,task,claim,sources):
+        return dict(title=line,url=url,hash=digest)
+
+
 def isolated_issuers(rows, profiles):
     from issuer_review import conflicts, disclosed_claims
     from issuer_quarantine import components, timeline
@@ -439,6 +479,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             yield k,'pending',None
             continue
         headlines = {h for h,_,_ in sources.values() if clean(h, True)}
+        if not headlines and k not in statements and k in issuer_reviews():
+            expansion=reviewed_issuer(k,row,state,sources)
+            if expansion:
+                yield k,'headline',expansion
+                continue
         # Keywords alone must not displace an independently verified statement.
         # Keep the accepted text and URL together, without borrowing other terms.
         fact = statements.get(k)

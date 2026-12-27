@@ -262,7 +262,8 @@ def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
     group,direction,pin=approval
     if (not re.fullmatch(r'[一-龥A-Za-z0-9-]{3,22}',direction)
             or not headline.startswith(direction)
-            or not re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研产销|研制|制作|发行|运营|产销){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商)',
+            or not re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研产销|研制|制作|发行|运营|产销){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商|'
+                                r'研发(?:及产业化|推广商|经营商|生产供应|、生产提供商|制备商|及临床应用|转化商)|生产(?:经销商|经营商|销售及精密加工))',
                                 headline[len(direction):])
             or depth(root,group,direction)!=3 or depth(root,*source_path(root,raw))>=3
             or not (LEGAL.fullmatch(legal or '') and (PE.fullmatch(url or '') or KR.fullmatch(url or '')))
