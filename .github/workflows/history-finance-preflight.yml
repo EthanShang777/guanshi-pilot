@@ -4,6 +4,10 @@ on:
     - cron: '27 20 * * *'
   workflow_dispatch:
     inputs:
+      linkage_only:
+        description: Check company links and replay QCC candidates against a read-only snapshot
+        type: boolean
+        default: false
       enqueue:
         type: boolean
         default: false
@@ -14,8 +18,36 @@ concurrency:
   cancel-in-progress: false
   queue: max
 jobs:
+  links:
+    if: github.repository == 'EthanShang777/guanshi-pilot' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.linkage_only && !inputs.enqueue
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PYTHONPATH: .:history_worker
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/history-daily-queue
+          path: queue
+          sparse-checkout: preparation/qcc-candidates
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test linkage and read-only guards
+        run: ACCOUNT=offline python3 -m unittest test_snapshot_readonly test_recent_company test_qcc_packet test_linkage_audit
+      - name: Inspect the synchronized snapshot without enqueue or publication
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_MIN_REQUEST_INTERVAL_SECONDS: '0.32'
+        run: python3 -u history_worker/linkage_audit.py
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.linkage_only
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:

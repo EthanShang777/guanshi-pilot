@@ -254,6 +254,24 @@ def recent_rows(root, today):
             if cutoff.isoformat()<=r[3]<=today.isoformat()]
 
 
+def linkage_differences(row, deal, events, combined, nonfinancing, info):
+    """Report only the broken links, never the underlying company or investor data."""
+    differences=[]
+    if deal.get('companyHref')!=row[11]:differences.append('companyHref')
+    if len(events)!=1:differences.append('eventCount')
+    if [p[0] for p in deal.get('parties',[])]!=row[7]:differences.append('partyNames')
+    if deal.get('investors',row[7])!=row[7]:differences.append('investors')
+    if [deal.get('day'),deal.get('stage')]!=[row[3],row[5]]:differences.append('dayStage')
+    if (deal.get('amount') or '')!=(row[6] or '') and not combined:differences.append('indexAmount')
+    if len(events)==1:
+        event=events[0]
+        if event[1:4]!=[row[3],row[5],deal.get('amount')]:differences.append('companyTerms')
+        if event[4]!=deal.get('parties'):differences.append('companyParties')
+        if event[5]!=deal.get('sources'):differences.append('companySources')
+    if row[0] not in info['events'] and not nonfinancing:differences.append('overview')
+    return differences
+
+
 def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
     from disclosure_linkage import candidates, check_reviewed
     from record_identity import reviewed_rules
@@ -281,15 +299,9 @@ def project(root, today, fetch=article, prior=None, limit=90, seconds=120):
         amount=deal.get('amount') or ''
         combined=bool(not r[6] and re.search(r'合计|累计|首批交割|首次交割|首关',amount))
         nonfinancing = r[0] not in info['events'] and not financing_eligible(r[5])
-        if (deal.get('companyHref')!=r[11] or len(events)!=1
-                or [p[0] for p in deal.get('parties',[])]!=r[7]
-                or deal.get('investors',r[7])!=r[7]
-                or [deal.get('day'),deal.get('stage')]!=[r[3],r[5]]
-                or (amount!=(r[6] or '') and not combined)
-                or events[0][1:4]!=[r[3],r[5],deal.get('amount')]
-                or events[0][4]!=deal.get('parties') or events[0][5]!=deal.get('sources')
-                or (r[0] not in info['events'] and not nonfinancing)):
-            errors.append([r[0],'company/deal/index mismatch']);continue
+        differences=linkage_differences(r,deal,events,combined,nonfinancing,info)
+        if differences:
+            errors.append([r[0],'company/deal/index mismatch',differences]);continue
         for name,href in deal.get('parties',[]):
             if role_only(name):continue
             iid=identifier(href,'institution')

@@ -15,7 +15,7 @@ def verify_facts(current, required):
         raise ValueError('Cloud facts differ from the prepared snapshot')
 
 
-def main():
+def main(*, inspect_rows=None):
     import d1
     import fund_master as funds
     import institution_evidence as institutions
@@ -36,7 +36,10 @@ def main():
     verify_facts(facts,funds.seed_facts(json.loads(funds.SEED.read_text())))
     evidence=institutions.read_facts(db,d1.query)
     verify_facts(evidence,institutions.compile_evidence(json.loads(institutions.SEED.read_text())))
-    coverage=build(cloud_rows(db),facts,institution_facts=evidence)
+    rows=cloud_rows(db)
+    if inspect_rows is not None:
+        inspect_rows(rows)
+    coverage=build(rows,facts,institution_facts=evidence)
     existing={row[0]:row for row in facts if row[1] in ('coverage','deal_link')}
     expected={row[0]:row for row in funds.coverage_facts(coverage)}
     if existing!=expected:
