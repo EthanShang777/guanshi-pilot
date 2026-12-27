@@ -175,6 +175,9 @@ def retain_independent_entities(root, temp, scope, prior, additions):
     if frozen['fingerprint']!=scope or snapshots(frozen,source)!=stamp['records']:
         raise ValueError('Changed source for independent entities')
     current=snapshots(frozen,root)
+    from reviewed_link_append import EVENT,checked_history
+    if EVENT in additions:
+        current=checked_history(current,stamp,root,temp)
     grouped=defaultdict(list)
     for ref,pin in stamp['records'].items():
         if current[ref]!=pin:
@@ -217,7 +220,10 @@ def retain_independent_entities(root, temp, scope, prior, additions):
         data=json.loads(target.read_bytes())
         data.update(kept)
         target.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
-    if snapshots(frozen,root)!=stamp['records']:
+    final=snapshots(frozen,root)
+    if EVENT in additions:
+        final=checked_history(final,stamp,root,temp)
+    if final!=stamp['records']:
         raise ValueError('Frozen row selection did not preserve the exact receipt')
     print('Original independent records selected:',sum(map(len,planned.values())))
 
@@ -240,6 +246,27 @@ def check_fund_view(full, published, deferred):
             raise ValueError('Unrelated fund relationship changed: '+fund)
         held+=count
     print('All fund allocations preserved. Undisclosed links held in history queue:',held)
+
+
+def verify_disclosures(base, root):
+    from collections import Counter
+    fields=('registrationDisclosures','portfolioDisclosures','shareholdingDisclosures')
+    for kind in ('company','institution'):
+        def inventory(folder):
+            result={}
+            for file in (folder/'records').glob(kind+'-??.json'):
+                for k,row in json.loads(file.read_bytes()).items():
+                    for field in fields:
+                        if field in row:
+                            result[k,field]=row[field]
+            return result
+        prior=inventory(base)
+        current=inventory(root)
+        if prior!=current:
+            diff=[pair for pair in prior.keys()|current.keys() if prior.get(pair)!=current.get(pair)]
+            print('Changed disclosures',len(diff),sorted(diff)[:6])
+            raise ValueError('Approved investment disclosures changed')
+        print('Preserved',kind,'disclosure rows:',Counter(f for _,f in prior))
 
 
 def main(*, inspect_rows=None):
@@ -286,7 +313,14 @@ def main(*, inspect_rows=None):
     print('Read-only full snapshot, verified fund relationships:',len(existing))
     if scope:
         Path('public').rename(Path(os.environ['RUNNER_TEMP'])/'audited-full-snapshot')
-        projected=build(view,facts,institution_facts=evidence)
+        # D1 also contains queued portfolio observations outside this release.
+        # Use the exact previous reviewed disclosures on both sides, after the
+        # full D1 comparison above. Refuse if any published evidence differs.
+        base=Path(os.environ['RUNNER_TEMP'])/'prior-public-snapshot'
+        published=institutions.compile_evidence(json.loads(institutions.SEED.read_text()))
+        verify_facts(evidence,published)
+        projected=build(view,facts,institution_facts=published)
+        verify_disclosures(base,Path('public'))
         check_fund_view(coverage,projected,deferred)
         current=event_inventory(Path('public/records'))
         check_events(prior,current,approved)

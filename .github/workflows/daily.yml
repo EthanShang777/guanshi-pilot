@@ -529,6 +529,7 @@ jobs:
         env:
           CLASSIFICATION_QUEUE: ${{ inputs.classification_queue || inputs.synced_links_scope }}
           GH_TOKEN: ${{ github.token }}
+          SYNCED_LINKS: ${{ inputs.synced_links_scope }}
         run: python classification_scope.py after "$CLASSIFICATION_QUEUE" "$RUNNER_TEMP/classification-scope.json"
       - name: Verify the synchronized company links against reviewed event IDs
         if: inputs.synced_links_scope != ''

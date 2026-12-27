@@ -168,6 +168,11 @@ def page_guard(mode, fingerprint, root, receipt, repository, get):
         receipt.write_text(json.dumps({'scope':scope,'records':fixed},sort_keys=True))
         return
     before=json.loads(receipt.read_text())
+    if os.environ.get('SYNCED_LINKS'):
+        from reviewed_link_append import checked_history
+        if os.environ['SYNCED_LINKS']!=fingerprint or before['scope']!=scope:
+            raise ValueError('Mismatched historical scope for synced links')
+        fixed=checked_history(fixed,before,root,Path(os.environ['RUNNER_TEMP']))
     if before['scope']!=scope or before['records']!=fixed:
         different=[ref for ref,value in fixed.items() if value!=before['records'].get(ref)]
         raise ValueError('Classification would modify frozen historical records: '+','.join(different[:10]))

@@ -229,3 +229,51 @@ class SnapshotReadOnly(unittest.TestCase):
             (original/name).write_text(json.dumps({key:fresh}))
             with self.assertRaises(ValueError):
                 retain_independent_entities(out,temp,sig,prior,{})
+
+    def test_only_one_exact_backlink_may_be_added_to_pinned_history(self):
+        from unittest.mock import patch
+        import reviewed_link_append as a
+        from history_queue import digest
+        prior=dict(name='善达投资', aliases=[],events=[['deal.html?id='+str(i),'old'] for i in range(40)])
+        entry=dict(entry='001966',batches=[1966],version=a.VERSION)
+        inactive={str(i) for i in range(100,119)}
+        deal=dict(key=a.EVENT,href='deal.html?id='+a.EVENT,company='物科金硅',
+                  companyHref='company.html?id='+a.COMPANY,day='2026-12-25',stage='B+轮',
+                  amount='数亿元人民币',sector='材料与化工',sub='新材料',sectorBranches=[],
+                  sources=sorted(a.SOURCES),parties=a.PARTIES)
+        link=[deal[k] for k in ('href','company','day','stage','amount','sector','sub','companyHref','sectorBranches')]
+        data=dict(prior,events=[link,*prior['events']])
+        with patch.object(a,'BEFORE',digest(prior)):
+            self.assertEqual(a.prove_append(prior,data,deal,deal,entry,inactive),prior)
+            for wrong in [prior,dict(data,events=data['events'][:-1]),dict(data,aliases=['x']),
+                          dict(data,events=[link]+data['events']),dict(data,events=[link,*prior['events'][::-1]])]:
+                with self.assertRaises(ValueError):
+                    a.prove_append(prior,wrong,deal,deal,entry,inactive)
+            for change in (dict(parties=a.PARTIES[:1]),dict(sources=[]),dict(company='other'),
+                           dict(companyHref='other'),dict(amount='unknown'),dict(key='pending')):
+                fake=dict(deal,**change)
+                with self.assertRaises(ValueError):
+                    a.prove_append(prior,data,fake,fake,entry,inactive)
+            with self.assertRaises(ValueError):
+                a.prove_append(prior,data,deal,dict(deal,sub='other'),entry,inactive)
+            with self.assertRaises(ValueError):
+                a.prove_append(prior,data,deal,deal,dict(entry,version='new'),inactive)
+            with self.assertRaises(ValueError):
+                a.prove_append(prior,data,deal,deal,entry,(inactive-{'100'})|{a.EVENT})
+
+    def test_prior_public_disclosures_must_be_preserved_in_both_directions(self):
+        from snapshot_readonly import verify_disclosures
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            a,b=Path(folder)/'a', Path(folder)/'b'
+            for root in (a,b):
+                (root/'records').mkdir(parents=True)
+                for kind in ('company','institution'):
+                    (root/'records'/(kind+'-ab.json')).write_text(json.dumps({'ab':dict(portfolioDisclosures=[{'source':'published'}])}))
+            verify_disclosures(a,b)
+            for kind in ('company','institution'):
+                target=b/'records'/(kind+'-ab.json')
+                keep=target.read_bytes()
+                target.write_text('{}')
+                with self.assertRaises(ValueError):verify_disclosures(a,b)
+                target.write_bytes(keep)
