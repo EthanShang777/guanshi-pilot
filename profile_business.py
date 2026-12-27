@@ -248,5 +248,65 @@ def concrete(root,phrase,role=False):
         return group,text
 
 
+# Whole, literal outputs found in verified business descriptions. Do not
+# apply the header role/qualifier stripping logic to these additional nouns.
+DISCLOSED_OUTPUT = {
+    ('agriculture-food', '森林培育营造'): '种植与养殖',
+    ('agriculture-food', '节水灌溉材料'): '农资与装备',
+    ('auto-mobility', '乘用车车身零部件'): '整车与零部件',
+    ('auto-mobility', '内燃机'): '整车与零部件',
+    ('auto-mobility', '内燃机气缸套'): '整车与零部件',
+    ('auto-mobility', '发动机零部件'): '整车与零部件',
+    ('auto-mobility', '汽车内饰件'): '整车与零部件',
+    ('auto-mobility', '汽车尼龙管路'): '整车与零部件',
+    ('auto-mobility', '汽车空调压缩机'): '整车与零部件',
+    ('auto-mobility', '汽车精密零部件'): '整车与零部件',
+    ('auto-mobility', '汽车线缆'): '整车与零部件',
+    ('auto-mobility', '汽车轴承'): '整车与零部件',
+    ('auto-mobility', '车用电机'): '整车与零部件',
+    ('auto-mobility', '铝合金车轮'): '整车与零部件',
+    ('consumer-retail', '农产品批发市场'): '零售与交易平台',
+    ('consumer-retail', '品牌女装'): '生活商品与服务',
+    ('consumer-retail', '燕麦食品'): '餐饮与食品',
+    ('consumer-retail', '皮革专业市场'): '零售与交易平台',
+    ('consumer-retail', '青稞酒'): '餐饮与食品',
+    ('energy-environment', '热力供应'): '供能与公用设施',
+    ('health', '化学合成多肽药品'): '药品与生物制品',
+    ('health', '化学药品'): '药品与生物制品',
+    ('health', '化学药品制剂'): '药品与生物制品',
+    ('health', '医用高值耗材'): '医疗器械与诊断',
+    ('health', '医疗检验仪器'): '医疗器械与诊断',
+    ('health', '手性医药中间体'): '药品与生物制品',
+    ('health', '抗肿瘤药物改良型新药'): '药品与生物制品',
+    ('health', '注射针剂'): '药品与生物制品',
+    ('health', '纯天然植物类心脑血管中成药'): '药品与生物制品',
+    ('health', '肝素系列产品'): '药品与生物制品',
+    ('health', '血液制品'): '药品与生物制品',
+    ('industrial', '全自动数控轧辊磨床'): '生产装备',
+    ('industrial', '包装专用设备'): '生产装备',
+    ('industrial', '印刷包装设备'): '生产装备',
+    ('industrial', '商用冷链设备'): '生产装备',
+    ('industrial', '固体制剂设备'): '生产装备',
+    ('industrial', '平板显示模组设备'): '生产装备',
+    ('industrial', '焊割设备'): '生产装备',
+    ('industrial', '瓦楞纸箱多色印刷成套设备'): '生产装备',
+    ('industrial', '电脑针织机械'): '生产装备',
+    ('industrial', '精密清洗设备'): '生产装备',
+    ('industrial', '高等级专业电动工具'): '生产装备',
+    ('materials', '双氧水'): '基础材料与化工',
+    ('materials', '橡胶助剂'): '基础材料与化工',
+    ('materials', '沉淀法二氧化硅产品'): '基础材料与化工',
+    ('materials', '涤纶工业长丝'): '基础材料与化工',
+    ('materials', '钛白粉'): '基础材料与化工',
+    ('materials', '铜合金产品'): '基础材料与化工',
+    ('media', '互联网游戏'): '内容制作与发行',
+}
+
+
 def disclosure_product(root,term):
-    return product(root,term) or concrete(root,term)
+    existing=product(root,term) or concrete(root,term)
+    if existing:
+        return existing
+    group=DISCLOSED_OUTPUT.get((root,term))
+    if group and not UNSAFE.search(term):
+        return group,term

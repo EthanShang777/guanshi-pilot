@@ -655,6 +655,19 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_issuer_outputs_need_literal_terms_and_their_industry(self):
+        from profile_business import disclosure_product
+        self.assertEqual(disclosure_product('auto-mobility','汽车轴承'),('整车与零部件','汽车轴承'))
+        self.assertEqual(disclosure_product('health','肝素系列产品'),('药品与生物制品','肝素系列产品'))
+        for root,term in [('health','汽车轴承'),('auto-mobility','客户生产汽车轴承'),
+                          ('auto-mobility','汽车轴承经销商'),('health','肝素系列产品研发商')]:
+            self.assertIsNone(disclosure_product(root,term),term)
+
+    def test_specialty_terms_leave_channels_unclassified(self):
+        from industry_v2 import term_path
+        self.assertEqual(term_path('有机胺类精细化学品'),('materials','专用化学品','有机胺类精细化学品'))
+        self.assertIsNone(term_path('在线教育'))
+
     def test_unseen_concrete_nouns_require_complete_issuer_predicates(self):
         from profile_business import concrete
         from profile_subsectors import headline_path
