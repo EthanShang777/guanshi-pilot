@@ -78,8 +78,35 @@ class TestQCC(unittest.TestCase):
             self.assertFalse(fb.shadow_qcc([],iter([x,x,other])))
         self.assertIn('candidate rows 3 distinct 1 outside D1 1 isolated replay 0 held 1',output.getvalue())
         self.assertEqual(output.getvalue().count('QCC held '),1)
+        self.assertIn('QCC hold reasons {"conflicting_disclosures": 1}',output.getvalue())
         self.assertNotIn(x['company'],output.getvalue())
         self.assertNotIn(x['eid'],output.getvalue())
+
+    def test_replay_distinguishes_pending_from_existing_and_reviewed_identity(self):
+        x=self.x
+        y=x|dict(day='2020-01-02',eid=q.identity(x['company'],'2020-01-02','B轮')[1])
+        for base,expected in (([],{'pending_round':2}),([q.record(x)],{'existing_round':1})):
+            for order in ([x,y,x],[y,x,x]):
+                output=io.StringIO()
+                with redirect_stdout(output):
+                    self.assertFalse(fb.shadow_qcc(base,order))
+                self.assertIn('QCC hold reasons '+json.dumps(expected),output.getvalue())
+                self.assertNotIn(x['source'],output.getvalue())
+        output=io.StringIO()
+        with patch.object(q,'disclosed_subjects',return_value={q.short(x['company']):{'f'*24}}),redirect_stdout(output):
+            self.assertFalse(fb.shadow_qcc([],[x,x]))
+        self.assertIn('QCC hold reasons {"reviewed_identity": 1}',output.getvalue())
+
+    def test_replay_only_counts_rejected_ids_once_and_keeps_raw_reasons_private(self):
+        x=self.x
+        blocked=x|dict(amount='多轮合计')
+        for order in ([blocked,blocked],[x,blocked],[blocked,x]):
+            output=io.StringIO()
+            with redirect_stdout(output):
+                self.assertFalse(fb.shadow_qcc([],order))
+            label='blocked' if order[0]==order[1] else 'conflicting_disclosures'
+            self.assertIn('QCC hold reasons '+json.dumps({label:1}),output.getvalue())
+            self.assertNotIn(blocked['amount'],output.getvalue())
 
     def test_source_order_cannot_pick_one_of_two_nearby_rounds(self):
         x=self.x

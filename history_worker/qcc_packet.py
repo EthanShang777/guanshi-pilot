@@ -81,7 +81,7 @@ def disclosed_subjects():
     return subjects
 
 
-def choose(items,rows,limit,db,*,held=frozenset()):
+def choose(items,rows,limit,db,*,held=frozenset(),reasons=None):
     if limit<=0:return []
     partial=defaultdict(set)
     names=defaultdict(set);links=defaultdict(set);timeline=defaultdict(list);existing=set()
@@ -109,26 +109,38 @@ def choose(items,rows,limit,db,*,held=frozenset()):
         eid=x['eid']
         events[eid].add((x['company'],x['brand'],x['firm'],x['cid'],x['day'],x['stage'],
                          x['amount'],tuple(sorted(x['actors']))))
-        if eid in existing or blocked(x):continue
+        if eid in existing:continue
+        if blocked(x):
+            if reasons is not None and eid not in evidence:reasons[eid]='blocked'
+            continue
         evidence[eid].setdefault(x['source'],x)
         pending[x['cid']][eid]=(date.fromisoformat(x['day']),x['stage'])
     reviewed=disclosed_subjects()
-    chosen=[]
-    for eid,corroboration in evidence.items():
-        if eid in held:continue
-        x=next(iter(corroboration.values()))
+    def rejection(eid,x):
+        # Return the first failing check so one event has exactly one review reason.
+        if eid in held:return 'cross_source'
         cid=x['cid'];n=short(x['company']);u=x['firm'];d=date.fromisoformat(x['day'])
-        if len(events[eid])!=1 or len(by_name[n])!=1 or len(by_link[u])>1:continue
-        if not n or (names[n]|names[short(x['brand'])]|links[u])-{cid}:continue
+        if len(events[eid])!=1:return 'conflicting_disclosures'
+        if len(by_name[n])!=1 or len(by_link[u])>1:return 'candidate_identity'
+        if not n or (names[n]|names[short(x['brand'])]|links[u])-{cid}:return 'existing_identity'
         # A same-name legal ID must not duplicate a credit-code-based
         # company. Do not guess the canonical entity or rewrite event IDs.
         known=reviewed.get(n,set())|reviewed.get(short(x['brand']),set())
-        if known-{stable_id('company',cid)}:continue
-        if cid not in names[n] and cid!=identity(x['company'],x['day'],x['stage'])[0]:continue
-        if any(k in partial[cid] for day in (d-timedelta(days=14),d+timedelta(days=14)) for k in (day.isoformat()[:4],day.isoformat()[:7])):continue
-        if any(close_rounds(d,x['stage'],day,stage) for day,stage in timeline[cid]):continue
+        if known-{stable_id('company',cid)}:return 'reviewed_identity'
+        if cid not in names[n] and cid!=identity(x['company'],x['day'],x['stage'])[0]:return 'unbound_identity'
+        if any(k in partial[cid] for day in (d-timedelta(days=14),d+timedelta(days=14)) for k in (day.isoformat()[:4],day.isoformat()[:7])):return 'partial_date'
+        if any(close_rounds(d,x['stage'],day,stage) for day,stage in timeline[cid]):return 'existing_round'
         if any(other!=eid and close_rounds(d,x['stage'],day,stage)
-               for other,(day,stage) in pending[cid].items()):continue
+               for other,(day,stage) in pending[cid].items()):return 'pending_round'
+
+    chosen=[]
+    for eid,corroboration in evidence.items():
+        x=next(iter(corroboration.values()))
+        reason=rejection(eid,x)
+        if reason:
+            if reasons is not None:reasons[eid]=reason
+            continue
+        u=x['firm']
         r=record(x)
         if len(corroboration)>1:
             urls=[x['source'],*sorted(set(corroboration)-{x['source']})]
@@ -136,8 +148,10 @@ def choose(items,rows,limit,db,*,held=frozenset()):
             r['date_kind']='企查查投资事件披露日期 '+ '；'.join(
                 f"来源{i}第{corroboration[url]['page']}页第{corroboration[url]['row']}行"
                 for i,url in enumerate(urls,1))
-        if not trial_insert(db,r):continue
+        if not trial_insert(db,r):
+            if reasons is not None:reasons[eid]='trial_rejected'
+            continue
         chosen.append(r)
-        names[n].add(cid)
+        names[short(x['company'])].add(x['cid'])
         if len(chosen)>=limit:break
     return chosen

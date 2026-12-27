@@ -172,7 +172,7 @@ def disputed_events(items, incoming):
     return held
 
 
-def choose_batch(items, incoming, rows, slots):
+def choose_batch(items, incoming, rows, slots, *, qcc_reasons=None):
     """Split slots between providers, then fill vacancies from the same validated stream."""
     if slots <= 0 or not (items or incoming):
         return []
@@ -193,7 +193,8 @@ def choose_batch(items, incoming, rows, slots):
         else:
             chosen = []
         import qcc_packet
-        extra = qcc_packet.choose(incoming, rows + chosen, slots - len(chosen), db, held=held)
+        extra = qcc_packet.choose(incoming, rows + chosen, slots - len(chosen), db,
+                                  held=held, reasons=qcc_reasons)
         print('QCC candidates', len(incoming), 'selected', len(extra), flush=True)
         chosen.extend(extra)
         if items and len(chosen) < slots:
@@ -395,7 +396,8 @@ def shadow_qcc(rows, incoming):
     incoming = list(incoming)
     ids = {x['eid'] for x in incoming}
     pending = ids - {row['event_id'] for row in rows}
-    selected = choose_batch([], incoming, rows, len(ids))
+    reasons = {}
+    selected = choose_batch([], incoming, rows, len(ids), qcc_reasons=reasons)
     accepted = {row['event_id'] for row in selected}
     if len(accepted) != len(selected) or not accepted <= pending:
         raise ValueError('Duplicate or unbound QCC replay')
@@ -403,6 +405,10 @@ def shadow_qcc(rows, incoming):
         with TemporaryDirectory() as tmp:
             replay(rows, selected, Path(tmp)/'isolated.csv')
     held = pending - accepted
+    if set(reasons) != held:
+        raise ValueError('QCC replay decisions do not cover pending events')
+    if held:
+        print('QCC hold reasons',json.dumps(Counter(reasons.values()),sort_keys=True),flush=True)
     print('QCC candidate rows',len(incoming),'distinct',len(ids),'outside D1',len(pending),
           'isolated replay',len(accepted),'held',len(held),'no enqueue',flush=True)
     for label, group in [('held',held), ('replayed',accepted)]:
