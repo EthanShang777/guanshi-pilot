@@ -105,6 +105,8 @@ def publish_workspace(out, page):
     project(out / 'records')
     publish_capital(out)
     publish_answers(out)
+    from company_directory import publish_current
+    publish_current(out, page)
     publish_today(out)
     # Match the existing two-character company shards without shipping profile payloads.
     records = out / 'records'
@@ -144,7 +146,7 @@ def publish_shell(out, page):
          '<a class="task-button" href="compare.html">开始比较</a><a class="task-button" href="judgments.html">记录研究判断</a></nav>'
          '<div id="recent-research" aria-live="polite"></div>',with_find=False)
     # Immutable revisions prevent an old object renderer from running against new markup.
-    revisioned = ('investor-evidence.js','sector-filter.js','investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
+    revisioned = ('company-browser.js','company-history.js','fa-projects.js','investor-actions.js','investor-evidence.js','sector-filter.js','investor-directory.js','investor-directory.css','watch-reader.js','watch-reader.css','desk-flow.css','investor-lookup.js','master-search.js','fa-match.js','industry-layout.js','industry-layout.css','investor-compare.js','investor-compare.css','answer-work.js','answer-work.css','investor-workbench.js','investor-today.js',
                   'investor-switch.js','investor-brief.js','investor-judgments.js','watch-work.js','capital-work.js','capital-work.css',
                   'institution-portfolio.js','institution-views.js','institution-views.css','institution-work.js','capital-cash.js','fa-store.js')
     versions = {asset:sha256((out / asset).read_bytes()).hexdigest()[:12]

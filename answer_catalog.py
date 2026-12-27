@@ -49,6 +49,7 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
                     linked.setdefault(key, [key, labels[key], event_url(rid, item)])
         links[rid] = list(linked.values())
     save('report-objects', links)
+    embodied = set()
     for topic, name in TOPICS.items():
         words = [normalize(word).replace(' ', '') for word in CONCEPT_LABELS[topic]]
         def belongs(direction):
@@ -63,19 +64,21 @@ def build_relations(records, companies, players, event_groups, reports, briefs, 
         current_events = [e[:7]+[[],e[8],e[9]] for group in event_groups.values() for e in group if e[8] in member_ids]
         extra = {}
         if topic == 'embodied-intelligence':
+            embodied = {e[0] for e in current_events}
             from embodied_taxonomy import build
             extra['classifications'] = build(records,population,briefs)
         save('concept-'+topic, {**extra,'currentEvents':sorted(current_events,key=lambda e:(e[2],e[0]),reverse=True),'name':name, 'subjects':SUBJECTS[topic], 'labels':CONCEPT_LABELS[topic],
             'players':sorted(population,key=lambda p:(p[2],p[1])), 'events':sorted(events,key=lambda e:(e[2],e[0]),reverse=True),
             'reports':report_ids, 'linked':sorted(matched)})
-    return publish_activity(records, save)
+    return publish_activity(records, save, embodied)
 
 
-def publish_activity(records, save):
+def publish_activity(records, save, embodied=None):
     # Match institutionPortfolio's companyPaths by company ID before deduplication.
     from industry_v2 import published, LABELS
     current = published(records)
     latest = defaultdict(dict)
+    topic_rows = []
     root_ids = {v:k for k,v in ROOTS.items()}
     for shard in sorted(records.glob('institution-??.json')):
         for inst, row in json.loads(shard.read_bytes()).items():
@@ -96,9 +99,14 @@ def publish_activity(records, save):
                 branches = e[8] if root == historical else []
                 # Preserve earlier rounds and distinct groups for filtered searches.
                 identity = (inst, direction, group, tuple(branches), e[3])
+                item = [inst,row['name'],e[2],direction,branches,e[0],e[1],e[3],group,int(fallback),index_id(e[7])]
+                if embodied and index_id(e[0]) in embodied:
+                    topic_rows.append(item)
                 prev = latest[root].get(identity)
                 if prev is None or (e[2],e[0]) > (prev[2],prev[5]):
-                    latest[root][identity] = [inst,row['name'],e[2],direction,branches,e[0],e[1],e[3],group] + ([1] if fallback else [])
+                    latest[root][identity] = item
+    if embodied is not None:
+        save('activity-topic-embodied', topic_rows)
     labels = {}
     for root in {**ROOTS, **LABELS}:
         rows = list(latest[root].values())

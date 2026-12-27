@@ -1,7 +1,7 @@
 (()=>{
   const {el,link,timeline}=companyHistory;
   const root=document.querySelector('.company-catalog'),input=root.querySelector('input');
-  const [select,sub]=root.querySelectorAll('select');
+  const [select,basis]=root.querySelectorAll('select'),sub=root.querySelector('[list]'),options=root.querySelector('datalist');
   const list=root.querySelector('#company-results'),status=root.querySelector('[role=status]');
   const [prev,next]=root.querySelectorAll('nav button'),cache=new Map();
   const compare=typeof investorCompare==='undefined'?null:investorCompare;
@@ -12,13 +12,14 @@
   });
   const params=new URLSearchParams(location.search);
   input.value=params.get('q')||'';
-  const initial=sectorFilter.resolve(params.get('sector')||'',params.get('sub')||'');
-  sectorFilter.setValue(select,initial.sector);
-  let directionOptions={};
+  let choices,current;
+  const historical=()=>basis.value==='historical';
+  basis.value=params.get('basis')==='historical'?'historical':'current';
+  sub.value=params.get('sub')||'';
   let page=Math.max(1,Number.parseInt(params.get('page'))||1),version=0,timer;
   const normalize=value=>value.normalize('NFKC').trim().toLowerCase();
   function load(name){
-    if(!cache.has(name))cache.set(name,fetch('records/'+name+'.json').then(r=>{if(!r.ok)throw Error();return r.json();}).catch(e=>{cache.delete(name);throw e;}));
+    if(!cache.has(name))cache.set(name,fetch('records/'+name+'.json?v='+root.dataset.revision).then(r=>{if(!r.ok)throw Error();return r.json();}).catch(e=>{cache.delete(name);throw e;}));
     return cache.get(name);
   }
   function card([key,name,area,sector,day,stage,amount,parties,count,url,coverage]){
@@ -35,35 +36,72 @@
     try{const k=d.dataset.company;const row=(await load('company-'+k.slice(0,2)))[k];msg.replaceWith(timeline(row));}
     catch{msg.textContent='读取失败，收起后可重试。';delete d.dataset.busy;d.addEventListener('toggle',()=>msg.remove(),{once:true});}
   },true);
-  function showDirections(value=''){
-    const options=select.value?directionOptions[select.value]||[]:[...new Set(Object.values(directionOptions).flat())].sort();
-    sub.replaceChildren(new Option('全部方向',''),...options.map(n=>new Option(n,n)));
-    sectorFilter.setValue(sub,value);
+  function directions(){
+    const data=choices[basis.value],sector=select.value;
+    const values=sector?(data[sector]||[]):[...new Set(Object.values(data).flat())];
+    const term=normalize(sub.value);
+    const shown=values.filter(n=>!term||normalize(n).includes(term)).slice(0,120);
+    options.replaceChildren(...shown.map(n=>new Option(n,n)));
   }
-  showDirections(initial.sub);
-  load('company-directions').then(data=>{directionOptions=data;showDirections(sub.value);}).catch(()=>{});
-  async function show(){
-    const seq=++version,q=normalize(input.value),s=select.value,d=sub.value;
-    const request=sectorFilter.resolve(s,d);
+  function industries(value){
+    select.replaceChildren(new Option('全部赛道',''),...Object.keys(choices[basis.value]).sort().map(n=>new Option(n,n)));
+    if(value)sectorFilter.setValue(select,value);
+    directions();
+  }
+  async function start(){
+    for(const el of [input,sub,select,basis,next])el.disabled=true;
     try{
+      choices=await load('directory-choices');
+      const requested=params.get('sector')||'';
+      if(requested&&!params.has('basis')&&!Object.hasOwn(choices.current,requested)&&Object.hasOwn(choices.historical,requested))basis.value='historical';
+      industries(requested);
+      for(const el of [input,sub,select,basis,next])el.disabled=false;
+      if(input.value||requested||sub.value||page>1||historical())show();
+      else next.disabled=Number(root.dataset.total)<=30;
+    }catch{status.textContent='行业目录暂时无法读取，请刷新重试。';}
+  }
+  async function show(){
+    const seq=++version,q=normalize(input.value),s=select.value,d=normalize(sub.value),old=historical();
+    const request=sectorFilter.resolve(s,sub.value.trim());
+    try{
+      if(!old)current=await load('directory-current');
+      if(seq!==version)return;
+      const pathAt=i=>current.paths[current.lookup[i]];
       let ids,total=Number(root.dataset.total);
-      if(q||s||d){const index=await load('company-lookup');ids=[];index.forEach(([name,aliases,,filters],i)=>{
-        if((!s&&!d||filters.some(path=>sectorFilter.matches(request,...path)))&&
-           (!q||[name,...aliases].some(n=>normalize(n).includes(q))))ids.push(i);
-      });total=ids.length;}
+      if(q||s||d){
+        const index=(q||old)?await load('company-lookup'):null;
+        ids=[];
+        for(let i=0;i<total;i++){
+          if(q&&![index[i][0],...index[i][1]].some(n=>normalize(n).includes(q)))continue;
+          if(old){
+            if((s||d)&&!index[i][3].some(path=>sectorFilter.matches(request,...path)||
+               ((!s||path[0]===s)&&d&&normalize(path[1]).includes(d))))continue;
+          }else{
+            const [industry,...parts]=pathAt(i);
+            if(s&&industry!==s||d&&!parts.some(v=>normalize(v).includes(d)))continue;
+          }
+          ids.push(i);
+        }
+        total=ids.length;
+      }
       if(seq!==version)return;
       const pages=Math.max(1,Math.ceil(total/30));page=Math.min(page,pages);
       const start=(page-1)*30,selection=ids?ids.slice(start,start+30):Array.from({length:Math.min(30,total-start)},(_,i)=>start+i);
       const rows=await Promise.all(selection.map(async i=>(await load('company-summary-'+Math.floor(i/30)))[i%30]));
       if(seq!==version)return;
-      list.replaceChildren(...rows.map(card));status.textContent=total?total.toLocaleString()+' 份档案 · 最近交易优先':'没有匹配的公司';
+      list.replaceChildren(...rows.map((r,i)=>{
+        const copy=r.slice();copy[3]=old?'最近披露时 · '+(r[3]||'待归类'):pathAt(selection[i]).join(' / ');
+        return card(copy);
+      }));status.textContent=total?total.toLocaleString()+' 份档案 · 最近交易优先':'没有匹配的公司';
       prev.disabled=page<=1;next.disabled=page>=pages;
-      const url=new URLSearchParams();if(q)url.set('q',input.value.trim());if(s)url.set('sector',s);if(d)url.set('sub',d);if(page>1)url.set('page',page);
+      const url=new URLSearchParams();if(old)url.set('basis','historical');if(q)url.set('q',input.value.trim());if(s)url.set('sector',s);if(d)url.set('sub',sub.value.trim());if(page>1)url.set('page',page);
       history.replaceState(null,'','companies.html'+(url.size?'?'+url:''));
     }catch{if(seq===version)status.textContent='加载失败，请刷新重试。';}
   }
   function filter(){page=1;version++;clearTimeout(timer);timer=setTimeout(show,150);}
-  input.oninput=filter;sub.onchange=filter;select.onchange=()=>{showDirections();filter();};
+  input.oninput=filter;sub.oninput=()=>{directions();filter();};
+  select.onchange=()=>{sub.value='';directions();filter();};
+  basis.onchange=()=>{sub.value='';industries('');filter();};
   prev.onclick=()=>{page--;show();root.scrollIntoView();};next.onclick=()=>{page++;show();root.scrollIntoView();};
-  if(input.value||select.value||sub.value||page>1)show();else next.disabled=Number(root.dataset.total)<=30;
+  start();
 })();

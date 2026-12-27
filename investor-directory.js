@@ -186,7 +186,8 @@
       inSample(mask,i)&&(!valid||valid.has(n>>2))&&(!phase||n%4===phase)&&selected(currencyOf(units[i],strict))?i:-1).filter(i=>i>=0));
     entry.append(details);node.append(entry);
     const sectorsCell=el('span',sectors||'—','id-field');
-    sectorsCell.title='该机构全部参投公司中最常见的赛道';
+    sectorsCell.title='全部参投案例中最常见的已归类赛道';
+    if(row[10])sectorsCell.append(el('small','另有 '+row[10]+' 笔待归类','pending-sectors'));
     node.append(sectorsCell);
     const money=el('div',null,'id-money');
     const metric=filters.basis==='paid'?'出资':'案例';

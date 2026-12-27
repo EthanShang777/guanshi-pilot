@@ -162,7 +162,7 @@ const institutionWork = (() => {
     if(facts?.sources.some(([label,url])=>!url&&label.includes('标识')))roleLabels.push('含名称线索');
     if(tags.includes('rmb'))roleLabels.push(tags.includes('usd')?'双币基金':'人民币基金');
     else if(tags.includes('usd'))roleLabels.push('美元基金');
-    if(facts?.placements)roleLabels.push('含定增 '+facts.placements+' 笔');
+    if(facts?.placements)roleLabels.push('含定增 '+facts.placements+' 笔'+(events.length>=facts.placements?' · 不含定增 '+(events.length-facts.placements).toLocaleString('zh-CN')+' 笔':''));
     identity.append(node('h1',name),node('p',[...roleLabels,events.length?'最近投资披露 '+events[0].date:''].filter(Boolean).join('　·　')));
     if(facts){
       const [r,y,u]=facts.counts;

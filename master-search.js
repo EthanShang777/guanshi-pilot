@@ -151,6 +151,7 @@ function setupArchiveForm(form){
       const companyQuery=nameKey(directory?.headlineCompany(company)||company);
       const days=browse?Number(form.elements.days.value):0;
       const filtering=values.some(Boolean), found=[];
+      let pending=0;
       const scope=sectorFilter.resolve(form.elements.sector.value,form.elements.sub.value,useCurrent);
       const investorQuery=nameKey(investor);
       const adjacent=work?.scope({...scope,view,hasConditions:Boolean(company||investor||scope.sector||scope.sub||year||stage)});
@@ -227,7 +228,12 @@ function setupArchiveForm(form){
               if(!index&&!direct[k])index=await cached('primary-index',primary.revision);
               const v=index?index.paths[index.lookup[k]]:direct[k];
               if(!v)throw Error('行业索引需要刷新');
-              if(scope.sector&&v[1]!==scope.sector)continue;
+              if(scope.sector&&v[1]!==scope.sector){
+                if(v[1]==='待归类'&&!view&&(!days||(/^\d{4}-\d\d-\d\d$/.test(r[3])&&r[3]>=cutoff&&r[3]<=through))&&
+                   (!companyQuery||[r[1],...r[2]].some(n=>nameKey(n).includes(companyQuery)))&&
+                   (!investorQuery||r[7].some(n=>matchesInvestor(n,investorQuery)))&&matchRound(r[5]||'',stage,mode))pending++;
+                continue;
+              }
               r=source.slice();r[4]=v[1];r[9]=v[2]==='待细分'?'':v[2];r[12]=[];
               if(r[9] && v[3] && v[3]!==r[9] && v[3]!==r[4])r.currentLeaf=v[3];
             }
@@ -338,6 +344,23 @@ function setupArchiveForm(form){
         }
         document.querySelector('#prev').disabled=page<=1;document.querySelector('#next').disabled=page>=pages;
         count.textContent=resultText;
+        if(browse&&pending&&!n){
+          const unknown=new URLSearchParams(q);
+          unknown.set('sector','待归类');unknown.delete('page');unknown.delete('sub');
+          count.append('　',anchor('另有 '+pending+' 笔行业待归类，查看全部',route+'?'+unknown));
+        }
+        if(browse&&view==='companies')count.append('　',anchor('浏览公司档案','companies.html'));
+        if(browse&&!view&&visible.length&&visible.every(r=>!r[8]||r[8]==='未记录')){
+          const toggle=document.createElement('button');toggle.type='button';toggle.className='valuation-toggle';
+          const col=[headings.cells[6],...Array.from(list.rows,r=>r.cells[6])];
+          let expanded=false;
+          const change=()=>{
+            for(const el of col)el.hidden=!expanded;
+            toggle.textContent=expanded?'收起估值列':'本页估值未记录 · 展开';
+            toggle.setAttribute('aria-expanded',String(expanded));
+          };
+          change();toggle.onclick=()=>{expanded=!expanded;change()};count.append('　',toggle);
+        }
         if(browse&&history.state?.financeOffset>0){
           const y=history.state.financeOffset;
           history.replaceState({...history.state,financeOffset:0},'');

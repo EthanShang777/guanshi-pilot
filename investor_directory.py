@@ -212,8 +212,12 @@ def publish(out):
                     codes[scope_key]=len(paths)
                     paths.append(scope_key)
                 packed.append(4*codes[scope_key]+phase(e[3]))
-            if primary:sectors='、'.join(s for s,n in majors.most_common(2))
-            out_rows.append([name,key,kind,initial,aliases,sectors,flags,packed,rounds,checks])
+            if primary:
+                pending = majors.pop('待归类', 0)
+                sectors = '、'.join(s for s,n in majors.most_common(2))
+            else:
+                pending = 0
+            out_rows.append([name,key,kind,initial,aliases,sectors,flags,packed,rounds,checks,pending])
         write('investor-facts-'+part.stem[-2:],facts)
     if len(out_rows)!=len(by_id):
         raise ValueError('Missing institution records')

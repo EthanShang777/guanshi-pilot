@@ -39,6 +39,10 @@ dialog{border:0;border-radius:13px;width:min(500px,93%);padding:23px;color:inher
 #footer svg{width:14px;height:14px}
 #filterLink{width:100%;min-height:36px;color:#33579e;font-size:12px;border-top:1px solid var(--line)}
 #graph svg{stroke:none}
+.recent-filter{display:grid;gap:6px;text-align:left;min-height:44px}
+.recent-filter b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.recent-filter[aria-pressed=true]{background:#eaf1ff;border-radius:5px}
+#footer{flex-wrap:wrap;gap:8px}.scope-compare{color:var(--blue);font-weight:550}
 .row{min-height:var(--rowh,68px);padding-block:7px}
 #preview{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:auto;mix-blend-mode:multiply;z-index:1}
 #preview img{height:100%;width:100%;display:block;user-select:none}
@@ -108,6 +112,8 @@ const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d);
 const cutoff=new Date(Date.parse(meta.through)-29*86400000).toISOString().slice(0,10);
 
 let part='',leaf='',point='',events=false;
+let recentOnly=params.get('days')==='30';
+events=recentOnly||params.get('tab')==='events';
 const directions={
  visor:['sensors','视觉与空间感知'],hand:['hand','多指灵巧手'],
  shell:['parts','结构件与底盘'],shin:['parts','结构件与底盘'],thigh:['parts','结构件与底盘'],
@@ -217,7 +223,7 @@ function info(){
  if(!filters.includes(leaf))leaf='';
  const r=records(part,leaf),e=r.flatMap(a=>a[3]),fresh=e.filter(a=>validDate(a[0])&&a[0]>=cutoff&&a[0]<=meta.through).length;
  const tag=pins.find(([k])=>point&&role(k)===role(point))?.[1]||guide[point]?.title;
- $('crumb').textContent=['具身智能',tag===names[part]&&!leaf?'':tag||(leaf?names[part]:groups.find(g=>g.includes(part))?.[0])].filter(Boolean).join('　/　');
+ $('crumb').textContent=['产品图谱',tag===names[part]&&!leaf?'':tag||(leaf?names[part]:groups.find(g=>g.includes(part))?.[0])].filter(Boolean).join('　/　');
  $('heading').textContent=leaf||names[part]||'全部方向';
  $('clear').hidden=!part;
  $('use').textContent=point&&leaf==='关节与执行器'?'肩、髋、膝等关节共用此分类，未按安装位置细分。':
@@ -231,6 +237,13 @@ function info(){
  });
  diagram();
  $('stats').innerHTML=[['相关公司',r.length],['融资总数',e.length],['近 30 天披露',fresh?('+'+fresh):0]].map(([a,b],i)=>'<div><span>'+a+'</span><b class="'+(i===2?'inc':'')+'">'+b+'</b></div>').join('');
+ const recent=$('stats').lastElementChild;
+ const since=document.createElement('button');
+ since.className='recent-filter';
+ since.setAttribute('aria-label','只看近 30 天披露，共 '+fresh+' 笔');
+ since.title=cutoff+' 至 '+meta.through;
+ since.append(...recent.childNodes);recent.append(since);
+ since.onclick=()=>{recentOnly=!recentOnly;events=true;$('query').value='';render()};
  trend(r);
  $('sorts').replaceChildren();
  if(filters.length>1)for(const v of ['',...filters]){const b=document.createElement('button');b.className=leaf===v?'sel':'';b.textContent=v||'全部';b.onclick=()=>{leaf=v;point='';info()};$('sorts').append(b)}
@@ -239,7 +252,7 @@ function info(){
 function remember(){
  if(url)return;
  const u=new URL(location.href);
- for(const [key,val] of Object.entries({part,leaf,spot:point,q:$('query').value.trim()})){
+ for(const [key,val] of Object.entries({part,leaf,spot:point,q:$('query').value.trim(),tab:events?'events':'',days:recentOnly?'30':''})){
   if(val)u.searchParams.set(key,val);else u.searchParams.delete(key)
  }
  if(location.href!==u.href)history.replaceState(history.state,'',u);
@@ -247,9 +260,13 @@ function remember(){
 function render(){
  remember();
  const q=$('query').value.toLowerCase().trim(),rs=records(part,leaf).filter(r=>(r[1]+(r[4]||'')+r[2].flat().join('')).toLowerCase().includes(q)),ev=rs.flatMap(r=>r[3].map(e=>[r,e]));
- const arr=(events?ev:rs.map(r=>[r,r[3][0]||[]])).sort((a,b)=>(b[1][0]||'').localeCompare(a[1][0]||''));
+ const limited=recentOnly?ev.filter(([,e])=>validDate(e[0])&&e[0]>=cutoff&&e[0]<=meta.through):ev;
+ $('stats').querySelector('button').setAttribute('aria-pressed',String(recentOnly));
+ const arr=(events?limited:rs.map(r=>[r,r[3][0]||[]])).sort((a,b)=>(b[1][0]||'').localeCompare(a[1][0]||''));
  $('firms').classList.toggle('active',!events);$('events').classList.toggle('active',events);
- $('firms').textContent='公司 '+rs.length;$('events').textContent='融资事件 '+ev.length;
+ $('firms').textContent='公司 '+rs.length;
+ $('events').textContent=recentOnly?'近 30 天 '+limited.length+' · 看全部':'融资事件 '+ev.length;
+ $('events').title=recentOnly?cutoff+' 至 '+meta.through+'，点击回到全部披露':'全部融资披露';
  const list=$('rows');list.replaceChildren();list.scrollTop=0;
  for(const [r,e] of arr){
  const b=document.createElement('div'),more=document.createElement('div');
@@ -268,7 +285,7 @@ function render(){
 }
 $('period').onchange=()=>trend(records(part,leaf));$('query').oninput=render;
 $('find').onclick=()=>{$('query').hidden=!$('query').hidden;$('query').value='';render();if(!$('query').hidden)$('query').focus()};
-$('firms').onclick=()=>{events=false;render()};$('events').onclick=()=>{events=true;render()};
+$('firms').onclick=()=>{events=false;recentOnly=false;render()};$('events').onclick=()=>{events=true;recentOnly=false;render()};
 $('sect').onclick=()=>{$('links').innerHTML=meta.roots.map(([k,v,n],i)=>(i===0?'<strong>专题图谱</strong>':i===1?'<strong>主行业</strong>':k==='unknown'?'<strong>待核实</strong>':'')+'<a href="'+url+'sectors.html?sector='+k+'">'+t(v)+'<small>'+n+'</small></a>').join('');$('menu').showModal()};
 $('dismiss').onclick=()=>$('menu').close();
 function list(v){root.querySelector('.app').classList.toggle('list',v);$('diagram').classList.toggle('sel',!v);$('list').classList.toggle('sel',v);diagram()}
@@ -277,6 +294,11 @@ $('filterLink').onclick=()=>{
  const p=new URLSearchParams({view:'list',sector:'embodied'});if(part)p.set('part',part);if(leaf)p.set('leaf',leaf);if($('query').value)p.set('q',$('query').value);
  if(!url)location.assign('sectors.html?'+p);else window.open(url+'sectors.html?'+p,'_blank','noopener')
 };
+const scopes=document.createElement('a');
+scopes.href=url+'answer-work.html?'+new URLSearchParams({q:'近30天具身智能融资',days:'30',compare:'1'})+'#membership';
+scopes.textContent='对照研究专题';
+scopes.className='scope-compare';
+$('source').before(scopes);
 $('source').onclick=()=>$('sources').showModal();
 root.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 root.querySelector('.hstat').textContent=rows.length+' 家公司　·　'+rows.reduce((s,a)=>s+a[3].length,0)+' 笔融资';
