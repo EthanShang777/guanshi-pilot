@@ -371,19 +371,165 @@ def select(state, now, limit, leads, *, coverage=None, sample=None):
     return chosen[:limit]
 
 
+# Only flexible, already due slots participate. Interleave the proportions
+# even when the time budget cuts a batch short. Empty lanes lend their slots.
+BATCH_CYCLE=('single','double','single','discovery')*4+('single','double','single','maintenance')
+
+
+def heading_signals(state, legal, now):
+    """Scheduling fingerprints only. No cached text or owner is published here."""
+    from profile_evidence import UNAVAILABLE
+    signals=defaultdict(set)
+    checks=[state.get(field,{}) for field in ('profileChecks','subsectorChecks')]
+    for pool in checks:
+        for url,check in pool.items():
+            k=check.get('id')
+            fact=check.get('fact') or {}
+            if not (k in legal and k in state['companies'] and check.get('legal')==legal[k]
+                    and (PE.fullmatch(url) or KR.fullmatch(url)) and fact.get('provider')=='direct'
+                    and fact.get('source')==fact.get('url')==url
+                    and fact.get('brand')==state['companies'][k]['company']['name']
+                    and re.fullmatch('[0-9a-f]{64}',fact.get('row') or '')
+                    and fact.get('headline') and not UNAVAILABLE.search(fact['headline'])
+                    and w.date_value(check.get('next'))>now):
+                continue
+            if any(url in other and (other[url].get('id')!=k or other[url].get('legal')!=legal[k]
+                   or (other[url].get('fact') or {}).get('row')!=fact['row']) for other in checks):
+                continue
+            task=state['companies'][k]
+            signals[k].add(w.digest([url,fact['row'],legal[k],task.get('inputHash'),
+                                     task.get('ruleVersion'),state.get('subsectorVersion')]))
+    return {k:next(iter(values)) for k,values in signals.items() if len(values)==1}
+
+
+def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
+               headings=None, published=None, held=()):
+    if limit<=0:
+        return [],{}
+    tasks=state['companies']
+    if not coverage or calibration:
+        return select(state,now,limit,leads,coverage=coverage,sample=groups),{}
+    order=select(state,now,len(tasks),leads,coverage=coverage,sample=groups)
+    rows=coverage['rows']
+    reserved=(set(leads)|set(held)|set(state.get('primaryReviewPending',()))|
+              set(state.get('recentFinancing',()))|set(state.get('deferredPublication',{})))
+    directory=state.get('sourceDirectory',{}).get('links',{})
+    business=state.get('businessQueue',{})
+    from business_queue import listing_only
+    previous=state.get('batchReviewSignals',{})
+    archived={k for k,v in (headings or {}).items()
+              if previous.get(k)!=v and k in rows and rows[k][2]==3 and rows[k].count(3)<3}
+    from recent_company import safe_lead
+    lanes={}
+    buckets=defaultdict(list)
+    slots=[]
+    for i,k in enumerate(order):
+        task=tasks[k]
+        company=task['company']
+        result=task.get('result') or {}
+        status=task['status']
+        group=groups.get(k,[None])[0]
+        counts=(result.get('diagnostics') or {}).get('counts') or {}
+        # Promote an otherwise unranked retry only for a new bound heading
+        # and a classification gap. A heading cannot fill missing business.
+        # Never move a control, disputed owner or previously approved result.
+        prior=(published or {}).get(k,{})
+        binding=business.get('bindings',{}).get(k)
+        if (k in reserved or group=='original' or (not group and (k not in archived or status=='queued'))
+                or prior.get('status') in ('identity_conflict','source_conflict')
+                or prior.get('usingLastVerified') or prior.get('products')
+                or status not in ('queued','rule_unmatched','fetch_error','evidence_gap')
+                or task.get('lastVerified') or task.get('requeueReason')
+                or task.get('quarantinedClassifications') or result.get('products')
+                or company.get('identityCandidates') or company.get('namesakes')
+                or company.get('legalCandidates') or counts.get('ambiguousMatches')
+                or result.get('companyId',k)!=k or result.get('status',status)!=status
+                or (binding and (len(binding)!=3 or binding[2] or binding[0]!=company['name']))):
+            continue
+        row=rows[k]
+        complete=row.count(3)
+        urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()))
+        linked=any(safe_lead(u) and not listing_only(u) for u in urls)
+        bound=bool(counts.get('boundPages'))
+        seen=business.get('seenLinks',{}).get(k)
+        # This changes scheduling only. A saved link is never an input to
+        # product validation. Do not promote a blind repeat after failures.
+        if complete==3 or (linked and status=='fetch_error' and task.get('attempts',0)>=2
+                           and not bound and k not in archived):
+            lane='maintenance'
+        elif complete==2 and (linked or bound or k in archived):
+            lane='single'
+        elif complete==1 and row[2]==3:
+            lane='double'
+        else:
+            lane='discovery'
+        slots.append(i)
+        lanes[k]=lane
+        # Age takes precedence for maintenance so rechecks cannot starve.
+        priority=() if lane=='maintenance' else (
+            -complete,not bound,k not in archived,not linked,not seen,status=='fetch_error',
+            not w.priority_company(company),task.get('attempts',0))
+        buckets[lane].append((priority,task.get('nextCheckAt',''),i,k))
+    if len(slots)<len(BATCH_CYCLE):
+        return order[:limit],{}
+    queues={lane:deque(x[-1] for x in sorted(buckets[lane])) for lane in dict.fromkeys(BATCH_CYCLE)}
+    for j,i in enumerate(slots):
+        wanted=BATCH_CYCLE[j%len(BATCH_CYCLE)]
+        # When linked singles run out, find sources for the other singles
+        # before lending their slots to companies missing two fields.
+        discovery=queues['discovery']
+        if wanted=='single' and not queues[wanted] and discovery and rows[discovery[0]].count(3)==2:
+            wanted='discovery'
+        queue=queues[wanted] or next(q for q in queues.values() if q)
+        order[i]=queue.popleft()
+    batch=order[:limit]
+    return batch,{k:lanes[k] for k in batch if k in lanes}
+
+
+def batch_outcomes(previous, coverage):
+    """Observed change for attempted IDs across two live receipts, not attribution."""
+    before=str((previous or {}).get('run',''))
+    after=str((coverage or {}).get('run',''))
+    if not before.isdigit() or not after.isdigit() or int(after)<=int(before):
+        return
+    totals=defaultdict(Counter)
+    for k,(lane,old) in previous['attempted'].items():
+        stats=totals[lane]
+        new=coverage['rows'].get(k)
+        if new is None:
+            stats['unmatched']+=1
+            continue
+        stats['compared']+=1
+        if any(x<y for x,y in zip(new,old)):
+            stats['degraded']+=1
+        elif old!=new:
+            stats['improved']+=1
+        if new.count(3)==3 and old.count(3)<3:
+            stats['newComplete']+=1
+        if old.count(3)==3 and new.count(3)<3:
+            stats['lostComplete']+=1
+    return dict(fromRun=before,toRun=after,lanes=dict(totals),
+                netComplete=sum(v['newComplete']-v['lostComplete'] for v in totals.values()))
+
+
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
-    def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None):
+    def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None,
+                  legal=None, held=()):
         if self.calibrating:
             if not limit:
                 raise ValueError('Product calibration requires a normal scan')
             limit=min(limit,self.calibration_limit)
         groups={}
         homepages=homepages or {}
-        batch=select(self.state,self.now(),limit,{**homepages,**leads},coverage=coverage,sample=groups)
+        headings=heading_signals(self.state,legal,self.now()) if legal and coverage and limit and not self.calibrating else {}
+        batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
+                               calibration=self.calibrating,headings=headings,published=published,held=held)
+        self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))
+        outcomes=defaultdict(Counter)
         self.report['homepageCandidates']=len(homepages)
         self.report['homepageSelected']=len(set(batch)&homepages.keys())
-        self.coverage_sample={'run':(coverage or {}).get('run'),'attempted':{}}
+        self.coverage_sample={'run':(coverage or {}).get('run'),'attempted':{},'followup':{}}
         self.report.update(selected=len(batch),batchLimit=limit,timeLimitReached=False,firstChecks=0)
         def one(k):
             if self.monotonic()>=self.deadline-30:
@@ -420,6 +566,18 @@ class ParallelReview(w.Worker):
                     task,report,holds=result
                     if coverage and report['attempted']:
                         self.coverage_sample['attempted'][k]=groups.get(k,['reserved',coverage['rows'][k]])
+                        # Private work lists only. A status or headline cannot
+                        # authorize a classification, business fact or publication.
+                        status=task['status']
+                        if status not in w.GOOD:
+                            route=('review_owner' if holds or status in ('identity_conflict','source_conflict')
+                                   else 'review_rule' if status=='rule_unmatched'
+                                   else 'check_alternative' if status=='fetch_error'
+                                   else 'review_heading' if k in headings and coverage['rows'][k][2]==3
+                                   else 'find_source')
+                            self.coverage_sample['followup'].setdefault(route,[]).append(k)
+                    if report['attempted']:
+                        outcomes[lanes.get(k,'reserved')][task['status']]+=1
                     self.report['heldFacts'] = self.report.get('heldFacts',0)+len(holds)
                     self.report['firstChecks']+=int(not self.state['companies'][k]['attempts'])
                     self.state['companies'][k]=task
@@ -432,6 +590,27 @@ class ParallelReview(w.Worker):
                     self.checkpoint(self.state)
                 if self.report['timeLimitReached']:
                     break
+        self.report['attemptedByLane']=dict(outcomes)
+        self.report['followupCounts']={k:len(v) for k,v in self.coverage_sample['followup'].items()}
+        if coverage and not self.calibrating:
+            last=self.state.get('batchObservation') or {}
+            observed=batch_outcomes(last,coverage)
+            if observed:
+                self.report['observedBatchChange']=observed
+            attempted={k:[lanes.get(k,'reserved'),coverage['rows'][k]]
+                       for k in self.coverage_sample['attempted']}
+            if attempted:
+                if legal is not None:
+                    previous=self.state.get('batchReviewSignals',{})
+                    self.state['batchReviewSignals']={k:v for k,v in headings.items()
+                        if previous.get(k)==v or (k in attempted and lanes.get(k) in ('single','double'))}
+                # Several batches may share a live version. Count each ID
+                # once, under its first assignment, until a newer receipt.
+                if last.get('run')==coverage['run']:
+                    attempted.update(last['attempted'])
+                self.state['batchObservation']=dict(run=coverage['run'],attempted=attempted)
+            elif observed:
+                self.state.pop('batchObservation',None)
         if self.calibrating and (self.report['attempted'] or not batch):
             self.state['ruleCalibration'].update(status='completed',completedAt=w.iso(self.now()),
                 selected=len(batch),attempted=self.report['attempted'],timeLimitReached=self.report['timeLimitReached'])
@@ -696,7 +875,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                             4 if verify else 96 if gate_changed else 288)
         lookup=pool.submit(levels.lookup,inventory,decisions,sources,isolated,fetcher,now,4 if verify else 96 if gate_changed else 288)
         worker.run_joint(min(32,limit) if gate_changed else limit,leads,published=prior['companies'],
-                         coverage=receipt,homepages=homepages)
+                         coverage=receipt,homepages=homepages,legal=legal,
+                         held=prior.get('publicationScope',{}).get('heldCompanies',()))
         w.atomic_json(output/'coverage-sample.json',worker.coverage_sample)
         worker.report['selectionRun']=worker.coverage_sample['run']
         worker.report['selectionGroups']=dict(Counter(r[0] for r in worker.coverage_sample['attempted'].values()))
@@ -780,7 +960,11 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)
     state.update(subsectorProgress=progress,subsectorVersion=levels.VERSION,subsectorReport=level_report)
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):
-        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt)
+        # Industry completeness must not exclude a due issuer from business checks.
+        # Only use today's unique exchange matches and independently checked aliases.
+        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,
+                           issuer_names=legal if refresh.get('rosterRefreshed') else None,
+                           attempted_now=worker.coverage_sample['attempted'])
     save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}

@@ -553,12 +553,14 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 and fact.get('url') == ISSUER.format(code) and HASH.fullmatch(fact.get('hash',''))
                 and d.get('identity') == sha256(normalized_name(names[k]).encode()).hexdigest()):
             pool[k][fact['url']] = (None, fact['terms'], fact['hash'])
-    from business_queue import valid_fact, research, issuer_review_current
+    from business_queue import valid_fact, research, issuer_review_current, issuer_statement_current
     statements={}
     for k,entry in state.get('businessQueue',{}).get('facts',{}).items():
         if k not in rows or not valid_fact(k,rows[k],entry):
             continue
         if entry['method']=='reviewed' and not issuer_review_current(k,state):
+            continue
+        if entry['method']=='issuer' and not issuer_statement_current(k,rows[k],state,entry):
             continue
         if entry['method']=='research' and research(rows[k])!=(entry['text'],entry['url']):
             continue

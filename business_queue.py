@@ -18,7 +18,7 @@ from urllib.parse import urlsplit, urljoin
 import classification_worker as w
 from company_names import reviewed_names
 from profile_evidence import direct_page, PE, KR, LEGAL, UNAVAILABLE
-from profile_sources import identity, issuer, SINA
+from profile_sources import identity, issuer, SINA, SINA_LINK
 from unicodedata import normalize
 from record_identity import normalized_name
 
@@ -57,8 +57,9 @@ class SharedFetcher(w.PublicFetcher):
         self.lock=threading.Lock()
         self.paused=set()
         self.reused=0
-        self.pe_lock=threading.Lock()
-        self.next_pe=0
+        self.spacing={'m.pedaily.cn':1.2,urlsplit(SINA).hostname:1.0}
+        self.pace_locks={host:threading.Lock() for host in self.spacing}
+        self.next_read=defaultdict(float)
 
     def _request(self,url,*args):
         if any(urlsplit(url).hostname==h or urlsplit(url).hostname.endswith('.'+h) for h in ('qcc.cn','qcc.com','qichacha.com')):
@@ -90,17 +91,17 @@ class SharedFetcher(w.PublicFetcher):
                 future.set_exception(exc)
         return future.result()
 
-    def _pace_pedaily(self,host):
+    def _pace(self,host):
         # Only a live request should spend a slot. Another reader can receive
         # a 403/429 while this one waits for the lock or for the interval.
-        with self.pe_lock:
+        with self.pace_locks[host]:
             if host in self.paused:
                 return
-            delay=self.next_pe-time.monotonic()
+            delay=self.next_read[host]-time.monotonic()
             if delay>0:
                 time.sleep(delay)
             if host not in self.paused:
-                self.next_pe=time.monotonic()+1.2
+                self.next_read[host]=time.monotonic()+self.spacing[host]
 
     def page(self,url,now):
         url=w.source_document(url)
@@ -114,8 +115,8 @@ class SharedFetcher(w.PublicFetcher):
                 self.reused+=1
         if first:
             try:
-                if host=='m.pedaily.cn' and host not in self.paused:
-                    self._pace_pedaily(host)
+                if host in self.spacing and host not in self.paused:
+                    self._pace(host)
                 if host in self.paused:
                     raise w.FetchError('source paused after rate limit')
                 future.set_result(super().page(url,now))
@@ -282,14 +283,29 @@ def reviewed_source(k,row):
         return item['text'],item['url'],sha256(payload).hexdigest()
 
 
-def issuer_review_current(k,state):
+def issuer_review_current(k,state,item=None):
     """The Shenzhen list URL is shared. Recheck the unique ID-to-ticker link."""
-    item=REVIEWED.get(k,{})
+    if item is None:
+        item=REVIEWED.get(k,{})
     if 'issuerCode' not in item and 'contentHash' not in item:
         return True
     code=item.get('issuerCode')
     tickers=state.get('sourceDirectory',{}).get('tickers',{})
     return bool(code and tickers.get(k)==code and sum(v==code for v in tickers.values())==1)
+
+
+def issuer_statement_current(k,row,state,entry):
+    """Recheck ownership and any intervening holds before using a saved statement."""
+    task=state['companies'].get(k,{})
+    company=task.get('company') or {}
+    return (issuer_review_current(k,state,entry) and task.get('active') is True
+            and company.get('companyId')==k and company.get('name')==row.get('name')
+            and not task.get('quarantinedClassifications')
+            and k not in state.get('deferredPublication',{}) and k not in state.get('primaryReviewPending',())
+            and not any(row.get(f) for f in ('identityCandidates','legalCandidates','namesakes','redirect'))
+            and not company.get('identityCandidates') and not company.get('namesakes')
+            and all((v or {}).get('status')!='identity_conflict'
+                    for v in (task,task.get('result'),row.get('classification'))))
 
 
 def issuer_source(name,check,fetcher):
@@ -309,7 +325,7 @@ def issuer_source(name,check,fetcher):
         return line,fact['url'],fact['hash']
 
 
-def issuer_statement(page):
+def issuer_statement(page,terms=()):
     """Extract only the delimited business field of a previously bound issuer page."""
     text=normalize('NFKC',' '.join(page['text'].split()))
     if text.count('主营业务:')!=1:
@@ -319,7 +335,8 @@ def issuer_statement(page):
     if not re.search('↑|返回页顶',field):
         return
     line=re.split('↑|返回页顶',field,1)[0].strip().rstrip('。')
-    return issuer_line(line)
+    if all(term in line for term in terms):
+        return issuer_line(line)
 
 
 def issuer_line(line):
@@ -334,6 +351,17 @@ def archive_fact(row,k,line,url,digest,method,now):
 
 
 def valid_fact(k,row,entry):
+    if entry.get('method')=='issuer':
+        code=entry.get('issuerCode')
+        # A flagged issuer needs a current disclosure check before adoption.
+        return bool(isinstance(code,str) and re.fullmatch('[036][0-9]{5}',code)
+                    and entry.get('url')==SINA.format(code)
+                    and entry.get('id')==k and entry.get('name')==row.get('name')
+                    and not re.match(r'^(?:\*?ST|退市)',row['name'].strip(),re.I)
+                    and LEGAL.fullmatch(row.get('registeredName') or '')
+                    and entry.get('identity')==identity(row['registeredName'])
+                    and issuer_line(entry.get('text'))
+                    and re.fullmatch('[0-9a-f]{64}',entry.get('hash') or ''))
     return (entry.get('id')==k and entry.get('identity')==identity(row.get('registeredName') or row['name'])
             and suitable(entry.get('text'))
             and (entry.get('method') in ('original','research') or (
@@ -457,7 +485,7 @@ def cooldown_days(kind):
     return 3
 
 
-def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats):
+def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats, *, issuers=None, attempted_now=()):
     """Check one already-linked publisher profile for a due, one-gap company.
 
     A coverage ID permits scheduling only. Do not broaden discovery, change
@@ -469,17 +497,26 @@ def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverag
     pending=set(state.get('primaryReviewPending',()))
     skip=frozen|set(state.get('deferredPublication',{}))|pending
     by_shard=defaultdict(list)
+    cache_only=set()
     for key,levels in coverage['rows'].items():
         if key in skip or levels!=[3,3,0] or not re.fullmatch('[a-f0-9]{24}',key):
             continue
         t=tasks.get(key,{})
         if (not t.get('active') or t.get('status')=='identity_conflict'
                 or t.get('quarantinedClassifications') or not t.get('nextCheckAt')
-                or w.date_value(t['nextCheckAt'])>now or inventory[key].get('identityCandidates')
+                or inventory[key].get('identityCandidates')
+                or (t.get('result') or {}).get('status')=='identity_conflict'
                 or (t.get('company') or {}).get('namesakes')
                 or (t.get('company') or {}).get('identityCandidates')
                 or ((t.get('result') or {}).get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
             continue
+        # Product review advances nextCheckAt before this pass. Only the
+        # same run's actual attempts may reuse already loaded, successful
+        # pages. Never fetch a shard or URL to fill this exception.
+        if w.date_value(t['nextCheckAt'])>now:
+            if key not in attempted_now or key not in rows:
+                continue
+            cache_only.add(key)
         by_shard[key[:2]].append(key)
     queue=state['businessQueue']
     # Reuse loaded shards, rotating the bounded extra reads over the remainder.
@@ -493,27 +530,62 @@ def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverag
             stats['coverageProfileErrors']+=1
             continue
         for key in by_shard[prefix]:
-            if key in shard and not shard[key].get('redirect'):
+            if key not in cache_only and key in shard and not shard[key].get('redirect'):
                 rows[key]=shard[key]
     links={}
     for keys in by_shard.values():
         for k in keys:
             row=rows.get(k,{})
             legal=row.get('registeredName') or row.get('name','')
-            if (not row or row.get('redirect') or row.get('name')!=inventory[k]['name']
+            if (not row or row.get('redirect') or row.get('id',k)!=k or row.get('name')!=inventory[k]['name']
                     or not LEGAL.fullmatch(legal or '') or row.get('namesakes') or row.get('legalCandidates')
                     or row.get('identityCandidates') or (row.get('classification') or {}).get('status')=='identity_conflict'
                     or inventory[k].get('registeredName') not in (None,'',legal)):
                 continue
             urls={u for u in w.source_urls(row) if PE.fullmatch(u) or KR.fullmatch(u)}
-            if len(urls)==1:
+            issuer_name,code=(issuers or {}).get(k,(None,None))
+            if (issuer_name==legal==row.get('registeredName')
+                    and (not urls or all(urlsplit(u).hostname in fetcher.paused for u in urls))):
+                links[k]=SINA.format(code)
+            elif len(urls)==1:
                 links[k]=next(iter(urls))
     counts=Counter(links.values())
-    stats['singleGapProfiles']=sum(n==1 for n in counts.values())
-    return {k:u for k,u in links.items() if counts[u]==1}
+    unique={}
+    for k,u in links.items():
+        if counts[u]!=1:
+            continue
+        if k in cache_only:
+            page=fetcher.pending.get(u)
+            if not page or not page.done() or page.cancelled() or page.exception() is not None:
+                continue
+        unique[k]=u
+    stats['singleGapProfiles']=len(unique)
+    return unique
 
 
-def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None):
+def listed_gaps(state,inventory,manual,issuer_names,targets):
+    """Offer an alternative source only for an exact, uniquely listed company."""
+    if not issuer_names:
+        return {}
+    tickers=state.get('sourceDirectory',{}).get('tickers',{})
+    counts=Counter(tickers.values())
+    result={}
+    for k in tickers.keys() & targets & issuer_names.keys() & inventory.keys():
+        label=manual.get(k,{})
+        code=tickers[k]
+        task=state['companies'].get(k,{})
+        if (k in REVIEWED or k in state.get('issuerChecks',{}) or counts[code]!=1
+                or not isinstance(code,str) or not re.fullmatch('[036][0-9]{5}',code)
+                or label.get('name')!=inventory[k]['name'] or label.get('legalCandidates')
+                or label.get('registeredName')!=issuer_names[k] or inventory[k].get('companyId')!=k
+                or task.get('company',{}).get('companyId')!=k
+                or (task.get('result') or {}).get('status')=='identity_conflict'):
+            continue
+        result[k]=(issuer_names[k],code)
+    return result
+
+
+def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=()):
     queue=state.setdefault('businessQueue',{})
     base=cohort()
     # Stable baseline independent of later coverage and redirects.
@@ -529,7 +601,9 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     for shard in fetcher.shards.values():
         rows.update({k:r for k,r in shard.items() if k in current and not r.get('redirect')})
     frozen=set(protected)
-    gap_links=published_profile_gaps(state,inventory,rows,fetcher,now,frozen,coverage,stats)
+    listed=listed_gaps(state,inventory,manual,issuer_names,target_ids) if coverage else {}
+    gap_links=published_profile_gaps(state,inventory,rows,fetcher,now,frozen,coverage,stats,issuers=listed,
+                                     attempted_now=attempted_now)
     additional=gap_links.keys()-target_ids
     target_ids=target_ids|additional
     # Reviewed alternatives must not depend on which profiles a product scan
@@ -651,7 +725,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             cached_until[u]=max(cached_until.get(u,''),v.get('next',''))
     for v in state.get('issuerChecks',{}).values():
         if v.get('code'):
-            cached_until['https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/'+v['code']+'.phtml']=v.get('next','')
+            cached_until[SINA.format(v['code'])]=v.get('next','')
     from industry_v2 import SOURCES
     def add(k,u,priority):
         if k not in missing or not isinstance(u,str) or not allowed(u):
@@ -710,6 +784,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     visited=set()
     source_stats=defaultdict(Counter)
     read_decisions=[]
+    issuer_candidates={}
     consecutive=Counter()
     # The first company may have populated the shared Future after ready was built.
     for _,_,_,_,k,u,stamp in sorted(ready,key=lambda x:(x[4] not in recent,x[0],x[4] not in gap_links,*x[1:])):
@@ -740,6 +815,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             continue
         if need_read:
             visited.add(k)
+        if not need_read and k in attempted_now and gap_links.get(k)==u:
+            stats['sameBatchReused']+=1
         key='attempted' if need_read else 'pageReused'
         stats[key]+=1
         bucket[key]+=1
@@ -752,7 +829,33 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         try:
             page=fetcher.page(u,now)
             audit.update(hash=page.get('contentHash',''),length=len(page.get('text','')),reason='project_without_fact')
-            if PE.fullmatch(u) or KR.fullmatch(u):
+            if k in listed and gap_links.get(k)==u and SINA_LINK.fullmatch(u):
+                # Use the same bound field as an industry read. Never let an
+                # unbound page or a list of keywords fall through to free text.
+                legal,code=listed[k]
+                fact=issuer(legal,code,page)
+                check=dict(code=code,identity=identity(legal),fact=fact)
+                choice=issuer_source(legal,check,fetcher)
+                audit['reason']='issuer_unbound' if not fact else (
+                    'issuer_terms' if fact.get('terms') else 'issuer_review')
+                if choice:
+                    entry=archive_fact(row,k,*choice,'issuer',now)
+                    entry.update(issuerCode=code,name=row['name'])
+                    if valid_fact(k,row,entry) and issuer_statement_current(k,row,state,entry):
+                        proofs[k]=entry
+                        stats['issuerStatements']+=1
+                        adopted=True
+                if not adopted:
+                    stats[audit['reason']]+=1
+                    # Keep a short, fully delimited field for independent review.
+                    # It never enters the accepted facts or a public index.
+                    line=issuer_statement(page,fact['terms']) if fact else None
+                    if (line and re.fullmatch('[0-9a-f]{64}',fact.get('hash') or '')
+                            and issuer_statement_current(k,row,state,dict(issuerCode=code))):
+                        issuer_candidates[k]=dict(issuerCode=code,identity=check['identity'],
+                                                  hash=fact['hash'],text=line)
+                        stats['issuerReviewCandidates']+=1
+            elif PE.fullmatch(u) or KR.fullmatch(u):
                 if LEGAL.fullmatch(names[k]):
                     fact=direct_page(names[k],u,page)
                     if k in additional and fact:
@@ -827,7 +930,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     queue['report']=report
     # Keep the ID-level audit in the private run artifact, outside the public site and logs.
-    w.atomic_json(output/'business-report.json',dict(report, readDecisions=read_decisions, sourceReads=dict(source_stats), evidenceIds=sorted(usable),
+    w.atomic_json(output/'business-report.json',dict(report, issuerCandidates=issuer_candidates,
+                                                    readDecisions=read_decisions, sourceReads=dict(source_stats), evidenceIds=sorted(usable),
                                                     heldEvidenceIds=sorted(held),reviewEvidenceIds=sorted(reviewing)))
     print('Business evidence',json.dumps(report,ensure_ascii=False),flush=True)
     return report

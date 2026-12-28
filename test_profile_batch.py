@@ -385,6 +385,132 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(sum(rows[k]==[2,3,3] for k in changed[:35]),0)
         self.assertEqual(changed,list(order_by_coverage(keys,state,NOW,rows,lambda k:2,{})))
 
+    def test_dispatch_preserves_protections_controls_and_prefix(self):
+        from profile_batch import batch_plan
+        from copy import deepcopy
+        keys=[f'{i:024x}' for i in range(800)]
+        state=make_state(*keys)
+        tasks=state['companies']
+        for k in keys:
+            tasks[k]['company']['seedSourceUrls']=[LINK]
+        state['recentFinancing']=[keys[0]]
+        state['primaryReviewPending']=[keys[1]]
+        state['deferredPublication']={keys[2]:{}}
+        tasks[keys[3]]['lastVerified']={'decision':'accepted'}
+        tasks[keys[4]]['status']='identity_conflict'
+        tasks[keys[5]]['company']['namesakes']=['other']
+        tasks[keys[6]]['nextCheckAt']=w.iso(NOW+timedelta(days=1))
+        tasks[keys[7]]['requeueReason']='review'
+        tasks[keys[8]]['quarantinedClassifications']=['held']
+        leads={keys[9]:LINK}
+        rows={k:[[3,1,3],[1,1,3],[1,1,0],[3,3,3]][i//200] for i,k in enumerate(keys)}
+        receipt=dict(run='10',rows=rows)
+        saved=deepcopy(state)
+        groups={}
+        old=select(state,NOW,len(keys),leads,coverage=receipt,sample=groups)
+        new,lanes=batch_plan(state,NOW,len(keys),leads,receipt,{})
+        self.assertCountEqual(new,old)
+        self.assertEqual(saved,state)
+        self.assertNotIn(keys[6],new)
+        for i,k in enumerate(old):
+            if k in keys[:10] or groups.get(k,[None])[0]=='original':
+                self.assertEqual(new[i],k)
+                self.assertNotIn(k,lanes)
+        from collections import Counter
+        self.assertEqual(Counter([lanes[k] for k in new if k in lanes][:100]),
+                         dict(single=50,double=25,discovery=20,maintenance=5))
+        self.assertEqual(batch_plan(state,NOW,23,leads,receipt,{})[0],new[:23])
+        self.assertEqual(batch_plan(state,NOW,0,leads,receipt,{}),([],{}))
+        self.assertEqual(batch_plan(state,NOW,23,leads,None,{}),(select(state,NOW,23,leads),{}))
+        self.assertEqual(batch_plan(state,NOW,23,leads,receipt,{},calibration=True),(old[:23],{}))
+
+    def test_dispatch_does_not_credit_seen_links_or_retry_blindly(self):
+        from profile_batch import batch_plan
+        keys=[f'{i:024x}' for i in range(140)]
+        state=make_state(*keys)
+        state['businessQueue']={'seenLinks':dict.fromkeys(keys[:40],True)}
+        for i,k in enumerate(keys):
+            task=state['companies'][k]
+            task['company']['seedSourceUrls']=[LINK] if i>=40 else []
+            if i<40 or i>=90:
+                task.update(attempts=3,status='fetch_error',result=dict(companyId=k,status='fetch_error'))
+        rows=dict.fromkeys(keys,[3,3,0])
+        batch,lanes=batch_plan(state,NOW,140,{},dict(run='1',rows=rows),{})
+        self.assertTrue(any(k in lanes for k in keys[:40]))
+        self.assertTrue(all(lanes[k]=='discovery' for k in keys[:40] if k in lanes))
+        self.assertTrue(all(lanes[k]=='maintenance' for k in keys[90:] if k in lanes))
+        self.assertEqual(len(set(batch)),140)
+
+    def test_archive_promotion_requires_a_new_bound_heading_and_a_classification_gap(self):
+        from profile_batch import heading_signals, batch_plan
+        keys=[f'{i:024x}' for i in range(80)]
+        state=make_state(*keys)
+        tasks=state['companies']
+        k=keys[-1]
+        tasks[k].update(attempts=1,status='evidence_gap',result=dict(companyId=k,status='evidence_gap'))
+        tasks[k]['company'].update(name='星蓝芯片',registeredName=LEGAL)
+        fact=dict(url=LINK,source=LINK,brand='星蓝芯片',provider='direct',row='d'*64,headline='毫米波雷达芯片研发商')
+        check=dict(id=k,legal=LEGAL,next=w.iso(NOW+timedelta(days=2)),fact=fact)
+        state['profileChecks']={LINK:check}
+        def signals():
+            return heading_signals(state,{k:LEGAL},NOW)
+        signals1=signals()
+        self.assertEqual(set(signals1),{k})
+        for extra in (dict(id=A),dict(legal='别家公司'),dict(next=w.iso(NOW)),dict(fact=dict(fact,brand='另一品牌')),
+                      dict(fact=dict(fact,headline='没有找到')),dict(fact=dict(fact,row='x'))):
+            with patch.dict(check,extra):
+                self.assertFalse(signals())
+        with patch.dict(state,subsectorChecks={LINK:dict(check,id=A)}):
+            self.assertFalse(signals())
+        receipt=dict(run='20',rows={key:[3,3,3] for key in keys})
+        def scheduled(**kw):
+            return batch_plan(state,NOW,len(keys),{},receipt,{},headings=signals(),**kw)[1].get(k)
+        receipt['rows'][k]=[3,3,0]
+        self.assertIsNone(scheduled())
+        receipt['rows'][k]=[1,3,3]
+        self.assertEqual(scheduled(),'single')
+        self.assertIsNone(scheduled(held=[k]))
+        self.assertIsNone(scheduled(published={k:dict(status='identity_conflict')}))
+        state['batchReviewSignals']=signals1
+        self.assertIsNone(scheduled())
+        fact['row']='c'*64
+        self.assertEqual(scheduled(),'single')
+
+    def test_only_real_attempts_enter_observations_and_followup(self):
+        state=make_state(A,B,C,D)
+        state['ruleCalibration']['status']='completed'
+        receipt=dict(run='10',rows={k:[3,3,0] for k in state['companies']})
+        def scan(limit,seconds=300):
+            worker=ParallelReview(state,Fetcher(),lambda s:None,now=lambda:NOW,max_seconds=seconds)
+            worker.run_joint(limit,{},coverage=receipt)
+            return worker
+        self.assertEqual(scan(2,10).report['attempted'],0)
+        self.assertNotIn('batchObservation',state)
+        first=scan(2)
+        self.assertEqual(set(first.coverage_sample['attempted']),set(state['batchObservation']['attempted']))
+        self.assertEqual(sum(map(lambda c:sum(c.values()),first.report['attemptedByLane'].values())),2)
+        self.assertEqual(sum(first.report['followupCounts'].values()),2-first.report['verified'])
+        second=scan(2)
+        self.assertEqual(second.report['attempted'],2)
+        self.assertEqual(len(state['batchObservation']['attempted']),4)
+        receipt=dict(run='11',rows={k:[3,3,3] for k in state['companies']})
+        self.assertEqual(scan(0).report['observedBatchChange']['netComplete'],4)
+        self.assertNotIn('batchObservation',state)
+
+    def test_dispatch_observation_requires_another_live_receipt(self):
+        from profile_batch import batch_outcomes
+        observation=dict(run='10',attempted={A:['single',[3,3,0]],B:['double',[1,1,3]],
+                                            C:['maintenance',[3,3,3]],D:['single',[3,3,0]]})
+        receipt=dict(run='11',rows={A:[3,3,3],B:[2,1,3],C:[3,1,3]})
+        self.assertFalse(batch_outcomes(observation,None))
+        self.assertFalse(batch_outcomes(observation,dict(receipt,run='10')))
+        self.assertFalse(batch_outcomes(observation,dict(receipt,run='9')))
+        report=batch_outcomes(observation,receipt)
+        self.assertEqual(report['lanes']['single'],dict(compared=1,newComplete=1,improved=1,unmatched=1))
+        self.assertEqual(report['lanes']['double'],dict(compared=1,improved=1))
+        self.assertEqual(report['lanes']['maintenance'],dict(compared=1,degraded=1,lostComplete=1))
+        self.assertEqual(report['netComplete'],0)
+
     def test_calibration_and_serial_checkpoint(self):
         state=make_state(A,B,C,D)
         seen=[]
