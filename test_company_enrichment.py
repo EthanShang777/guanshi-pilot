@@ -540,3 +540,29 @@ class IssuerStatementTests(unittest.TestCase):
         for tail in ('','。其他业务 ↑',' 已停止经营 ↑',' 主营业务:其他 ↑'):
             self.assertIsNone(issuer_statement({'text':'主营业务:'+line+tail}))
         self.assertEqual(issuer_statement({'text':'主营业务:'+line+' ↑'}),line)
+
+class RetainSameLegalEntity(unittest.TestCase):
+    def test_new_namesake_never_inherits_an_intro(self):
+        import company_enrichment as ce
+        key='d9a3671499c02c370ed519d7'
+        name='卫蓝新能源'
+        legal='北京卫蓝新能源科技股份有限公司'
+        url='https://m.pedaily.cn/vc/company/32904.html'
+        digest='8dc3f7757b3e3548dd8ed8a91537779005e7397fb149b70023cba92f77fe3d44'
+        title='混合固液全固态锂电池制造商'
+        terms=['混合固液电解质锂离子电池','全固态锂电池研发']
+        fact=dict(brand=name,row=digest,provider='direct',url=url,source=url,headline=title,objects=terms)
+        r=dict(name=name,registeredName=legal,namesakes=[['other','']],classification={'companyId':key})
+        t=dict(active=True,company=dict(name=name,companyId=key),
+               result={'reason':'已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。'})
+        prior=dict(title=title,url=url,terms=terms)
+        def check(row=r,old=prior):
+            return ce.pinned_existing_intro(key,row,t,{url:(title,terms,digest)},
+                    {'subsectorChecks':{url:dict(id=key,legal=legal,fact=fact)}},{key:old},set())
+        self.assertEqual(check(),dict(prior,hash=digest))
+        self.assertIsNone(check(old={}))
+        self.assertIsNone(check(dict(r,registeredName='其他有限公司')))
+        self.assertIsNone(check(dict(r,namesakes=[['other',legal]])))
+        self.assertIsNone(check(old=dict(prior,title='更换原文')))
+        fact['row']='a'*64
+        self.assertIsNone(check())

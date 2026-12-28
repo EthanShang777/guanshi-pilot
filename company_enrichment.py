@@ -576,6 +576,34 @@ def isolated_issuers(rows, profiles):
     return {k for group in groups for k in group}
 
 
+def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
+    """A short-name collision never moves the previously verified legal entity's intro."""
+    legal='北京卫蓝新能源科技股份有限公司'
+    name='卫蓝新能源'
+    url='https://m.pedaily.cn/vc/company/32904.html'
+    digest='8dc3f7757b3e3548dd8ed8a91537779005e7397fb149b70023cba92f77fe3d44'
+    title='混合固液全固态锂电池制造商'
+    check=state.get('subsectorChecks',{}).get(url,{})
+    fact=check.get('fact') or {}
+    if (k!='d9a3671499c02c370ed519d7' or row.get('name')!=name or row.get('registeredName')!=legal
+            or row.get('identityCandidates') or row.get('legalCandidates') or row.get('redirect')
+            or not row.get('namesakes') or any(x[1]==legal for x in row['namesakes'])
+            or not task.get('active') or task.get('quarantinedClassifications')
+            or task.get('company',{}).get('companyId')!=k or task['company'].get('name')!=name
+            or check.get('id')!=k or check.get('legal')!=legal or set(sources)!={url}
+            or fact.get('url')!=url or fact.get('source')!=url or fact.get('provider')!='direct'
+            or fact.get('brand')!=name or fact.get('row')!=digest or fact.get('headline')!=title
+            or sources[url][0]!=title or sources[url][2]!=digest
+            or not product_source_gap(task,row) or (row.get('classification') or {}).get('companyId')!=k):
+        return
+    if recheck is not None:
+        recheck.add(k)
+    accepted=(prior or {}).get(k,{})
+    if accepted==dict(title=title,url=url,terms=['混合固液电解质锂离子电池','全固态锂电池研发']) and all(
+            item in sources[url][1] for item in accepted['terms']):
+        return dict(accepted,hash=digest)
+
+
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
     if isolated is None:
         isolated = isolated_issuers(rows, {})
@@ -624,6 +652,12 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
                   and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                   and not public.get('products'))
+        if (k=='d9a3671499c02c370ed519d7' and k not in isolated and k not in pending
+                and k not in statements and same_gap and repeated[normalized_name(names[k])]==1):
+            saved=pinned_existing_intro(k,row,task,sources,state,prior,recheck)
+            if saved:
+                yield k,'retained',saved
+                continue
         if (k in isolated or row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_gap)
                 or task.get('active') is False):

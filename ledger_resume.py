@@ -32,14 +32,22 @@ def verify_failure(meta, jobs):
 
 def verify_blocked_daily(meta, jobs, ledger, saved):
     """A complete synchronized build stopped before upload. No write step may replay."""
+    # A manually frozen queue can use only the SELECT-only continuation.
+    # Its original ledger, exact workflow commit and queue snapshot are pinned.
+    manual=(meta.get('id')==52314997593 and meta.get('event')=='workflow_dispatch'
+            and meta.get('display_title')=='Daily financing update'
+            and meta.get('head_sha')=='a1db37a6c6da35ded72b12c8a83e894e961f5e4d'
+            and digest_bytes(ledger)=='36d95a2e3d26e976894187d1abe2fcaee4a7cb5940b050f7085b9b1b287691f0'
+            and os.environ.get('EXPECTED_QUEUE')=='33fffdfd85f2f78d6da8b345ae58682d1becff0e'
+            and os.environ.get('GITHUB_ACTOR')!='github-actions[bot]')
     require(meta.get('path')=='.github/workflows/daily.yml' and meta.get('head_branch')=='main'
             and meta.get('status')=='completed' and meta.get('conclusion')=='failure'
             and meta.get('event') in ('schedule','workflow_dispatch') and meta.get('run_attempt')==1
-            and meta.get('display_title')=='Guanshi automatic daily','Expected original automatic run')
+            and (manual or meta.get('display_title')=='Guanshi automatic daily'),'Expected original synchronized run')
     update,=[j for j in jobs if j['name']=='update']
     steps={s['name']:s['conclusion'] for s in update['steps']}
     require(len(steps)==len(update['steps']) and update['conclusion']=='failure'
-            and any(j['name']=='automatic' and j['conclusion']=='success' for j in jobs)
+            and any(j['name']=='automatic' and j['conclusion']==('skipped' if manual else 'success') for j in jobs)
             and all(steps.get(n)=='success' for n in (
                 'Freeze the scheduled history queue',FETCH,SYNC,SAVE,
                 'Preserve exact ledger before database synchronization',
