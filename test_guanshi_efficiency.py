@@ -92,3 +92,14 @@ class RetryPriority(unittest.TestCase):
                               stats['productCohortNewComplete']), (2,1,1))
             save('coverage-sample', dict(run='69',attempted={A:['original',[3,3,1]]}))
             self.assertNotIn('distinctCheckedLowerBound',activity(root,before,after,{}))
+
+
+class ProductFunnel(unittest.TestCase):
+    def test_distinct_input_companies_and_live_product_growth(self):
+        from guanshi_efficiency import product_outcomes
+        old=snapshot('70',[3,2,3],[3,3,3])
+        old['products']=[[A,'p1']]
+        new=snapshot('71',[3,3,3],[3,3,3])
+        new['products']=[[A,'p1'],[A,'p2'],[A,'p3'],[B,'p4']]
+        self.assertEqual(product_outcomes(old,new,{A}),
+                         dict(newProducts=2,improvedProductCompanies=1,firstProductCompanies=0))

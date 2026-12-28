@@ -413,6 +413,41 @@ def blocked_retry(result, now, urls):
             and set(urls)<={e.get('url') for e in errors})
 
 
+def archived_urls(state,k,company):
+    """Only a discovery hint. Never inherit publisher, quotation or verdict."""
+    from business_queue import valid_fact, listing_only
+    from recent_company import safe_lead
+    q=state.get('businessQueue',{})
+    fact=q.get('facts',{}).get(k)
+    if (not fact or fact.get('method') not in ('original','research')
+            or company.get('companyId')!=k or not company.get('name')
+            or any(company.get(f) for f in ('identityCandidates','namesakes','legalCandidates','redirect'))
+            or not valid_fact(k,company,fact)):
+        return []
+    url=safe_lead(fact['url'])
+    return [url] if url and url.startswith('https://') and not listing_only(url) else []
+
+
+def retry_product_urls(k,task):
+    """Recover a bounded number of public leads from due failed rule matches."""
+    from recent_company import safe_lead
+    company=task['company']
+    result=task.get('result') or {}
+    if (task.get('status')!='rule_unmatched' or result.get('status')!='rule_unmatched'
+            or result.get('companyId')!=k or company.get('companyId')!=k
+            or result.get('name')!=company.get('name') or task.get('lastVerified')
+            or task.get('quarantinedClassifications') or result.get('products')
+            or any(company.get(f) for f in ('identityCandidates','namesakes','legalCandidates'))):
+        return []
+    urls=[]
+    for a in result.get('sourceAssessments',[]):
+        u=safe_lead(a.get('url'))
+        if (u and u.startswith('https://') and '?' not in u and a.get('kind')=='official'
+                and a.get('companyId')==k and a.get('sourceUrl')==u and a.get('url')==u):
+            urls.append(u)
+    return sorted(dict.fromkeys(urls),key=lambda u:not re.search('/(?:product|solution|platform|docs)',u,re.I))[:2]
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                headings=None, published=None, held=()):
     if limit<=0:
@@ -434,6 +469,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     lanes={}
     buckets=defaultdict(list)
     slots=[]
+    actionable=set()
     for i,k in enumerate(order):
         task=tasks[k]
         company=task['company']
@@ -446,7 +482,12 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         # Never move a control, disputed owner or previously approved result.
         prior=(published or {}).get(k,{})
         binding=business.get('bindings',{}).get(k)
-        if (k in reserved or group=='original' or (not group and (k not in archived or status=='queued'))
+        signal=state.get('productSignals',{}).get(k)
+        fresh=bool(signal and signal[0]==company.get('inputSourceHash') and signal[1]>w.iso(now)
+                   and status in ('queued','evidence_gap','fetch_error')
+                   and not blocked_retry(result,now,urls=()))
+        retry=retry_product_urls(k,task)
+        if (k in reserved or group=='original' or (not group and not retry and not fresh and (k not in archived or status=='queued'))
                 or prior.get('status') in ('identity_conflict','source_conflict')
                 or prior.get('usingLastVerified') or prior.get('products')
                 or status not in ('queued','rule_unmatched','fetch_error','evidence_gap')
@@ -459,26 +500,27 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
             continue
         row=rows[k]
         complete=row.count(3)
-        urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()))
+        urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()),*archived_urls(state,k,company),*retry)
         linked=any(safe_lead(u) and not listing_only(u) for u in urls)
         bound=bool(counts.get('boundPages'))
         seen=business.get('seenLinks',{}).get(k)
-        # This changes scheduling only. A saved link is never an input to
-        # product validation. Do not promote a blind repeat after failures.
+        # Discovery hints never bypass fresh page retrieval and owner checks.
         if complete==3 or (linked and status=='fetch_error' and task.get('attempts',0)>=2
                            and not bound and k not in archived):
             lane='maintenance'
-        elif complete==2 and (linked or bound or k in archived):
+        elif complete==2 and (linked or fresh or bound or k in archived):
             lane='single'
         elif complete==1 and row[2]==3:
             lane='double'
         else:
             lane='discovery'
+        if bound or fresh or (linked and not blocked_retry(result,now,urls)):
+            actionable.add(k)
         slots.append(i)
         lanes[k]=lane
         # Age takes precedence for maintenance so rechecks cannot starve.
         priority=() if lane=='maintenance' else (
-            -complete,not bound,
+            k not in actionable,-complete,not bound,
             blocked_retry(result,now,urls),k not in archived,
             not linked,not seen,status=='fetch_error',
             not w.priority_company(company),task.get('attempts',0))
@@ -494,6 +536,11 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         if wanted=='single' and not queues[wanted] and discovery and rows[discovery[0]].count(3)==2:
             wanted='discovery'
         queue=queues[wanted] or next(q for q in queues.values() if q)
+        # Only lend an unproductive slot when another lane has a source.
+        # Maintenance remains FIFO, including old companies with no URLs.
+        if queue is not queues['maintenance'] and queue[0] not in actionable:
+            queue=next((queues[name] for name in ('single','double','discovery')
+                        if queues[name] and queues[name][0] in actionable),queue)
         order[i]=queue.popleft()
     batch=order[:limit]
     return batch,{k:lanes[k] for k in batch if k in lanes}
@@ -523,6 +570,40 @@ def batch_outcomes(previous, coverage):
             stats['lostComplete']+=1
     return dict(fromRun=before,toRun=after,lanes=dict(totals),
                 netComplete=sum(v['newComplete']-v['lostComplete'] for v in totals.values()))
+
+
+def product_review_sample(tasks, attempted, documents):
+    """Private artifact only. Never feed these excerpts back as evidence."""
+    from classification_rules import _sentences, PREDICATE, SOURCE_INSTRUCTIONS
+    from recent_company import safe_lead
+    funnel=Counter()
+    review={}
+    for k in attempted:
+        r=tasks[k].get('result') or {}
+        counts=r.get('diagnostics',{}).get('counts',{})
+        funnel['attempted']+=1
+        for field in ('readablePages','boundPages','productStatements','matchedProducts'):
+            if counts.get(field):
+                funnel[field]+=1
+        if r.get('products'):
+            funnel['products']+=1
+        if r.get('status')!='rule_unmatched' or r.get('products') or r.get('companyId')!=k:
+            continue
+        for a in r.get('sourceAssessments',[]):
+            url=a.get('url')
+            page=documents.get(url) or {}
+            if (not url or a.get('companyId')!=k or a.get('kind')!='official'
+                    or w.diagnostic_url(url)!=url or safe_lead(url)!=url or page.get('finalUrl')!=url
+                    or not re.fullmatch('[a-f0-9]{64}',page.get('contentHash',''))):
+                continue
+            for line in _sentences(page['text']):
+                if (16<=len(line)<=115 and PREDICATE.search(line) and not SOURCE_INSTRUCTIONS.search(line)
+                        and not re.search(r'@|https?://|[0-9]{7}|[<>]',line)):
+                    review[k]=dict(url=url,hash=page['contentHash'],excerpt=line)
+                    break
+            if k in review:
+                break
+    return dict(companies=dict(funnel),reviewOnly=review)
 
 
 class ParallelReview(w.Worker):
@@ -560,7 +641,13 @@ class ParallelReview(w.Worker):
                         return homepage_profile(k,source,t['company'],homepages[k])
                     return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
                 local.profile=profile
+            hints=(retry_product_urls(k,task)+archived_urls(self.state,k,task['company'])) if k in lanes else []
+            original_company=task['company']
+            if hints:
+                seeds=list(dict.fromkeys([*original_company.get('seedSourceUrls',[]),*hints]))
+                task['company']=dict(original_company,seedSourceUrls=seeds)
             local.process(k)
+            task['company']=original_company
             original=task['status']
             holds=quality.review(task,(published or {}).get(k,{}),self.now())
             if task['status']!=original:
@@ -868,6 +955,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
             checkpoint(statefile.parent)
     receipt=coverage_snapshot(fetcher.json,inventory,recent) if not verify and not gate_changed else None
     homepages=homepage_leads(fetcher.json,receipt,inventory,state,now,frozen,leads)
+    if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
+        signals={k:v for k,v in state.get('productSignals',{}).items() if k in inventory and v[1]>w.iso(now)}
+        signals.update(evidence.remember_product_signals(fetcher.shards,inventory,now))
+        state['productSignals']=signals
     worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
     if gate_changed and not worker.calibrating:
         worker.report['batchMode']='quality_calibration'
@@ -891,6 +982,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                          coverage=receipt,homepages=homepages,legal=legal,
                          held=prior.get('publicationScope',{}).get('heldCompanies',()))
         w.atomic_json(output/'coverage-sample.json',worker.coverage_sample)
+        if receipt and limit:
+            sample=product_review_sample(state['companies'],worker.coverage_sample['attempted'],worker.documents)
+            w.atomic_json(output/'product-funnel.json',sample)
+            worker.report['productFunnel']=sample['companies']
         worker.report['selectionRun']=worker.coverage_sample['run']
         worker.report['selectionGroups']=dict(Counter(r[0] for r in worker.coverage_sample['attempted'].values()))
         facts,checks,attempted_ids=lookup.result()
@@ -978,6 +1073,9 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,
                            issuer_names=legal if refresh.get('rosterRefreshed') else None,
                            attempted_now=worker.coverage_sample['attempted'])
+    if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
+        state['productSignals'].update(evidence.remember_product_signals(fetcher.shards,inventory,now))
+        worker.report['indexedSourceHints']=len(state['productSignals'])
     save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}

@@ -103,6 +103,14 @@ def delta(before, after):
                 vs112=end['complete']-5313, degraded=len(losses), lossIds=losses, completedIds=finished)
 
 
+def product_outcomes(before, after, checked):
+    old={tuple(x) for x in before['products']}
+    new={(k,p) for k,p in after['products'] if k in checked}-old
+    changed={k for k,p in new}
+    return dict(newProducts=len(new),improvedProductCompanies=len(changed),
+                firstProductCompanies=len(changed-{k for k,p in old}))
+
+
 def activity(folder, before, after, delivery):
     # Only completed reads with a stable ID are eligible. Never infer a website gain from them.
     result = {'held':len(delivery.get('heldCompanies', [])),
@@ -123,6 +131,11 @@ def activity(folder, before, after, delivery):
             v[1] != before['rows'][k] for k, v in sample['attempted'].items()):
         raise ValueError('Attempted IDs do not match the baseline')
     result['productCheckedIds'] = len(checked)
+    if 'productFunnel' in worker:
+        funnel=worker['productFunnel']
+        if funnel.get('attempted',0)!=len(checked):
+            raise ValueError('Product funnel does not match attempted IDs')
+        result['productFunnel'] = dict(funnel,**product_outcomes(before,after,checked))
     result['productCohortNewComplete'] = sum(before['rows'][k].count(3) < 3
                                              and after['rows'][k].count(3) == 3 for k in checked)
     business = folder/'business-report.json'

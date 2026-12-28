@@ -1407,3 +1407,97 @@ class PublicationStability(unittest.TestCase):
         self.assertFalse(keep(conflicts={A}))
         self.assertFalse(keep(frozen={A}))
         self.assertFalse(keep(levels.targets(inv,{}, {A:[]}, {A:proof},set())))
+
+class ProductReuse(unittest.TestCase):
+    def test_lend_only_empty_flexible_slots(self):
+        from profile_batch import batch_plan
+        keys=[f'{i:024x}' for i in range(400)]
+        state=make_state(*keys)
+        for i,k in enumerate(keys):
+            state['companies'][k]['company']['seedSourceUrls']=[] if i<200 else [LINK]
+        rows={k:([1,1,3] if i<200 else [1,1,0]) for i,k in enumerate(keys)}
+        receipt=dict(run='1',rows=rows)
+        result,lanes=batch_plan(state,NOW,80,{},receipt,{})
+        self.assertTrue(lanes)
+        self.assertFalse(any(k in lanes and k in keys[:200] for k in result))
+        whole,_=batch_plan(state,NOW,len(keys),{},receipt,{})
+        self.assertEqual(result,whole[:80])
+        self.assertCountEqual(keys,whole)
+
+    def test_reuse_identity_not_ownership(self):
+        from profile_batch import archived_urls
+        from business_queue import archive_fact
+        company={'name':'Acme Robotics','companyId':A}
+        fact=archive_fact(company,A,'Acme Robotics manufactures industrial robotic arms for factories.',
+                          'https://example.com/products/arm','a'*64,'original',NOW)
+        state={'businessQueue':{'facts':{A:fact}}}
+        self.assertEqual(archived_urls(state,A,company),[fact['url']])
+        self.assertEqual(archived_urls(state,A,dict(company,name='Other')),[])
+        self.assertEqual(archived_urls(state,A,dict(company,identityCandidates=['Other'])),[])
+        fact['url']='https://www.qcc.com/company/abc'
+        self.assertEqual(archived_urls(state,A,company),[])
+
+    def test_bound_product_hint_is_only_a_url(self):
+        from profile_batch import retry_product_urls
+        company={'companyId':A,'name':'Acme Robotics'}
+        url='https://acme.test/products/arm'
+        row=dict(companyId=A,url=url,sourceUrl=url,kind='official',method='copyright')
+        task=dict(company=company,status='rule_unmatched',result=dict(companyId=A,name=company['name'],
+                  status='rule_unmatched',sourceAssessments=[row]))
+        self.assertEqual(retry_product_urls(A,task),[url])
+        for field,value in [('companyId',B),('sourceUrl',url+'/redirect'),('kind','third_party')]:
+            task['result']['sourceAssessments']=[dict(row,**{field:value})]
+            self.assertEqual(retry_product_urls(A,task),[])
+        task['result']['sourceAssessments']=[row]
+        self.assertEqual(retry_product_urls(A,dict(task,lastVerified={'products':[1]})),[])
+
+    def test_shard_signal_not_echoed_or_counted_as_evidence(self):
+        import profile_sources as ps
+        url='https://manufacturer.test/product'
+        co={'name':'Maker','companyId':A,'inputSourceHash':'a'*64}
+        row={'name':'Maker','events':[['','',0,0,[],[url]]]}
+        self.assertTrue(ps.product_signal(row,co))
+        for bad in (dict(row,name='Other'),dict(row,namesakes=['Other']),
+                    dict(row,events=[['','',0,0,[],['https://www.qcc.com/company/1']]]),
+                    dict(row,events=[],research={'claims':[{'classificationProductId':'x','url':url}]})):
+            self.assertFalse(ps.product_signal(bad,co))
+
+    def test_diagnostics_exclude_unbound_and_private_details(self):
+        from profile_batch import product_review_sample
+        url='https://robots.test/product'
+        a=dict(kind='official',companyId=A,url=url)
+        page=dict(finalUrl=url,text='Acme Robotics manufactures mobile robots for factories.',contentHash='a'*64)
+        result=dict(companyId=A,status='rule_unmatched',sourceAssessments=[a],diagnostics={'counts':{'boundPages':2}})
+        def run():
+            return product_review_sample({A:{'result':result}},[A],{url:page})
+        self.assertEqual(run()['companies']['boundPages'],1)
+        self.assertEqual(run()['reviewOnly'][A]['url'],url)
+        a['companyId']=B
+        self.assertFalse(run()['reviewOnly'])
+        a['companyId']=A
+        page['text']='Acme offers a service via sales@robots.test'
+        self.assertFalse(run()['reviewOnly'])
+
+    def test_real_shard_signal_expires_and_cannot_reclassify_control(self):
+        from profile_sources import remember_product_signals
+        from profile_batch import batch_plan
+        keys=[f'{i:024x}' for i in range(200)]
+        state=make_state(*keys)
+        inv={}
+        for k,t in state['companies'].items():
+            t['company'].update(inputSourceHash='1'*64,seedSourceUrls=[])
+            inv[k]=t['company']
+        receipt={'run':'99','rows':dict.fromkeys(keys,[1,1,3])}
+        before,lanes=batch_plan(state,NOW,200,{},receipt,{})
+        k=next(key for key in reversed(before) if key in lanes)
+        row={'name':inv[k]['name'],'events':[['','',0,0,[],['https://vendor.test/docs/product']]]}
+        state['productSignals']=remember_product_signals({'s':{k:row}},inv,NOW)
+        self.assertIn(k,state['productSignals'])
+        self.assertNotIn('vendor',str(state['productSignals']))
+        after,_=batch_plan(state,NOW,200,{},receipt,{})
+        self.assertIn(k,after[:20])
+        self.assertTrue(all(after[i]==key for i,key in enumerate(before) if key not in lanes))
+        inv[k]['inputSourceHash']='2'*64
+        self.assertEqual(batch_plan(state,NOW,200,{},receipt,{})[0],before)
+        inv[k]['inputSourceHash']='1'*64
+        self.assertEqual(batch_plan(state,NOW+timedelta(days=4),200,{},receipt,{})[0],before)

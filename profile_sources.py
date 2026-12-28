@@ -343,3 +343,31 @@ def press_batch(state,directory,inventory,roots,fetcher,now,limit):
                 break
     stats.update(dict(matched=len(result),dueRemaining=len(pending)-stats['attempted']))
     return result,dict(stats),eligible
+
+
+def product_signal(row,company):
+    """Rank only. A current public profile must still be opened by the worker."""
+    from recent_company import safe_lead
+    from business_queue import listing_only
+    if (not company.get('name') or company['name']!=row.get('name')
+            or any(row.get(field) for field in ('redirect','namesakes','identityCandidates','legalCandidates'))):
+        return False
+    for url in w.source_urls(row):
+        if safe_lead(url) and not listing_only(url) and not PE.fullmatch(url) and not KR.fullmatch(url):
+            return True
+    return False
+
+
+def remember_product_signals(shards,inventory,now):
+    # Only ID, input fingerprint and expiry. No claim or URL is propagated.
+    found={}
+    for shard in shards.values():
+        if not isinstance(shard,dict):
+            continue
+        for k,row in shard.items():
+            co=inventory.get(k,{})
+            fingerprint=co.get('inputSourceHash')
+            if (isinstance(row,dict) and isinstance(fingerprint,str) and re.fullmatch('[a-f0-9]{64}',fingerprint)
+                    and product_signal(row,co)):
+                found[k]=[fingerprint,w.iso(now+timedelta(days=3))]
+    return found
