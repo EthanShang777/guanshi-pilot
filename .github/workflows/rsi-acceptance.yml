@@ -1,0 +1,58 @@
+name: Guanshi independent acceptance
+on:
+  push:
+    branches: [main, codex/rsi-acceptance-1228]
+    paths:
+      - '.github/workflows/rsi-acceptance.yml'
+      - '.github/workflows/daily.yml'
+      - 'rsi_*.py'
+      - 'test_rsi_*.py'
+      - 'fast_views.py'
+      - 'guanshi_efficiency.py'
+  workflow_run:
+    workflows: ['Daily financing update', 'Verify company product classifications']
+    branches: [main]
+    types: [completed]
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: guanshi-audit-${{ github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'EthanShang777/guanshi-pilot' &&
+      (github.ref == 'refs/heads/main' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/rsi-acceptance-1228')) &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.conclusion != 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test checks, failure injection, repair and sole writer
+        run: python3 -B -m unittest test_rsi_acceptance test_fast_views test_guanshi_efficiency test_publication_guard test_main_concurrency.Contract
+      - name: Audit receipts and live records without dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_PATH: ${{ github.event.workflow_run.path }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+          RUN_DRILL: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        run: python3 -B rsi_acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rsi-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rsi-audit/result.json
+          if-no-files-found: error
+          retention-days: 14

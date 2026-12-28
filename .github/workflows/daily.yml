@@ -593,6 +593,11 @@ jobs:
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
+      - name: Check and repair disposable directory shards
+        id: rsi_prepare
+        if: steps.coverage_gate.outcome == 'success' && success()
+        timeout-minutes: 2
+        run: python3 -B rsi_delivery.py prepare
       - uses: actions/upload-pages-artifact@v3
         if: success() && steps.coverage_gate.outcome == 'success'
         with:
@@ -706,6 +711,18 @@ jobs:
           export MANIFEST_SHA="$(sha256sum public/records/manifest.json | cut -d' ' -f1)"
           test -n "$MANIFEST_SHA"
           node site_acceptance.cjs
+      - name: Compare deployed records with pinned candidate
+        if: steps.rsi_prepare.outcome == 'success' && success() && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
+        timeout-minutes: 6
+        run: python3 -B rsi_delivery.py confirm
+      - name: Retain directory and fixed record evidence
+        if: always() && steps.rsi_prepare.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rsi-delivery-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rsi-delivery/
+          if-no-files-found: error
+          retention-days: 14
   issuer-batch:
     if: >-
       github.workflow == 'Daily financing update' && github.event_name == 'workflow_dispatch' &&

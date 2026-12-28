@@ -1,0 +1,236 @@
+"""Independent, read-only audit. All new output is confined to the audit job."""
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import zipfile
+
+from rsi_delivery import (MARK, need, parse, digest, online, read_site, retry, prepare)
+from release_order import deployment
+
+REPO = 'EthanShang777/guanshi-pilot'
+DAILY = 'daily.yml'
+CLASSIFY = 'company-classification.yml'
+PREPARE = 'Check and repair disposable directory shards'
+CONFIRM = 'Compare deployed records with pinned candidate'
+
+
+def request(route):
+    return subprocess.check_output(['gh', 'api', '--method','GET','repos/'+REPO+'/actions/'+route],
+                                   timeout=90)
+
+
+def api(route):
+    return parse(request(route))
+
+
+def details(run, source):
+    need(re.fullmatch('[1-9][0-9]+',run), 'invalid source ID')
+    route = 'runs/'+run
+    meta = api(route)
+    need(str(meta['id']) == run and meta['path'] == '.github/workflows/'+source
+         and meta['head_branch'] == 'main' and meta['head_repository']['full_name'] == REPO
+         and meta['status'] == 'completed' and meta['conclusion'] == 'success',
+         'source not successful on main: '+run)
+    jobs = api(route+'/attempts/'+str(meta['run_attempt'])+'/jobs?per_page=100')
+    artifacts = api(route+'/artifacts?per_page=100')
+    need(len(jobs['jobs']) == jobs['total_count'] and len(artifacts['artifacts']) == artifacts['total_count'],
+         'truncated receipt list')
+    return meta, jobs['jobs'], artifacts['artifacts']
+
+
+def find(meta, artifacts, name):
+    matches = [a for a in artifacts if a['name']==name and not a['expired']]
+    need(len(matches)==1, 'missing or ambiguous artifact: '+name)
+    a, = matches
+    need(a['workflow_run']['id']==meta['id'] and a['workflow_run']['head_sha']==meta['head_sha']
+         and a['size_in_bytes']>0 and re.fullmatch('sha256:[0-9a-f]{64}',a['digest']),
+         'artifact provenance mismatch')
+    return a
+
+
+def files(item, allowed):
+    need(0 < item['size_in_bytes'] <= 100_000_000,'artifact over budget')
+    body = request('artifacts/'+str(int(item['id']))+'/zip')
+    need('sha256:'+digest(body)==item['digest'],'artifact digest mismatch')
+    out = {}
+    with zipfile.ZipFile(io.BytesIO(body)) as z:
+        for entry in z.infolist():
+            name = Path(entry.filename).name
+            if name not in allowed:
+                continue
+            need(entry.filename in (name, 'company-classification/'+name) and
+                 name not in out and entry.file_size <= 32000000,'unexpected file in receipt')
+            out[name] = z.read(entry)
+    return out
+
+
+def verify_preflight(proof, live):
+    need(proof['run']==live['run'] and proof['companies']==live['companies']
+         and proof['checked']>0 and proof['losses']==[] and proof['reducedTotals']=={}
+         and ('financing' not in proof or proof['financing']['errors']==[]), 'coverage preflight disagrees')
+
+
+def audit_page(live):
+    meta, jobs, arts = details(live['run'], DAILY)
+    need(deployment(jobs), 'deployment not accepted')
+    steps = {s['name']:s['conclusion'] for j in jobs if j['name']=='update' for s in j['steps']}
+    required = ['Check company and sector coverage before upload','Verify company enrichment on Pages',
+                'Verify recent company financing receipt on Pages','Verify official sites on Pages',
+                'Verify the deployed website at three widths']
+    need(all(steps.get(k)=='success' for k in required), 'incomplete Pages checks')
+    attempt = str(meta['run_attempt'])
+    cp = find(meta, arts, 'coverage-preflight-'+attempt)
+    proof = parse(files(cp, {'coverage-preflight.json'})['coverage-preflight.json'])
+    verify_preflight(proof, live)
+    page = find(meta, arts, 'github-pages')
+    result = dict(revision=meta['head_sha'], pagesArtifact=page['id'], pagesDigest=page['digest'],
+                  baseline=proof['baseline'], checked=proof['checked'], losses=0,
+                  verification='existing deployment checks')
+    if PREPARE in steps or CONFIRM in steps:
+        need(steps.get(PREPARE)==steps.get(CONFIRM)=='success','delivery steps incomplete')
+        pack = find(meta, arts, 'rsi-delivery-'+attempt)
+        docs = files(pack, {'prepare.json','confirm.json'})
+        before, after = [parse(docs[k+'.json']) for k in ('prepare','confirm')]
+        need(before['expected']==after['result']==live and before['directory']['checked']==256
+             and before['attempt']==after['attempt']==attempt
+             and before['revision']==after['revision']==meta['head_sha'],'deployed evidence mismatch')
+        result.update(verification='pinned delivery', repaired=len(before['directory']['repaired']))
+    return result
+
+
+def classification(raw):
+    """Recompute metrics only when both frozen inputs exist. Never patch original evidence."""
+    from guanshi_efficiency import delta, activity
+    info = parse(raw['publication-report.json'])
+    if info['status']!='published' or info.get('alreadyPublished'):
+        return dict(status='no new confirmed publication')
+    a, b = [parse(raw['efficiency-'+phase+'.json']) for phase in ('before','after')]
+    need(a['run']==info['snapshotRun'] and b['sourceHash']==info['confirmedSourceHash']==info['expectedSourceHash']
+         and re.fullmatch('[a-f0-9]{64}',b['sourceHash']), 'unbound classification measurement')
+    if 'coverage-sample.json' in raw:
+        need(parse(raw['coverage-sample.json'])['run']==a['run'],'wrong sample baseline')
+    report = delta(a,b)
+    need(report['degraded']==0,'grade regression')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name in ('coverage-sample.json','business-report.json','subsector-sample.json','report.json'):
+            if name in raw:
+                (root/name).write_bytes(raw[name])
+        report['activity'] = activity(root,a,b,info)
+    try:
+        same = parse(raw.get('efficiency.json',b'null')) == report
+    except ValueError:
+        same = False
+    # Recheck independently, using set arithmetic on the stable IDs.
+    complete = lambda doc: {k for k,v in doc['rows'].items() if v==[3,3,3]}
+    need(complete(a)<=complete(b) and len(complete(b))==report['complete']
+         and set(report['completedIds'])==complete(b)-complete(a),'summary recheck failed')
+    return dict(status='matched' if same else 'rebuilt from frozen pair', measurement=report)
+
+
+def audit_class(run):
+    meta, jobs, arts = details(run, CLASSIFY)
+    result = []
+    attempt = str(meta['run_attempt'])
+    for stem in ('company-classification-', 'classification-deferred-release-'):
+        name = stem+attempt
+        if not any(a['name']==name for a in arts):
+            continue
+        item = find(meta, arts, name)
+        raw = files(item, {'publication-report.json','efficiency.json','efficiency-before.json',
+                           'efficiency-after.json','coverage-sample.json','business-report.json',
+                           'subsector-sample.json','report.json'})
+        if 'publication-report.json' in raw:
+            result.append(dict(artifact=item['id'], **classification(raw)))
+    published = any(s['name'] in ('Publish classifications through the current Pages snapshot',
+                    'Publish released deferred classifications') and s['conclusion']=='success'
+                    for j in jobs for s in j['steps'])
+    need(not published or result,'missing publication report')
+    return result
+
+
+def observe(source='', run=''):
+    if source==CLASSIFY:
+        return dict(scope='classification', sourceRun=run, batches=audit_class(run))
+    need(source in ('',DAILY), 'unknown trigger')
+    if source:
+        meta, jobs, _ = details(run, source)
+        if not deployment(jobs):
+            attempted = any(s['name']=='Deploy published pages' and s['conclusion']!='skipped'
+                            for j in jobs for s in j['steps'])
+            need(not attempted,'unverified deployment')
+            return dict(scope='no Pages update', sourceRun=run)
+    snapshot = online()
+    if run and snapshot['run']!=run:
+        need(int(snapshot['run']) > int(run), 'expected publication not yet live')
+        # Never award a historical deployment the current run's evidence.
+        return dict(scope='superseded', sourceRun=run, liveRun=snapshot['run'])
+    proof = audit_page(snapshot)
+    need(parse(read_site(MARK))['run']==snapshot['run'],'changed during Actions readback')
+    return dict(scope='live', live=snapshot, workflow=proof)
+
+
+def drill():
+    """Execute the production pre/post functions against an isolated copy, never deploy."""
+    import rsi_delivery as guard
+    def fetch(root):
+        for route in (MARK, *guard.SAMPLE, 'records/company-lookup.json', *guard.CHUNKS):
+            path = root/route
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(read_site(route))
+    with tempfile.TemporaryDirectory() as name:
+        root = Path(name)
+        fetch(root)
+        run = parse((root/MARK).read_bytes())['run']
+        # Rebuild the disposable layer, then inject both corruption and deletion.
+        first = prepare(root,run)
+        need(first['expected']==online(run),'download drift')
+        (root/'delivery/directory-2.json').write_text('{}')
+        (root/'delivery/directory-3.json').unlink()
+        second = prepare(root,run)
+        need(second['directory']['repaired']==['directory-2.json','directory-3.json']
+             and prepare(root,run)['directory']['repaired']==[],'repair not idempotent')
+        online(run,second['expected'])
+        return dict(run=run, shards=256, injected=2, repaired=2, repeatWrites=0, compared=True)
+
+
+if __name__ == '__main__':
+    source=os.environ.get('SOURCE_PATH','')
+    run=os.environ.get('SOURCE_RUN','')
+    if source:
+        need(source.startswith('.github/workflows/'),'bad source')
+        source=source.removeprefix('.github/workflows/')
+    root=Path(os.environ['RUNNER_TEMP'])/'rsi-audit'
+    root.mkdir(exist_ok=True)
+    status=dict(source=source or 'inspection',sourceRun=run,revision=os.environ['GITHUB_SHA'],
+                audit=os.environ['GITHUB_RUN_ID'],status='blocked')
+    try:
+        status.update(retry(lambda:observe(source,run)))
+        if os.environ.get('RUN_DRILL')=='true':
+            status['drill']=retry(drill)
+        status['status']='verified'
+    except Exception as err:
+        status['failure']=type(err).__name__
+        raise
+    finally:
+        path=root/'result.json'
+        path.write_text(json.dumps(status,ensure_ascii=False,sort_keys=True))
+        need(parse(path.read_bytes())==status,'receipt reread failed')
+        result=status.get('result',{})
+        lines=['## Guanshi audit · '+status['status'], 'Trigger: '+status['source']+' '+run,
+               'Scope: '+result.get('scope','unverified')]
+        if 'live' in result:
+            live=result['live']
+            lines.append('Pages '+live['run']+' · '+str(live['companies'])+' companies · 5 fixed records · 0 preflight losses')
+        for batch in result.get('batches',[]):
+            lines.append('Classification: '+batch['status'])
+        if 'drill' in status:
+            lines.append('Isolated drill: 256 checked, 2 repaired, 0 repeat writes')
+        print('\n'.join(lines))
+        if os.environ.get('GITHUB_STEP_SUMMARY'):
+            with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+                print('\n\n'.join(lines),file=f)
