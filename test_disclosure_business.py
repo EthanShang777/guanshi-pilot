@@ -125,3 +125,29 @@ class FilingTests(unittest.TestCase):
         self.assertEqual(merged['subsectorDecisions'],{'b':2,'c':3})
         self.assertEqual(len(old['subsectorDecisions']),3)
         self.assertEqual(merged['coverage']['verified'],2)
+
+    def test_product_context_never_replaces_manual_business(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        k=self.key
+        task=self.state['companies'][k]
+        self.row.pop('subsector')
+        task['status']='verified'
+        proof=dict(id='e1',url=self.expected['url'],sourceCaptureSha256=self.expected['hash'],
+                   subjectQuote=self.row['registeredName'],sourceKind='regulatory_filing',quote='工业机器人')
+        task['result'].update(status='verified',products=[dict(evidenceRefs=['e1'],factsVerified=True,
+                              pathVerified=True,id='p1',description='工业机器人')],evidence=[proof])
+        b=[dict(text='工业机器人',classificationProductId='p1',classificationStatus='verified',
+                sources=[self.expected['url']])]
+        self.row['research']=dict(fields=dict(business=b))
+        with TemporaryDirectory() as folder, patch.object(ce,'ACCEPTED_FILING_PINS',{k:ce.disclosure_reviews()[k][-1]}):
+            root=Path(folder)
+            ce.write(root/('company-'+k[:2]+'.json'),{k:self.row})
+            def run(keys):
+                ce.restore_filing_context(root,{k:self.row},self.state,keys)
+            run(set())
+            with patch.dict(b[0],text='人工核验'):run({k})
+            self.assertEqual(len(b),1)
+            run({k})
+            run({k})
+            self.assertEqual([x['text'] for x in b],[self.expected['title'],'工业机器人'])

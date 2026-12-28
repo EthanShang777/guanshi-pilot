@@ -862,6 +862,38 @@ def mark_review(info, retained):
     return False
 
 
+# Original introductions confirmed on Pages 52317961322 before the product batch.
+ACCEPTED_FILING_PINS = {'f5bde6197e84e3c9e80518ec': '436f91ea0060e355101b54d347e79e00cc6d84a21af620df790367c6c6fb13f5', '1ff99b4374c58176bd9735bb': 'e5c2f36eb5b2d73bb273335d9e3257c73a2dde92eac4035dee70eb25e54ce437'}
+
+
+def restore_filing_context(records,rows,state,recheck):
+    """Keep the accepted company-wide description ahead of a narrower product quote."""
+    changed=defaultdict(set)
+    for k in ACCEPTED_FILING_PINS.keys() & recheck:
+        row=rows[k]
+        spec=disclosure_reviews().get(k)
+        if not spec or spec[-1]!=ACCEPTED_FILING_PINS[k]:
+            continue
+        legal,code,url,digest,page,term,title,pin=spec
+        fact=state['issuerChecks'][k]['fact']
+        if not reviewed_disclosure(k,row,state,{fact['url']:(None,fact['terms'],fact['hash'])},retaining=True):
+            continue
+        business=(((row.get('research') or {}).get('fields') or {}).get('business') or [])
+        product=row['classification']['products'][0]
+        if (len(business)!=1 or not product.get('id') or business[0].get('classificationProductId')!=product['id']
+                or business[0].get('sources')!=[url] or business[0].get('text')!=product.get('description')
+                or business[0].get('usingLastVerified') or business[0].get('classificationStatus')!='verified'):
+            continue
+        business.insert(0,dict(business[0],text=title,kind='半年报主营'))
+        changed[k[:2]].add(k)
+    for prefix,keys in changed.items():
+        path=records/('company-'+prefix+'.json')
+        shard=json.loads(path.read_bytes())
+        for k in keys:
+            shard[k]=rows[k]
+        write(path,shard)
+
+
 def project(records, state, audit=None, *, prior=None):
     def read(name):
         return json.loads((records/(name+'.json')).read_bytes())
@@ -882,6 +914,7 @@ def project(records, state, audit=None, *, prior=None):
     isolated = isolated_issuers(rows, profiles)
     recheck = set()
     candidates = {k:(reason,obj) for k,reason,obj in evidence(state,rows,recheck=recheck,isolated=isolated)}
+    restore_filing_context(records,rows,state,recheck)
     conflicts = {k for k,(reason,_) in candidates.items() if reason=='conflict'}
     retained = []
     needed = {k for k in conflicts | recheck if not existing_business(rows[k], briefs.get(k) or {})}
