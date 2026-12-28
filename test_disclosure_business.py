@@ -1,0 +1,49 @@
+import unittest
+from copy import deepcopy
+from unittest.mock import patch
+
+import company_enrichment as ce
+from profile_sources import identity
+
+
+class FilingTests(unittest.TestCase):
+    def setUp(self):
+        self.key, spec=next((k,x) for k,x in ce.disclosure_reviews().items() if x[1]=='300024')
+        k=self.key
+        legal,code,url,digest,page,term,title,pin=spec
+        company=dict(id=k,companyId=k,name='机器人')
+        public=dict(companyId=k,name='机器人',status='fetch_error')
+        source=ce.ISSUER.format(code)
+        self.row=dict(name='机器人',registeredName=legal,classification=public,
+                      nameSources=['https://www.szse.cn/market/product/stock/list/index.html'],
+                      subsector={'url':source})
+        self.state=dict(companies={k:dict(company=company,status='fetch_error',active=True,result=public)},
+                        sourceDirectory={'tickers':{k:code}},profileChecks={},subsectorChecks={},
+                        primaryReviewPending=[],issuerChecks={k:dict(code=code,identity=identity(legal),
+                        fact=dict(url=source,hash='a'*64,terms=[term]))})
+        self.expected=dict(title=title,url=url,hash=digest)
+
+    def check(self,state=None,row=None,prior=None):
+        return list(ce.evidence(state or self.state,{self.key:row or self.row},prior,isolated=set()))
+
+    def test_exact_independent_review(self):
+        result=[(self.key,'headline',self.expected)]
+        self.assertEqual(self.check(),result)
+        self.assertEqual(self.check(prior={self.key:self.expected}),result)
+        self.assertNotEqual(self.check(prior={self.key:dict(title='other')}),result)
+        for pos in (0,1,2,3,4,5,6,7):
+            modified=deepcopy(ce.disclosure_reviews())
+            entry=modified[self.key]
+            entry[pos]=entry[pos]+1 if pos==4 else entry[pos]+'a'
+            with patch.object(ce,'disclosure_reviews',return_value=modified):
+                self.assertNotEqual(self.check(),result)
+
+    def test_conflict_or_missing_exchange_proof(self):
+        for change in [dict(nameSources=[]),dict(registeredName='另一家股份有限公司'),
+                       dict(name='ST机器人'),dict(legalCandidates=['duplicate']),dict(subsector={})]:
+            self.assertFalse(any(r[1]=='headline' for r in self.check(row=dict(self.row,**change))))
+        for change in [dict(sourceDirectory={'tickers':{self.key:'300024','other':'300024'}}),
+                       dict(primaryReviewPending=[self.key]),dict(deferredPublication={self.key:{}})]:
+            self.assertFalse(any(r[1]=='headline' for r in self.check(state=dict(self.state,**change))))
+        self.state['companies'][self.key]['result']['status']='identity_conflict'
+        self.assertFalse(any(r[1]=='headline' for r in self.check()))

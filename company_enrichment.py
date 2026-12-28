@@ -418,6 +418,51 @@ def issuer_reviews():
     return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['companies']
 
 
+@lru_cache(None)
+def disclosure_reviews():
+    return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('disclosures',{})
+
+
+def reviewed_disclosure(key, row, state, sources):
+    """A manually reviewed filing can explain existing issuer terms, never replace a headline."""
+    from business_queue import issuer_statement_current, suitable
+    review=disclosure_reviews().get(key)
+    if not review or len(sources)!=1:
+        return
+    legal,code,url,digest,page,term,title,pin=review
+    check=state.get('issuerChecks',{}).get(key,{})
+    fact=check.get('fact') or {}
+    source=ISSUER.format(code)
+    task=state['companies'].get(key,{})
+    result=task.get('result') or {}
+    company=task.get('company') or {}
+    public=row.get('classification') or {}
+    name=row.get('name','')
+    fields=[key,name,legal,code,url,digest,page,term,title]
+    if (not LEGAL.fullmatch(legal) or row.get('registeredName')!=legal or not name
+            or re.match(r'^(?:\*?ST|退市)',name,re.I) or not re.fullmatch('[03][0-9]{5}',code)
+            or 'https://www.szse.cn/market/product/stock/list/index.html' not in row.get('nameSources',[])
+            or not re.fullmatch(r'https://static\.cninfo\.com\.cn/finalpage/\d{4}-\d{2}-\d{2}/\d+\.PDF',url)
+            or not HASH.fullmatch(digest) or type(page)!=int or page<1
+            or sha256(json.dumps(fields,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()!=pin
+            or check.get('code')!=code or check.get('identity')!=sha256(normalized_name(legal).encode()).hexdigest()
+            or (row.get('subsector') or {}).get('url')!=source or fact.get('url')!=source
+            or not HASH.fullmatch(fact.get('hash','')) or not fact.get('terms')
+            or sources.get(source)!=(None,fact['terms'],fact['hash'])
+            or not clean(term) or term not in fact['terms'] or term not in title
+            or not clean(title,True) or not suitable(title)
+            or not issuer_statement_current(key,row,state,dict(issuerCode=code))
+            or company.get('id')!=key or company.get('registeredName') not in ('',None,legal)
+            or company.get('legalCandidates') or task.get('status')!=result.get('status')
+            or key in state.get('businessQueue',{}).get('facts',{})
+            or any(v.get('companyId')!=key or v.get('name')!=name or v.get('status') not in
+                   ('fetch_error','evidence_gap','rule_unmatched') or v.get('products')
+                   or (v.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for v in (result,public))):
+        return
+    return dict(title=title,url=url,hash=digest)
+
+
 def _issuer_line(key, row, state, sources):
     """Expand keywords only from the same approved issuer and page revision."""
     from business_queue import suitable
@@ -672,6 +717,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                     yield k,'retained',dict(title=title,url=url,hash=digest,terms=previous.get('terms',[]))
                 else:
                     yield k,'fragment',None
+                continue
+        if (not headlines and k not in statements and k not in issuer_reviews()
+                and k in disclosure_reviews()):
+            summary=reviewed_disclosure(k,row,state,sources)
+            old=(prior or {}).get(k) or {}
+            if summary and (not old.get('title') or (old['title'],old.get('url'))==(summary['title'],summary['url'])):
+                yield k,'headline',summary
                 continue
         if not headlines and k not in statements and k in issuer_reviews():
             expansion=reviewed_issuer(k,row,state,sources)
