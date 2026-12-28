@@ -155,6 +155,10 @@ class TestQCC(unittest.TestCase):
         self.assertEqual([r['event_id'] for r in batch],
                          [first[1]['result'],second[1]['result'],self.x['eid'],third[1]['result']])
         conflict=item(self.x['company'],self.x['stage'])
+        with patch.object(q,'choose',side_effect=AssertionError('must remain read-only')):
+            self.assertEqual(fb.independently_writable([], [self.x], [], 4), [])
+            eligible=fb.independently_writable([conflict,first,second],[self.x],[],4)
+            self.assertEqual([r['event_id'] for r in eligible],[first[1]['result'],second[1]['result']])
         for cap in [1,2,4]:
             batch=fb.choose_batch([conflict,first],[self.x],[],cap)
             self.assertEqual([r['event_id'] for r in batch],[first[1]['result']])

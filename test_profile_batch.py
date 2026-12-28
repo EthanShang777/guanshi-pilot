@@ -1501,3 +1501,26 @@ class ProductReuse(unittest.TestCase):
         self.assertEqual(batch_plan(state,NOW,200,{},receipt,{})[0],before)
         inv[k]['inputSourceHash']='1'*64
         self.assertEqual(batch_plan(state,NOW+timedelta(days=4),200,{},receipt,{})[0],before)
+
+class ProjectionTests(unittest.TestCase):
+    def test_lead_index_is_only_a_current_identity_bound_priority(self):
+        from profile_sources import public_product_index, projected_product_signals
+        k='a'*24
+        row=dict(name='Vendor',events=[['','',0,0,[],['https://vendor.test/docs/product']]])
+        index=public_product_index({k:row},'17')
+        inv={k:dict(name='Vendor',companyId=k,inputSourceHash='f'*64)}
+        def read(index=index,run='17'):
+            return projected_product_signals(lambda u:index if 'product-leads' in u else dict(run=run),
+                                             dict(run='17'),inv,NOW)
+        self.assertEqual(set(read()),{k})
+        self.assertNotIn('vendor',str(index).lower())
+        for mutated in (dict(index,run='12'),dict(index,total=2),dict(index,hints={k:'changed'})):
+            self.assertFalse(read(mutated))
+        self.assertFalse(read(run='18'))
+        with patch.dict(inv[k],name='other'):
+            self.assertFalse(read())
+        with patch.dict(inv[k],namesakes=['other']):
+            self.assertFalse(read())
+        for changed in (dict(row,redirect=True),dict(row,classification=dict(products=[{}])),
+                        dict(row,events=[['','',0,0,[],['https://www.qcc.com/firm/1']]])):
+            self.assertFalse(public_product_index({k:changed},'17')['hints'])

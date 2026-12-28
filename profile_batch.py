@@ -958,6 +958,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
         signals={k:v for k,v in state.get('productSignals',{}).items() if k in inventory and v[1]>w.iso(now)}
         signals.update(evidence.remember_product_signals(fetcher.shards,inventory,now))
+        projected=evidence.projected_product_signals(fetcher.json,receipt,inventory,now)
+        signals.update(projected)
         state['productSignals']=signals
     worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
     if gate_changed and not worker.calibrating:
@@ -1076,6 +1078,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
         state['productSignals'].update(evidence.remember_product_signals(fetcher.shards,inventory,now))
         worker.report['indexedSourceHints']=len(state['productSignals'])
+        worker.report['projectedHints']=len(projected)
+        worker.report['projectedAttempts']=len(projected.keys() & worker.coverage_sample['attempted'].keys())
     save(state)
     active={k:t for k,t in state['companies'].items() if t.get('active')}
     checked={k:t for k,t in active.items() if t.get('status') in w.GOOD}

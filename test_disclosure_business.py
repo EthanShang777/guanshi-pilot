@@ -90,3 +90,38 @@ class FilingTests(unittest.TestCase):
                     filing_page(company,row,fetcher,None)
                 with self.assertRaisesRegex(ValueError,'Unmatched'):
                     filing_page(company,dict(row,filingPage=1),fetcher,None)
+
+    def test_filing_retries_only_resolver_error_once(self):
+        from classification_review_batch import filing_page, FetchError
+        from unittest.mock import Mock
+        import sys
+        company=dict(companyId=self.key,registeredName=self.row['registeredName'])
+        row=dict(url=self.expected['url'],filingPage=2,quote='工业机器人')
+        for reason,n in [('source DNS lookup failed',2),('source DNS returned a non-public address',1),
+                         ('source HTTP 429',1),('source HTTP 403',1)]:
+            fetcher=Mock()
+            fetcher.raw.side_effect=FetchError(reason)
+            with patch.dict(sys.modules,pypdf=Mock()),patch('time.sleep'),self.assertRaises(FetchError):
+                filing_page(company,row,fetcher,None)
+            self.assertEqual(fetcher.raw.call_count,n)
+
+    def test_checkpoint_drift_cannot_replace_a_review(self):
+        import classification_review_batch as rb
+        from unittest.mock import Mock
+        self.state['ruleVersion']='test'
+        case=dict(id=self.key,checkpointDigest='0'*64)
+        plan=dict(cohort=[self.key],targetCount=1,ruleVersion='test',cases=[case])
+        with self.assertRaisesRegex(ValueError,'checkpoint'):
+            rb.prepare(plan,self.state,dict(companies={}),Mock(),None)
+
+    def test_remove_only_superseded_fallback_from_projection(self):
+        import classification_review_batch as rb
+        old=dict(subsectorDecisions={'a':1,'b':2,'c':3},companies={})
+        updates={k:dict(status='verified',attempts=1,checkedAt='t',nextCheckAt='n',
+                  products=[dict(pathVerified=k=='a',direction='d',group='g')]) for k in ['a','b']}
+        state=dict(companies={'a':{},'b':{}})
+        with patch.object(rb,'public_output',return_value=dict(companies=updates,inventoryCoverage={})):
+            merged=rb.merge(state,old,updates)
+        self.assertEqual(merged['subsectorDecisions'],{'b':2,'c':3})
+        self.assertEqual(len(old['subsectorDecisions']),3)
+        self.assertEqual(merged['coverage']['verified'],2)

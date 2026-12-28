@@ -358,6 +358,43 @@ def product_signal(row,company):
     return False
 
 
+def public_product_index(rows,run):
+    """A compact release-local list of scheduling hints. No text or URLs."""
+    hits={}
+    for k,row in rows.items():
+        if (re.fullmatch('[0-9a-f]{24}',k) and row.get('name')
+                and not (row.get('classification') or {}).get('products')
+                and product_signal(row,row)):
+            hits[k]=w.digest([k,row['name']])[:24]
+    return dict(run=run,total=len(rows),hints=hits,checksum=w.digest(hits))
+
+
+def projected_product_signals(fetch,receipt,inventory,now):
+    """Reject partial, mixed or stale projections. Always refetch actual sources."""
+    try:
+        run=receipt['run']
+        root=urljoin(w.DEFAULT_BASE,'records/')
+        value=fetch(root+'product-leads.json')
+        hints=value['hints']
+        if (value['run']!=run or value['total']!=len(inventory)
+                or not isinstance(hints,dict) or not hints.keys()<=inventory.keys()
+                or value['checksum']!=w.digest(hints)
+                or fetch(root+'company-coverage.json')['run']!=run):
+            return {}
+        found={}
+        for k,label in hints.items():
+            co=inventory[k]
+            fp=co.get('inputSourceHash')
+            if (co.get('companyId')==k and co.get('name')
+                    and not any(co.get(f) for f in ('namesakes','identityCandidates','legalCandidates','redirect'))
+                    and label==w.digest([k,co['name']])[:24]
+                    and isinstance(fp,str) and re.fullmatch('[a-f0-9]{64}',fp)):
+                found[k]=[fp,w.iso(now+timedelta(days=3))]
+        return found
+    except (w.FetchError,OSError,ValueError,TypeError,KeyError,AttributeError):
+        return {}
+
+
 def remember_product_signals(shards,inventory,now):
     # Only ID, input fingerprint and expiry. No claim or URL is propagated.
     found={}

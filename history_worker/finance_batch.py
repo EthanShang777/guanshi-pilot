@@ -427,6 +427,16 @@ def awaiting_acceptance(db, prior, query):
                       '(SELECT value FROM json_each(?)) LIMIT 1',[json.dumps(keys)]))
 
 
+def independently_writable(items,incoming,rows,slots):
+    """Read QCC only to hold disagreements. Never use it to assemble a new packet."""
+    items=list(items)
+    held=disputed_events(items,incoming)
+    filtered=[item for item in items if item[1]['result'] not in held]
+    if held:
+        print('Cross-source conflicts held',len(held),flush=True)
+    return choose_batch(filtered,[],rows,slots)
+
+
 def main(queue,limit):
     import publish_master,d1,fund_master
     entries=q.pending(queue)
@@ -461,7 +471,7 @@ def main(queue,limit):
             return
         with TemporaryDirectory() as tmp:
             replay(rows,prior,Path(tmp)/'outstanding.csv')
-    chosen=choose_batch(items,incoming,rows+prior,limit-len(prior))
+    chosen=independently_writable(items,incoming,rows+prior,limit-len(prior))
     if not chosen:return
     funds=fund_master.read_facts(db,d1.query)
     n=max(b for area in ('ready','receipts') for p in (queue/area).glob('*.json') for b in q.load(p)['batches'])+1

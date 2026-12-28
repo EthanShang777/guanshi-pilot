@@ -555,6 +555,8 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
                 recent=counts(set(recent)),history=counts(set(rows)-set(recent)),
                 channels=dict(Counter(v['method'] for v in known.values())),
                 automatic=dict(Counter(v['result'] for v in runs.values())),runs=runs,checks=checks)
+    from profile_sources import public_product_index
+    write(root/'product-leads.json',public_product_index(rows,run))
     write(root/MARKER,result)
     write(root/'company-coverage.json',dict(coverage,websiteIndex=1))
     print('Website readout',json.dumps({k:v for k,v in result.items() if k not in ('runs','checks','shards')}))

@@ -129,7 +129,16 @@ def filing_page(company, row, fetcher, checked_at):
     if (company.get('registeredName')!=legal or row['url']!=url or
             not re.fullmatch(r'https://static\.cninfo\.com\.cn/finalpage/\d{4}-\d{2}-\d{2}/\d+\.PDF',url)):
         raise ValueError('Mismatched issuer or filing')
-    final,headers,body=fetcher.raw(url,8_000_000,document=True)
+    try:
+        final,headers,body=fetcher.raw(url,8_000_000,document=True)
+    except FetchError as error:
+        # A transient resolver failure precedes any network document request.
+        # Retry once with the same resolver and all original public-address checks.
+        if str(error)!='source DNS lookup failed':
+            raise
+        import time
+        time.sleep(1)
+        final,headers,body=fetcher.raw(url,8_000_000,document=True)
     if final!=url or not body.startswith(b'%PDF-') or sha256(body).hexdigest()!=digest:
         raise ValueError('Unconfirmed filing bytes')
     pdf=PdfReader(BytesIO(body))
@@ -235,6 +244,34 @@ def prepare(plan, state, prior, fetcher, checked_at):
         if not task or not task.get('active'):
             raise ValueError('The reviewed archive is no longer active: ' + key)
         published = prior['companies'].get(key)
+        if case.get('checkpointDigest') and not published_verified(published):
+            from classification_worker import digest
+            from profile_quality import risk
+            saved=task.get('result') or {}
+            previous=prior.get('subsectorDecisions',{}).get(key)
+            if (digest([task,published,previous])!=case['checkpointDigest']
+                    or not previous or not published or not published_verified(saved)
+                    or task.get('lastVerified')!=saved or task.get('status')!='verified'
+                    or task.get('lastAttemptAt')!=saved.get('checkedAt')
+                    or saved.get('validatedRuleVersion')!=validator_version
+                    or task.get('quarantinedClassifications') or len(case['products'])!=1
+                    or not case['products'][0].get('filingPage')
+                    or any(risk(x) for x in saved['products'])):
+                raise ValueError('Changed or unapproved filing checkpoint')
+            profile=fetcher.json(urljoin(DEFAULT_BASE,'records/company-'+key[:2]+'.json'))[key]
+            if (profile.get('redirect') or profile.get('namesakes') or profile.get('identityCandidates')
+                    or profile.get('legalCandidates') or profile.get('name')!=saved.get('name')
+                    or (profile.get('classification') or {}).get('products')):
+                raise ValueError('Changed filing issuer')
+            # Reread the exact bytes, then compare with immutable checkpoint facts.
+            again=evaluate(case,task,profile,fetcher,checked_at)
+            def proof(r):
+                return [{k:v for k,v in e.items() if k!='retrievedAt'} for e in r['evidence']]
+            if again['products']!=saved['products'] or proof(again)!=proof(saved):
+                raise ValueError('Filing replay disagrees with checkpoint')
+            updates[key]=saved
+            receipts[key]='reverified_checkpoint'
+            continue
         if published_verified(task.get('lastVerified')) or published_verified(published):
             receipts[key] = 'already_verified'
             continue
@@ -285,7 +322,14 @@ def merge(state, prior, updates):
     counts = Counter(row['status'] for row in entries.values())
     verified = sum(counts[status] for status in GOOD)
     inventory = dict(calculated['inventoryCoverage'], publishedEntries=len(entries))
-    return {**{k:prior[k] for k in ('profileDecisions','subsectorDecisions') if k in prior},
+    # The public renderer omits fallback directions for verified product paths.
+    # Do not send an obsolete fallback to the projection verifier.
+    from profile_subsectors import verified as has_path
+    maps={k:prior[k] for k in ('profileDecisions','subsectorDecisions') if k in prior}
+    if 'subsectorDecisions' in maps:
+        maps['subsectorDecisions']={k:v for k,v in maps['subsectorDecisions'].items()
+                                    if k not in updates or not has_path(entries[k])}
+    return {**maps,
             'schemaVersion': 1, 'companies': entries, 'inventoryCoverage': inventory,
             'coverage': {'total': len(entries), 'verified': verified, 'multiBusiness': counts['multi_business'],
                          'awaitingVerification': len(entries) - verified, 'statusCounts': dict(sorted(counts.items()))}}
