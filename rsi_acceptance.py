@@ -44,7 +44,13 @@ def details(run, source):
         failed = ['job '+str(int(j['id']))+' step '+str(int(step['number']))
                   for j in jobs['jobs'] for step in j['steps']
                   if step.get('conclusion') in ('failure','timed_out','cancelled')]
-        raise SourceFailure('Upstream '+run+' did not pass. '+', '.join(failed[:5]))
+        phase = next((step['name'] for j in jobs['jobs'] for step in j.get('steps',[])
+                      if step.get('conclusion')=='failure' and 'name' in step), 'unknown')
+        issue = SourceFailure('Upstream '+run+' did not pass. '+', '.join(failed[:5]))
+        issue.incident = dict(run=run,workflow=source,stage=phase[:120],attempt=meta['run_attempt'],
+            key=digest(json.dumps([source,run,phase,meta['conclusion']],ensure_ascii=False).encode()),
+            conclusion=meta['conclusion'])
+        raise issue
     artifacts = api(route+'/artifacts?per_page=100')
     need(len(jobs['jobs']) == jobs['total_count'] and len(artifacts['artifacts']) == artifacts['total_count'],
          'truncated receipt list')
@@ -83,6 +89,21 @@ def verify_preflight(proof, live):
          and ('financing' not in proof or proof['financing']['errors']==[]), 'coverage preflight disagrees')
 
 
+def milestones(steps):
+    """Do not infer a master sync or a queue acknowledgement from a deployed UI."""
+    history = ('Read back frozen history from D1 and Pages','Read back frozen history in Chrome',
+               'Acknowledge verified history versions')
+    checks = [steps.get(k,'skipped') for k in history]
+    need(checks in (['success']*3,['skipped']*3),'partial history acceptance')
+    full = steps.get('Publish full D1 financing snapshot')=='success'
+    return dict(build='D1 snapshot' if full else 'snapshot refresh',
+                restored=steps.get('Restore current public snapshot','skipped'),
+                syncStep=steps.get('Sync changed disclosures to financing master','skipped'),
+                historyReadback='workflow verified' if checks[0]=='success' else 'not attested',
+                coverage=steps['Check company and sector coverage before upload'],
+                widths=[320,390,1280], deployed=True)
+
+
 def audit_page(live):
     meta, jobs, arts = details(live['run'], DAILY)
     need(deployment(jobs), 'deployment not accepted')
@@ -96,7 +117,7 @@ def audit_page(live):
     proof = parse(files(cp, {'coverage-preflight.json'})['coverage-preflight.json'])
     verify_preflight(proof, live)
     page = find(meta, arts, 'github-pages')
-    result = dict(revision=meta['head_sha'], pagesArtifact=page['id'], pagesDigest=page['digest'],
+    result = dict(revision=meta['head_sha'], steps=milestones(steps), pagesArtifact=page['id'], pagesDigest=page['digest'],
                   baseline=proof['baseline'], checked=proof['checked'], losses=0,
                   verification='existing deployment checks')
     if PREPARE in steps or CONFIRM in steps:
@@ -240,6 +261,7 @@ if __name__ == '__main__':
         status['failure']=type(err).__name__
         if isinstance(err, SourceFailure):
             status['upstream']=str(err)
+            status['incident']=err.incident
         raise
     finally:
         path=root/'result.json'
@@ -250,8 +272,11 @@ if __name__ == '__main__':
                'Scope: '+result.get('scope','unverified')]
         if 'upstream' in status:
             lines.append(status['upstream'])
+            lines.append('Incident '+status['incident']['key'][:16]+' · no business actions replayed')
         if 'live' in result:
             live=result['live']
+            steps=result['workflow']['steps']
+            lines.append(steps['build']+' · sync step '+steps['syncStep']+' · history '+steps['historyReadback'])
             lines.append('Pages '+live['run']+' · '+str(live['companies'])+' companies · 5 fixed records · 0 preflight losses')
         related=status.get('lastClassification',{}).get('result',{})
         if related:

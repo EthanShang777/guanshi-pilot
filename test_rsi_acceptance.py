@@ -208,6 +208,30 @@ class Receipts(unittest.TestCase):
                 audit.latest_classification()
             audit_run.assert_called_once_with(audit.CLASSIFY,'2')
 
+    def test_mixed_history_not_accepted(self):
+        steps={'Check company and sector coverage before upload':'success'}
+        self.assertEqual(audit.milestones(steps)['historyReadback'],'not attested')
+        self.assertEqual(audit.milestones(steps)['syncStep'],'skipped')
+        steps['Read back frozen history from D1 and Pages']='success'
+        with self.assertRaisesRegex(ValueError,'partial history'):
+            audit.milestones(steps)
+        steps.update({'Read back frozen history in Chrome':'success',
+                      'Acknowledge verified history versions':'success',
+                      'Publish full D1 financing snapshot':'success'})
+        self.assertEqual(audit.milestones(steps)['historyReadback'],'workflow verified')
+
+    def test_same_incident_on_retry_not_next_run(self):
+        keys=[]
+        for rid,attempt in [(44,1),(44,2),(45,1)]:
+            meta=dict(id=rid,path='.github/workflows/daily.yml',head_branch='main',run_attempt=attempt,
+                      head_repository={'full_name':audit.REPO},status='completed',conclusion='failure')
+            jobs=dict(jobs=[dict(id=555,steps=[dict(name='Prepare',number=22,conclusion='failure')])])
+            with patch('rsi_acceptance.api',side_effect=[meta,jobs]), self.assertRaises(audit.SourceFailure) as f:
+                audit.details(str(rid),audit.DAILY)
+            keys.append(f.exception.incident['key'])
+        self.assertEqual(keys[0],keys[1])
+        self.assertNotEqual(keys[0],keys[2])
+
     def test_sole_publisher_and_workflow_order(self):
         base=Path('.github/workflows')
         daily=(base/'daily.yml').read_text()
