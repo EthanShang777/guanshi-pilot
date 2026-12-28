@@ -188,11 +188,21 @@ jobs:
           else
             python3 classification_deferred.py
           fi
+      - name: Capture live company baseline
+        id: measure
+        if: steps.deferred.outputs.eligible == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 -B guanshi_efficiency.py
       - name: Publish released deferred classifications
         if: steps.deferred.outputs.eligible == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
+      - name: Compare confirmed Pages grades and verified product evidence
+        if: steps.measure.outcome == 'success'
+        timeout-minutes: 3
+        run: python3 -B guanshi_efficiency.py --update
       - uses: actions/upload-artifact@v4
         if: always() && steps.deferred.outputs.eligible == 'true'
         with:
@@ -219,7 +229,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_guanshi_efficiency test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Restore durable classification state
         env:
@@ -308,12 +318,22 @@ jobs:
           export PROFILE_SOURCE_REF="$(git -C profile-input rev-parse HEAD)"
           python3 -u profile_batch.py --sources profile-input/preparation --state "$state" \
             --output "$RUNNER_TEMP/company-classification" "${mode[@]}"
+      - name: Capture live company baseline
+        id: measure
+        if: inputs.verify_only != true && steps.fixed.outputs.action != 'read' && !inputs.business_only
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 -B guanshi_efficiency.py
       - name: Publish classifications through the current Pages snapshot
         if: inputs.verify_only != true && steps.fixed.outputs.action != 'read' && !inputs.business_only
         env:
           GH_TOKEN: ${{ github.token }}
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
         run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
+      - name: Compare confirmed Pages grades and verified product evidence
+        if: steps.measure.outcome == 'success'
+        timeout-minutes: 3
+        run: python3 -B guanshi_efficiency.py --update
       - name: Read 39 live company pages and 42 product paths in Chrome
         if: steps.fixed.outputs.action == 'publish' || steps.fixed.outputs.action == 'read'
         run: |

@@ -402,6 +402,17 @@ def heading_signals(state, legal, now):
     return {k:next(iter(values)) for k,values in signals.items() if len(values)==1}
 
 
+def blocked_retry(result, now, urls):
+    """A recent all-blocked attempt is a poor tie-breaker within a flexible lane."""
+    errors=result.get('fetchErrors')
+    if (result.get('status')!='fetch_error' or not errors or result.get('sourceCount')!=0
+            or not result.get('checkedAt') or w.date_value(result['checkedAt'])<=now-timedelta(days=7)):
+        return False
+    blocked={'Excluded registry','source paused after rate limit'}
+    return (all(e.get('reason') in blocked for e in errors)
+            and set(urls)<={e.get('url') for e in errors})
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                headings=None, published=None, held=()):
     if limit<=0:
@@ -467,7 +478,9 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         lanes[k]=lane
         # Age takes precedence for maintenance so rechecks cannot starve.
         priority=() if lane=='maintenance' else (
-            -complete,not bound,k not in archived,not linked,not seen,status=='fetch_error',
+            -complete,not bound,
+            blocked_retry(result,now,urls),k not in archived,
+            not linked,not seen,status=='fetch_error',
             not w.priority_company(company),task.get('attempts',0))
         buckets[lane].append((priority,task.get('nextCheckAt',''),i,k))
     if len(slots)<len(BATCH_CYCLE):
