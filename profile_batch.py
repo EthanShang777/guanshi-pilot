@@ -406,7 +406,47 @@ class ParallelReview(w.Worker):
         self.checkpoint(self.state)
 
 
+def attribution_gap(product):
+    """A term in an endorsement, integration list or benchmark may describe someone else."""
+    leaf = product.get('direction')
+    name = (product.get('productName') or '').strip()
+    quotes = {q.strip() for q in [product.get('description'), *(product.get('factQuotes') or [])]
+              if isinstance(q, str) and q.strip()}
+    if not quotes:
+        return
+    if leaf == '核能' and all('硬核能力' in q and '核能' not in q.replace('硬核能力', '')
+                            for q in quotes):
+        return 'unrelated_word_boundary'
+    if not name:
+        return
+    term = re.escape(name)
+    if (leaf == 'CRM' and len(name.split()) >= 2
+            and all(re.fullmatch(r'(?:By|Por)\s+CRM\s+' + term, q, re.I) for q in quotes)):
+        return 'integration_menu'
+    if leaf == 'ERP' and all(re.search(r'\byour ERP\s*\(' + term + r'\s*[,)]',q,re.I) for q in quotes):
+        return 'customer_system'
+    if leaf == '软件开发智能体':
+        if name.lower() == 'with' and all(q.lower() == 'build with a coding agent' for q in quotes):
+            return 'navigation_label'
+        if all(re.match(term + r' is an open-source benchmark that measures how well .*?coding agents\b',q,re.I)
+               for q in quotes):
+            return 'evaluation_tool'
+
+
+def attribution_reviews(companies):
+    """Flag already published evidence for review without changing a single public row."""
+    out = {}
+    for key, entry in companies.items():
+        for index, product in enumerate(entry.get('products') or []):
+            reason = attribution_gap(product)
+            if reason:
+                out.setdefault(key, []).append(dict(index=index, reason=reason))
+    return out
+
+
 def unattributed_product(product, company):
+    if attribution_gap(product):
+        return True
     text=(product.get('description') or '').strip()
     # An airframe accessory can have its own model number and brand.
     if (product.get('direction')=='无人机' and product.get('group')=='飞行器与整机'
@@ -639,6 +679,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         elif k not in extra:
             extra[k]=d
     value=w.public_output(state,prior['companies'])
+    w.atomic_json(output/'published-attribution-review.json', attribution_reviews(prior['companies']))
     ambiguous=hold_ambiguous_lines(value,prior,frozen)
     # Some compact rows omit the legal name. Only an unambiguous alias
     # already bound to this ID may confirm an earlier source.

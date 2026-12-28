@@ -926,6 +926,42 @@ class CompoundDisclosureTests(unittest.TestCase):
 
 
 class PublicationStability(unittest.TestCase):
+    def test_quoted_term_boundaries_and_external_tools_are_not_product_claims(self):
+        from profile_batch import hold_ambiguous_lines, attribution_gap
+        cases = [
+            ('核能', '', '团队具备硬核能力。', 'unrelated_word_boundary'),
+            ('CRM', 'Alpha Beta Gamma', 'By CRM Alpha Beta Gamma', 'integration_menu'),
+            ('ERP', 'B1', 'Connect with your ERP (B1, ECC).', 'customer_system'),
+            ('软件开发智能体', 'With', 'Build With a Coding Agent', 'navigation_label'),
+            ('软件开发智能体', 'X-Bench', 'X-Bench is an open-source benchmark that measures how well coding agents work.', 'evaluation_tool'),
+        ]
+        for leaf,name,quote,reason in cases:
+            product=dict(direction=leaf,productName=name,description=quote,factQuotes=[quote])
+            self.assertEqual(attribution_gap(product),reason)
+            entry=dict(name='示例',status='verified',products=[product])
+            baseline=dict(name='示例',status='verified',products=[dict(productName='旧产品')])
+            out=dict(companies={A:entry,B:entry,C:entry,D:entry})
+            prior=dict(companies={B:baseline,D:entry})
+            self.assertEqual(hold_ambiguous_lines(out,prior,{C}),sorted([A,B]))
+            self.assertEqual(out['companies'],{B:baseline,C:entry,D:entry})
+        product=dict(direction='核能',description='团队具备硬核能力。',productName='')
+        self.assertEqual(attribution_gap(product),'unrelated_word_boundary')
+        self.assertFalse(attribution_gap(dict(product,factQuotes=['公司研发核能发电设备。'])))
+        self.assertFalse(attribution_gap(dict(product,description='公司研发核能系统。')))
+        for leaf,name,text in [('CRM','Acme','We develop Acme, our CRM product.'),
+                               ('ERP','B1','Our ERP (B1, ECC) is available.'),
+                               ('软件开发智能体','Pilot','Pilot is an AI coding agent.')]:
+            self.assertFalse(attribution_gap(dict(direction=leaf,description=text,productName=name)))
+
+    def test_existing_attribution_warning_is_a_read_only_review(self):
+        from profile_batch import attribution_reviews
+        from copy import deepcopy
+        entries = {A:dict(products=[dict(direction='核能',description='硬核能力')]),
+                   B:dict(products=[dict(direction='核能',description='开发核能电站')])}
+        before=deepcopy(entries)
+        self.assertEqual(attribution_reviews(entries),{A:[dict(index=0,reason='unrelated_word_boundary')]})
+        self.assertEqual(entries,before)
+
     def test_navigation_terminal_does_not_prove_aircraft_manufacturing(self):
         from profile_batch import hold_ambiguous_lines
         def entry(text):
