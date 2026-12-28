@@ -908,6 +908,38 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_extraction_retail_and_hardware_titles_require_the_full_original_title(self):
+        import profile_subsectors as levels
+        # Each example uses the existing direct publisher record and a complete title.
+        cases = (
+            (('42c9b694a3e46063b92eed24', 'energy-environment', '石油矿采', '雅安华荥矿业有限公司', 'https://m.pedaily.cn/vc/company/878595.html', '45cfdfd912ac15abad9a6fe20851de81cd260cae406f7a457b95c47a7c7ac865'), '石灰石开采服务商', ('发电与能源开发', '石灰石开采')),
+            (('ef7bd70ba620d3acbef47613', 'communications-electronics', '通信制造', '江西遂川通明电子科技有限公司', 'https://m.pedaily.cn/vc/company/904551.html', 'e70b1559d4c6b7aacc3f20377989546a7afb534d5810943ef0a9e4e1d576080d'), '线路板电子材料制造商', ('通信设备与网络', '线路板电子材料')),
+            (('72d3deaaebf06d4bed120b77', 'auto-mobility', '汽车制造', '江西博能上饶客车有限公司', 'https://m.pedaily.cn/vc/company/663833.html', '8fd46076a10fd82fc135478b52359d573aaa2edb7a03799e8b163993d1cc616a'), '整车制造商', ('整车与零部件', '整车制造')),
+            (('8b9ec52824f511b1561b99b5', 'health', '医疗器械', '河南容汇医药有限公司', 'https://m.pedaily.cn/vc/company/889189.html', '02064213c8efc3200d4368296ee82233ccab596ecd50f33fafe05aa4d318c85d'), '药品医疗器械销售服务商', ('医疗器械与诊断', '药品医疗器械')),
+            (('30465be08d649fddc2c96540', 'energy-environment', '石油矿采', '云南煤化工集团有限公司', 'https://m.pedaily.cn/vc/company/42201.html', 'b145dcc270c450bb48723936b8999a917e8aedf626ae3a5b684467c38d58db7c'), '煤炭化工能源综合服务商', ('发电与能源开发', '煤炭化工能源综合')),
+            (('acde19e9751015fdab93e843', 'consumer-retail', '批发零售', '昆山盈意贸易有限公司', 'https://m.pedaily.cn/vc/company/702696.html', 'd4097d1e29717da71365f34152ee1055eff764414f71529e7bd45c1a12812113'), '地板销售商', ('零售与交易平台', '地板销售')),
+            (('74dd2a85fe097e6213adee39', 'communications-electronics', '通信制造', '浙江羽默电子科技有限公司', 'https://m.pedaily.cn/vc/company/700616.html', '420afd10d7955dee1d28f442248bb5a1aef24505b65ea5f1adb49925d99ee2c3'), '电子硬件设计制造服务商', ('通信设备与网络', '电子硬件')),
+            (('d50726d07dc81c5ecbbe61b5', 'energy-environment', '石油矿采', '广西华锡集团股份有限公司', 'https://m.pedaily.cn/vc/company/7733.html', 'a0a69fc76968a82dff81fbe70b9d751c3049fa1d78f0faef43836a58a4fe33f6'), '有色金属探采选冶深加工制造商', ('发电与能源开发', '有色金属探采选冶深加工')),
+            (('589deaeb281f0deb3ab80667', 'energy-environment', '石油矿采', '贵州天弘矿业股份有限公司', 'https://m.pedaily.cn/vc/company/25917.html', '3b1b3b7926eff2729881489f8b70a43af198d0d901aed956049a117eff63c52e'), '重晶石萤石采选深加工生产商', ('发电与能源开发', '重晶石萤石采选深加工')),
+            (('eb68775b510c6a5f9adc3a12', 'energy-environment', '石油矿采', '四川蜀能矿产有限责任公司', 'https://m.pedaily.cn/vc/company/615760.html', 'e5ddd973b29d975089869e5b9606d0c2aeb737910636361fb50fd3d9ece21083'), '矿产资源开采勘查服务商', ('发电与能源开发', '矿产资源开采勘查')),
+            (('d1bef522af71c7043bd97005', 'energy-environment', '石油矿采', '马鞍山南方材料有限公司', 'https://m.pedaily.cn/vc/company/673650.html', '64d3cb50f868626946f8bd314c93990432ca6d3e481cffaf914963ff71bd8938'), '矿产资源开采商', ('发电与能源开发', '矿产资源开采')),
+            (('d73f70b22cd80d027794fc3f', 'communications-electronics', '通信制造', '成都飞锐特科技有限公司', 'https://m.pedaily.cn/vc/company/689164.html', 'f67cc2842058e59b9014d8d93bed8edcd54cc9298ee288bbdfb20ebf1ad709d2'), '光电晶体材料及元器件研发商', ('通信设备与网络', '光电晶体材料及元器件')),
+            (('98fdb2f00287a93220c1da67', 'health', '医疗器械', '利穗科技（苏州）有限公司', 'https://m.pedaily.cn/vc/company/36819.html', '6acd72672fa2b049a78a0915de8f2a0e20a5f2c57ebecd01aff4cf0cc4f845a8'), '分离纯化设备研发商', ('医疗器械与诊断', '分离纯化设备')),
+            (('5326d6baa9f3ea8537699e53', 'energy-environment', '石油矿采', '四川启成矿业有限公司', 'https://m.pedaily.cn/vc/company/858629.html', 'b3f82e081bb67dd66e02e5783148e9dfdc472aed37103c6b5a179fa215fd8056'), '锂矿资源开发商', ('发电与能源开发', '锂矿资源')),
+            (('39433b75801fd87e2f7114aa', 'health', '医药', '德生堂医药股份有限公司', 'https://m.pedaily.cn/vc/company/22988.html', '29b9a1fdfde671fefeb813aed4e45e5ded3619dff61976a199e544a397188770'), '连锁医药零售商', ('药品与生物制品', '连锁医药零售')),
+        )
+        for fields, title, path in cases:
+            with self.subTest(title=title):
+                self.assertEqual(levels.reviewed_title(*fields, title), path)
+                self.assertIsNone(levels.reviewed_title('f'*24, *fields[1:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:3], LEGAL, *fields[4:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:-1], '0'*64, title))
+                self.assertIsNone(levels.reviewed_title(*fields[:4], LINK, fields[-1], title))
+                for other in (path[1], '客户是'+title, title+'兼营', title+'的供应商'):
+                    self.assertIsNone(levels.reviewed_title(*fields, other))
+                with patch.object(levels, 'title_reviews', return_value={}):
+                    self.assertIsNone(levels.reviewed_title(*fields, title))
+
     def test_conflicting_environmental_service_header_cannot_raise_or_remove_the_published_family(self):
         import profile_subsectors as p
         key,root,raw,legal,url,digest = ('8e569fce075cf8977b6a292c', 'energy-environment', '环保', '武汉中电节能有限公司', 'https://m.pedaily.cn/vc/company/692763.html', 'f62e2f3b01cb4877c3d6e80d07818dd6fa793f0894b2ecf343e9b76db479c54d')
