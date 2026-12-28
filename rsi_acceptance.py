@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import zipfile
 
 from rsi_delivery import (MARK, need, parse, digest, online, read_site, retry, prepare)
@@ -207,6 +208,39 @@ def observe(source='', run=''):
     return dict(scope='live', live=snapshot, workflow=proof)
 
 
+def follow_publication(report, current=None, sleep=time.sleep):
+    """Bot dispatches may have no separate completion callback. Follow the exact run."""
+    records = [b['measurement'] for b in report['batches'] if 'measurement' in b]
+    if not records:
+        return dict(scope='no new classification publication')
+    run = max((r['run'] for r in records), key=int)
+    need(re.fullmatch('[1-9][0-9]+',run),'bad linked run')
+    if current and current.get('live',{}).get('run')==run:
+        delivery = current
+    else:
+        for delay in (0,10,20,30,45,60,60):
+            if delay:
+                sleep(delay)
+            state = api('runs/'+run)
+            need(state['id']==int(run) and state['path']=='.github/workflows/'+DAILY and
+                 state['head_repository']['full_name']==REPO and state['head_branch']=='main',
+                 'linked run identity mismatch')
+            if state['status']=='completed':
+                break
+        else:
+            raise RuntimeError('linked Pages workflow not complete; do not redispatch')
+        delivery = retry(lambda:observe(DAILY,run))['result']
+    if delivery['scope']=='superseded':
+        return delivery
+    need(delivery['scope']=='live' and delivery['live']['run']==run,'missing linked deployment')
+    for measurement in records:
+        if measurement['run']==run:
+            need(all(measurement[k]==delivery['live'][k] for k in ('complete','companies')),
+                 'classification totals disagree with Pages')
+    return dict(scope='live',run=run,verification=delivery['workflow']['verification'],
+                pagesArtifact=delivery['workflow']['pagesArtifact'],fixedRecords=delivery['live']['fixedRecords'])
+
+
 def latest_classification():
     # Also catch a missed callback. A failed run must not be hidden by an older success.
     rows = api('workflows/'+CLASSIFY+'/runs?branch=main&status=completed&per_page=5')['workflow_runs']
@@ -253,6 +287,9 @@ if __name__ == '__main__':
         status.update(retry(lambda:observe(source,run)))
         if not source:
             status['lastClassification']=retry(latest_classification)
+        if source==CLASSIFY or not source:
+            report = status['result'] if source==CLASSIFY else status['lastClassification']['result']
+            status['classificationPages']=follow_publication(report,status['result'])
         if os.environ.get('RUN_DRILL')=='true':
             status['drill']=retry(drill)
         scope = status['result']['scope']
@@ -283,6 +320,9 @@ if __name__ == '__main__':
             lines.append('Latest classification '+related['sourceRun']+' · '+related['scope'])
         for batch in result.get('batches',[])+related.get('batches',[]):
             lines.append('Classification: '+batch['status'])
+        if 'classificationPages' in status:
+            link=status['classificationPages']
+            lines.append('Linked publication · '+link['scope']+' '+link.get('run','')+' '+link.get('verification',''))
         if 'drill' in status:
             lines.append('Isolated drill: 256 checked, 2 repaired, 0 repeat writes')
         print('\n'.join(lines))

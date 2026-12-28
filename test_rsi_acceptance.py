@@ -232,6 +232,28 @@ class Receipts(unittest.TestCase):
         self.assertEqual(keys[0],keys[1])
         self.assertNotEqual(keys[0],keys[2])
 
+    def test_bot_publication_waits_for_its_own_readback(self):
+        pending=dict(id=45,path='.github/workflows/daily.yml',head_repository={'full_name':audit.REPO},
+                     head_branch='main',status='in_progress')
+        batch=dict(batches=[dict(measurement=dict(run='45',companies=9,complete=6))])
+        page=dict(scope='live',live=dict(run='45',companies=9,complete=6,fixedRecords=5),
+                  workflow=dict(verification='pinned delivery',pagesArtifact=123))
+        delays=[]
+        with patch('rsi_acceptance.api',side_effect=[pending,dict(pending,status='completed')]), patch(
+                'rsi_acceptance.observe',return_value=page) as verify:
+            self.assertEqual(audit.follow_publication(batch,sleep=delays.append)['pagesArtifact'],123)
+            verify.assert_called_once_with(audit.DAILY,'45')
+        self.assertEqual(delays,[10])
+        with patch('rsi_acceptance.api',return_value=pending),self.assertRaises(RuntimeError):
+            audit.follow_publication(batch,sleep=lambda x:None)
+        with patch('rsi_acceptance.api',return_value=dict(pending,head_branch='other')),self.assertRaises(ValueError):
+            audit.follow_publication(batch)
+        with patch('rsi_acceptance.api',side_effect=AssertionError):
+            self.assertEqual(audit.follow_publication(batch,page)['scope'],'live')
+            page['live']['complete']=7
+            with self.assertRaisesRegex(ValueError,'totals disagree'):
+                audit.follow_publication(batch,page)
+
     def test_sole_publisher_and_workflow_order(self):
         base=Path('.github/workflows')
         daily=(base/'daily.yml').read_text()
