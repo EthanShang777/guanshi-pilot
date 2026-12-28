@@ -345,6 +345,9 @@ def press_batch(state,directory,inventory,roots,fetcher,now,limit):
     return result,dict(stats),eligible
 
 
+INVESTOR_PAGE=re.compile(r'https?://m\.pedaily\.cn/vc/(?:vc/\d+\.html|invest/v\d+)(?:[/?#].*)?')
+
+
 def product_signal(row,company):
     """Rank only. A current public profile must still be opened by the worker."""
     from recent_company import safe_lead
@@ -353,7 +356,8 @@ def product_signal(row,company):
             or any(row.get(field) for field in ('redirect','namesakes','identityCandidates','legalCandidates'))):
         return False
     for url in w.source_urls(row):
-        if safe_lead(url) and not listing_only(url) and not PE.fullmatch(url) and not KR.fullmatch(url):
+        if (safe_lead(url) and not listing_only(url) and not PE.fullmatch(url)
+                and not KR.fullmatch(url) and not INVESTOR_PAGE.fullmatch(url)):
             return True
     return False
 

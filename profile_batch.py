@@ -606,6 +606,15 @@ def product_review_sample(tasks, attempted, documents):
     return dict(companies=dict(funnel),reviewOnly=review)
 
 
+class ProductReview(w.Worker):
+    def pages(self, company, urls, offset=0, preferred_urls=()):
+        # Investor portfolios are handled by financing checks. Their links
+        # cannot establish the investee's product or website ownership.
+        pending=[url for url in urls if not evidence.INVESTOR_PAGE.fullmatch(url)]
+        self.report['investorLinksSkipped']=len(urls)-len(pending)
+        return super().pages(company,pending,offset,preferred_urls)
+
+
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
     def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None,
@@ -629,7 +638,7 @@ class ParallelReview(w.Worker):
             if self.monotonic()>=self.deadline-30:
                 return
             task=deepcopy(self.state['companies'][k])
-            local=w.Worker({'companies':{k:task}},self.fetcher,lambda _:None,self.base,now=self.now)
+            local=ProductReview({'companies':{k:task}},self.fetcher,lambda _:None,self.base,now=self.now)
             local.deadline=self.deadline
             local.cache_lock,local.host_limits=self.cache_lock,self.host_limits
             local.documents,local.document_errors=self.documents,self.document_errors
@@ -682,6 +691,7 @@ class ParallelReview(w.Worker):
                     self.report['firstChecks']+=int(not self.state['companies'][k]['attempts'])
                     self.state['companies'][k]=task
                     self.state['cursor']=k
+                    self.report['investorLinksSkipped']=self.report.get('investorLinksSkipped',0)+report.get('investorLinksSkipped',0)
                     for field in ('attempted','verified','awaitingEvidence','fetchErrors','cachedDocuments','cachedSourceErrors'):
                         self.report[field]+=report[field]
                     counts=self.report['statusCounts']

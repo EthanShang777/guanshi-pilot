@@ -1534,3 +1534,17 @@ class ProjectionTests(unittest.TestCase):
                               evidence=[dict(id='e',url='https://vendor.test/author/1')]))
         self.assertEqual(review(task,{},NOW)['p']['reason'],'publisher_contributor_page')
         self.assertFalse(task['result']['products'])
+
+    def test_investor_pages_are_not_product_sources(self):
+        from profile_sources import product_signal
+        from profile_batch import ProductReview
+        company={'name':'Vendor'}
+        investors=['https://m.pedaily.cn/vc/vc/111.html','https://m.pedaily.cn/vc/invest/v333']
+        self.assertFalse(product_signal(dict(company,nameSources=investors),company))
+        keep=['https://m.pedaily.cn/vc/company/111.html','https://vendor.test/products']
+        self.assertTrue(product_signal(dict(company,nameSources=investors+keep),company))
+        task=ProductReview(make_state(A),None,lambda x:None)
+        with patch.object(w.Worker,'pages',return_value=({},{})) as read:
+            task.pages(company,investors+keep,1,keep[:1])
+            read.assert_called_once_with(company,keep,1,keep[:1])
+        self.assertEqual(task.report['investorLinksSkipped'],2)
