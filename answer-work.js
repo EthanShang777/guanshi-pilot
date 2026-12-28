@@ -535,7 +535,7 @@
     return {mode:'unknown',options:uniqueOptions(options.filter(v=>spelling(v).some(n=>n.startsWith(q)))).slice(0,5)};
   }
   // Only resolve a financing question when every material condition is understood.
-  const themes=new Map([['具身智能','embodied-intelligence'],['世界模型','world-model'],['ai应用','ai-applications'],['ai基础设施','ai-infra'],['科学智能','ai4s'],['递归自我改进','rsi']]);
+  const themes=new Map([['具身智能','embodied-intelligence'],['世界模型','world-model'],['ai硬件','ai-hardware'],['ai应用','ai-applications'],['ai基础设施','ai-infra'],['科学智能','ai4s'],['递归自我改进','rsi']]);
   const compact=q=>normalize(q).replace(/[\s,，？?。！!]/gu,'');
   function fundingQuestion(question){
     const raw=compact(question);

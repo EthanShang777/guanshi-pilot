@@ -9,8 +9,9 @@ import re
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from reader import TOPICS, event_url
+from reader import TOPICS, event_url, body_sections
 
+HARDWARE = date(2026, 12, 28)
 FIRST = date(2026, 10, 5)
 WEEK = timedelta(days=7)
 EDITOR = date(2026, 12, 15)
@@ -26,7 +27,8 @@ def missing(reports, day):
     week = FIRST
     due = {}
     while week <= day:
-        absent = [topic for topic in TOPICS if f"{week}-{topic}" not in reports]
+        absent = [topic for topic in TOPICS if (week>=HARDWARE or topic!='ai-hardware')
+                  and f"{week}-{topic}" not in reports]
         if absent:
             due[str(week)] = absent
         week += WEEK
@@ -54,7 +56,7 @@ def check_week(rid, r, day):
     w = date.fromisoformat(r["week"])
     pub = date.fromisoformat(r["published"])
     require(w.weekday()==0 and w <= pub <= day and rid == f'{w}-{r["topic"]}'
-            and r['topic'] in TOPICS, "invalid issue: "+rid)
+            and r['topic'] in TOPICS and (r['topic']!='ai-hardware' or w>=HARDWARE), "invalid issue: "+rid)
     require((r["start"],r["end"]) == (str(w-WEEK),str(w-timedelta(days=1))), "coverage: "+rid)
     require((r.get("backfilled") == str(pub) if pub>w else not r.get("backfilled")), "backfill: "+rid)
     for key in ("check","question","summary","reading_lead","title"):
@@ -146,8 +148,12 @@ def verify(read_file, reports, issue):
         rid,r = pair
         url = 'report-'+rid+'.html'
         require(url in directory,"missing directory item "+rid)
-        if r.get('published') in {issue['date'],str(today())} or r['week']==latest or any(x['edition']==issue['date'] for x,_ in groups[rid]):
+        recent={issue['date'],str(today())}
+        if (r.get('bodyPublished') in recent or r.get('published') in recent or r['week']==latest
+                or any(x['edition']==issue['date'] for x,_ in groups[rid])):
             html = read_file(url).decode()
+            require(all(section in html for _,_,section in body_sections(rid,r)),
+                    "missing article or anchor "+rid)
             for row,impact in groups[rid]:
                 require('id="update-'+identity(row)+'"' in html and escape(impact['why']) in html,
                         'missing follow-up for '+rid)
@@ -200,7 +206,9 @@ def main():
     if args.mode=="plan":
         print("Shanghai",day,"last daily",issue["date"],"weekly gaps",missing(reports,day))
         for topic in TOPICS:
-            r = max((r for r in reports.values() if r["topic"]==topic),key=lambda r:r['week'])
+            r = max((r for r in reports.values() if r["topic"]==topic),key=lambda r:r['week'],default=None)
+            if not r:
+                continue
             print(topic,r['week'],r['title'],r.get("check") or r["summary"][:150])
         data=Path('public/records')
         if (data/'today.json').exists():

@@ -7,7 +7,7 @@ import time
 
 from classification_publish import api, command, dispatch_payload
 import research_updates as updates
-from dots_research import AUTHOR, ISSUE, REPO, SHANGHAI, integrate
+from dots_research import AUTHOR, ISSUE, REPO, SHANGHAI, integrate, preserves
 from research_cycle import live_reader, missing, publication_base, read, require, today, verify
 
 INDEX, DAILY = 'research-index.json', 'research-daily.json'
@@ -42,7 +42,7 @@ def receive(old, prior, comments, day, strict=False, *, archive=None):
 def persist(old, prior, reports, issue, history, archive):
     changed=[]
     require(archive[:len(history)]==history,'cannot rewrite previously accepted research updates')
-    require(all(reports.get(k)==v for k,v in old.items()),'a published issue changed')
+    require(all(preserves(v,reports.get(k)) for k,v in old.items()),'a published issue changed')
     if prior['date']!=issue['date']:
         # Save yesterday on rollover, never replace a previously published research note.
         known={updates.identity(item) for item in archive}
@@ -159,7 +159,7 @@ def queued_delivery(reports, issue, day, store, *, resume=False):
     from research_delivery import Delivery, fingerprint
     # persist() may have archived yesterday's edition during the main transaction.
     version = fingerprint(reports, issue, read(updates.FILE))
-    current = issue['date'] == str(day) or any(r.get('published') == str(day) for r in reports.values())
+    current = issue['date'] == str(day) or any(str(day) in (r.get('published'),r.get('bodyPublished')) for r in reports.values())
     if resume:
         if not store.record:
             return 'idle'
@@ -271,12 +271,12 @@ def main():
     delivery='not_checked'
     # A Monday weekly packet may arrive before the new daily and vice versa.
     if enabled and (changed or comment_id or issue['date'] in {str(day),str(due)}
-                    or any(r.get('published')==str(day) for r in reports.values())):
+                    or any(str(day) in (r.get('published'),r.get('bodyPublished')) for r in reports.values())):
         delivery=queue_status(reports,issue,day)
         require(delivery=='verified' or (delivery=='waiting_snapshot' and changed and comment_id
                 and stamp.time()<FIRST_AUDIT), 'Research not verified: '+delivery)
     elif changed or comment_id or issue['date']==str(day) or any(
-            r.get('published')==str(day) for r in reports.values()):
+            str(day) in (r.get('published'),r.get('bodyPublished')) for r in reports.values()):
         delivery=publish(reports,issue,day,saved_comment=bool(changed and comment_id)) or 'verified'
     elif due<day and issue['date']==str(due):
         # An overdue audit must verify yesterday's edition without publishing stale content.

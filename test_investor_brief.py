@@ -21,11 +21,11 @@ class Brief(unittest.TestCase):
 
     def test_reports_are_independent_from_financing_days_and_dates(self):
         rows=issues(self.reports)
-        self.assertEqual(len(rows),6)
+        self.assertEqual(set(rows),{r['topic'] for r in self.reports.values()})
         for k,v in rows.items():
             self.assertEqual(v['day'], max(r['week'] for r in self.reports.values()
                                             if r['topic']==k))
-        self.assertEqual(watch_topics(self.reports).count('<li data-topic='),6)
+        self.assertEqual(watch_topics(self.reports).count('<li data-topic='),len(rows))
         self.assertIn('<template id="watch-topics-data">',watch_topics(self.reports))
         self.assertNotIn('brief-library',watch_topics(self.reports))
 

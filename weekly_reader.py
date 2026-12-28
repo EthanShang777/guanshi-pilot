@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import shutil
 
-ORDER = ('embodied-intelligence','world-model','ai-applications','ai-infra','ai4s','rsi')
+ORDER = ('embodied-intelligence','world-model','ai-applications','ai-infra','ai4s','rsi','ai-hardware')
 ARCHIVE_TITLES = json.loads(Path(__file__).with_name('weekly-headlines.json').read_bytes())
 ASSETS = ('weekly.css','weekly.js','weekly-plates.webp')
 

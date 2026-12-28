@@ -12,7 +12,7 @@ from reader import TOPICS, event_url
 import research_updates as updates
 from research_cycle import check_daily, today as shanghai_today
 
-ORDER = ['embodied-intelligence', 'world-model', 'ai-applications', 'ai-infra', 'ai4s', 'rsi']
+ORDER = ['embodied-intelligence', 'world-model', 'ai-applications', 'ai-infra', 'ai4s', 'rsi', 'ai-hardware']
 ID = re.compile(r'(company|institution)\.html\?id=([a-f0-9]{24})')
 
 

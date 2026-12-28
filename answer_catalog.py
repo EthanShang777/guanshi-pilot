@@ -22,6 +22,7 @@ def index_id(href):
 CONCEPT_LABELS = {
     'embodied-intelligence': ('具身', '灵巧手', '人形机器人', '机器人本体'),
     'ai4s': ('AI4S', '科学智能', 'AI制药', 'AI药物', '虚拟细胞'),
+    'ai-hardware': ('AI硬件','人工智能硬件','AI眼镜','智能眼镜','AI耳机'),
     'world-model': ('世界模型',), 'rsi': ('递归自我改进',),
     'ai-infra': ('AI基础设施', 'AI算力', '人工智能算力', '智算'),
     'ai-applications': ('AI应用', '人工智能应用'),

@@ -18,7 +18,7 @@ class ResearchCycle(unittest.TestCase):
     def test_continuity_as_of_last_editorial_run(self):
         validate(self.reports,self.fixture(),self.day)
         next_week=self.day + timedelta(days=7-self.day.weekday())
-        self.assertEqual(missing(self.reports,next_week),{str(next_week):list(TOPICS)})
+        self.assertEqual(missing(self.reports,next_week),{str(next_week):[t for t in TOPICS if t!='ai-hardware']})
         self.assertEqual(missing(self.reports,next_week+timedelta(days=2)),missing(self.reports,next_week))
 
     def test_partial_week_resumes_only_missing_topics(self):

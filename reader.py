@@ -10,9 +10,10 @@ from unicodedata import normalize
 from urllib.parse import urlencode
 
 TOPICS = {'ai4s':'科学智能','rsi':'递归自我改进','ai-applications':'AI 应用',
-          'ai-infra':'AI 基础设施','embodied-intelligence':'具身智能','world-model':'世界模型'}
+          'ai-infra':'AI 基础设施','embodied-intelligence':'具身智能','world-model':'世界模型','ai-hardware':'AI 硬件'}
 
 SUBJECTS = {
+    'ai-hardware': [('智能终端','眼镜|耳机|穿戴|终端'),('端侧性能','端侧|功耗|续航|延迟'),('量产与渠道','量产|出货|退货|渠道')],
     'ai-infra': [('芯片与计算架构','GPU|芯片|机架|硅片|存算|光互连'),('推理与部署','推理|部署|计算服务|迁移'),('评测与运维','评测|运维|工具|故障')],
     'world-model': [('动作与规划','动作|规划|控制'),('仿真与验证','仿真|测试|评测|验证'),('交互与生成','交互|生成|视频')],
     'ai-applications': [('办公与企业交付','办公|工作|企业|采购'),('付费与分发','付费|支付|收费|留存|分发')],
@@ -89,6 +90,21 @@ def archive_lookup(index_rows, live, profiles, filename, fund_ids):
         return matches
 
     return resolve
+
+
+def body_sections(rid, report):
+    for number, section in enumerate(report.get('body', []), 1):
+        ident=f'body-{number}'
+        paragraphs=''.join('<p>'+esc(p)+'</p>' for p in section['paragraphs'])
+        refs=[]
+        for index in section['refs']:
+            event=report['events'][index-1]
+            anchor=event_url(rid,event).split('#')[1]
+            refs.append(f'<a href="#{anchor}">{index} · {esc(event["title"])}</a>')
+        heading=section['heading']
+        yield ident,heading,(f'<section class="report-section wr-body" id="{ident}">'
+                             f'<h2>{esc(heading)}</h2>{paragraphs}'
+                             f'<div class="wr-sources">依据{"".join(refs)}</div></section>')
 
 
 def build_library(page,link,filename,reports,companies,index_rows,live,*,out=Path('.'),research_mapping=None):
@@ -187,6 +203,9 @@ def build_library(page,link,filename,reports,companies,index_rows,live,*,out=Pat
             grouped[subject(r['topic'],e)].append(e)
         toc = []
         grouped_content = []
+        for ident,heading,section in body_sections(rid,r):
+            toc.append(link('#'+ident,heading))
+            grouped_content.append(section)
         for i, (label, events) in enumerate(grouped.items(),1):
             ident = f'report-section-{i}'
             toc.append(link('#'+ident,label))

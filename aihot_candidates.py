@@ -22,6 +22,7 @@ CLUES = {
     'rsi': r'自我改进|自进化|递归|自我优化|自举|自主研究|强化学习|self.improv|autoresearch',
     'world-model': r'世界模型|物理仿真|空间智能|world model|physical ai',
     'embodied-intelligence': r'机器人|机械臂|具身|自动驾驶|灵巧手|robot|humanoid|embodied',
+    'ai-hardware': r'智能眼镜|智能耳机|智能穿戴|端侧设备|ai\s*(硬件|眼镜|耳机|hardware)|smart glasses',
     'ai-infra': r'推理|芯片|算力|数据中心|服务器|英伟达|训练成本|并行|gpu|tpu|nvidia|inference|datacenter',
     'ai-applications': r'智能体|应用|工具调用|编程|办公|语音|助手|浏览器|手机|千问|agent|copilot|skydive|iphone|coding',
 }

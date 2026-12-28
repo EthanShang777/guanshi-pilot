@@ -165,3 +165,84 @@ class AuditBoundary(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'unknown'):
                 publish({}, {}, MONDAY,saved_comment=True)
             send.assert_not_called()
+
+
+class CompleteIssue(unittest.TestCase):
+    day=date(2026,12,28)
+
+    def setUp(self):
+        from reader import TOPICS
+        self.issue=dict(date=str(self.day),items=[],notice='测试')
+        self.body=[dict(heading=f'数据 & 对照{i}',paragraphs=['模拟数据。'*60],refs=[i])
+                   for i in (1,2)]
+        events=[dict(title=f'测试{i}',date=f'2026-12-2{i}',summary='合成证据。'*5,
+                     source='来源',url=f'https://example.org/{i}',attribute='样例') for i in (1,2)]
+        self.short=[dict(week=str(self.day),topic=t,question=t,lead='测试导语。'*8,
+                         check='待复核。'*3,events=events) for t in TOPICS]
+        self.full=[dict(r,body=self.body) for r in self.short]
+        self.upgrade=[dict(week=r['week'],topic=r['topic'],body=self.body)
+                      for r in self.short[:-1]]+[self.full[-1]]
+        self.old=self.submit({},self.short[:-1])
+
+    def submit(self, data, rows, serial=33):
+        return integrate(data,self.issue,post(self.day,weekly=rows,serial=serial),self.day)[0]
+
+    def test_upgrade_preserves_old_fields_and_retry(self):
+        from dots_research import preserves
+        from reader import body_sections,event_url
+        saved=self.submit(self.old,self.upgrade,44)
+        self.assertEqual(len(saved),7)
+        self.assertEqual(saved,self.submit(saved,self.upgrade,55))
+        self.assertEqual(saved,self.submit(saved,self.short[:-1]))
+        self.assertEqual(saved,self.submit(saved,self.full))
+        for rid,r in self.old.items():
+            self.assertTrue(preserves(r,saved[rid]))
+            self.assertFalse(preserves(r,dict(saved[rid],events=[])))
+            self.assertEqual(saved[rid]['bodyComment'],44)
+            self.assertEqual(saved[rid]['dotsComment'],33)
+            html=''.join(x[2] for x in body_sections(rid,saved[rid]))
+            self.assertIn('数据 &amp; 对照1',html)
+            self.assertIn(event_url(rid,r['events'][0]).split('#')[1],html)
+        hardware=saved['2026-12-28-ai-hardware']
+        self.assertEqual((hardware['start'],hardware['end']),('2026-12-21','2026-12-27'))
+        self.assertEqual(len(self.submit({},self.full)),7)
+        self.assertNotIn('ai-hardware',missing({},self.day)['2026-12-21'])
+
+    def test_no_partial_overwrite_or_bad_reference(self):
+        saved=self.submit(self.old,self.upgrade)
+        for patch_body in [dict(refs=[True]),dict(refs=[0]),dict(refs=[3]),dict(note='禁止'),
+                           dict(paragraphs=['<script>']),dict(paragraphs=['短']),dict(refs=[1,1])]:
+            rows=deepcopy(self.upgrade)
+            rows[0]['body'][0].update(patch_body)
+            with self.assertRaises(ValueError):
+                self.submit(self.old,rows)
+        for rows in [self.upgrade[:-1],self.upgrade[:-1]+[self.upgrade[0]],
+                     [dict(self.upgrade[0],week='2026-12-21')]+self.upgrade[1:],
+                     [dict(self.full[0],question='替换')]+self.upgrade[1:]]:
+            with self.assertRaises(ValueError):
+                self.submit(self.old,rows)
+        other=deepcopy(self.upgrade)
+        other[0]['body'][0]['heading']='换标题'
+        with self.assertRaises(ValueError):
+            self.submit(saved,other)
+
+    def test_hardware_prior_exact_anchor_and_late_retry(self):
+        from datetime import timedelta
+        saved=self.submit(self.old,self.upgrade)
+        tomorrow=self.day+timedelta(days=1)
+        rows=[dict(topic='ai-hardware',prior=str(self.day),anchor='测试2',
+                   question='新问题',read='新的独立证据。'*8,check='再次核查。'*3,
+                   terms=['测试'],lens='二次核实。'*3,
+                   sources=[dict(title='复核',date=str(tomorrow),url='https://example.org/3')])]
+        after,daily=integrate(saved,self.issue,post(tomorrow,rows,self.upgrade),tomorrow)
+        self.assertEqual(after,saved)
+        self.assertEqual(daily['items'][0]['evidence'],'测试2')
+        self.assertEqual(daily['items'][0]['report'],'2026-12-28-ai-hardware')
+
+    def test_long_form_and_comment_limit(self):
+        rows=deepcopy(self.full)
+        rows[0]['body'][0]['paragraphs']=['正文'*700]*4
+        self.assertEqual(len(self.submit({},rows)),7)
+        rows[0]['body'][0]['paragraphs']=['正文'*750]*7
+        with self.assertRaises(ValueError):
+            self.submit({},rows)

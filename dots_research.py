@@ -9,7 +9,7 @@ from ipaddress import ip_address
 from research_updates import STATES, check_update, original, source_key
 
 from reader import TOPICS
-from research_cycle import FIRST, WEEK, check_daily, check_week, missing, require
+from research_cycle import HARDWARE, FIRST, WEEK, check_daily, check_week, missing, require
 
 REPO = 'EthanShang777/guanshi-pilot'
 ISSUE = 47
@@ -70,8 +70,8 @@ def envelope(comment, day):
     data = json.loads(m[1],object_pairs_hook=unique)
     fields(data,'schema date daily weekly',('notice','updates'))
     require(data['schema']==SCHEMA and day_key(data['date'])==day,'wrong schema or delivery day')
-    require(type(data['daily']) is list and len(data['daily'])<=6 and
-            type(data['weekly']) is list and len(data['weekly'])<=6, 'invalid item count')
+    require(type(data['daily']) is list and len(data['daily'])<=len(TOPICS) and
+            type(data['weekly']) is list and len(data['weekly'])<=len(TOPICS), 'invalid item count')
     if 'updates' in data:
         require(type(data['updates']) is list and 1<=len(data['updates'])<=4 and
                 not data['daily'] and not data['weekly'] and 'notice' not in data,
@@ -79,6 +79,35 @@ def envelope(comment, day):
     require((data['daily'] or data['weekly'] or data.get('notice') or data.get('updates')) and
             not (data['daily'] and data.get('notice')), 'empty or contradictory submission')
     return data
+
+
+def full_body(body, count):
+    require(type(body) is list and 2<=len(body)<=16, 'expected 2–16 sections')
+    sections=[]
+    size=0
+    for section in body:
+        fields(section,'heading paragraphs refs')
+        heading=clean(section['heading'],80)
+        paragraphs=section['paragraphs']
+        refs=section['refs']
+        require(type(paragraphs) is list and 1<=len(paragraphs)<=12,'invalid paragraphs')
+        paragraphs=[clean(p,1500) for p in paragraphs]
+        size+=sum(map(len,paragraphs))
+        require(type(refs) is list and refs and all(type(i) is int and 1<=i<=count for i in refs)
+                and len(set(refs))==len(refs),'invalid event references')
+        sections.append(dict(heading=heading,paragraphs=paragraphs,refs=refs))
+    require(len({s['heading'] for s in sections})==len(body) and 600<=size<=12000,
+            'need distinct headings and 600–12000 characters')
+    return sections
+
+
+def preserves(old, row):
+    if row==old:
+        return True
+    return (row is not None and old.get('dotsComment') and old['week']>=str(HARDWARE)
+            and 'body' not in old and set(row)-set(old)=={'body','bodyComment','bodyPublished'}
+            and all(k in row and row[k]==v for k,v in old.items())
+            and full_body(row['body'],len(old['events']))==row['body'])
 
 
 def weekly(raw, day, comment_id):
@@ -194,16 +223,37 @@ def integrate(reports, issue, comment, day, *, archive=None):
         require(len(periods)==1 and len(topics)==len(packet['weekly']), 'one issue, distinct topics')
         period=next(iter(periods))
         due=set(missing(reports,day).get(period,[]))
-        if due:
-            require(due==topics,'send every missing topic for this week together')
+        full=any('body' in w for w in packet['weekly'])
+        if full:
+            require(HARDWARE<=day_key(period)<=day and topics==set(TOPICS)
+                    and all('body' in w for w in packet['weekly']), 'send seven full articles')
+        else:
+            require('ai-hardware' not in topics,'hardware needs a full issue')
+            due.discard('ai-hardware')
+            if due:
+                require(due==topics,'send every missing topic for this week together')
         for raw in packet['weekly']:
-            rid,row=weekly(raw,day,cid)
+            rid=f"{period}-{raw['topic']}"
             saved=reports.get(rid)
-            if saved is not None:
-                require(saved.get('dotsComment') and dict(row,dotsComment=saved['dotsComment'])==saved,
-                        'cannot replace a published weekly report')
+            if full and set(raw)=={'week','topic','body'}:
+                require(saved and saved.get('dotsComment'),'no matching short edition')
+                row=saved
             else:
-                changed[rid]=row
+                payload={k:v for k,v in raw.items() if k!='body'}
+                _,row=weekly(payload,day_key(saved['published']) if saved else day,
+                             saved.get('dotsComment') if saved else cid)
+                if saved is not None:
+                    base={k:v for k,v in saved.items() if k not in ('body','bodyComment','bodyPublished')}
+                    require(saved.get('dotsComment') and row==base,
+                            'cannot replace a published weekly report')
+                    row=saved
+            if full:
+                body=full_body(raw['body'],len(row['events']))
+                if 'body' in row:
+                    require(body==row['body'],'cannot replace a complete article')
+                else:
+                    row=dict(row,body=body,bodyComment=cid,bodyPublished=str(day))
+            changed[rid]=row
         changed=dict(sorted(changed.items(),key=lambda pair:pair[1]['week'],reverse=True))
     new=issue
     if packet['daily'] or packet.get('notice'):

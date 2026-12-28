@@ -113,7 +113,7 @@
         const key=el.querySelector('a').getAttribute('href').slice(7,-5);
         const r=records[key];
         if(!r)continue;
-        const lines=[r.title,r.reading_lead,r.summary,...(r.events||[]).flatMap(e=>[e.company,e.title,e.summary])];
+        const lines=[r.title,r.reading_lead,r.summary,...(r.body||[]).flatMap(s=>[s.heading,...s.paragraphs]),...(r.events||[]).flatMap(e=>[e.company,e.title,e.summary])];
         content.set(el,lines.filter(Boolean).map(s=>[normalize(s),s]));
       }
       loaded=true;

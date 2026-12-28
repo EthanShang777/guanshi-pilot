@@ -6,8 +6,8 @@ Dots 负责公开研究和写稿，GitHub 托管运行器负责接收、检查�
 
 | 时间 | 工作 |
 | --- | --- |
-| 周一 08:00 | Dots 原有六个主题各自写稿 |
-| 周一 08:45 | Dots 复核公开原件，向研究收件箱提交六篇公开版周报 |
+| 周一 08:00 | Dots 七个主题各自写稿 |
+| 周一 08:45 | Dots 复核公开原件，向研究收件箱提交七篇公开版周报 |
 | 每天 09:20 | Dots 联网查证，结合往期观点与最新披露提交当天研判 |
 | 每天 11:05、14:05、20:05 | GitHub 检查漏接或已提交未上线的稿件，核对页面 |
 | 每天 11:40 | Dots 复查缺期。已收件的等仓库恢复，无稿或稿件确实被拒时补做 |
@@ -27,19 +27,45 @@ Dots 负责公开研究和写稿，GitHub 托管运行器负责接收、检查�
 | updates | 可选，单独投递 1 至 4 条日内更新。daily、weekly 都为空，不带 notice |
 | notice | 可选，已完整检索却无实质进展时写明范围，至少 18 字，daily 留空。读取失败不能当作没有变化 |
 
-topic 仅使用 `embodied-intelligence`、`world-model`、`ai-applications`、`ai-infra`、`ai4s` 或 `rsi`。一次包内每个方向至多一条。资料用公开 HTTPS 原文，日期采用原始披露时间。多家媒体转述同一公告不重复计数。
+topic 仅使用 `embodied-intelligence`、`world-model`、`ai-applications`、`ai-infra`、`ai4s`、`rsi` 或 `ai-hardware`。一次包内每个方向至多一条。资料用公开 HTTPS 原文，日期采用原始披露时间。多家媒体转述同一公告不重复计数。
 
 ### 今日研判
 
-重新阅读 [近期披露](https://ethanshang777.github.io/guanshi-pilot/records/today.json)、[历期研究](https://ethanshang777.github.io/guanshi-pilot/records/answer-research.json)、[当前研判](https://ethanshang777.github.io/guanshi-pilot/records/research-daily.json) 和相关原始材料。逐一检查六个方向，仅保留重要新发现。把判断是否改变、依据与反证说清楚，优先提交最值得复查的事项。禁止给原稿换日期。
+重新阅读 [近期披露](https://ethanshang777.github.io/guanshi-pilot/records/today.json)、[历期研究](https://ethanshang777.github.io/guanshi-pilot/records/answer-research.json)、[当前研判](https://ethanshang777.github.io/guanshi-pilot/records/research-daily.json) 和相关原始材料。逐一检查七个方向，仅保留重要新发现。把判断是否改变、依据与反证说清楚，优先提交最值得复查的事项。禁止给原稿换日期。
 
 每条提供 topic、prior（引用的同主题周报期次）、question（标题）、read（至少 45 字）、check（下一步，至少 12 字）、terms（1 至 15 个具体关注词，每个 2 至 24 字）、lens（对应这些条件的解读，至少 12 字）和 sources（1 至 6 组 title、url、date）。至少一条新来源取最近两日内的原始披露且晚于所引周报覆盖期。可选 anchor 精确指定该期的证据段标题，默认引用主要证据。可选 deal 只填核准过的 id、company（公司 ID）和 name，站内仍会核对身份。反例或同行材料不能冒充被关注对象的动态。
 
 ### 周报
 
-每篇提供 week（原定周一）、topic、question（标题，至多 82 字）、lead（对照上期和反方证据，至少 40 字）、check（具体的核查办法，至少 12 字）及 events。每个事件提供 date、title、summary（至少 24 字）、attribute（如企业披露、研究论文）、source（来源名）和 url。至少两个不同标题的事件和两个不同的原文链接。首段为主要证据。只取 week 之前周一至周日的资料。不要把融资承诺算成回款，或把模型演示外推为生产效果。
+2026-12-28 期（覆盖 12 月 21–27 日）起，完整周报仍用 `guanshi.research.v1`。只向 #47 发一条评论，含围栏最多 65000 个字符，建议用紧凑 JSON 和中文原文。根对象只需 schema、date、daily（空数组）、weekly。七篇同一 week，每主题恰好一篇，顺序不限。week 为原定周一，不晚于上海投递日 date，覆盖此前周一至周日。跨周分包，晚交不改 week。所有字段严格按下述键名，拒绝重复键和额外字段。文本按去除首尾空白后的 Unicode 字符数计，禁用尖括号、ASCII 控制字符 0–31 和 `__BRIEF_DATE__`。每段一个字符串，数字、单位、口径和对照期可独立成段。
 
-每期六个主题齐备后合投。晚交时 date 仍为实际投递日，week 保持原期次。已有部分主题时仅提交所有缺失主题。跨周缺稿拆成每期一包。未齐全的包不入库。旧期和同日云稿不允许覆盖。同一内容重送可安全复查。
+| 新文章必填字段 | 限制 |
+| --- | --- |
+| week、topic | YYYY-MM-DD、上述七个 slug 之一 |
+| question、lead、check | 标题 1–82 字，导语 40–950 字，核查办法 12–400 字 |
+| events | 2–14 个对象，标题各异，至少两个不同原文链接，第一项为主要证据 |
+| events 每项 | date（覆盖期内原始披露日）、title（1–105 字）、summary（24–1100 字）、attribute（1–55 字）、source（1–100 字）、url（1–1800 字，公开原始 HTTPS 链接，不含凭据或签名） |
+| body | 2–16 节，所有 paragraphs 合计 600–12000 字。完整写明判断、与上期对照、数据依据、反证和验证条件 |
+| body 每节 | heading（1–80 字，全篇不重复）、paragraphs（1–12 个纯文本段落，每段 1–1500 字）、refs（至少一个不重复的整数，从 1 起指向本篇 events 序号） |
+
+**首期升级**。先读 [公开索引](https://ethanshang777.github.io/guanshi-pilot/records/answer-research.json)。2026-12-28 旧六篇各只交 `{"week":"2026-12-28","topic":"原slug","body":[...]}`，refs 按该篇原 events 顺序（1–3）。第七篇 ai-hardware 交全部字段。此后新期七篇均交全部字段。原始 dotsComment、标题、摘要、日期、来源、事件及锚点原样保留，新增 body、bodyComment 和 bodyPublished。仅能补足同 week/topic 已存的 Dots 稿。若重带原结构化字段，规范化后必须与原稿完全一致。任一缺篇、混期、错引、改写旧稿或修改已有正文，整包拒收。相同内容重放不改编号、不增篇。投递前先查 main 的 research-index.json，已保存的等待续接，无需重投。
+
+旧版无 body 的六主题包仍按原规则接收（只交当期全部缺失的旧主题），旧版日研判、更新和已保存待上线版本继续有效。12 月 28 日前没有硬件缺期。硬件不能单独投递，缺完整稿时按上述七篇规则补足。日研判可用 ai-hardware，prior 必须指向已存同主题 week，anchor 使用原事件标题。
+
+以下是可执行的最小合成示例，仅供离线校验，禁止投递。运行后打印单个围栏包。下期新稿去掉最后的六篇缩减步骤并更新期次与来源。
+
+```python
+import json
+topics = "embodied-intelligence world-model ai-applications ai-infra ai4s rsi ai-hardware".split()
+body = [dict(heading=f"节{i}", paragraphs=["模拟数据。"*60], refs=[i]) for i in (1,2)]
+events = [dict(date=f"2026-12-2{i}", title=f"事件{i}", summary="合成证据。"*5,
+               attribute="样例", source="来源", url=f"https://example.org/{i}") for i in (1,2)]
+weekly = [dict(week="2026-12-28", topic=t, question=t, lead="测试导语。"*8,
+               check="待复核。"*3, events=events, body=body) for t in topics]
+weekly[:6] = [{k:r[k] for k in ("week","topic","body")} for r in weekly[:6]]
+packet = dict(schema="guanshi.research.v1", date="2026-12-28", daily=[], weekly=weekly)
+print("```json",json.dumps(packet,ensure_ascii=False,separators=(",",":")),"```",sep="\n")
+```
 
 ## 从热点发现到判断追踪
 
