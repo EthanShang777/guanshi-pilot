@@ -828,6 +828,29 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_vehicle_and_health_specialties_require_the_full_original_title(self):
+        import profile_subsectors as levels
+        # Each example uses the existing direct publisher record and a complete title.
+        cases = (
+            (('9ea023a335fb17e6cd31c038', 'auto-mobility', '汽车制造', '江苏科达斯特恩汽车科技股份有限公司', 'https://m.pedaily.cn/vc/company/708418.html', '901a2d7e4a5146a70da5bf2186476b7387cdacdc2b6e4dd068681d5183af50bc'), '汽车零部件制造商', ('整车与零部件', '汽车零部件')),
+            (('ff9e3da6f7c9e305f560ab8f', 'auto-mobility', '汽车后市场', '深圳市星卡科技股份有限公司', 'https://m.pedaily.cn/vc/company/615738.html', '1339d2052c37921ec1d4e49ab770beb3f1cc2aedf09ca8263c77713813ac2b11'), '汽车智能诊断领域供应商', ('车辆流通与服务', '汽车智能诊断')),
+            (('9cd7a4ecf2c3e61956b3f35f', 'health', '医疗服务', '普瑞纯证医疗科技（广州）有限公司', 'https://m.pedaily.cn/vc/company/659311.html', '0dd88d5f4bad5853913556b387f1e2cc4189c5c7ccf61a751933cf5b2acdf077'), '医疗器械CRO服务商', ('诊疗与健康服务', '医疗器械CRO')),
+            (('75e7c28de134e0b5ed64c4e2', 'materials', '钢铁和有色金属', '江西方大钢铁集团有限公司', 'https://m.pedaily.cn/vc/company/619534.html', '90dc26e05a1901833f44256890a53982d945348ddadea3e5fc6ca6ae2ff22a40'), '钢铁制造商', ('基础材料与化工', '钢铁制造')),
+            (('656f1fa1f3ffa04acd2e9067', 'health', '医疗器械', '苏州新劢德医疗器械科技有限公司', 'https://m.pedaily.cn/vc/company/890006.html', '6ce03b0ed79102149dc078294c461665e71cc8aa2e39e084f3e370a0f80b1805'), '给药器械研发制造及方案服务商', ('医疗器械与诊断', '给药器械')),
+            (('e477cbfd0a6e10374e51dac6', 'health', '医药', '南京海纳医药科技股份有限公司', 'https://m.pedaily.cn/vc/company/13584.html', '24d6fc0d9a7e0f93b1c3c7beb3096435d763b31b41669a4a4b65b665808c871c'), '医药CXO CDMO服务商', ('药品与生物制品', '医药CXO CDMO')),
+        )
+        for fields, title, path in cases:
+            with self.subTest(title=title):
+                self.assertEqual(levels.reviewed_title(*fields, title), path)
+                self.assertIsNone(levels.reviewed_title('f'*24, *fields[1:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:3], LEGAL, *fields[4:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:-1], '0'*64, title))
+                self.assertIsNone(levels.reviewed_title(*fields[:4], LINK, fields[-1], title))
+                for other in (path[1], '客户是'+title, title+'兼营', title+'的供应商'):
+                    self.assertIsNone(levels.reviewed_title(*fields, other))
+                with patch.object(levels, 'title_reviews', return_value={}):
+                    self.assertIsNone(levels.reviewed_title(*fields, title))
+
     def test_literal_titles_keep_the_activity_and_exact_registered_owner(self):
         import profile_subsectors as levels
         # Each example uses the existing direct publisher record and a complete title.
