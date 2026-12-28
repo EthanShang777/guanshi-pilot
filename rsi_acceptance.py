@@ -9,7 +9,7 @@ import tempfile
 import time
 import zipfile
 
-from rsi_delivery import (MARK, need, parse, digest, online, read_site, retry, prepare)
+from rsi_delivery import (MARK, need, parse, digest, online, read_site, retry)
 from release_order import deployment
 
 REPO = 'EthanShang777/guanshi-pilot'
@@ -249,28 +249,71 @@ def latest_classification():
     return observe(CLASSIFY,str(last['id']))
 
 
-def drill():
-    """Execute the production pre/post functions against an isolated copy, never deploy."""
+def restore_files(stream, root, names):
+    import tarfile
+    remaining = set(names)
+    # Never extract links or run a script from the upstream artifact.
+    with tarfile.open(fileobj=stream,mode='r|*',bufsize=1024*1024) as archive:
+        for member in archive:
+            name = member.name.removeprefix('./')
+            if name not in names:
+                continue
+            need(name in remaining and member.isfile() and 0 < member.size <= 32_000_000,
+                 'duplicate, non-file or oversized replay input')
+            remaining.remove(name)
+            path = root/name
+            path.parent.mkdir(exist_ok=True,parents=True)
+            path.write_bytes(archive.extractfile(member).read())
+    need(not remaining,'incomplete replay bundle')
+
+
+def drill(report):
+    """Replay both production commands against the accepted Pages ZIP in an isolated runner."""
+    import hashlib
+    import sys
     import rsi_delivery as guard
-    def fetch(root):
-        for route in (MARK, *guard.SAMPLE, 'records/company-lookup.json', *guard.CHUNKS):
-            path = root/route
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(read_site(route))
+    live = report['live']
+    run = live['run']
+    meta, jobs, artifacts = details(run, DAILY)
+    item = find(meta, artifacts, 'github-pages')
+    need(deployment(jobs) and item['id']==report['workflow']['pagesArtifact']
+         and item['digest']==report['workflow']['pagesDigest'] and item['size_in_bytes']<=1_000_000_000,
+         'snapshot changed or over replay budget')
     with tempfile.TemporaryDirectory() as name:
-        root = Path(name)
-        fetch(root)
-        run = parse((root/MARK).read_bytes())['run']
-        # Rebuild the disposable layer, then inject both corruption and deletion.
-        first = prepare(root,run)
-        need(first['expected']==online(run),'download drift')
+        folder = Path(name)
+        root = folder/'public'
+        archive = folder/'snapshot.zip'
+        with archive.open('wb') as output:
+            subprocess.run(['gh','api','--method','GET','repos/'+REPO+'/actions/artifacts/'+str(int(item['id']))+'/zip'],
+                           stdout=output,check=True,timeout=140)
+        with archive.open('rb') as f:
+            need('sha256:'+hashlib.file_digest(f,'sha256').hexdigest()==item['digest'],'wrong Pages archive')
+        names={MARK,*guard.SAMPLE,'records/company-lookup.json',
+               *('delivery/directory-%d.json'%i for i in range(256))}
+        with zipfile.ZipFile(archive) as z:
+            need(z.namelist()==['artifact.tar'] and z.infolist()[0].file_size<=4_000_000_000,'bad Pages archive')
+            with z.open('artifact.tar') as stream:
+                restore_files(stream,root,names)
+        # Use only the historical identity in the isolated subprocess. No token or publication permissions.
+        def invoke(mode):
+            env=dict(PATH=os.environ['PATH'],GITHUB_RUN_ID=run,GITHUB_SHA=meta['head_sha'],
+                     GITHUB_RUN_ATTEMPT=str(meta['run_attempt']),RUNNER_TEMP=name)
+            subprocess.run([sys.executable,'-B',str(Path(guard.__file__).resolve()),mode],
+                           cwd=folder,env=env,check=True,timeout=300)
+            return parse((folder/'rsi-delivery'/(mode+'.json')).read_bytes())
+        first=invoke('prepare')
+        need(first['expected']==live and first['directory']['repaired']==[],'unmodified archive disagrees')
         (root/'delivery/directory-2.json').write_text('{}')
         (root/'delivery/directory-3.json').unlink()
-        second = prepare(root,run)
+        second=invoke('prepare')
         need(second['directory']['repaired']==['directory-2.json','directory-3.json']
-             and prepare(root,run)['directory']['repaired']==[],'repair not idempotent')
-        online(run,second['expected'])
-        return dict(run=run, shards=256, injected=2, repaired=2, repeatWrites=0, compared=True)
+             and second['expected']==live and invoke('prepare')==first,'repair not idempotent')
+        check=invoke('confirm')
+        need(check['result']==live,'different live deployment')
+        return dict(run=run,shards=256,injected=2,repaired=2,repeatWrites=0,compared=True,
+                    mode='isolated archive replay',archiveVerified=True,artifact=item['id'],
+                    archiveBytes=archive.stat().st_size,files=len(names),originalRepairs=0,
+                    readRetries=len(check['retries']),routes=len(live['hashes']))
 
 
 if __name__ == '__main__':
@@ -291,7 +334,7 @@ if __name__ == '__main__':
             report = status['result'] if source==CLASSIFY else status['lastClassification']['result']
             status['classificationPages']=follow_publication(report,status['result'])
         if os.environ.get('RUN_DRILL')=='true':
-            status['drill']=retry(drill)
+            status['drill']=retry(lambda:drill(status['result']))
         scope = status['result']['scope']
         status['status']='verified' if scope in ('live','classification') else 'observed only'
     except Exception as err:

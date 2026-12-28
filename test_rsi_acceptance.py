@@ -254,6 +254,29 @@ class Receipts(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'totals disagree'):
                 audit.follow_publication(batch,page)
 
+    def test_restore_only_expected_regular_files(self):
+        import tarfile
+        def bundle(files):
+            stream=io.BytesIO()
+            with tarfile.open(fileobj=stream,mode='w') as t:
+                for name in files:
+                    item=tarfile.TarInfo(name)
+                    item.size=2
+                    if name=='link':
+                        item.type=tarfile.SYMTYPE
+                    t.addfile(item,io.BytesIO(b'{}'))
+            stream.seek(0)
+            return stream
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)/'public'
+            audit.restore_files(bundle(['./records/a','../bad','./unused']),root,{'records/a'})
+            self.assertEqual((root/'records/a').read_bytes(),b'{}')
+            self.assertFalse((Path(folder)/'bad').exists())
+            self.assertFalse((root/'unused').exists())
+            for names in (['records/a','./records/a'],['./other'],['link']):
+                with self.assertRaises(ValueError):
+                    audit.restore_files(bundle(names),root,{'records/a','link'})
+
     def test_sole_publisher_and_workflow_order(self):
         base=Path('.github/workflows')
         daily=(base/'daily.yml').read_text()
