@@ -501,7 +501,9 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         row=rows[k]
         complete=row.count(3)
         urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()),*archived_urls(state,k,company),*retry)
-        linked=any(safe_lead(u) and not listing_only(u) for u in urls)
+        usable=[u for u in urls if safe_lead(u) and not listing_only(u) and not evidence.INVESTOR_PAGE.fullmatch(u)]
+        linked=bool(usable)
+        product_lead=any(not evidence.project_directory(u) for u in usable)
         bound=bool(counts.get('boundPages'))
         seen=business.get('seenLinks',{}).get(k)
         # Discovery hints never bypass fresh page retrieval and owner checks.
@@ -520,7 +522,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         lanes[k]=lane
         # Age takes precedence for maintenance so rechecks cannot starve.
         priority=() if lane=='maintenance' else (
-            k not in actionable,-complete,not bound,
+            k not in actionable,not (product_lead or fresh or bound),-complete,not bound,
             blocked_retry(result,now,urls),k not in archived,
             not linked,not seen,status=='fetch_error',
             not w.priority_company(company),task.get('attempts',0))
@@ -607,12 +609,73 @@ def product_review_sample(tasks, attempted, documents):
 
 
 class ProductReview(w.Worker):
-    def pages(self, company, urls, offset=0, preferred_urls=()):
-        # Investor portfolios are handled by financing checks. Their links
-        # cannot establish the investee's product or website ownership.
+    def profile(self,task):
+        source=super().profile(task)
+        self.identity_row={}
+        c=task['company']
+        if (source.get('name')==c['name'] and source.get('id',c['companyId'])==c['companyId']
+                and evidence.legal_owner(source)
+                and not any(c.get(f) for f in ('identityCandidates','namesakes','legalCandidates'))
+                and (not c.get('registeredName') or c['registeredName']==source.get('registeredName'))):
+            self.identity_row=source
+        return source
+
+    def pages(self,company,urls,offset=0,preferred_urls=()):
+        from website_index import home
         pending=[url for url in urls if not evidence.INVESTOR_PAGE.fullmatch(url)]
         self.report['investorLinksSkipped']=len(urls)-len(pending)
-        return super().pages(company,pending,offset,preferred_urls)
+        row=getattr(self,'identity_row',{})
+        legal=evidence.legal_owner(row)
+        key=company.get('companyId')
+        # Never change a revalidation path, merge aliases or assign ownership from a directory.
+        if not legal or preferred_urls or not key or not evidence.legal_owner(company):
+            return super().pages(company,pending,offset,preferred_urls)
+        index=getattr(self,'directory_cache',{})
+        primary=[]
+        directories=[]
+        matches=[]
+        for url in pending:
+            if not evidence.project_directory(url):
+                primary.append(url)
+                continue
+            cached=index.get(url)
+            if (cached and cached[:2]==(key,evidence.normalized_name(legal))
+                    and not row.get('legalRepresentative') and not row.get('unifiedSocialCreditCode')):
+                matches.append('cachedLegalName')
+                if cached[3] and home(cached[3]):
+                    primary.append(home(cached[3]))
+            else:
+                directories.append(url)
+        # One directory lookup at most. Independent originals take precedence.
+        if directories and not matches:
+            primary.append(directories[offset % len(directories)])
+        discovery=dict(company,sourceUrls=[u for u in company.get('sourceUrls',[]) if not evidence.project_directory(u)])
+        pages,errors=super().pages(discovery,primary,offset,preferred_urls)
+        discovered=[]
+        for url in list(pages):
+            if not evidence.project_directory(url):
+                continue
+            page=pages.pop(url)
+            match=evidence.registration_match(row,url,page)
+            if match:
+                matches.append(match)
+            if match and match!='conflict':
+                from website_index import article_sites
+                for candidate in article_sites(row,page):
+                    site=home(candidate)
+                    if site and site not in pages and site not in errors:
+                        discovered.append(site)
+        if 'conflict' in matches:
+            self.report['registration']='conflict'
+            return {},errors
+        if len(set(discovered))==1 and not pages:
+            extra,failed=super().pages(company,[discovered[0]])
+            pages.update(extra)
+            errors.update(failed)
+            self.report['newSiteProbes']=1
+        if matches or directories:
+            self.report['registration']=matches[0] if matches else 'unconfirmed'
+        return pages,errors
 
 
 class ParallelReview(w.Worker):
@@ -634,18 +697,20 @@ class ParallelReview(w.Worker):
         self.report['homepageSelected']=len(set(batch)&homepages.keys())
         self.coverage_sample={'run':(coverage or {}).get('run'),'attempted':{},'followup':{}}
         self.report.update(selected=len(batch),batchLimit=limit,timeLimitReached=False,firstChecks=0)
+        directory_cache=evidence.directory_index(self.state,self.now())
         def one(k):
             if self.monotonic()>=self.deadline-30:
                 return
             task=deepcopy(self.state['companies'][k])
             local=ProductReview({'companies':{k:task}},self.fetcher,lambda _:None,self.base,now=self.now)
+            local.directory_cache=directory_cache
             local.deadline=self.deadline
             local.cache_lock,local.host_limits=self.cache_lock,self.host_limits
             local.documents,local.document_errors=self.documents,self.document_errors
             local.shards=self.shards
             if k in leads or k in homepages:
                 def profile(t):
-                    source=w.Worker.profile(local,t)
+                    source=ProductReview.profile(local,t)
                     if k not in leads:
                         return homepage_profile(k,source,t['company'],homepages[k])
                     return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
@@ -657,6 +722,9 @@ class ParallelReview(w.Worker):
                 task['company']=dict(original_company,seedSourceUrls=seeds)
             local.process(k)
             task['company']=original_company
+            if local.report.get('registration')=='conflict':
+                task['result'].update(status='identity_conflict',reason='工商字段不一致，保留原有资料待复核。')
+                task['status']='identity_conflict'
             original=task['status']
             holds=quality.review(task,(published or {}).get(k,{}),self.now())
             if task['status']!=original:
@@ -673,6 +741,11 @@ class ParallelReview(w.Worker):
                         self.report['timeLimitReached']=True
                         continue
                     task,report,holds=result
+                    if report.get('registration'):
+                        summary=self.report.setdefault('registrationChecks',{})
+                        method=report['registration']
+                        summary[method]=summary.get(method,0)+1
+                    self.report['newSiteProbes']=self.report.get('newSiteProbes',0)+report.get('newSiteProbes',0)
                     if coverage and report['attempted']:
                         self.coverage_sample['attempted'][k]=groups.get(k,['reserved',coverage['rows'][k]])
                         # Private work lists only. A status or headline cannot

@@ -109,6 +109,15 @@ def live(file):
         return json.load(response)
 
 
+def complete_review(lock,updates,receipts):
+    expected_ids=set(lock['companies'])
+    require(len(expected_ids)==39 and set(receipts)==expected_ids, 'fixed receipt scope')
+    failed={k for k,r in receipts.items() if isinstance(r,dict) and r.get('status')=='verification_failed'}
+    require(set(updates)==expected_ids-failed and all(receipts[k]=='verified' for k in updates),
+            'unexpected fixed review outcome')
+    return not failed
+
+
 def main(mode):
     require(os.environ['GITHUB_REPOSITORY']==REPO, 'repository')
     folder = Path(os.environ['RUNNER_TEMP'])/'company-classification'
@@ -157,7 +166,11 @@ def main(mode):
         newlyVerified=len(updates),ruleVersion=plan['ruleVersion'],validator=CURRENT,
         officialSourceCaptures={k:[f['url'] for f in v['evidence'] if f.get('sourceCaptureSha256')]
         for k,v in updates.items() if any(f.get('sourceCaptureSha256') for f in v['evidence'])}))
-    require(len(updates)==39 and set(receipts.values())=={'verified'}, 'Incomplete review, see report.json')
+    if not complete_review(lock,updates,receipts):
+        # No partial merge. The normal path keeps every unaccepted fixed ID protected.
+        atomic_json(folder/'fixed-incomplete.json',load(folder/'report.json'))
+        print('::warning::Fixed review isolated before merge. See fixed-incomplete.json')
+        return select('normal')
     value=merge(state,prior,updates)
     before, after=prior['companies'],value['companies']
     require({k for k in before.keys()|after.keys() if before.get(k)!=after.get(k)}==set(lock['companies']), 'diff')

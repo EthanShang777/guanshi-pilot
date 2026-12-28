@@ -55,3 +55,20 @@ class Review16(unittest.TestCase):
         task['company']['registeredName']='other'
         with self.assertRaises(ValueError):
             r.verify_identity(key,task,locked,lambda path:{key:row})
+
+class IsolateFixed(unittest.TestCase):
+    def test_complete_or_isolate(self):
+        from review16 import complete_review
+        lock=load(LOCK)
+        results=dict.fromkeys(lock['companies'],'verified')
+        updates=dict.fromkeys(results,True)
+        self.assertTrue(complete_review(lock,updates,results))
+        k=next(iter(results))
+        results[k]=dict(status='verification_failed')
+        with self.assertRaises(ValueError):
+            complete_review(lock,updates,results)
+        updates.pop(k)
+        self.assertFalse(complete_review(lock,updates,results))
+        results.pop(k)
+        with self.assertRaises(ValueError):
+            complete_review(lock,updates,results)

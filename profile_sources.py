@@ -412,3 +412,63 @@ def remember_product_signals(shards,inventory,now):
                     and product_signal(row,co)):
                 found[k]=[fingerprint,w.iso(now+timedelta(days=3))]
     return found
+
+
+def project_directory(url):
+    return bool(PE.fullmatch(url) or KR.fullmatch(url) or
+                re.fullmatch(r'https://vc\.pedaily\.cn/company/\d+\.html',url))
+
+
+def legal_owner(row):
+    """Never resolve a disputed brand by a similar name or a person's name."""
+    if any(row.get(f) for f in ('redirect','namesakes','identityCandidates','identityWarning','legalCandidates')):
+        return ''
+    name=row.get('name','')
+    legal=row.get('registeredName') or name
+    if not LEGAL.fullmatch(legal) or (LEGAL.fullmatch(name) and normalized_name(name)!=normalized_name(legal)):
+        return ''
+    return legal
+
+
+def directory_index(state,now):
+    """Re-use only unexpired location/ID/name/fingerprint matches, never product assertions."""
+    owners=defaultdict(set)
+    entries={}
+    for bucket in ('profileChecks','subsectorChecks'):
+        for u,check in state.get(bucket,{}).items():
+            k=check.get('id')
+            owners[u].add(k)
+            fact=check.get('fact') or {}
+            legal=check.get('legal') or ''
+            if (k and LEGAL.fullmatch(legal) and project_directory(u) and fact.get('provider')=='direct'
+                    and fact.get('url')==u==fact.get('source')
+                    and re.fullmatch('[0-9a-f]{64}',fact.get('row',''))
+                    and w.date_value(check.get('next'))>now):
+                entries.setdefault(u,[]).append((k,normalized_name(legal),fact['row'],fact.get('website','')))
+    return {u:values[0] for u,values in entries.items() if len(owners[u])==1 and len(set(values))==1}
+
+
+def registration_match(company,url,page):
+    """Only check explicit registration fields. No personal data goes into reports."""
+    from profile_evidence import direct_page
+    legal=legal_owner(company)
+    if not legal or not project_directory(url) or not page.get('text') or not re.fullmatch('[a-f0-9]{64}',page.get('contentHash','')):
+        return ''
+    fact=direct_page(legal,url,page)
+    if not fact:
+        return ''
+    text=normalize('NFKC',page['text']).split('AI市场洞察')[0]
+    start=text.find('工商信息显示,' if PE.fullmatch(url) else '工商信息')
+    block=text[start:start+400] if start>=0 else ''
+    fields=[]
+    for attr,pattern in [('unifiedSocialCreditCode',r'统一社会信用代码\s*:?\s*([A-Z0-9]{18})(?![A-Z0-9])'),
+                         ('legalRepresentative',r'法定代表人\s*:?\s*([\u4e00-\u9fff·]{2,12})(?=\s|,|。|$)')]:
+        expected=company.get(attr)
+        if not isinstance(expected,str) or not expected.strip():
+            continue
+        found=set(re.findall(pattern,block))
+        if found:
+            if found!={normalize('NFKC',expected).strip()}:
+                return 'conflict'
+            fields.append(attr)
+    return '+'.join(['legalName',*fields])

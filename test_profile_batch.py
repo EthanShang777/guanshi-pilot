@@ -1548,3 +1548,48 @@ class ProjectionTests(unittest.TestCase):
             task.pages(company,investors+keep,1,keep[:1])
             read.assert_called_once_with(company,keep,1,keep[:1])
         self.assertEqual(task.report['investorLinksSkipped'],2)
+
+class DirectoryIdentity(unittest.TestCase):
+    row=dict(name=LEGAL,companyId=A)
+    page=dict(finalUrl=LINK,contentHash='a'*64,
+        text='星蓝芯片_射频芯片研发商|投资界\n星蓝芯片\n射频芯片研发商\n工商信息显示， '+LEGAL+' 法定代表人 张某，统一社会信用代码 913000000000000001')
+
+    def test_registration_cannot_bind_by_person(self):
+        from profile_sources import registration_match
+        row=dict(self.row,legalRepresentative='张某',unifiedSocialCreditCode='913000000000000001')
+        self.assertEqual(registration_match(row,LINK,self.page),'legalName+unifiedSocialCreditCode+legalRepresentative')
+        for other in (dict(row,legalRepresentative='李某'),dict(row,unifiedSocialCreditCode='913000000000000002')):
+            self.assertEqual(registration_match(other,LINK,self.page),'conflict')
+        for other in (dict(row,name='同行科技有限公司'),dict(row,namesakes=['x']),dict(row,name='星蓝芯片')):
+            self.assertFalse(registration_match(other,LINK,self.page))
+        self.assertFalse(registration_match(row,LINK,dict(self.page,finalUrl=LINK+'1')))
+
+    def test_cache_scope(self):
+        from profile_sources import directory_index
+        from profile_batch import ProductReview
+        item=dict(id=A,legal=LEGAL,next=w.iso(NOW+timedelta(days=1)),fact=direct_page(LEGAL,LINK,self.page))
+        state=dict(profileChecks={LINK:item})
+        index=directory_index(state,NOW)
+        self.assertIn(LINK,index)
+        self.assertFalse(directory_index(state,NOW+timedelta(days=2)))
+        self.assertFalse(directory_index(dict(state,subsectorChecks={LINK:dict(item,id=B)}),NOW))
+        worker=ProductReview(make_state(A),None,lambda x:None)
+        worker.identity_row=self.row
+        worker.directory_cache=index
+        with patch.object(w.Worker,'pages',return_value=({},{})) as read:
+            worker.pages(self.row,[LINK])
+            self.assertEqual(read.call_args.args[1],[])
+            worker.pages(dict(self.row,companyId=B),[LINK])
+            self.assertEqual(read.call_args.args[1],[LINK])
+
+    def test_website_lead_reopened_without_owner(self):
+        from profile_batch import ProductReview
+        worker=ProductReview(make_state(A),None,lambda x:None)
+        worker.identity_row=self.row
+        page=dict(self.page,text=self.page['text']+'\n公司网址：www.example.com')
+        site='https://www.example.com/'
+        with patch.object(w.Worker,'pages',side_effect=[({LINK:page},{}),({site:{}},{})]) as read:
+            pages,_=worker.pages(self.row,[LINK])
+            self.assertEqual(read.call_args.args[1],[site])
+            self.assertEqual(pages,{site:{}})
+            self.assertEqual(worker.report['registration'],'legalName')
