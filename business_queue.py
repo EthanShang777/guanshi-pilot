@@ -247,6 +247,11 @@ def statement(company,page,url):
                     continue
                 return text
             if official and re.match(r'^(?:offers|builds|develops|manufactures|provides) [a-zA-Z]',tail) and len(text.split())<=21:
+                # An official page can describe a benefit without naming a business.
+                if re.match(r'^(?:offers|builds|develops|manufactures|provides) '
+                            r'(?:(?:a|an|the|powerful|innovative|advanced|leading|new|best|comprehensive|unique|custom|better|smart) )*'
+                            r'(?:solutions?|services?|products?|tools?|platforms?|technology)\b',tail,re.I):
+                    continue
                 return text
             if (official and name==company['name'] and len(name)>=3 and text.startswith(name+' ')
                     and re.fullmatch(r'is (?:a|an) (?:developer|manufacturer|provider) of [a-zA-Z0-9 ,/-]+\.?',tail)

@@ -760,3 +760,14 @@ class NamedEvidence(TestCase):
         self.assertEqual({d['reason'] for d in decisions},{'no_bound_subject'})
         self.assertNotIn(url,str(decisions))
         self.assertNotIn('Unrelated issuer',str(decisions))
+
+class OfficialBusinessSpecificity(TestCase):
+    def test_generic_benefit_is_not_a_product(self):
+        company = {'name':'Vestwell','companyId':K}
+        page = {'sourceOwnership':{'companyId':K,'kind':'official'}}
+        for obj in ('powerful solutions to reduce employee stress and increase financial security.',
+                    'innovative solutions for a better future.', 'services to support your business.'):
+            page['text']='Vestwell offers '+obj
+            self.assertIsNone(b.statement(company,page,'https://www.vestwell.com/'))
+        page['text']='Vestwell offers workplace retirement savings plans for small businesses.'
+        self.assertEqual(b.statement(company,page,'https://www.vestwell.com/'),page['text'])
