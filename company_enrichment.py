@@ -437,8 +437,20 @@ def retained_issuer(key, row, state, sources, prior, recheck):
     code = state['issuerChecks'][key]['code']
     checks = result.get('sourceAssessments') or []
     direction = row['subsector'].get('direction')
-    if (not direction or not proof['title'].startswith(direction)
-            or registry + '?COMPANY_CODE=' + code not in (row.get('nameSources') or [])
+    if not direction:
+        return
+    if not proof['title'].startswith(direction):
+        # 银河微电's approved first term includes the sector and R&D qualifier.
+        # Match the whole term and its reviewed path, never a substring.
+        from profile_sources import product
+        first = proof['title'].split('、', 1)[0]
+        path = row['subsector'].get('group'), direction
+        if (key != '6d32abe1caf7f5edadc8d6d5' or row.get('primaryId') != 'chips-computing'
+                or first != '半导体分立器件研发' or path != ('半导体', '分立器件')
+                or state['issuerChecks'][key]['fact']['terms'][0] != first
+                or product(row['primaryId'], first) != path):
+            return
+    if (registry + '?COMPANY_CODE=' + code not in (row.get('nameSources') or [])
             or len(checks) != 1 or checks[0].get('kind') != 'regulatory'
             or checks[0].get('companyId') != key or checks[0].get('url') != registry
             or checks[0].get('sourceUrl') != registry

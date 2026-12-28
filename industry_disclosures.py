@@ -22,12 +22,51 @@ def company_direction(key, recorded):
     return recorded or review['currentDirection']
 
 
+# The two later announcements report the parent sector only. The reviewed
+# company identities and last detailed events still support the existing
+# company paths. These pairs do not add a direction to a financing event.
+_CHIP_BASIS = {
+    '63840b2d8fabed7299e0d779': (
+        '电科星拓', '成都星拓微电子科技股份有限公司',
+        ('ce4999774b405583cd53126b', '2026-12-22', 'Pre-IPO轮'), 'https://www.cls.cn/detail/2573759',
+        ('689bc2c273cf56f36943b1bc', '2026-01-12', 'C轮')),
+    '80ab71b396c7ce48e274fdd7': (
+        '荷声科技', '杭州荷声科技有限公司',
+        ('bc65f55f481b2adeff8f1664', '2026-12-23', 'A1轮'), 'https://news.pedaily.cn/202612/573566.shtml',
+        ('985d89ac4184fb4b5ffb0557', '2025-12-10', 'Pre-A轮')),
+}
+
+
+def _chip_basis(key, name, identity, preferred, visible):
+    brand, legal, recent, url, prior = _CHIP_BASIS[key]
+    def event(row):
+        return row.get('key'), row.get('day'), row.get('stage')
+
+    if (name not in (brand, legal) or identity.get('name') != brand
+            or identity.get('registeredName') != legal or identity.get('legalCandidates')
+            or not preferred or event(preferred) != recent or preferred.get('sub') != ''
+            or preferred.get('company') not in (brand, legal)
+            or url not in (preferred.get('sources') or [])
+            or not visible or visible[0] != preferred
+            or any(row.get('companyHref') != 'company.html?id=' + key
+                   or row.get('sectorId') != 'chips-computing' or row.get('identityAdjusted')
+                   or row.get('sub') not in ('', '芯片半导体') for row in visible)):
+        return preferred
+    detailed = [row for row in visible if row['sub']]
+    if (not detailed or event(detailed[0]) != prior
+            or any(sum(row.get('key') == eid for row in visible) != 1 for eid in (recent[0], prior[0]))):
+        return preferred
+    return detailed[0]
+
+
 def reviewed_company_basis(key, name, identity, preferred, visible):
     """Keep the issuer's sourced business separate from a later financing label.
 
     The July 2025 event and the publisher's company header both identify the
     silicon anode materials business. Never propagate this to event rows.
     """
+    if key in _CHIP_BASIS:
+        return _chip_basis(key, name, identity, preferred, visible)
     legal = '宁波物科金硅新材料科技有限责任公司'
     # The latest disclosure can use the legal name before archive names are applied.
     if (key != '62c9007ac980d77cf127ee9a' or name not in ('物科金硅', legal)

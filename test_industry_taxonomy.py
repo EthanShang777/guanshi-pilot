@@ -104,6 +104,40 @@ class IndustryTaxonomyTests(unittest.TestCase):
 
 
 class CompanyBasisTests(unittest.TestCase):
+    def test_reviewed_chip_company_basis_is_tied_to_both_events(self):
+        import copy
+        from industry_disclosures import reviewed_company_basis
+        for key,name,legal,new_id,day,stage,url,old_id,old_day,old_stage in [
+                ('63840b2d8fabed7299e0d779','电科星拓','成都星拓微电子科技股份有限公司',
+                 'ce4999774b405583cd53126b','2026-12-22','Pre-IPO轮','https://www.cls.cn/detail/2573759',
+                 '689bc2c273cf56f36943b1bc','2026-01-12','C轮'),
+                ('80ab71b396c7ce48e274fdd7','荷声科技','杭州荷声科技有限公司',
+                 'bc65f55f481b2adeff8f1664','2026-12-23','A1轮','https://news.pedaily.cn/202612/573566.shtml',
+                 '985d89ac4184fb4b5ffb0557','2025-12-10','Pre-A轮')]:
+            identity = dict(name=name,registeredName=legal)
+            common = dict(companyHref='company.html?id='+key,sectorId='chips-computing')
+            recent = dict(common,key=new_id,day=day,stage=stage,sub='',sources=[url],company=name)
+            old = dict(common,key=old_id,day=old_day,stage=old_stage,sub='芯片半导体',sources=[])
+            rows = [recent,old]
+            snapshot = copy.deepcopy(rows)
+            for alias in (name,legal):
+                self.assertIs(reviewed_company_basis(key,alias,identity,recent,rows),old)
+            self.assertEqual(rows,snapshot)
+            for changed in [dict(key='other'),dict(day='2026-12-21'),dict(sub='存储器'),
+                            dict(companyHref='company.html?id=x'),dict(stage='A轮'),dict(sectorId='ai')]:
+                event = recent | changed
+                self.assertIs(reviewed_company_basis(key,name,identity,event,[event,old]),event)
+                self.assertIs(reviewed_company_basis(key,name,identity,recent,[recent,old|changed]),recent)
+            for changed in [dict(sources=[]),dict(company='同名公司')]:
+                event = recent | changed
+                self.assertIs(reviewed_company_basis(key,name,identity,event,[event,old]),event)
+            for other in [[old],[recent],[recent,old,old],[recent,old,dict(old,key='x',sub='其他芯片')]]:
+                self.assertIs(reviewed_company_basis(key,name,identity,recent,other),recent)
+            for changed in [dict(name='另一家'),dict(registeredName='其他有限公司'),dict(legalCandidates=['分歧'])]:
+                self.assertIs(reviewed_company_basis(key,name,identity|changed,recent,rows),recent)
+            self.assertIs(reviewed_company_basis(key,'其他',identity,recent,rows),recent)
+            self.assertIs(reviewed_company_basis('other',name,identity,recent,rows),recent)
+
     def test_same_subject_keeps_prior_business_without_changing_disclosures(self):
         from industry_disclosures import reviewed_company_basis
         import copy

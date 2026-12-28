@@ -407,19 +407,24 @@ class HeadlineContinuity(unittest.TestCase):
 
 class IssuerStatementTests(unittest.TestCase):
     def test_issuer_restore_is_bound_to_published_pair_after_failed_product_check(self):
+        for args in [('b6274e8aaa512db8736d72c9','中持股份','energy-environment','','污水处理'),
+                     ('6d32abe1caf7f5edadc8d6d5','银河微电','chips-computing','半导体','分立器件')]:
+            with self.subTest(name=args[1]):
+                self._check_retained_statement(*args)
+
+    def _check_retained_statement(self, key, name, root, group, direction):
         from company_enrichment import issuer_reviews, ISSUER
         from profile_sources import identity
         from profile_business import objects
-        key='b6274e8aaa512db8736d72c9'
         legal,code,digest,line=issuer_reviews()[key]
         url=ISSUER.format(code)
         registry='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
         prior=dict(title=line,url=url)
-        common=dict(companyId=key,name='中持股份',rootId='energy-environment')
+        common=dict(companyId=key,name=name,rootId=root)
         card=dict(common,status='queued',products=[])
         row=dict(name=common['name'],registeredName=legal,primaryId=common['rootId'],
                  nameSources=[registry+'?COMPANY_CODE='+code],classification=card,
-                 subsector=dict(url=url,direction='污水处理'))
+                 subsector=dict(url=url,group=group,direction=direction))
         result=dict(common,status='identity_conflict',products=[],
                     reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
                     diagnostics={'counts':{'ambiguousMatches':0,'matchedProducts':0}},
@@ -437,6 +442,9 @@ class IssuerStatementTests(unittest.TestCase):
             return [obj for _,reason,obj in values if reason in ('headline','retained')],recheck
         self.assertEqual(evaluate(None),([], {key}))
         self.assertEqual(evaluate(),([dict(prior,hash=digest)], {key}))
+        if group:
+            for changes in [dict(group='其他'),dict(direction='器件'),dict(direction=''),dict(url=url+'x')]:
+                self.assertFalse(evaluate(company=dict(row,subsector=row['subsector']|changes))[0])
         for prev in [dict(prior,url=url+'x'),dict(prior,title=line+'扩产'),dict(prior,terms=['未审核'])]:
             self.assertFalse(evaluate(prev)[0])
         for changes in (dict(nameSources=[]),dict(registeredName='其他公司股份有限公司'),
