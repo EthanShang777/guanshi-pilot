@@ -828,6 +828,29 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_literal_titles_keep_the_activity_and_exact_registered_owner(self):
+        import profile_subsectors as levels
+        # Each example uses the existing direct publisher record and a complete title.
+        cases = (
+            (('219896c614eb53a0d6e64297', 'property-construction', '房地产开发', '合肥政德置业有限公司', 'https://m.pedaily.cn/vc/company/850180.html', 'a54a97db5c6ab62315e1147b2fc08de70c1a37ccf1b5026cf0c898b97e975ddd'), '房地产开发经营商', ('开发与工程', '房地产开发经营')),
+            (('b536e7fa627c8cf3b8dfe33d', 'software-enterprise', '信息安全服务', '方寸跃迁（雄安）科技有限公司', 'https://m.pedaily.cn/vc/company/903705.html', 'e8b646e2d1001f67a408f39ab360a77c8655257c10832624bfe843a54aed765e'), 'AI Agent大模型安全平台服务商', ('网络与信息安全', 'AI Agent大模型安全平台')),
+            (('607bf38de29f287fc93476b2', 'health', '健康管理', '北京凯德尼医疗科技有限公司', 'https://m.pedaily.cn/vc/company/121745.html', '144564531511ce108bd0c958d027393774e2563a4ed164ec298b0af194803520'), '慢性肾病全病程管理服务', ('诊疗与健康服务', '慢性肾病全病程管理')),
+            (('41b9d85a9652dd1d544034bd', 'health', '医疗器械', '苏州翌远生物科技有限公司', 'https://m.pedaily.cn/vc/company/904903.html', '8af8266f2c6fef7afc9a94fcec189fc96d6ed538912c713abf8595f35443671d'), '医疗器械生产销售租赁商', ('医疗器械与诊断', '医疗器械生产销售租赁')),
+            (('38124984f767a4000b06eb0f', 'consumer-retail', '批发零售', '深圳市十方运动科技有限公司', 'https://m.pedaily.cn/vc/company/614607.html', '69bc348a6d9c8a5a07eb55249cbeeae97042fd12e9aee96e99bd75a09fa0a44b'), '电助力自行车经销商', ('零售与交易平台', '电助力自行车经销')),
+            (('78eb745a66b4ca2c33d7bac5', 'materials', '钢铁和有色金属', '湖南金旺铋业股份有限公司', 'https://m.pedaily.cn/vc/company/35055.html', '9834572dbf8a6bf3a1000d0d4dc8d82a9fec77a564650320ea713dcd649e0bbc'), '铋金属冶炼加工商', ('基础材料与化工', '铋金属冶炼加工')),
+        )
+        for fields, title, path in cases:
+            with self.subTest(title=title):
+                self.assertEqual(levels.reviewed_title(*fields, title), path)
+                self.assertIsNone(levels.reviewed_title('f'*24, *fields[1:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:3], LEGAL, *fields[4:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:-1], '0'*64, title))
+                self.assertIsNone(levels.reviewed_title(*fields[:4], LINK, fields[-1], title))
+                for other in (path[1], '客户是'+title, title+'兼营', title+'的供应商'):
+                    self.assertIsNone(levels.reviewed_title(*fields, other))
+                with patch.object(levels, 'title_reviews', return_value={}):
+                    self.assertIsNone(levels.reviewed_title(*fields, title))
+
     def test_bound_compound_business_roles_require_the_original_subject_and_action(self):
         from profile_subsectors import reviewed_title
         cases = (

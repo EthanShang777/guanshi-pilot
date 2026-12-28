@@ -258,6 +258,21 @@ def title_binding(key, root, raw, legal, url, fingerprint, headline, group, dire
 # is the complete remaining text, including punctuation. Never split a new
 # title on a suffix alone. These forms still require an exact per-ID review.
 REVIEWED_TITLE_FORMS = frozenset({
+    ('agriculture-food', '种植与养殖', '桃品种种植', '商'),
+    ('agriculture-food', '种植与养殖', '种子生产加工推广', '商'),
+    ('consumer-retail', '零售与交易平台', '电助力自行车经销', '商'),
+    ('consumer-retail', '零售与交易平台', '男装皮具经销', '商'),
+    ('consumer-retail', '零售与交易平台', '食用农产品加工批发', '商'),
+    ('energy-environment', '供能与公用设施', '配售电及电力供应', '商'),
+    ('health', '医疗器械与诊断', '医疗器械生产销售租赁', '商'),
+    ('health', '诊疗与健康服务', '慢性肾病全病程管理', '服务'),
+    ('health', '诊疗与健康服务', '骨科医疗综合服务', '商'),
+    ('materials', '基础材料与化工', '铋金属冶炼加工', '商'),
+    ('property-construction', '开发与工程', '房地产开发及产业园运营', '商'),
+    ('property-construction', '开发与工程', '房地产开发建设经营', '商'),
+    ('property-construction', '开发与工程', '房地产开发经营', '商'),
+    ('software-enterprise', '网络与信息安全', 'AI Agent大模型安全平台', '服务商'),
+    ('tourism-hospitality', '住宿与接待', '生态温泉酒店', '综合服务商'),
     ('consumer-retail', '零售与交易平台', '纺织品进出口贸易', '商'),
     ('energy-environment', '新能源', '消费者端储能产品', '品牌商'),
     ('health', '生物技术', '微流控技术', '成果转化商'),
