@@ -101,6 +101,86 @@ class SourceTests(unittest.TestCase):
 
 
 class BatchTests(unittest.TestCase):
+    def test_spare_slots_promote_only_overdue_single_gaps_with_links(self):
+        from copy import deepcopy
+        keys=[f'{i:024x}' for i in range(120)]
+        state=make_state(*keys)
+        tasks=state['companies']
+        for k in keys:
+            tasks[k]['company'].update(rootId='finance',seedSourceUrls=[])
+        stale=keys[84:]
+        for k in stale:
+            tasks[k].update(status='evidence_gap',attempts=1)
+        state['businessQueue']={'seenLinks':dict.fromkeys(stale,True)}
+        state['deferredPublication']={stale[0]:{}}
+        state['primaryReviewPending']=[stale[1]]
+        state['recentFinancing']=[keys[1],stale[2]]
+        tasks[stale[3]]['lastVerified']={'decision':'accepted'}
+        tasks[stale[4]]['nextCheckAt']=w.iso(NOW+timedelta(days=1))
+        tasks[stale[5]]['status']='identity_conflict'
+        tasks[stale[6]]['company']['identityCandidates']=['other']
+        tasks[stale[7]]['requeueReason']='audit'
+        tasks[stale[8]]['quarantinedClassifications']=['x']
+        tasks[stale[9]]['status']='verified'
+        coverage=dict(run='42',rows={k:([3,1,3] if k in stale else [1,1,0]) for k in keys})
+        coverage['rows'][stale[10]]=[3,3,3]
+        coverage['rows'][stale[11]]=[2,1,3]
+        coverage['rows'][keys[3]]=[3,3,1]
+        leads={keys[0]:LINK}
+        old_state=deepcopy(state)
+        with patch('profile_batch.prioritize_due_singles'):
+            old=select(state,NOW,len(keys),leads,coverage=coverage)
+        sample={}
+        new=select(state,NOW,len(keys),leads,coverage=coverage,sample=sample)
+        self.assertEqual(new[0],keys[0])
+        self.assertNotIn(stale[4],new)
+        self.assertCountEqual(new,old)
+        self.assertNotEqual(old,new)
+        self.assertEqual(len(new),len(set(new)))
+        self.assertEqual(state,old_state)
+        self.assertEqual(new[:23],select(state,NOW,23,leads,coverage=coverage))
+        self.assertEqual(select(state,NOW,0,leads,coverage=coverage),[])
+        for i,(left,right) in enumerate(zip(old,new)):
+            if left==right:
+                continue
+            for k in (left,right):
+                self.assertEqual(sample[k][0],'prioritized')
+                self.assertNotIn(k,stale[:12]+[keys[0],keys[1],keys[3]])
+            if right in stale:
+                self.assertIn(i%10,(0,8))
+                self.assertNotIn(left,stale)
+                self.assertGreater(old.index(right),i)
+            else:
+                self.assertIn(left,stale)
+        with patch('profile_batch.prioritize_due_singles') as promote:
+            select(state,NOW,30,leads)
+            promote.assert_not_called()
+
+    def test_spare_slots_require_a_saved_source_and_never_replace_a_current_lead(self):
+        from profile_batch import prioritize_due_singles
+        keys=[A,B,C,D]
+        tasks=make_state(*keys)['companies']
+        tasks[B]['status']='rule_unmatched'
+        tasks[C]['status']='fetch_error'
+        tasks[D]['status']='evidence_gap'
+        sample={k:['prioritized'] for k in keys}
+        rows={A:[1,1,0],B:[1,3,3],C:[3,1,3],D:[3,3,0]}
+        for ranks,expected in (
+                ([2,2,2,2],[A,B,C,D]),([0,1,1,1],[A,B,C,D]),
+                ([2,2,1,1],[C,B,A,D]),([2,1,1,1],[B,A,C,D])):
+            order=list(keys)
+            rank=dict(zip(keys,ranks))
+            prioritize_due_singles(order,[0],tasks,set(),rows,sample,rank.get,{B,C,D})
+            self.assertEqual(order,expected)
+        rows[A]=[3,3,3]
+        order=list(keys)
+        prioritize_due_singles(order,[0],tasks,set(),rows,sample,rank.get,{B,C,D})
+        self.assertEqual(order,[B,A,C,D])
+        rows[A]=[3,3,0]
+        order=list(keys)
+        prioritize_due_singles(order,[0],tasks,set(),rows,sample,rank.get,{B,C,D})
+        self.assertEqual(order,keys)
+
     def test_profiles_only_keeps_zero_attempts_and_never_completes_a_calibration(self):
         from copy import deepcopy
         state=make_state(A,B)
@@ -828,6 +908,46 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_conflicting_environmental_service_header_cannot_raise_or_remove_the_published_family(self):
+        import profile_subsectors as p
+        key,root,raw,legal,url,digest = ('8e569fce075cf8977b6a292c', 'energy-environment', '环保', '武汉中电节能有限公司', 'https://m.pedaily.cn/vc/company/692763.html', 'f62e2f3b01cb4877c3d6e80d07818dd6fa793f0894b2ecf343e9b76db479c54d')
+        title = '建筑节能供冷供热服务商'
+        row = dict(rootId=root, originalDirection=raw)
+        tax = dict(companyLevels={key:0}, levelPaths=[[root,raw,'环境保护','']])
+        source = dict(provider='direct',url=url,headline=title,row=digest)
+        def decide(conflicts):
+            return p.decide({key:row},tax,{},{},{key:(legal,url)},{key:source},
+                            set(),{},conflicts=conflicts)
+        self.assertEqual(decide(set())[0][key]['direction'],'建筑节能供冷供热')
+        decisions, missing, changes, _ = decide({key})
+        self.assertEqual(decisions,{key:dict(root=root,raw=raw,group='环境保护',direction='')})
+        self.assertEqual(missing,{key:[3,'sourceConflict']})
+        self.assertEqual(changes,{})
+
+    def test_logistics_energy_and_comparison_services_are_bound_to_the_reviewed_publisher_record(self):
+        import profile_subsectors as levels
+        # Two identical service titles must still have independent source and owner bindings.
+        cases = (
+            (('cb56d861ad39f0c064bf1f64', 'consumer-retail', '电商服务', '北京奇飞翔艺商务咨询有限公司', 'https://m.pedaily.cn/vc/company/34005.html', 'df53bb0fc0599360a1175610345353f44cb19110f113f9e479c0e143fbe1db3c'), '团购信息比价服务商', ('零售与交易平台', '团购信息比价')),
+            (('b0936b605de7629177314343', 'energy-environment', '环保', '上海碳索能源服务股份有限公司', 'https://m.pedaily.cn/vc/company/8732.html', '35c251108ea1fd1ccdf3de5f92ef2d94488c5b6893cf37f866be8945d3bcf712'), '综合能源环境服务运营商', ('环境保护', '综合能源环境服务')),
+            (('777d0154be0030234b501c93', 'logistics', '物流服务', '北京兆驰供应链管理有限公司', 'https://m.pedaily.cn/vc/company/9727.html', '1f37399c2502b96871a18a8b4f6108e075a01c2dcc7d62454a6bd95c37f7e8c2'), '新能源汽车供应链运营商', ('运输与履约', '新能源汽车供应链')),
+            (('92c6734227184df82bcc85fc', 'logistics', '物流服务', '迈睿达供应链股份有限公司', 'https://m.pedaily.cn/vc/company/175364.html', 'c0ce8bca80d805111d4cacbd6b0d65b185453d854ebbb867e7a928a1abc08a03'), '供应链管理服务商', ('运输与履约', '供应链管理')),
+            (('2446e29795b5cd8c38ef8ead', 'logistics', '物流服务', '蚌埠万创供应链管理有限公司', 'https://m.pedaily.cn/vc/company/673277.html', 'cf171e0ad04d168104e299c269dd6a0da5a09a464b09ac898e0bb598303673a6'), '供应链管理服务商', ('运输与履约', '供应链管理')),
+            (('8e569fce075cf8977b6a292c', 'energy-environment', '环保', '武汉中电节能有限公司', 'https://m.pedaily.cn/vc/company/692763.html', 'f62e2f3b01cb4877c3d6e80d07818dd6fa793f0894b2ecf343e9b76db479c54d'), '建筑节能供冷供热服务商', ('环境保护', '建筑节能供冷供热')),
+            (('e09b9a19c6a8546c22ac946f', 'logistics', '物流服务', '深圳越海全球供应链股份有限公司', 'https://m.pedaily.cn/vc/company/201510.html', '2d13b9f3bfa5564d129a49433a9716c356f6040b71b3e5ef76e68c0fc44166ff'), '物流供应链服务商', ('运输与履约', '物流供应链')),
+        )
+        for fields, title, path in cases:
+            with self.subTest(title=title):
+                self.assertEqual(levels.reviewed_title(*fields, title), path)
+                self.assertIsNone(levels.reviewed_title('f'*24, *fields[1:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:3], LEGAL, *fields[4:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:-1], '0'*64, title))
+                self.assertIsNone(levels.reviewed_title(*fields[:4], LINK, fields[-1], title))
+                for other in (path[1], '客户是'+title, title+'兼营', title+'的供应商', path[1]+'代理商', path[1]+'经销商'):
+                    self.assertIsNone(levels.reviewed_title(*fields, other))
+                with patch.object(levels, 'title_reviews', return_value={}):
+                    self.assertIsNone(levels.reviewed_title(*fields, title))
+
     def test_manufacturing_and_service_specialties_require_the_full_original_title(self):
         import profile_subsectors as levels
         # Each example uses the existing direct publisher record and a complete title.

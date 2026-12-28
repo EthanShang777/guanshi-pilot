@@ -285,6 +285,29 @@ def order_by_coverage(queue, state, now, rows, source_rank, sample):
     return deque(ordered)
 
 
+def prioritize_due_singles(order, spare, current, pending, rows, sample, rank, due):
+    """Trade unused website slots only. Keep all comparison and reserved positions."""
+    def movable(k):
+        t=current[k]
+        return (sample.get(k, [None])[0]=='prioritized' and k not in pending
+                and not t.get('requeueReason') and not t.get('lastVerified')
+                and not t.get('quarantinedClassifications')
+                and not t['company'].get('identityCandidates'))
+    # A previous link is only a scheduling hint. An overdue task must still
+    # use the normal fetch, entity matching, evidence and publication checks.
+    candidates=(i for i,k in enumerate(order)
+                if k in due and current[k]['status'] in ('evidence_gap','rule_unmatched','fetch_error')
+                and movable(k) and rows[k].count(3)==2 and rank(k)<2)
+    for i in spare:
+        k=order[i]
+        if not (movable(k) and rank(k)==2 and rows[k].count(3)!=2):
+            continue
+        other=next((j for j in candidates if j>i),None)
+        if other is None:
+            break
+        order[i],order[other]=order[other],order[i]
+
+
 def select(state, now, limit, leads, *, coverage=None, sample=None):
     """Interleave double gaps, official leads, priority and overdue work."""
     frozen=protected(state)
@@ -310,7 +333,7 @@ def select(state, now, limit, leads, *, coverage=None, sample=None):
         buckets[bucket].append(k)
     # New explicit website leads should not wait behind old quarantines.
     buckets['lead']=deque(sorted(buckets['lead'],key=lambda k:k not in leads))
-    # Rank only already-due tasks, preserving the mix and the dedicated website
+    # Rank only already-due tasks, preserving the dedicated website
     # lane. A saved link is a scheduling hint, never proof or a new input URL.
     from business_queue import listing_only
     from recent_company import safe_lead
@@ -322,20 +345,30 @@ def select(state, now, limit, leads, *, coverage=None, sample=None):
         if any(safe_lead(u) and not listing_only(u) for u in task['company'].get('seedSourceUrls',[])):
             return 0
         return 1 if known.get(k) else 2
+    evaluation={}
     for key in ('gap','priority','other','due'):
         buckets[key]=deque(sorted(buckets[key],key=lambda k:(
             source_rank(k), key!='due' and bool(current[k].get('attempts')))))
         if coverage:
             buckets[key]=order_by_coverage(buckets[key],state,now,coverage['rows'],source_rank,
-                                           sample if sample is not None else {})
+                                           evaluation)
     pattern=('lead','gap','priority','other','gap','due','priority','other','lead','gap')
     chosen=[]
-    for i in range(limit):
+    # Use the same order for a short trial and for a full cloud batch.
+    due=set(buckets['due']) if coverage and buckets['other'] and limit else set()
+    spare=[]
+    for i in range(len(order) if due else limit):
         bucket=next((b for b in (pattern[i%10],'lead','priority','gap','other','due') if buckets[b]),None)
         if not bucket:
             break
+        if pattern[i%len(pattern)]=='lead' and bucket=='other':
+            spare.append(i)
         chosen.append(buckets[bucket].popleft())
-    return chosen
+    if due and spare:
+        prioritize_due_singles(chosen,spare,current,primary_pending,coverage['rows'],evaluation,source_rank,due)
+    if sample is not None:
+        sample.update(evaluation)
+    return chosen[:limit]
 
 
 class ParallelReview(w.Worker):
