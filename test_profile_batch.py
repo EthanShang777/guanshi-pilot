@@ -828,6 +828,33 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_manufacturing_and_service_specialties_require_the_full_original_title(self):
+        import profile_subsectors as levels
+        # Each example uses the existing direct publisher record and a complete title.
+        cases = (
+            (('8060671cf4e706616c62d978', 'auto-mobility', '汽车后市场', '英得尔实业（广东）股份有限公司', 'https://m.pedaily.cn/vc/company/659547.html', '0a0991787a7591eeceacc9faf5ed9775f000b5039cf0c72386f6296dc37f067e'), '高端车载冰箱制造服务商', ('车辆流通与服务', '高端车载冰箱')),
+            (('883282c981b47f46cf3df011', 'property-construction', '建筑', '深圳聚悠米实业有限公司', 'https://m.pedaily.cn/vc/company/201301.html', 'f3300e7215b813876097698ccde94a8103a1d32160410ad3fc8f37cf4f9b4c1f'), '定制背景墙生产安装服务商', ('开发与工程', '定制背景墙生产安装')),
+            (('086f62f8d04b47f0540fa8f3', 'health', '医疗器械', '上海电气康达医疗器械集团股份有限公司', 'https://m.pedaily.cn/vc/company/42184.html', 'cc3074e1894b7b0ad001970f23754d9fc4970b7623c81fc450bc294a4a0fece8'), '医疗设备服务供应商', ('医疗器械与诊断', '医疗设备服务')),
+            (('30c891f2666fa0d320617b58', 'health', '医药', '苏州市济昆生物医药科技有限公司', 'https://m.pedaily.cn/vc/company/904042.html', '63247209ffd73a6fd474c0c978c04d2925b66f222712333f95b1d01b5b1c429d'), '药品生产制造商', ('药品与生物制品', '药品生产制造')),
+            (('b032ca95ea19f238c1ed29d0', 'materials', '钢铁和有色金属', '吉林省中润钢结构科技有限公司', 'https://m.pedaily.cn/vc/company/867212.html', '648a63a48c3ada264b7ad60960fd913231aff7057f95fb0901056466c86fd74e'), '钢结构产品智能化生产商', ('基础材料与化工', '钢结构产品')),
+            (('4f33a07ddfdd8a6dce6b23ec', 'health', '医药', '无锡贝塔医药科技有限公司', 'https://m.pedaily.cn/vc/company/17484.html', 'c8a0f35fe4492dea578e2cffa115427e607da0d05da00b23d07ec7684167e27e'), '碳14碳13同位素标记服务商', ('药品与生物制品', '碳14碳13同位素标记')),
+            (('5b0696716923a23d593694d4', 'property-construction', '建筑', '江苏名和集团有限公司', 'https://m.pedaily.cn/vc/company/33876.html', '414b6d3401a0a42f837be27831a1e4ca7013fd01e5b7eb6efb9248b131656f94'), '混凝土生产商', ('开发与工程', '混凝土生产')),
+            (('245da76737f4480b11011e02', 'health', '医药', '北京北启生物医药有限公司', 'https://m.pedaily.cn/vc/company/670520.html', '780059a0c12b7088bca55ca476a81d1f8b5c6a2693f6e9b347fbe600fbab1a0a'), '药品生产制造商', ('药品与生物制品', '药品生产制造')),
+            (('46ac698c3f8be1abbd7dcace', 'health', '医疗器械', '山东冠龙医疗用品有限公司', 'https://m.pedaily.cn/vc/company/29655.html', 'f1894e10889d809d6c342a4d0305a69536637af0c7a60972892a9cf67b8d5419'), '医疗用品制造商', ('医疗器械与诊断', '医疗用品制造')),
+            (('0c107bebc0bd9d0b514137f3', 'health', '医药', '未名生物医药有限公司', 'https://m.pedaily.cn/vc/company/41923.html', '900f2ab93fe26c7dd1033c97938c2c53c987206f9176504d1f4a1ebdcf288bea'), '生物制药制造商', ('药品与生物制品', '生物制药')),
+        )
+        for fields, title, path in cases:
+            with self.subTest(title=title):
+                self.assertEqual(levels.reviewed_title(*fields, title), path)
+                self.assertIsNone(levels.reviewed_title('f'*24, *fields[1:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:3], LEGAL, *fields[4:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:-1], '0'*64, title))
+                self.assertIsNone(levels.reviewed_title(*fields[:4], LINK, fields[-1], title))
+                for other in (path[1], '客户是'+title, title+'兼营', title+'的供应商'):
+                    self.assertIsNone(levels.reviewed_title(*fields, other))
+                with patch.object(levels, 'title_reviews', return_value={}):
+                    self.assertIsNone(levels.reviewed_title(*fields, title))
+
     def test_conflicting_chip_header_cannot_raise_or_remove_the_published_family(self):
         import profile_subsectors as p
         key,root,raw,legal,url,digest = ('04db67a00566facac9df4806', 'chips-computing', '芯片半导体', '永初智元（上海）科技有限公司', 'https://m.pedaily.cn/vc/company/905039.html', '9a5341df17e02d8198da906764d3c1c4fe1ba2ec02e098bce228fa54a0dc9cf0')
