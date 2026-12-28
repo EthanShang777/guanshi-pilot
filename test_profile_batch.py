@@ -828,6 +828,45 @@ class BusinessSourceTests(unittest.TestCase):
 
 
 class CompoundDisclosureTests(unittest.TestCase):
+    def test_conflicting_chip_header_cannot_raise_or_remove_the_published_family(self):
+        import profile_subsectors as p
+        key,root,raw,legal,url,digest = ('04db67a00566facac9df4806', 'chips-computing', '芯片半导体', '永初智元（上海）科技有限公司', 'https://m.pedaily.cn/vc/company/905039.html', '9a5341df17e02d8198da906764d3c1c4fe1ba2ec02e098bce228fa54a0dc9cf0')
+        title = '集成电路芯片设计服务商'
+        row = dict(rootId=root, originalDirection=raw)
+        tax = dict(companyLevels={key:0}, levelPaths=[[root,raw,'半导体','']])
+        source = dict(provider='direct',url=url,headline=title,row=digest)
+        def decide(conflicts):
+            return p.decide({key:row},tax,{},{},{key:(legal,url)},{key:source},
+                            set(),{},conflicts=conflicts)
+        self.assertEqual(decide(set())[0][key]['direction'],'集成电路芯片设计')
+        decisions, missing, changes, _ = decide({key})
+        self.assertEqual(decisions,{key:dict(root=root,raw=raw,group='半导体',direction='')})
+        self.assertEqual(missing,{key:[3,'sourceConflict']})
+        self.assertEqual(changes,{})
+
+    def test_chip_and_equipment_roles_are_bound_to_the_reviewed_publisher_record(self):
+        import profile_subsectors as levels
+        # The same product noun occurs with different issuer roles and sources.
+        cases = (
+            (('04db67a00566facac9df4806', 'chips-computing', '芯片半导体', '永初智元（上海）科技有限公司', 'https://m.pedaily.cn/vc/company/905039.html', '9a5341df17e02d8198da906764d3c1c4fe1ba2ec02e098bce228fa54a0dc9cf0'), '集成电路芯片设计服务商', ('半导体', '集成电路芯片设计')),
+            (('430801c8eecd23dec224f561', 'chips-computing', '芯片半导体', '行至存储科技（苏州）有限公司', 'https://m.pedaily.cn/vc/company/824155.html', '7fe38994c48d1e5b24a4fa3e99ec075f88f04e4106dd0461a956ec817d48a797'), '集成电路芯片制造商', ('半导体', '集成电路芯片')),
+            (('47e8a2076619e1c744af04a8', 'chips-computing', '芯片半导体', '广州增芯科技有限公司', 'https://m.pedaily.cn/vc/company/203326.html', '1e3a3bb915780e88065ca599d6c658ce3c07ee272f98fd97a1eca88fa88092b0'), '集成电路芯片制造商', ('半导体', '集成电路芯片')),
+            (('eae12d0579ae54c745a77afb', 'industrial', '高端装备制造', '哈尔滨市博众泰达光学精密机械有限公司', 'https://m.pedaily.cn/vc/company/716348.html', '721385a9ed3b3d7575659c8d1079240b58bb95658e03da59dccfe8315b683bf0'), '超精密加工检测装备制造商', ('生产装备', '超精密加工检测装备')),
+            (('0e629d58fe55ac3d58555ab3', 'industrial', '智能装备', '深圳市罗博威视科技有限公司', 'https://m.pedaily.cn/vc/company/209824.html', '4c4942af8dbae324bc4c896f869a0aefbc9aeb23f9d525fadaae4aed6887c72c'), '自动化设备研发商', ('生产装备', '自动化设备')),
+            (('209b14f7ebae1d95a77f1852', 'industrial', '高端装备制造', '中山新诺科技股份有限公司', 'https://m.pedaily.cn/vc/company/35615.html', '5ed06c65a90569fedac42c0123ecbbb644306ba6fe27f325f0aef21c859d3a08'), '激光动态无掩模光刻设备生产商', ('生产装备', '激光动态无掩模光刻设备')),
+        )
+        for fields, title, path in cases:
+            with self.subTest(title=title):
+                self.assertEqual(levels.reviewed_title(*fields, title), path)
+                self.assertIsNone(levels.reviewed_title('f'*24, *fields[1:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:3], LEGAL, *fields[4:], title))
+                self.assertIsNone(levels.reviewed_title(*fields[:-1], '0'*64, title))
+                self.assertIsNone(levels.reviewed_title(*fields[:4], LINK, fields[-1], title))
+                for other in (path[1], '客户是'+title, title+'兼营', title+'的供应商', path[1]+'代理商', path[1]+'经销商'):
+                    self.assertIsNone(levels.reviewed_title(*fields, other))
+                with patch.object(levels, 'title_reviews', return_value={}):
+                    self.assertIsNone(levels.reviewed_title(*fields, title))
+
     def test_vehicle_and_health_specialties_require_the_full_original_title(self):
         import profile_subsectors as levels
         # Each example uses the existing direct publisher record and a complete title.
