@@ -111,6 +111,8 @@ PRODUCT_EQUIVALENTS={
         ('新能源','11.05',r'(?:钙钛矿组件|高温质子交换膜燃料电池)'),
     ),
     'chips-computing':(
+        ('半导体','01.01',r'半导体存储器'),
+        ('设备与材料','01.03',r'半导体射频电源'),
         ('半导体','01.01',r'(?:宽光谱CMOS图像传感器)'),
         ('半导体','01.03',r'(?:半导体仪器设备|半导体光学仪器|半导体技术设备|半导体智能装备|半导体静电卡盘|晶圆测试MEMS探针)'),
         ('半导体','01.03',r'(?:高端半导体设备)'),
@@ -183,6 +185,7 @@ PRODUCT_EQUIVALENTS={
         ('生活商品与服务','15.02',r'声波牙刷'),
     ),
     'health':(
+        ('生物技术','13.03',r'生物芯片'),
         ('生物技术','13.01',r'(?:临床阶段生物医药|创新型生物医药|生物制剂|生物医药产品|生物技术药物|生物药品)'),
         ('生物技术','13.01',r'(?:生物药物|菌肠脑轴微生态制剂)'),
         ('生物技术','13.02',r'(?:体外检测产品|生物医用修复填充材料|肿瘤分子诊疗产品)'),
@@ -197,6 +200,7 @@ PRODUCT_EQUIVALENTS={
         ('生物技术','13.03',r'(?:生物制药无血清)?细胞培养基'),
     ),
     'industrial':(
+        ('零部件与材料加工','08.03',r'电线电缆'),
         ('先进制造','08.03',r'(?:电机组件)'),
         ('先进制造','08.04',r'(?:精密铸造)'),
         ('轻工制造','08.03',r'(?:A级锅炉部件)'),
@@ -309,7 +313,7 @@ def _paired_chip_title(key, decision, review):
             or not decision['term'].endswith('芯片') or review[4]!='芯片设计'):
         return
     title,pin=review[6:]
-    if (title not in (decision['term']+'设计商',decision['term']+'研发商')
+    if (title not in (decision['term']+'设计商',decision['term']+'研发商',decision['term']+'设计研发商')
             or headline_path(decision['root'],title)!=(decision['group'],decision['direction'])
             or pin!=title_binding(key,decision['root'],decision['raw'],decision['legal'],
                                   decision['url'],decision['hash'],title,decision['group'],decision['direction'])):

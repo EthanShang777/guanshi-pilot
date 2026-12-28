@@ -94,6 +94,32 @@ class Unified(unittest.TestCase):
             self.assertIsNone(documented_product(key,parent,leaf+'配套'))
             self.assertIsNone(documented_product(key,parent,'用于'+leaf))
 
+    def test_specific_outputs_need_the_right_family_and_an_exact_review(self):
+        from industry_v2 import documented_product, approved_product, PATHS
+        for family, leaf, code, role in [
+            ('半导体', '半导体存储器', '01.01', '研发商'),
+            ('设备与材料', '半导体射频电源', '01.03', '制造商'),
+            ('生物技术', '生物芯片', '13.03', '研发商'),
+            ('零部件与材料加工', '电线电缆', '08.03', '生产商'),
+        ]:
+            root, group, _ = PATHS[code]
+            key, name = 'c'*24, '示例公司'
+            decision = dict(root=root, raw='其他', legal='上海示例公司有限公司',
+                            url='https://m.pedaily.cn/vc/company/12345.html', hash='f'*64,
+                            group=family, direction=leaf, headline=leaf+role)
+            mapped = documented_product(root, family, leaf)
+            self.assertEqual(mapped, (root, group, leaf))
+            self.assertIsNone(documented_product(root, '待细分', leaf))
+            self.assertIsNone(documented_product(root, family, leaf+'配套'))
+            row = [name, decision['hash'], decision['url'], *mapped]
+            def accept(item, reviews):
+                return approved_product(key, name, root, '其他', [(family,leaf)], item, reviews)
+            self.assertFalse(accept(decision, {}))
+            for change in (dict(hash='a'*64), dict(headline=leaf+'经销商'),
+                           dict(headline='用于'+leaf+role), dict(url=decision['url']+'1')):
+                self.assertFalse(accept(decision | change, {key:row}))
+            self.assertFalse(accept(decision, {'d'*24:row}))
+
     def test_one_parent(self):
         self.assertEqual((22,86),(len(SLUGS),len(PATHS)-len(SLUGS)))
         self.assertEqual(len(set(LABELS.values())),23)
@@ -162,6 +188,10 @@ class Unified(unittest.TestCase):
             return approved_product(owner,label,root,raw,paths,claim,{owner:row})
         self.assertTrue(approved())
         self.assertTrue(approved(row=bind(leaf+'设计商')))
+        combined = bind(leaf+'设计研发商')
+        self.assertTrue(approved(row=combined))
+        self.assertFalse(approved(row=combined[:-1]+[entry[-1]]))
+        self.assertFalse(approved(row=bind(leaf+'设计研发服务商')))
         self.assertFalse(approved(row=entry[:6]))
         self.assertFalse(approved(row=entry[:-1]+['0'*64]))
         self.assertFalse(approved(owner='c'*24))
