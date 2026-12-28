@@ -104,27 +104,30 @@ class IndustryTaxonomyTests(unittest.TestCase):
 
 
 class CompanyBasisTests(unittest.TestCase):
-    def test_reviewed_chip_company_basis_is_tied_to_both_events(self):
+    def test_company_basis_is_tied_to_both_events_and_sector(self):
         import copy
         from industry_disclosures import reviewed_company_basis
-        for key,name,legal,new_id,day,stage,url,old_id,old_day,old_stage in [
-                ('63840b2d8fabed7299e0d779','电科星拓','成都星拓微电子科技股份有限公司',
+        for key,name,legal,root,sub,new_id,day,stage,url,old_id,old_day,old_stage in [
+                ('63840b2d8fabed7299e0d779','电科星拓','成都星拓微电子科技股份有限公司','chips-computing','芯片半导体',
                  'ce4999774b405583cd53126b','2026-12-22','Pre-IPO轮','https://www.cls.cn/detail/2573759',
                  '689bc2c273cf56f36943b1bc','2026-01-12','C轮'),
-                ('80ab71b396c7ce48e274fdd7','荷声科技','杭州荷声科技有限公司',
+                ('80ab71b396c7ce48e274fdd7','荷声科技','杭州荷声科技有限公司','chips-computing','芯片半导体',
                  'bc65f55f481b2adeff8f1664','2026-12-23','A1轮','https://news.pedaily.cn/202612/573566.shtml',
-                 '985d89ac4184fb4b5ffb0557','2025-12-10','Pre-A轮')]:
+                 '985d89ac4184fb4b5ffb0557','2025-12-10','Pre-A轮'),
+                ('7f542bbd5086e945b6619aa4','蜻蜓翼行','蜻蜓翼行（杭州）科技有限公司','aerospace','电动垂直起降飞行器',
+                 '32d30c0295b9ee19ec6f7467','2026-12-27','Pre-A+轮','https://www.puhuacapital.com/mobile/index.php/news/info/308',
+                 'b28406943540ec0a5734edc6','2026-06-04','Pre-A轮')]:
             identity = dict(name=name,registeredName=legal)
-            common = dict(companyHref='company.html?id='+key,sectorId='chips-computing')
+            common = dict(companyHref='company.html?id='+key,sectorId=root)
             recent = dict(common,key=new_id,day=day,stage=stage,sub='',sources=[url],company=name)
-            old = dict(common,key=old_id,day=old_day,stage=old_stage,sub='芯片半导体',sources=[])
+            old = dict(common,key=old_id,day=old_day,stage=old_stage,sub=sub,sources=[])
             rows = [recent,old]
             snapshot = copy.deepcopy(rows)
             for alias in (name,legal):
                 self.assertIs(reviewed_company_basis(key,alias,identity,recent,rows),old)
             self.assertEqual(rows,snapshot)
             for changed in [dict(key='other'),dict(day='2026-12-21'),dict(sub='存储器'),
-                            dict(companyHref='company.html?id=x'),dict(stage='A轮'),dict(sectorId='ai')]:
+                            dict(companyHref='company.html?id=x'),dict(stage='A轮'),dict(sectorId='ai'),dict(identityAdjusted=True)]:
                 event = recent | changed
                 self.assertIs(reviewed_company_basis(key,name,identity,event,[event,old]),event)
                 self.assertIs(reviewed_company_basis(key,name,identity,recent,[recent,old|changed]),recent)

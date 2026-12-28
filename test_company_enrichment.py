@@ -219,6 +219,46 @@ class IndependentHeadline(unittest.TestCase):
     def check(self):
         return next(evidence(self.state,{'k':self.row}))[1]
 
+    def test_deferred_fetch_error_can_only_retain_the_bound_prior(self):
+        from history_queue import digest
+        from unittest.mock import patch
+        row, task = self.row, self.task
+        old = row['classification']
+        url, legal = self.fact['url'], row['registeredName']
+        self.fact.update(provider='direct',source=url,brand=row['name'],objects=['高频覆铜板设计'])
+        prior = dict(title=self.fact['headline'],url=url,terms=['高频覆铜板设计'])
+        task.update(status='fetch_error')
+        task['result'].update(status='fetch_error',name=row['name'],products=[],evidence=[],
+                              fetchErrors=[dict(url=url,reason='source paused after rate limit')],
+                              diagnostics=dict(counts=dict(readablePages=0,ambiguousMatches=0,boundPages=0)))
+        change = dict(base=digest(dict(present=True,value=old)))
+        self.state['deferredPublication']={'k':dict(dependencies=['frozen'],changes={'companies':change})}
+        pin = digest(['k',legal,row['profileEvidence'],old,self.fact,prior])
+
+        def result(source):
+            return next(evidence(self.state,{'k':row},{'k':source}), (None, 'missing', None))[1:]
+
+        self.assertEqual(result(prior),('identity',None))
+        with patch('company_enrichment.DEFERRED_HEADLINES', {'k':pin}):
+            requested=set()
+            self.assertEqual(next(evidence(self.state,{'k':row},recheck=requested))[1],'identity')
+            self.assertEqual(requested,{'k'})
+            self.assertEqual(result(prior),('retained',dict(prior,hash=self.fact['row'])))
+            for source in [{},dict(prior,title='另一种业务'),dict(prior,url=url+'x'),
+                           dict(prior,terms=[]),dict(prior,terms=['高频覆铜板设计','外推业务'])]:
+                self.assertEqual(result(source),('identity',None))
+            for obj, field, value in [
+                    (change,'base','0'*64),(task['result'],'companyId','other'),
+                    (task['result'],'name','另一主体'),(self.fact,'row','b'*64),
+                    (row,'registeredName','其他科技有限公司'),(row,'identityCandidates',['other']),
+                    (old,'reason','主体冲突'),(task['result'],'products',[{}]),
+                    (task['result'],'fetchErrors',[]),(task['result'],'evidence',[{}]),
+                    (task['result']['diagnostics']['counts'],'ambiguousMatches',1),
+                    (task['result']['diagnostics']['counts'],'readablePages',1),
+                    (self.state,'deferredPublication',{}),(self.state,'primaryReviewPending',['k'])]:
+                with patch.dict(obj,{field:value}):
+                    self.assertEqual(result(prior), ('missing' if field == 'registeredName' else 'identity', None), field)
+
     def test_requeued_with_same_verified_legal_identity(self):
         from unittest.mock import patch
         self.assertEqual(self.check(),'headline')

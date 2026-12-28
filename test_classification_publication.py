@@ -337,3 +337,82 @@ class IsolatedPublication(unittest.TestCase):
                                      ({'losses':[dict(id=a,target=b,fields=['industry'])]},set())]:
                 with self.assertRaises(ValueError):
                     isolate(old,new,report|changes,'1','2',reserved)
+
+
+class CandidatePreflightTests(unittest.TestCase):
+    def test_busy_worker_saves_original_candidate_only_on_stable_snapshot(self):
+        import classification_publish as delivery
+        from classification_saved import checked_result
+        with (TemporaryDirectory() as tmp, patch('release_order.blocked') as blocked,
+              patch.object(delivery, 'accepted_snapshot', return_value='14') as latest,
+              patch.object(delivery, 'already_published', return_value=True) as published):
+            root = Path(tmp)
+            state = root/'company-classification-state'
+            state.mkdir()
+            current = state/'classification-state.json'
+            current.write_text('{}')
+            folder = root/'company-classification'
+            folder.mkdir()
+            output = folder/delivery.DATA
+            original = {'companies':{'a':{'name':'保留原始候选'}}}
+            output.write_text(json.dumps(original))
+            (folder/'profile-report.json').write_text(json.dumps(dict(run='15',verifyOnly=False)))
+            (folder/'publication-value.json').write_text('{"companies":{}}')
+            report = folder/'publication-report.json'
+            def check():
+                return delivery.checkpoint_if_busy('owner/repo','14',{},original,output,
+                                                   dict(isolatedCompanies=['a']))
+            blocked.return_value = ''
+            self.assertFalse(check())
+            self.assertFalse(report.exists())
+            blocked.return_value = 'daily.yml is busy'
+            latest.return_value = '16'
+            with self.assertRaises(ValueError):
+                check()
+            latest.return_value = '14'
+            published.return_value = False
+            with self.assertRaises(ValueError):
+                check()
+            self.assertFalse(report.exists())
+            published.return_value = True
+            self.assertTrue(check())
+            self.assertEqual(checked_result(root,current,'15'),output.read_bytes())
+            self.assertEqual(json.loads(report.read_text())['isolatedCompanies'],['a'])
+            output.write_text('{}')
+            with self.assertRaises(ValueError):
+                checked_result(root,current,'15')
+
+    def test_isolation_reuses_download_only_and_rechecks_live_history(self):
+        import classification_preflight as p
+        import subprocess
+        marker = dict(run='14',companies=7)
+        scope = dict(fingerprint='f')
+        render_folders = []
+        def rebuild(folder, archive, state, value, frozen, expected, run, report):
+            self.assertEqual(list(folder.iterdir()),[])
+            self.assertEqual(archive.read_bytes(),b'original')
+            self.assertEqual(expected, marker)
+            (folder/'modified').write_text('preview')
+            render_folders.append(folder)
+            if not value:
+                raise subprocess.CalledProcessError(1,['preview'])
+            return dict(run='14',rows={})
+        def download(cmd, **kwargs):
+            self.assertEqual(cmd[:4],['gh','run','download','14'])
+            (Path(cmd[-1])/'artifact.tar').write_bytes(b'original')
+        with (patch.dict(p.os.environ,GITHUB_RUN_ID='15',CLASSIFICATION_STATE_DIR='/tmp'),
+              patch.object(p.subprocess,'run',side_effect=download) as fetch,
+              patch.object(p,'preview',side_effect=rebuild),
+              patch.object(p.guard,'live',side_effect=lambda filename,run:
+                           marker if filename=='company-coverage.json' else dict(run='14',rows={})),
+              patch.object(p,'queue_scope',return_value=scope) as live_scope):
+            with p.preflight_session('owner/repo',None,'14',scope) as check:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    check({},Path('candidate'))
+                check({'held':True},Path('isolated'))
+                live_scope.return_value=dict(fingerprint='new')
+                with self.assertRaisesRegex(ValueError,'historical versions changed'):
+                    check({'held':True},Path('isolated'))
+            self.assertEqual(len(render_folders),3)
+            self.assertTrue(all(not f.exists() for f in render_folders))
+            fetch.assert_called_once()

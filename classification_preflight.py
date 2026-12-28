@@ -1,4 +1,5 @@
 """Rebuild the proposed Pages view in isolation before releasing any deferred IDs."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -83,20 +84,32 @@ def preview(folder, archive, state, value, scope, marker, run, report):
     return baseline
 
 
-def preflight(repository, get, snapshot, value, scope, report):
+@contextmanager
+def preflight_session(repository, get, snapshot, scope):
+    """Share only the original Pages download across isolated renders."""
     run = os.environ['GITHUB_RUN_ID']
     marker = guard.live('company-coverage.json',run)
     state = Path(os.environ['CLASSIFICATION_STATE_DIR']) / 'classification-state.json'
     with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
+        archive = Path(tmp) / 'artifact.tar'
         subprocess.run(['gh','run','download',str(snapshot),'-R',repository,'-n','github-pages',
                         '-D',tmp], check=True, timeout=300)
-        before = preview(folder, folder/'artifact.tar', state, value, scope, marker, run, report)
-    if (guard.live('company-coverage.json',run+'-final') != marker
-            or guard.live(guard.INDEX,run+'-final') != before
-            or scope['fingerprint'] != queue_scope(repository,get)['fingerprint']):
-        raise ValueError('Pages or historical versions changed during deferred preflight')
-    print('Deferred preflight passed', marker['run'], marker['companies'], 'companies')
+
+        def check(value, report):
+            with tempfile.TemporaryDirectory() as work:
+                before = preview(Path(work), archive, state, value, scope, marker, run, report)
+            if (guard.live('company-coverage.json',run+'-final') != marker
+                    or guard.live(guard.INDEX,run+'-final') != before
+                    or scope['fingerprint'] != queue_scope(repository,get)['fingerprint']):
+                raise ValueError('Pages or historical versions changed during deferred preflight')
+            print('Deferred preflight passed', marker['run'], marker['companies'], 'companies')
+
+        yield check
+
+
+def preflight(repository, get, snapshot, value, scope, report):
+    with preflight_session(repository, get, snapshot, scope) as check:
+        check(value, report)
 
 
 if __name__ == '__main__':

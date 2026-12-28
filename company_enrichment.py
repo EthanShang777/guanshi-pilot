@@ -247,6 +247,60 @@ def requeued_gap(key, row, task, sources, decision):
     return product_source_gap(dict(task,result=previous),row,key=key,decision=decision)
 
 
+# Pinned to the exact legal owner, published product verdict, approved name
+# evidence, cached original and accepted introduction. No new text is authorized.
+DEFERRED_HEADLINES = {
+    '81b19fee0514f968cf3ff09b': '14b3b57d1eef6c1ff1e599c15ec57d2774886f6b54faf69c56654b1bf8cf5607',  # 久耀电子
+}
+
+
+def deferred_headline(key, row, task, sources, state, prior, recheck):
+    """Preserve a frozen introduction when a product-only recheck was rate-limited."""
+    from history_queue import digest
+    pin = DEFERRED_HEADLINES.get(key)
+    if not pin or len(sources) != 1 or row.get('identityCandidates'):
+        return
+    url, (title, objects, fingerprint) = next(iter(sources.items()))
+    result = task.get('result') or {}
+    counts = (result.get('diagnostics') or {}).get('counts') or {}
+    old = row['classification']
+    legal = row.get('registeredName') or ''
+    applied = row.get('profileEvidence') or {}
+    decision = state.get('profileDecisions', {}).get(key)
+    item = state.get('deferredPublication', {}).get(key) or {}
+    changes = item.get('changes') or {}
+    errors = result.get('fetchErrors') or []
+    if not (item.get('dependencies') and set(changes) == {'companies'}
+            and changes['companies'].get('base') == digest(dict(present=True, value=old))
+            and task.get('status') == result.get('status') == 'fetch_error'
+            and result.get('name') == row['name'] == applied.get('name')
+            and old.get('companyId') == key and old.get('name') == legal and LEGAL.fullmatch(legal)
+            and decision == dict(applied, legal=legal) and applied.get('proof')
+            and all(p.get('url') == url for p in applied['proof'])
+            and bound_headline(key, row, task, sources)
+            and product_source_gap(dict(task, result=old), row, key=key, decision=decision)
+            and not result.get('products') and not result.get('evidence')
+            and not task.get('quarantinedClassifications')
+            and counts.get('ambiguousMatches') == counts.get('readablePages') == counts.get('boundPages') == 0
+            and all(e.get('reason') == 'source paused after rate limit' for e in errors)
+            and any(e.get('url') == url for e in errors)):
+        return
+    check = state['subsectorChecks'].get(url) or {}
+    fact = check.get('fact') or {}
+    if not (check.get('legal') == legal and check.get('id') == key
+            and fact.get('provider') == 'direct' and fact.get('brand') == row['name']
+            and fact.get('url') == fact.get('source') == url and fact.get('row') == fingerprint
+            and fact.get('headline') == title and fact.get('objects') == objects):
+        return
+    if recheck is not None:
+        recheck.add(key)
+    accepted = (prior or {}).get(key)
+    if (accepted and digest([key, legal, applied, old, fact, accepted]) == pin
+            and accepted.get('title') == title and accepted.get('url') == url
+            and all(clean(t) and t in objects for t in accepted.get('terms', []))):
+        return dict(accepted, hash=fingerprint)
+
+
 def held_product_headline(key, row, task, sources):
     # The displayed product verdict can lag a newer mixed-business check.
     # Retain only a separately bound headline, never infer a primary product.
@@ -548,6 +602,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         if (public.get('status')=='identity_conflict' and not same_gap
                 and not held_product_headline(k,row,task,sources)
                 and not requeued_gap(k,row,task,sources,decision)):
+            if k not in pending and k not in statements and k in DEFERRED_HEADLINES:
+                frozen = deferred_headline(k, row, task, sources, state, prior, recheck)
+                if frozen:
+                    yield k, 'retained', frozen
+                    continue
             if k not in pending and (product_recheck(k, row, task) or
                                      requeued_display_name(k,row,task,sources,decision)):
                 if recheck is not None:

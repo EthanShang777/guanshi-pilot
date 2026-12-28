@@ -296,15 +296,42 @@ def approved_product_index():
     return load(path)['companies'] if path.is_file() else {}
 
 
+def _paired_chip_title(key, decision, review):
+    # An intro term alone identifies no role. Require the independently
+    # reviewed full title from that exact page revision and the same path
+    # from both the disclosure and title classifiers.
+    from profile_subsectors import title_binding, headline_path
+    if (not isinstance(review,list) or len(review)!=8
+            or set(decision)!={'root','raw','legal','url','hash','group','direction','method','term'}
+            or decision['method']!='intro' or decision['root']!='chips-computing'
+            or decision['raw']!='芯片半导体' or decision['group']!='半导体'
+            or decision['term']!=decision['direction'] or not isinstance(decision['term'],str)
+            or not decision['term'].endswith('芯片') or review[4]!='芯片设计'):
+        return
+    title,pin=review[6:]
+    if (title not in (decision['term']+'设计商',decision['term']+'研发商')
+            or headline_path(decision['root'],title)!=(decision['group'],decision['direction'])
+            or pin!=title_binding(key,decision['root'],decision['raw'],decision['legal'],
+                                  decision['url'],decision['hash'],title,decision['group'],decision['direction'])):
+        return
+    return title
+
+
 def approved_product(key, name, root, raw, paths, decision, approvals):
     """Require an exact, still valid source binding and a reviewed output."""
     expected=approvals.get(key)
     if not expected or len(paths)!=1 or not decision:
         return False
     group,leaf=paths[0]
-    header=decision.get('headline') or ''
+    if decision.get('method'):
+        header=_paired_chip_title(key,decision,expected)
+        if not header:
+            return False
+        expected=expected[:6]
+    else:
+        header=decision.get('headline') or ''
     if ((root,raw,group,leaf)!=(decision.get('root'),decision.get('raw'),decision.get('group'),decision.get('direction'))
-            or not decision.get('url') or decision.get('method') or not leaf or leaf not in header
+            or not decision.get('url') or not leaf or leaf not in header
             or re.search(r'代工|代理|经销|外包|客户|用于|投资|创投|产业园|方案|配套|服务|与|及|、|和',header)
             or not re.search(r'研发|设计|开发|研制|研产|制作|生产|制造',header)):
         return False

@@ -147,6 +147,34 @@ class Unified(unittest.TestCase):
         self.assertEqual(audit({'k':company},{},{},{},{'k'})[0]['k'][3],'hold')
         self.assertEqual(s['total'],1)
 
+    def test_chip_role_needs_the_same_exact_term_and_reviewed_title(self):
+        from industry_v2 import approved_product, documented_product
+        from profile_subsectors import title_binding
+        key, name = 'a'*24, '示例科技'
+        root, raw, family, leaf = 'chips-computing', '芯片半导体', '半导体', 'WiFi通信芯片'
+        d = dict(legal='上海示例科技有限公司', url='https://m.pedaily.cn/vc/company/12345.html',
+                 hash='b'*64, root=root, raw=raw, group=family, direction=leaf, term=leaf, method='intro')
+        def bind(title):
+            pin = title_binding(key,root,raw,d['legal'],d['url'],d['hash'],title,family,leaf)
+            return [name,d['hash'],d['url'],*documented_product(root,family,leaf),title,pin]
+        entry = bind(leaf+'研发商')
+        def approved(claim=d, row=entry, owner=key, label=name, paths=((family,leaf),)):
+            return approved_product(owner,label,root,raw,paths,claim,{owner:row})
+        self.assertTrue(approved())
+        self.assertTrue(approved(row=bind(leaf+'设计商')))
+        self.assertFalse(approved(row=entry[:6]))
+        self.assertFalse(approved(row=entry[:-1]+['0'*64]))
+        self.assertFalse(approved(owner='c'*24))
+        self.assertFalse(approved(label='同名企业'))
+        self.assertFalse(approved(paths=[(family,leaf),(family,'其他芯片')]))
+        for change in [dict(legal='上海另一企业有限公司'),dict(url=d['url']+'x'),dict(hash='f'*64),
+                       dict(method='press'),dict(term='通信芯片'),dict(headline=leaf+'研发商'),
+                       dict(raw='其他'),dict(group='其他'),dict(direction='芯片')]:
+            self.assertFalse(approved(claim=d|change),change)
+        for title in [leaf+'制造商',leaf+'服务商',leaf+'销售商','用于'+leaf+'研发商',
+                      leaf+'及设备研发商',leaf+'设计服务商',leaf+'研发制造商','通信芯片研发商']:
+            self.assertFalse(approved(row=bind(title)),title)
+
     def test_review_requires_approved_claim_and_still_projected_source(self):
         from unittest.mock import patch
         from industry_v2 import classify_population

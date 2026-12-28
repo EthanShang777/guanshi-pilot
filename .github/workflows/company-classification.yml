@@ -160,6 +160,8 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # Keep full ancestry for saved_run checks, as in the classify job.
+          filter: blob:none
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
