@@ -144,7 +144,17 @@ def classification(raw):
     need(a['run']==info['snapshotRun'] and b['sourceHash']==info['confirmedSourceHash']==info['expectedSourceHash']
          and re.fullmatch('[a-f0-9]{64}',b['sourceHash']), 'unbound classification measurement')
     if 'coverage-sample.json' in raw:
-        need(parse(raw['coverage-sample.json'])['run']==a['run'],'wrong sample baseline')
+        sample=parse(raw['coverage-sample.json'])
+        # During rule calibration no coverage sample is collected. A null run
+        # cannot bind any IDs. Retain both full frozen release checks below.
+        if sample==dict(run=None,attempted={},followup={}):
+            worker=parse(raw['report.json'])
+            need(worker.get('batchMode') in ('quality_calibration','rule_calibration')
+                 and worker.get('selectionRun') is None and not worker.get('productFunnel')
+                 and type(worker.get('attempted')) is int and 0<=worker['attempted']<=32,
+                 'invalid empty calibration sample')
+        else:
+            need(sample['run']==a['run'],'wrong sample baseline')
     report = delta(a,b)
     need(report['degraded']==0,'grade regression')
     with tempfile.TemporaryDirectory() as tmp:

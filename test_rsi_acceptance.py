@@ -119,6 +119,22 @@ class Receipts(unittest.TestCase):
         self.raw['efficiency.json']=encode(result['measurement'])
         self.assertEqual(audit.classification(self.raw)['status'],'matched')
 
+    def test_empty_calibration_has_no_company_attribution(self):
+        sample=dict(run=None,attempted={},followup={})
+        self.raw['coverage-sample.json']=encode(sample)
+        self.raw['report.json']=encode(dict(batchMode='quality_calibration',attempted=32))
+        report=audit.classification(self.raw)['measurement']
+        self.assertNotIn('productCheckedIds',report['activity'])
+        self.assertEqual(report['net'],1)
+        for bad in [dict(sample,run='9'),dict(sample,attempted={self.key:['reserved',[1,2,3]]})]:
+            self.raw['coverage-sample.json']=encode(bad)
+            with self.assertRaises(ValueError):
+                audit.classification(self.raw)
+        self.raw['coverage-sample.json']=encode(sample)
+        self.raw['report.json']=encode(dict(batchMode='normal',attempted=32))
+        with self.assertRaises(ValueError):
+            audit.classification(self.raw)
+
     def test_missing_frozen_input(self):
         del self.raw['efficiency-before.json']
         with self.assertRaises(KeyError):
