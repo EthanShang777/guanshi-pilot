@@ -19,6 +19,10 @@ def risk(product):
     name=(product.get('productName') or '').strip()
     text=(product.get('description') or '').strip()
     direction=product.get('direction') or ''
+    # Patient education is not a manufacturer's declaration. A publisher
+    # may host editorial and user-authored material on its own domain.
+    if '疫苗' in direction and re.search(r'接种|预防措施|护身符|免疫规划|防疫建议',text):
+        return 'patient_education_not_product'
     if direction in ('锂电池','锂离子电池','电池'):
         mentions = re.findall(re.escape(direction) + r'\s*((?:极片)?(?:辊压机|辊压设备|连轧设备|生产设备|生产线))?', text)
         if mentions and all(mentions) and (not name or all(term in name for term in mentions)):
@@ -59,6 +63,14 @@ def review(task, published, now):
         # Recheck already served paths only for the explicit equipment correction.
         reasons={p['id']:why for p in value['products'] if (why:=risk(p))
                  and (p['id'] not in served or why=='battery_manufacturing_equipment')}
+        from urllib.parse import urlsplit
+        # A byline or user page needs separate manufacturer evidence.
+        bylines={e['id'] for e in value.get('evidence',[]) if e.get('id')
+                 and re.search(r'/(?:author|users?|members?|community|forum|ugc)/',
+                               urlsplit(e.get('url') or '').path,re.I)}
+        for product in value['products']:
+            if product['id'] not in served and bylines.intersection(product.get('evidenceRefs',[])):
+                reasons.setdefault(product['id'],'publisher_contributor_page')
         if not reasons:
             continue
         for product in value['products']:

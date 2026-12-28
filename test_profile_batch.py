@@ -1524,3 +1524,13 @@ class ProjectionTests(unittest.TestCase):
         for changed in (dict(row,redirect=True),dict(row,classification=dict(products=[{}])),
                         dict(row,events=[['','',0,0,[],['https://www.qcc.com/firm/1']]])):
             self.assertFalse(public_product_index({k:changed},'17')['hints'])
+
+    def test_patient_advice_is_not_vaccine_production(self):
+        from profile_quality import risk, review
+        advice=dict(direction='疫苗',description='第一道防线：接种疫苗，这是关键的护身符。')
+        self.assertEqual(risk(advice),'patient_education_not_product')
+        self.assertFalse(risk(dict(direction='疫苗',description='本公司生产并销售流感疫苗。')))
+        task=dict(result=dict(status='verified',products=[dict(id='p',direction='工具',evidenceRefs=['e'])],
+                              evidence=[dict(id='e',url='https://vendor.test/author/1')]))
+        self.assertEqual(review(task,{},NOW)['p']['reason'],'publisher_contributor_page')
+        self.assertFalse(task['result']['products'])
