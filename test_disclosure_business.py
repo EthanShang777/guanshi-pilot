@@ -47,3 +47,46 @@ class FilingTests(unittest.TestCase):
             self.assertFalse(any(r[1]=='headline' for r in self.check(state=dict(self.state,**change))))
         self.state['companies'][self.key]['result']['status']='identity_conflict'
         self.assertFalse(any(r[1]=='headline' for r in self.check()))
+
+    def test_only_retain_same_prior_after_product_verification(self):
+        key=self.key
+        self.row.pop('subsector')
+        task=self.state['companies'][key]
+        task['status']='verified'
+        proof=dict(id='e1',url=self.expected['url'],sourceCaptureSha256=self.expected['hash'],
+                   subjectQuote=self.row['registeredName'],sourceKind='regulatory_filing',quote='工业机器人')
+        task['result'].update(status='verified',products=[dict(evidenceRefs=['e1'],factsVerified=True,
+                              pathVerified=True)],evidence=[proof])
+        prior={key:self.expected}
+        expected=[(key,'retained',self.expected)]
+        self.assertEqual(self.check(prior=prior),expected)
+        self.assertNotEqual(self.check(),expected)
+        self.assertNotEqual(self.check(prior={key:dict(self.expected,title='different')}),expected)
+        for field in ('subjectQuote','sourceCaptureSha256','url','id','sourceKind'):
+            with patch.dict(proof,{field:'wrong'}):
+                self.assertNotEqual(self.check(prior=prior),expected)
+        with patch.dict(task,quarantinedClassifications=['conflict']):
+            self.assertNotEqual(self.check(prior=prior),expected)
+
+    def test_wrong_pdf_page_or_issuer_closed(self):
+        from classification_review_batch import filing_page
+        from types import SimpleNamespace
+        from hashlib import sha256
+        import sys
+        company=dict(companyId=self.key,registeredName=self.row['registeredName'])
+        row=dict(url=self.expected['url'],filingPage=2,quote='工业机器人')
+        body=b'%PDF-123'
+        reader=SimpleNamespace(is_encrypted=False,pages=[SimpleNamespace(extract_text=lambda:'300024')])
+        fetcher=SimpleNamespace(raw=lambda *a,**kw:(row['url'],{},body))
+        with patch.dict(sys.modules,pypdf=SimpleNamespace(PdfReader=lambda _:reader)):
+            with self.assertRaisesRegex(ValueError,'issuer'):
+                filing_page(dict(company,registeredName='其他'),row,fetcher,None)
+            with self.assertRaisesRegex(ValueError,'bytes'):
+                filing_page(company,row,fetcher,None)
+            spec=deepcopy(ce.disclosure_reviews()[self.key])
+            spec[3]=sha256(body).hexdigest()
+            with patch.object(ce,'disclosure_reviews',return_value={self.key:spec}):
+                with self.assertRaisesRegex(ValueError,'unavailable'):
+                    filing_page(company,row,fetcher,None)
+                with self.assertRaisesRegex(ValueError,'Unmatched'):
+                    filing_page(company,dict(row,filingPage=1),fetcher,None)

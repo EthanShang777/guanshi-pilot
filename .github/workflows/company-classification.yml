@@ -305,6 +305,9 @@ jobs:
           fi
           if [ -n "$REVIEW_BATCH" ]; then
             [[ "$REVIEW_BATCH" =~ ^[0-9]{8,14}$ ]] || exit 1
+            if grep -q '"filingPage"' "classification-reviews/$REVIEW_BATCH.json"; then
+              python3 -m pip install --quiet pypdf==6.4.0
+            fi
             python3 classification_review_batch.py "classification-reviews/$REVIEW_BATCH.json" \
               --state "$state" \
               --output "$RUNNER_TEMP/company-classification/company-classifications.json" \

@@ -116,6 +116,37 @@ def read_reviewed_product_page(company_id, row, fetcher, checked_at):
             'sourceCaptureSha256': capture['htmlSha256']}
 
 
+def filing_page(company, row, fetcher, checked_at):
+    """Read only an exact, reviewed disclosure. Never promote a business summary to product evidence."""
+    from io import BytesIO
+    from company_enrichment import disclosure_reviews
+    from pypdf import PdfReader
+    approved=disclosure_reviews().get(company['companyId'])
+    number=row.get('filingPage')
+    if not approved or type(number)!=int or not 1<=number<=80:
+        raise ValueError('Unreviewed filing or invalid page')
+    legal,code,url,digest=approved[:4]
+    if (company.get('registeredName')!=legal or row['url']!=url or
+            not re.fullmatch(r'https://static\.cninfo\.com\.cn/finalpage/\d{4}-\d{2}-\d{2}/\d+\.PDF',url)):
+        raise ValueError('Mismatched issuer or filing')
+    final,headers,body=fetcher.raw(url,8_000_000,document=True)
+    if final!=url or not body.startswith(b'%PDF-') or sha256(body).hexdigest()!=digest:
+        raise ValueError('Unconfirmed filing bytes')
+    pdf=PdfReader(BytesIO(body))
+    if pdf.is_encrypted or len(pdf.pages)<number:
+        raise ValueError('Filing page unavailable')
+    def text(i):
+        return re.sub(r'\s+','',pdf.pages[i].extract_text())
+    page=text(number-1)
+    if (legal not in page or not any(re.search(r'(?<![0-9])'+code+r'(?![0-9])',text(i))
+                                     for i in range(min(10,len(pdf.pages))))
+            or row['quote'] not in page):
+        raise ValueError('Unmatched legal entity, ticker or literal product quotation')
+    return dict(text=page,contentHash=sha256(page.encode()).hexdigest(),finalUrl=url,
+                retrievedAt=iso(checked_at),links=[],title=f'{legal} 半年度报告 第{number}页',
+                sourceCaptureSha256=digest)
+
+
 def evaluate(case, task, profile, fetcher, checked_at):
     company = company_context(task['company'], profile)
     pages, products, evidence = {}, [], []
@@ -123,8 +154,13 @@ def evaluate(case, task, profile, fetcher, checked_at):
     def add_evidence(row):
         url = row['url']
         if url not in pages:
-            page = read_reviewed_product_page(company.get('companyId'), row, fetcher, checked_at)
+            page = (filing_page(company,row,fetcher,checked_at) if 'filingPage' in row else
+                    read_reviewed_product_page(company.get('companyId'), row, fetcher, checked_at))
             page['sourceOwnership'] = source_ownership(company, page, url)
+            if 'filingPage' in row:
+                if page['sourceOwnership']['kind']!='regulatory':
+                    raise ValueError('Expected regulatory publication')
+                page['sourceOwnership']['ownerQuote']=company['registeredName']
             pages[url] = page
         page = pages[url]
         if row.get('storeListing'):
@@ -211,7 +247,19 @@ def prepare(plan, state, prior, fetcher, checked_at):
         if not isinstance(profile, dict) or profile.get('redirect'):
             raise ValueError('Canonical company profile is missing or redirected: ' + key)
         try:
+            filing=any('filingPage' in row for row in case['products'])
+            if filing:
+                from company_enrichment import reviewed_disclosure
+                fact=state['issuerChecks'][key]['fact']
+                bound=reviewed_disclosure(key,profile,state,{fact['url']:(None,fact['terms'],fact['hash'])})
+                if (not bound or len(case['products'])!=1 or task.get('quarantinedClassifications')
+                        or not case['products'][0].get('quote')):
+                    raise ValueError('Filing is not independently bound to this issuer')
             result = evaluate(case, task, profile, fetcher, checked_at)
+            if filing:
+                from profile_quality import risk
+                if any(risk(x) for x in result['products']):
+                    raise ValueError('Product requires further review')
         except (FetchError, ValueError) as error:
             receipts[key] = {'status': 'verification_failed', 'reason': str(error)}
             continue

@@ -423,7 +423,21 @@ def disclosure_reviews():
     return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('disclosures',{})
 
 
-def reviewed_disclosure(key, row, state, sources):
+def same_verified_filing(result, public, legal, url, digest):
+    if (public.get('usingLastVerified') or public.get('taskState')
+            or len(result.get('products') or [])!=1 or len(result.get('evidence') or [])!=1
+            or result['products']!=public.get('products') or result['evidence']!=public.get('evidence')):
+        return False
+    product=result['products'][0]
+    proof=result['evidence'][0]
+    return (product.get('factsVerified') is True and product.get('pathVerified') is True
+            and proof.get('id') and product.get('evidenceRefs')==[proof['id']]
+            and proof.get('sourceKind')=='regulatory_filing' and proof.get('url')==url
+            and proof.get('sourceCaptureSha256')==digest and proof.get('subjectQuote')==legal
+            and bool(proof.get('quote')))
+
+
+def reviewed_disclosure(key, row, state, sources, *, retaining=False):
     """A manually reviewed filing can explain existing issuer terms, never replace a headline."""
     from business_queue import issuer_statement_current, suitable
     review=disclosure_reviews().get(key)
@@ -446,7 +460,7 @@ def reviewed_disclosure(key, row, state, sources):
             or not HASH.fullmatch(digest) or type(page)!=int or page<1
             or sha256(json.dumps(fields,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()!=pin
             or check.get('code')!=code or check.get('identity')!=sha256(normalized_name(legal).encode()).hexdigest()
-            or (row.get('subsector') or {}).get('url')!=source or fact.get('url')!=source
+            or (row.get('subsector') or {}).get('url')!=(None if retaining else source) or fact.get('url')!=source
             or not HASH.fullmatch(fact.get('hash','')) or not fact.get('terms')
             or sources.get(source)!=(None,fact['terms'],fact['hash'])
             or not clean(term) or term not in fact['terms'] or term not in title
@@ -455,8 +469,10 @@ def reviewed_disclosure(key, row, state, sources):
             or company.get('id')!=key or company.get('registeredName') not in ('',None,legal)
             or company.get('legalCandidates') or task.get('status')!=result.get('status')
             or key in state.get('businessQueue',{}).get('facts',{})
-            or any(v.get('companyId')!=key or v.get('name')!=name or v.get('status') not in
-                   ('fetch_error','evidence_gap','rule_unmatched') or v.get('products')
+            or (retaining and not same_verified_filing(result,public,legal,url,digest))
+            or any(v.get('companyId')!=key or v.get('name')!=name
+                   or (v.get('status')!='verified' if retaining else
+                       v.get('status') not in ('fetch_error','evidence_gap','rule_unmatched') or v.get('products'))
                    or (v.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                    for v in (result,public))):
         return
@@ -759,6 +775,14 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             if summary and (not old.get('title') or (old['title'],old.get('url'))==(summary['title'],summary['url'])):
                 yield k,'headline',summary
                 continue
+            if not summary and task.get('status')=='verified':
+                saved=reviewed_disclosure(k,row,state,sources,retaining=True)
+                if saved:
+                    if recheck is not None:
+                        recheck.add(k)
+                    if (old.get('title'),old.get('url'))==(saved['title'],saved['url']):
+                        yield k,'retained',saved
+                        continue
         if not headlines and k not in statements and k in issuer_reviews():
             expansion=reviewed_issuer(k,row,state,sources)
             if expansion:
