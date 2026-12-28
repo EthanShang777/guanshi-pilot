@@ -227,6 +227,37 @@ def evaluate(case, task, profile, fetcher, checked_at):
     return result
 
 
+def contributor_correction(case,task,published,profile,fetcher,checked_at):
+    """Replace just the proven publisher/author mix-up. No general edit permission."""
+    from profile_quality import risk
+    key='56008bf570c2c5f0e4f3ece0'
+    name='北京众鸣世纪科技有限公司'
+    old='c4c1a6e991c11491'
+    url='https://ir.babytree.com/web/cn/about_intro'
+    if (case.get('id')!=key or case.get('replaceContributorProduct')!=old
+            or case.get('baselineAttemptAt')!=task.get('lastAttemptAt')
+            or task.get('quarantinedClassifications') or task.get('status')!='verified'
+            or profile.get('name')!=name or profile.get('registeredName') not in (None,'',name)
+            or any(profile.get(f) for f in ('namesakes','redirect','identityCandidates','legalCandidates'))
+            or any(task['company'].get(f) for f in ('namesakes','identityCandidates','legalCandidates'))
+            or case['products']!=[dict(rootId='media',group='活动与互动平台',direction='社区平台',
+                    productName='宝宝树',url=url,quote='宝宝树作为中国互联网母婴头部社区平台之一')]):
+        raise ValueError('Unapproved publisher correction')
+    for v in (task['result'],task.get('lastVerified'),published,profile.get('classification')):
+        if (not v or v.get('companyId')!=key or v.get('name')!=name or v.get('status')!='verified'
+                or len(v.get('products',[]))!=1 or v['products'][0]['id']!=old
+                or risk(v['products'][0])!='patient_education_not_product'
+                or len(v.get('evidence',[]))!=1
+                or not v['evidence'][0]['url'].startswith('http://www.babytree.com/author/')):
+            raise ValueError('Publisher correction no longer matches')
+    result=evaluate(case,task,profile,fetcher,checked_at)
+    e=result['evidence'][0]
+    if (e['sourceKind']!='official_product' or e['url']!=url or name not in e['subjectQuote']
+            or result['products'][0].get('productName')!='宝宝树' or risk(result['products'][0])):
+        raise ValueError('Unconfirmed community operator')
+    return result
+
+
 def prepare(plan, state, prior, fetcher, checked_at):
     if plan['ruleVersion'] != state['ruleVersion']:
         raise ValueError('Classification checkpoint uses a different rule version')
@@ -244,6 +275,13 @@ def prepare(plan, state, prior, fetcher, checked_at):
         if not task or not task.get('active'):
             raise ValueError('The reviewed archive is no longer active: ' + key)
         published = prior['companies'].get(key)
+        if case.get('replaceContributorProduct'):
+            profile=fetcher.json(urljoin(DEFAULT_BASE,'records/company-'+key[:2]+'.json'))[key]
+            result=contributor_correction(case,task,published,profile,fetcher,checked_at)
+            result.update(validatedRuleVersion=validator_version,attempts=task['attempts']+1)
+            updates[key]=result
+            receipts[key]='corrected_contributor_source'
+            continue
         if case.get('checkpointDigest') and not published_verified(published):
             from classification_worker import digest
             from profile_quality import risk

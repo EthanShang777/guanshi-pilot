@@ -151,3 +151,19 @@ class FilingTests(unittest.TestCase):
             run({k})
             run({k})
             self.assertEqual([x['text'] for x in b],[self.expected['title'],'工业机器人'])
+
+    def test_correction_never_supersedes_other_verified_products(self):
+        import classification_review_batch as rb
+        from unittest.mock import Mock
+        from pathlib import Path
+        import json
+        plan=json.loads((Path(__file__).parent/'classification-reviews/52327268405.json').read_bytes())
+        case=plan['cases'][0]
+        profile={'name':'北京众鸣世纪科技有限公司'}
+        task=dict(lastAttemptAt=case['baselineAttemptAt'],status='verified',company={},result={})
+        fetcher=Mock()
+        with self.assertRaisesRegex(ValueError,'no longer matches'):
+            rb.contributor_correction(case,task,{},profile,fetcher,None)
+        with self.assertRaisesRegex(ValueError,'Unapproved'):
+            rb.contributor_correction(case,task,{},dict(profile,namesakes=['other']),fetcher,None)
+        fetcher.page.assert_not_called()
