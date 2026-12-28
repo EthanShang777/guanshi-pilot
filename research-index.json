@@ -1,4 +1,436 @@
 {
+ "2026-12-28-embodied-intelligence": {
+  "title": "具身智能｜更便宜的训练数据能否替代机器人现场反复试错？",
+  "question": "更便宜的训练数据能否替代机器人现场反复试错？",
+  "topic": "embodied-intelligence",
+  "week": "2026-12-28",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "published": "2026-12-28",
+  "reading_lead": "上期观察宇树开放操作数据和跨本体模型，认为采购价值可能从通用样本转向客户的特殊失败和验收数据。本周 Figure 把现场失败纳入大规模采集，亮源新创提出数据成本约束下的跨本体训练，WEDex 则暴露实机重复执行的巨大缺口。三者共同支持数据组合优化的方向，但没有证明跨客户复用已减少第二次采购。",
+  "summary": "上期观察宇树开放操作数据和跨本体模型，认为采购价值可能从通用样本转向客户的特殊失败和验收数据。本周 Figure 把现场失败纳入大规模采集，亮源新创提出数据成本约束下的跨本体训练，WEDex 则暴露实机重复执行的巨大缺口。三者共同支持数据组合优化的方向，但没有证明跨客户复用已减少第二次采购。 以同客户两处工位进行盲测，固定任务、末端和验收标准，记录新增采集小时、失败恢复、连续十次成功率和现场人工成本；不把研发场地等同商用交付。",
+  "check": "以同客户两处工位进行盲测，固定任务、末端和验收标准，记录新增采集小时、失败恢复、连续十次成功率和现场人工成本；不把研发场地等同商用交付。",
+  "events": [
+   {
+    "title": "Figure 建立400台机器人的真实试错设施",
+    "summary": "公司称同一研究场地的机器人每五分钟上传洗碗成功与失败的数据，供后续微调和策略回传；上传间隔不是模型更新周期，且未披露跨场地迁移或单位任务成本。",
+    "date": "2026-12-22",
+    "attribute": "企业技术披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.22 Figure",
+      "url": "https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale"
+     }
+    ]
+   },
+   {
+    "title": "LightManip-0 检验跨本体数据配比",
+    "summary": "公司报告同一权重在三类双臂数字孪生中的六项任务平均成功率43.8%，并尝试按成本优化训练数据配比。数字孪生结果并不等同于外部客户真机验收及数据采购节省。",
+    "date": "2026-12-24",
+    "attribute": "企业自测",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.24 Light Origins",
+      "url": "https://www.lightorigins.com/en/blog/lightmanip-0"
+     }
+    ]
+   },
+   {
+    "title": "WEDex 用重复任务考验两只灵巧手",
+    "summary": "33项真实机器人任务共4305次试验中，最佳模型成功率45.2%，首次至少成功过22项、十次全部成功只有5项；把一次演示误认成稳定生产将高估数据迁移价值。",
+    "date": "2026-12-24",
+    "attribute": "研究预印本",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.24 WEDex 作者",
+      "url": "https://arxiv.org/abs/2612.40532"
+     }
+    ]
+   }
+  ],
+  "lead_evidence": "Figure 建立400台机器人的真实试错设施",
+  "sources": [
+   {
+    "title": "12.22 Figure",
+    "url": "https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale"
+   },
+   {
+    "title": "12.24 Light Origins",
+    "url": "https://www.lightorigins.com/en/blog/lightmanip-0"
+   },
+   {
+    "title": "12.24 WEDex 作者",
+    "url": "https://arxiv.org/abs/2612.40532"
+   }
+  ],
+  "dotsComment": 8134856589
+ },
+ "2026-12-28-world-model": {
+  "title": "世界模型｜显式空间与潜在状态预测能否同时减少长时域漂移？",
+  "question": "显式空间与潜在状态预测能否同时减少长时域漂移？",
+  "topic": "world-model",
+  "week": "2026-12-28",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "published": "2026-12-28",
+  "reading_lead": "上期 WorldAtlas 发现视频时域拉长后动作和重访准确性普遍下降；本周站内关于可编辑场景与失败轨迹的讨论提示，空间持久性、物理后果与控制速度应分别验收。Martel、DR-JEPA和Spectral WM提供不同的可检验路径，支持拆分状态建模与渲染，而非证明一款模型已同时解决三类问题。",
+  "summary": "上期 WorldAtlas 发现视频时域拉长后动作和重访准确性普遍下降；本周站内关于可编辑场景与失败轨迹的讨论提示，空间持久性、物理后果与控制速度应分别验收。Martel、DR-JEPA和Spectral WM提供不同的可检验路径，支持拆分状态建模与渲染，而非证明一款模型已同时解决三类问题。 在固定初态与动作脚本下加入离开视野、延迟观测和意外阻挡，分别核重访对象、实际物理结果、恢复时间及每步规划开销，并区分仿真与真机。",
+  "check": "在固定初态与动作脚本下加入离开视野、延迟观测和意外阻挡，分别核重访对象、实际物理结果、恢复时间及每步规划开销，并区分仿真与真机。",
+  "events": [
+   {
+    "title": "Martel 把场景直接表示为可编辑三维资产",
+    "summary": "公司从单图生成显式三维几何和外观，访问时从同一场景渲染，允许在既有三维工具编辑。静态场景重访更易保持空间一致性，但未证明动态实体的物理演化正确。",
+    "date": "2026-12-21",
+    "attribute": "企业研究披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.21 World Labs",
+      "url": "https://worldlabs.ai/blog/martel"
+     }
+    ]
+   },
+   {
+    "title": "DR-JEPA 在视觉不连续时维护内部状态",
+    "summary": "作者报告约3000万参数单一模型覆盖LIBERO四套40项任务；每50步获得一帧时仍有75.7%平均成功率。该结果来自特定基准，须进一步核验真实传感故障和恢复。",
+    "date": "2026-12-21",
+    "attribute": "研究预印本",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.21 DR-JEPA 作者",
+      "url": "https://arxiv.org/abs/2612.35193"
+     }
+    ]
+   },
+   {
+    "title": "Spectral WM 研究不同规划频率",
+    "summary": "作者采用整段预测的连续时间表示，在归一化测试中提高逐帧重规划表现。普通整段预测加插值也能得到接近结果，故不能把全部收益归因于频域表示。",
+    "date": "2026-12-22",
+    "attribute": "研究预印本",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.22 Spectral WM 作者",
+      "url": "https://arxiv.org/abs/2612.37900"
+     }
+    ]
+   }
+  ],
+  "lead_evidence": "Martel 把场景直接表示为可编辑三维资产",
+  "sources": [
+   {
+    "title": "12.21 World Labs",
+    "url": "https://worldlabs.ai/blog/martel"
+   },
+   {
+    "title": "12.21 DR-JEPA 作者",
+    "url": "https://arxiv.org/abs/2612.35193"
+   },
+   {
+    "title": "12.22 Spectral WM 作者",
+    "url": "https://arxiv.org/abs/2612.37900"
+   }
+  ],
+  "dotsComment": 8134856589
+ },
+ "2026-12-28-ai-applications": {
+  "title": "AI 应用｜智能体从能完成任务到客户持续付费，还差什么证据？",
+  "question": "智能体从能完成任务到客户持续付费，还差什么证据？",
+  "topic": "ai-applications",
+  "week": "2026-12-28",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "published": "2026-12-28",
+  "reading_lead": "上期 Legora 结束长试点进入部署，但尚未说明四周留存与任务收益。本周美团把需求、执行和线下履约放进同一产品，OpenAI Voyager让合作伙伴与研究者共同开发；Quantivly 的经营数据方案提示垂直业务可建立衡量单位。站内有关文档、网站验收的反例仍成立：功能可用、重复交付和收益不是同一件事。",
+  "summary": "上期 Legora 结束长试点进入部署，但尚未说明四周留存与任务收益。本周美团把需求、执行和线下履约放进同一产品，OpenAI Voyager让合作伙伴与研究者共同开发；Quantivly 的经营数据方案提示垂直业务可建立衡量单位。站内有关文档、网站验收的反例仍成立：功能可用、重复交付和收益不是同一件事。 按每个已接受成果记录用户重复委派、人工修订与重做时长、总调用成本及付费续约，针对同类任务比较原流程和新流程；没有真实客户复用则不提高估值假设。",
+  "check": "按每个已接受成果记录用户重复委派、人工修订与重做时长、总调用成本及付费续约，针对同类任务比较原流程和新流程；没有真实客户复用则不提高估值假设。",
+  "events": [
+   {
+    "title": "美团小美连接个人助理与生活服务履约",
+    "summary": "公司宣布独立应用正式上线，支持持续记忆、跨时间执行、生活服务及经用户授权的其他工具接入；有履约网络不等于自动下单普及或可量化复购收入。",
+    "date": "2026-12-21",
+    "attribute": "企业产品披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.21 美团",
+      "url": "https://www.meituan.com/news/NN26122228200276X"
+     }
+    ]
+   },
+   {
+    "title": "Voyager 让组织与模型研究团队共同验证任务",
+    "summary": "OpenAI 向有限合作方提供前沿能力并协同开发，展示多类工程原型。合作门槛与工程支持说明任务复杂度提高，仍缺开放客户名单、实际节省工时和商业定价。",
+    "date": "2026-12-21",
+    "attribute": "企业产品披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.21 OpenAI",
+      "url": "https://openai.com/index/voyager/"
+     }
+    ]
+   },
+   {
+    "title": "Quantivly 用医疗影像运营流程建立可测单位",
+    "summary": "公司披露750万美元A轮融资，平台将设备和部门数据汇总用于资源调度及审核，并由医疗投资方领投。融资并非医院付费收入，需观察实际可增加的合格检查与续约。",
+    "date": "2026-12-21",
+    "attribute": "企业融资与产品披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.21 Quantivly",
+      "url": "https://quantivly.com/quantivly-raises-7-5-million-series-a-to-increase-access-to-medical-imaging/"
+     }
+    ]
+   }
+  ],
+  "lead_evidence": "美团小美连接个人助理与生活服务履约",
+  "sources": [
+   {
+    "title": "12.21 美团",
+    "url": "https://www.meituan.com/news/NN26122228200276X"
+   },
+   {
+    "title": "12.21 OpenAI",
+    "url": "https://openai.com/index/voyager/"
+   },
+   {
+    "title": "12.21 Quantivly",
+    "url": "https://quantivly.com/quantivly-raises-7-5-million-series-a-to-increase-access-to-medical-imaging/"
+   }
+  ],
+  "dotsComment": 8134856589
+ },
+ "2026-12-28-ai-infra": {
+  "title": "AI 基础设施｜硬件进入量产与软件降低每次调用成本，如何共同影响有效供给？",
+  "question": "硬件进入量产与软件降低每次调用成本，如何共同影响有效供给？",
+  "topic": "ai-infra",
+  "week": "2026-12-28",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "published": "2026-12-28",
+  "reading_lead": "上期Cloudflare分批计费合同明确了需求、交付与收入的区别。本周HBM4E提前量产支持供给扩展，但Megaport的拟议订单仍未签署；Vercel对多轮缓存的处理指出更低单次报价不一定降低全任务成本。两条证据线应一起观察，避免把硬件供给增量直接外推为收入。",
+  "summary": "上期Cloudflare分批计费合同明确了需求、交付与收入的区别。本周HBM4E提前量产支持供给扩展，但Megaport的拟议订单仍未签署；Vercel对多轮缓存的处理指出更低单次报价不一定降低全任务成本。两条证据线应一起观察，避免把硬件供给增量直接外推为收入。 将客户认证、合格出货、实际计费与收款单列；对同一模型质量和任务成功率，在冷热缓存及长短负载上比较每个完整任务的成本、延迟与有效利用率。",
+  "check": "将客户认证、合格出货、实际计费与收款单列；对同一模型质量和任务成功率，在冷热缓存及长短负载上比较每个完整任务的成本、延迟与有效利用率。",
+  "events": [
+   {
+    "title": "SK海力士开始生产八层32GB HBM4E",
+    "summary": "公司披露已转入量产，可为多个客户提供生产级认证样品；每引脚超过16Gbps、能效提升超过20%均为厂商指标，不等于认证完成或已实现销售收入。",
+    "date": "2026-12-27",
+    "attribute": "企业技术披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.27 SK hynix",
+      "url": "https://news.skhynix.com/cn/mass-production-hbm4e/"
+     }
+    ]
+   },
+   {
+    "title": "Megaport 披露尚处谈判中的算力合同",
+    "summary": "交易所文件称拟约1.4亿美元合同，预计资本开支约1亿美元、客户预付约4000万美元；三者均以成交为前提，不是已签订单、已到账预付款或已确认收入。",
+    "date": "2026-12-24",
+    "attribute": "交易所监管披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.24 ASX 公告",
+      "url": "https://announcements.asx.com.au/asxpdf/20261224/pdf/0787hcpy4bg83r.pdf"
+     }
+    ]
+   },
+   {
+    "title": "Vercel 自动路由考虑多轮缓存复用",
+    "summary": "网关公测在缓存有效时维持模型会话关联，缓存过期后再选择适合模型。保留上下文可避免重复预填充，但仍需用完整任务实测质量、耗时和总成本。",
+    "date": "2026-12-26",
+    "attribute": "企业产品披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.26 Vercel",
+      "url": "https://vercel.com/changelog/auto-routing-now-available-on-ai-gateway"
+     }
+    ]
+   }
+  ],
+  "lead_evidence": "SK海力士开始生产八层32GB HBM4E",
+  "sources": [
+   {
+    "title": "12.27 SK hynix",
+    "url": "https://news.skhynix.com/cn/mass-production-hbm4e/"
+   },
+   {
+    "title": "12.24 ASX 公告",
+    "url": "https://announcements.asx.com.au/asxpdf/20261224/pdf/0787hcpy4bg83r.pdf"
+   },
+   {
+    "title": "12.26 Vercel",
+    "url": "https://vercel.com/changelog/auto-routing-now-available-on-ai-gateway"
+   }
+  ],
+  "dotsComment": 8134856589
+ },
+ "2026-12-28-ai4s": {
+  "title": "科学智能｜测量数据、独立实验和授权交易能否形成可重复的科研闭环？",
+  "question": "测量数据、独立实验和授权交易能否形成可重复的科研闭环？",
+  "topic": "ai4s",
+  "week": "2026-12-28",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "published": "2026-12-28",
+  "reading_lead": "上期中外制药授权条款及Terray实验测量规模表明科研供给与付款验收需要分开。本周成都先导与辉瑞合作提供可触发付款的资产研发路径，椭偏分析的真实样品试验和BrainToken统一神经数据接口则增加实验与分析可重复性的证据。尚需证明客户独立验收和实际收款，而非仅平台数据规模。",
+  "summary": "上期中外制药授权条款及Terray实验测量规模表明科研供给与付款验收需要分开。本周成都先导与辉瑞合作提供可触发付款的资产研发路径，椭偏分析的真实样品试验和BrainToken统一神经数据接口则增加实验与分析可重复性的证据。尚需证明客户独立验收和实际收款，而非仅平台数据规模。 以同一项目的真实样品盲验、失败实验、人工复验和实际开票收款为分母，拆开授权首付款、里程碑及工具服务收入；不以动物或模拟结果替代独立验收。",
+  "check": "以同一项目的真实样品盲验、失败实验、人工复验和实际开票收款为分母，拆开授权首付款、里程碑及工具服务收入；不以动物或模拟结果替代独立验收。",
+  "events": [
+   {
+    "title": "成都先导与辉瑞签署多靶点研究授权",
+    "summary": "公司说明每个项目潜在付款超过2.5亿美元，含未单列首付款及有条件里程碑等；药物研发平台结合实验与AI，但金额不是当前收入或AI软件单价。",
+    "date": "2026-12-23",
+    "attribute": "企业商业合作披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.23 HitGen",
+      "url": "https://www.prnewswire.com/news-releases/hitgen-enters-into-strategic-multi-target-collaboration-with-pfizer-to-advance-induced-proximity-therapeutics-302973861.html"
+     }
+    ]
+   },
+   {
+    "title": "椭偏测量研究用真实样品检验自动分析",
+    "summary": "作者以数字孪生中的已知答案训练决策系统，在118个真实样品中报告专家级通过率及分析耗时减半，仍需独立实验室、完整错误率和可复验条件验证。",
+    "date": "2026-12-24",
+    "attribute": "研究预印本",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.24 椭偏分析研究团队",
+      "url": "https://arxiv.org/abs/2612.40791"
+     }
+    ]
+   },
+   {
+    "title": "BrainToken 提供跨物种神经数据编码接口",
+    "summary": "智源团队将多种脑信号表示为可对齐的词元，分别训练四类模型，并披露既有分析的重建复现案例。数据接口统一有望缩小处理差异，但团队测试还不等于外部复现及临床有效性。",
+    "date": "2026-12-26",
+    "attribute": "研究机构披露",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.26 北京智源人工智能研究院",
+      "url": "https://hub.baai.ac.cn/view/61095"
+     }
+    ]
+   }
+  ],
+  "lead_evidence": "成都先导与辉瑞签署多靶点研究授权",
+  "sources": [
+   {
+    "title": "12.23 HitGen",
+    "url": "https://www.prnewswire.com/news-releases/hitgen-enters-into-strategic-multi-target-collaboration-with-pfizer-to-advance-induced-proximity-therapeutics-302973861.html"
+   },
+   {
+    "title": "12.24 椭偏分析研究团队",
+    "url": "https://arxiv.org/abs/2612.40791"
+   },
+   {
+    "title": "12.26 北京智源人工智能研究院",
+    "url": "https://hub.baai.ac.cn/view/61095"
+   }
+  ],
+  "dotsComment": 8134856589
+ },
+ "2026-12-28-rsi": {
+  "title": "递归自我改进｜自动改进为何必须区分改进器能力、执行框架与运行效率？",
+  "question": "自动改进为何必须区分改进器能力、执行框架与运行效率？",
+  "topic": "rsi",
+  "week": "2026-12-28",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "published": "2026-12-28",
+  "reading_lead": "上期 Recurva 的结果提醒可见反馈可能发生过拟合，RoVeRSI 提出后到验证。本周RSIBench用冻结权重测试执行框架的留出收益，R³研究改进器本身的权重变化，RSI-Scale把自动调整约束在可度量的调度策略上。这是三种不同的改进边界，支持可验证的分层研究，不能合并成通用模型持续递归进步的结论。",
+  "summary": "上期 Recurva 的结果提醒可见反馈可能发生过拟合，RoVeRSI 提出后到验证。本周RSIBench用冻结权重测试执行框架的留出收益，R³研究改进器本身的权重变化，RSI-Scale把自动调整约束在可度量的调度策略上。这是三种不同的改进边界，支持可验证的分层研究，不能合并成通用模型持续递归进步的结论。 固定初始模型、预算和独立留出集，逐轮记录对未见任务首次尝试、失败回滚及推理加验证成本；同时区分权重、软件框架、调度策略及总体能力变化。",
+  "check": "固定初始模型、预算和独立留出集，逐轮记录对未见任务首次尝试、失败回滚及推理加验证成本；同时区分权重、软件框架、调度策略及总体能力变化。",
+  "events": [
+   {
+    "title": "RSIBench 测量执行框架的留出任务收益",
+    "summary": "固定模型权重并让智能体继承和修订执行框架，7个模型的留出测试中，Claude Opus 5总分提高8.33个百分点，GPT-5.5仅0.55个百分点且科学域存在退化。",
+    "date": "2026-12-24",
+    "attribute": "研究预印本",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.24 RSIBench 作者",
+      "url": "https://arxiv.org/abs/2612.41450"
+     }
+    ]
+   },
+   {
+    "title": "R³ 将改进模型的能力作为评价对象",
+    "summary": "三代编辑策略在选择样本上的平均修复评分提高56.8%，换新采样种子仅8.3%；编辑器自身直接答题准确率波动不超过0.5个百分点，不能把编辑收益等同整体能力。",
+    "date": "2026-12-22",
+    "attribute": "研究预印本修订",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.22 R³ 作者",
+      "url": "https://arxiv.org/abs/2612.35479v2"
+     }
+    ]
+   },
+   {
+    "title": "RSI-Scale 用模拟器评价调度策略",
+    "summary": "作者在多轮数据合成工作负载中报告迭代时间1.5至2.2分钟及高负载吞吐改善。改进目标是集群调度和服务效率而非模型通用推理能力，需在外部集群核验。",
+    "date": "2026-12-24",
+    "attribute": "研究预印本",
+    "company": "",
+    "sub": "本周证据",
+    "sources": [
+     {
+      "title": "12.24 RSI-Scale 作者",
+      "url": "https://arxiv.org/abs/2612.40527"
+     }
+    ]
+   }
+  ],
+  "lead_evidence": "RSIBench 测量执行框架的留出任务收益",
+  "sources": [
+   {
+    "title": "12.24 RSIBench 作者",
+    "url": "https://arxiv.org/abs/2612.41450"
+   },
+   {
+    "title": "12.22 R³ 作者",
+    "url": "https://arxiv.org/abs/2612.35479v2"
+   },
+   {
+    "title": "12.24 RSI-Scale 作者",
+    "url": "https://arxiv.org/abs/2612.40527"
+   }
+  ],
+  "dotsComment": 8134856589
+ },
  "2026-12-21-embodied-intelligence": {
   "title": "具身智能｜开放数据与跨本体模型，正在改变机器人客户的重复采购吗？",
   "question": "开放数据与跨本体模型，正在改变机器人客户的重复采购吗？",
