@@ -27,15 +27,24 @@ def api(route):
     return parse(request(route))
 
 
+class SourceFailure(RuntimeError):
+    """A terminal upstream result must not be retried as a transient GET."""
+
+
 def details(run, source):
     need(re.fullmatch('[1-9][0-9]+',run), 'invalid source ID')
     route = 'runs/'+run
     meta = api(route)
     need(str(meta['id']) == run and meta['path'] == '.github/workflows/'+source
          and meta['head_branch'] == 'main' and meta['head_repository']['full_name'] == REPO
-         and meta['status'] == 'completed' and meta['conclusion'] == 'success',
+         and meta['status'] == 'completed',
          'source not successful on main: '+run)
     jobs = api(route+'/attempts/'+str(meta['run_attempt'])+'/jobs?per_page=100')
+    if meta['conclusion'] != 'success':
+        failed = ['job '+str(int(j['id']))+' step '+str(int(step['number']))
+                  for j in jobs['jobs'] for step in j['steps']
+                  if step.get('conclusion') in ('failure','timed_out','cancelled')]
+        raise SourceFailure('Upstream '+run+' did not pass. '+', '.join(failed[:5]))
     artifacts = api(route+'/artifacts?per_page=100')
     need(len(jobs['jobs']) == jobs['total_count'] and len(artifacts['artifacts']) == artifacts['total_count'],
          'truncated receipt list')
@@ -106,8 +115,9 @@ def classification(raw):
     """Recompute metrics only when both frozen inputs exist. Never patch original evidence."""
     from guanshi_efficiency import delta, activity
     info = parse(raw['publication-report.json'])
-    if info['status']!='published' or info.get('alreadyPublished'):
-        return dict(status='no new confirmed publication')
+    need(info['status'] in ('published', 'checkpointed'), 'unconfirmed classification delivery')
+    if info['status']=='checkpointed' or info.get('alreadyPublished'):
+        return dict(status='checkpointed' if info['status']=='checkpointed' else 'already published')
     a, b = [parse(raw['efficiency-'+phase+'.json']) for phase in ('before','after')]
     need(a['run']==info['snapshotRun'] and b['sourceHash']==info['confirmedSourceHash']==info['expectedSourceHash']
          and re.fullmatch('[a-f0-9]{64}',b['sourceHash']), 'unbound classification measurement')
@@ -155,7 +165,9 @@ def audit_class(run):
 
 def observe(source='', run=''):
     if source==CLASSIFY:
-        return dict(scope='classification', sourceRun=run, batches=audit_class(run))
+        batches = audit_class(run)
+        scope = 'classification' if any('measurement' in b for b in batches) else 'no new classification publication'
+        return dict(scope=scope, sourceRun=run, batches=batches)
     need(source in ('',DAILY), 'unknown trigger')
     if source:
         meta, jobs, _ = details(run, source)
@@ -172,6 +184,14 @@ def observe(source='', run=''):
     proof = audit_page(snapshot)
     need(parse(read_site(MARK))['run']==snapshot['run'],'changed during Actions readback')
     return dict(scope='live', live=snapshot, workflow=proof)
+
+
+def latest_classification():
+    # Also catch a missed callback. A failed run must not be hidden by an older success.
+    rows = api('workflows/'+CLASSIFY+'/runs?branch=main&status=completed&per_page=5')['workflow_runs']
+    last = next((r for r in rows if r['conclusion']!='skipped'),None)
+    need(last is not None,'missing recent classification callback')
+    return observe(CLASSIFY,str(last['id']))
 
 
 def drill():
@@ -210,11 +230,16 @@ if __name__ == '__main__':
                 audit=os.environ['GITHUB_RUN_ID'],status='blocked')
     try:
         status.update(retry(lambda:observe(source,run)))
+        if not source:
+            status['lastClassification']=retry(latest_classification)
         if os.environ.get('RUN_DRILL')=='true':
             status['drill']=retry(drill)
-        status['status']='verified'
+        scope = status['result']['scope']
+        status['status']='verified' if scope in ('live','classification') else 'observed only'
     except Exception as err:
         status['failure']=type(err).__name__
+        if isinstance(err, SourceFailure):
+            status['upstream']=str(err)
         raise
     finally:
         path=root/'result.json'
@@ -223,10 +248,15 @@ if __name__ == '__main__':
         result=status.get('result',{})
         lines=['## Guanshi audit · '+status['status'], 'Trigger: '+status['source']+' '+run,
                'Scope: '+result.get('scope','unverified')]
+        if 'upstream' in status:
+            lines.append(status['upstream'])
         if 'live' in result:
             live=result['live']
             lines.append('Pages '+live['run']+' · '+str(live['companies'])+' companies · 5 fixed records · 0 preflight losses')
-        for batch in result.get('batches',[]):
+        related=status.get('lastClassification',{}).get('result',{})
+        if related:
+            lines.append('Latest classification '+related['sourceRun']+' · '+related['scope'])
+        for batch in result.get('batches',[])+related.get('batches',[]):
             lines.append('Classification: '+batch['status'])
         if 'drill' in status:
             lines.append('Isolated drill: 256 checked, 2 repaired, 0 repeat writes')

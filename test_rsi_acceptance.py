@@ -157,18 +157,70 @@ class Receipts(unittest.TestCase):
         meta=dict(id=44,path='.github/workflows/daily.yml',head_branch='main',
                   head_repository={'full_name':audit.REPO},status='completed',conclusion='success')
         for p in [dict(head_branch='test'),dict(head_repository={'full_name':'other'}),
-                  dict(conclusion='failure'),dict(status='queued'),dict(id=45)]:
+                  dict(status='queued'),dict(id=45)]:
             with patch('rsi_acceptance.api',return_value=dict(meta,**p)), self.assertRaises(ValueError):
                 audit.details('44','daily.yml')
+
+    def test_terminal_failure_and_non_delivery(self):
+        meta=dict(id=44,path='.github/workflows/daily.yml',head_branch='main',run_attempt=1,
+                  head_repository={'full_name':audit.REPO},status='completed',conclusion='failure')
+        jobs=dict(jobs=[dict(id=555,steps=[dict(number=22,conclusion='failure')])])
+        with patch('rsi_acceptance.api',side_effect=[meta,jobs]), self.assertRaisesRegex(
+                audit.SourceFailure,'job 555 step 22'):
+            delivery.retry(lambda: audit.observe(audit.DAILY,'44'),self.fail)
+        with patch('rsi_acceptance.audit_class',return_value=[]):
+            self.assertIn('no new',audit.observe(audit.CLASSIFY,'44')['scope'])
+        for state in ('saved_not_confirmed','publication_requested','unlock_blocked','unknown'):
+            with self.assertRaises(ValueError):
+                audit.classification({'publication-report.json':encode(dict(status=state))})
+        self.assertEqual(audit.classification({'publication-report.json':encode(
+            dict(status='checkpointed'))})['status'],'checkpointed')
+
+    def test_pinned_artifact_verified_and_negative_replay(self):
+        live = dict(run='44',companies=3)
+        proof = dict(live,baseline='40',checked=3,losses=[],reducedTotals={})
+        daily = Path('.github/workflows/daily.yml').read_text()
+        steps = [dict(name=line.strip()[8:],conclusion='success') for line in daily.splitlines()
+                 if line.strip().startswith('- name: ') and 'Retry Pages' not in line and 'Allow time' not in line]
+        jobs=[dict(name='update',conclusion='success',steps=steps)]
+        meta=dict(run_attempt=1,head_sha='a'*40,id=44)
+        arts=[dict(id=i,name=n,expired=False,size_in_bytes=1,digest='sha256:'+'b'*64,workflow_run=meta)
+              for i,n in enumerate(['github-pages','coverage-preflight-1','rsi-delivery-1'])]
+        stamp=dict(revision=meta['head_sha'],attempt='1')
+        before=dict(stamp,expected=live,directory=dict(checked=256,repaired=[]))
+        def check(after):
+            packs=[{'coverage-preflight.json':encode(proof)},
+                   {'prepare.json':encode(before),'confirm.json':encode(after)}]
+            with patch('rsi_acceptance.details',return_value=(meta,jobs,arts)), patch(
+                    'rsi_acceptance.files',side_effect=packs):
+                return audit.audit_page(live)
+        good=dict(stamp,result=live)
+        self.assertEqual(check(good)['verification'],'pinned delivery')
+        for patchdata in [dict(result=dict(live,run='45')),dict(attempt='2'),dict(revision='d'*40)]:
+            with self.assertRaisesRegex(ValueError,'deployed evidence'):
+                check(dict(good,**patchdata))
+
+    def test_backstop_does_not_cherry_pick_green_runs(self):
+        rows=[dict(id=3,conclusion='skipped'),dict(id=2,conclusion='failure'),dict(id=1,conclusion='success')]
+        with patch('rsi_acceptance.api',return_value=dict(workflow_runs=rows)), patch(
+                'rsi_acceptance.observe',side_effect=audit.SourceFailure('upstream')) as audit_run:
+            with self.assertRaises(audit.SourceFailure):
+                audit.latest_classification()
+            audit_run.assert_called_once_with(audit.CLASSIFY,'2')
 
     def test_sole_publisher_and_workflow_order(self):
         base=Path('.github/workflows')
         daily=(base/'daily.yml').read_text()
-        steps=['python3 publication_guard.py','rsi_delivery.py prepare','actions/upload-pages-artifact@',
+        pin = delivery.digest((base/'daily.yml').read_bytes())
+        self.assertIn("DAILY_HASH='"+pin+"'",Path('cloud-watch/watch.py').read_text())
+        steps=['python3 publication_guard.py' ,'rsi_delivery.py prepare','actions/upload-pages-artifact@',
                'actions/deploy-pages@','node site_acceptance.cjs','rsi_delivery.py confirm']
         self.assertEqual(steps,sorted(steps,key=daily.index))
         workflow=(base/'rsi-acceptance.yml').read_text()
         self.assertIn('workflow_run:',workflow)
+        for src in [audit.DAILY,audit.CLASSIFY]:
+            self.assertIn("'"+(base/src).read_text().splitlines()[0].removeprefix('name: ')+"'",workflow)
+        self.assertIn("'17 */4 * * *'",workflow)
         self.assertIn('schedule:',workflow)
         self.assertIn('persist-credentials: false',workflow)
         self.assertNotRegex(workflow,r'(?i)secrets\.|:\s*write\b|dispatches|deploy-pages|gh workflow run')
