@@ -42,6 +42,18 @@ def already_published(value, fetch=urlopen):
     return isinstance(data, dict) and data.get('sourceHash') == expected
 
 
+def newer_publication(value, baseline, check=already_published, fetch=urlopen):
+    """Business-only releases can preserve the classification hash."""
+    def marker():
+        request=Request('https://ethanshang777.github.io/guanshi-pilot/records/company-coverage.json?delivery='
+                        +str(time.time_ns()),headers={'Cache-Control':'no-cache'})
+        with fetch(request,timeout=25) as response:
+            data=json.load(response)
+        return str(data.get('run','')) if isinstance(data,dict) and data.get('publicationGuard')==1 else ''
+    run=marker()
+    return (run.isdigit() and int(run)>int(baseline) and check(value) and marker()==run)
+
+
 # Restoring the frozen history, checking coverage and uploading Pages can
 # take longer than seven minutes. A timeout still leaves the delivery pending.
 def wait_for_publication(value, timeout=900, interval=12, check=already_published,
@@ -320,7 +332,7 @@ def publish(output, repository):
     api(f'repos/{repository}/actions/workflows/daily.yml/dispatches', dispatch_payload(run_id,scope['fingerprint']))
     publication_report(output, value, 'publication_requested', snapshotRun=run_id,**scope_details)
     try:
-        confirmed = wait_for_publication(value)
+        confirmed = wait_for_publication(value,check=lambda data:newer_publication(data,run_id))
     except RuntimeError as error:
         publication_report(output, value, 'saved_not_confirmed', snapshotRun=run_id, reason=str(error),**scope_details)
         raise

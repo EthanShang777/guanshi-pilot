@@ -117,6 +117,20 @@ class ClassificationPublication(unittest.TestCase):
         fetch = lambda *args, **kwargs: BytesIO(json.dumps({'sourceHash': source_hash(value)}).encode())
         self.assertTrue(already_published(value, fetch))
 
+    def test_same_hash_waits_for_stable_new_guarded_snapshot(self):
+        from classification_publish import newer_publication
+        from io import BytesIO
+        def verified(runs,guard=1,match=True):
+            def load(*args,**kwargs):
+                return BytesIO(json.dumps(dict(run=runs.pop(0),publicationGuard=guard)).encode())
+            return newer_publication({},'91',lambda value:match,load)
+        self.assertFalse(verified(['91']))
+        self.assertFalse(verified(['90']))
+        self.assertFalse(verified(['92'],guard=0))
+        self.assertFalse(verified(['92'],match=False))
+        self.assertFalse(verified(['92','93']))
+        self.assertTrue(verified(['92','92']))
+
     def test_slow_pages_upload_must_still_match_the_expected_source(self):
         value={'schemaVersion':1,'companies':{}}
         clock=[0]
