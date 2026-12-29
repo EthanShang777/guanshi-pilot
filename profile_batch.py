@@ -713,7 +713,7 @@ def product_review_sample(tasks, attempted, documents):
                 # Shortlists only. Publication still re-fetches and validates.
                 for line in _sentences(page['text']):
                     if (not 16<=len(line)<=160 or SOURCE_INSTRUCTIONS.search(line)
-                            or re.search(r'合作|子公司|授权|客户|融资|投资|拟研发|计划|未来|并非|尚未|未曾|[<>@]|https?://|[0-9]{7}',line)
+                            or re.search(r'合作|联手|联合主办|会议|预告|日程|子公司|授权|客户|融资|投资|拟研发|计划|未来|并非|尚未|未曾|[<>@]|https?://|[0-9]{7}',line)
                             or not re.search(re.escape(name)+r'[^。；;!?]{0,24}(?:自研|自主研发|自主生产|推出|发布|打造)',line)):
                         continue
                     bucket=declarations.setdefault(k,[])
@@ -898,6 +898,22 @@ class ProductReview(w.Worker):
         return pages,errors
 
 
+def pause_unavailable_indexes(fetcher, providers, audit, failures):
+    """Under the search lock, count transport failures per host for this pass only."""
+    from urllib.parse import urlsplit
+    for name,endpoint,_ in providers:
+        code=audit.get('providers',{}).get(name)
+        if not code or code=='paused':
+            continue
+        host=urlsplit(endpoint).hostname
+        if code in ('unavailable','500','502','503','504'):
+            failures[host]+=1
+            if failures[host]>=3:
+                fetcher.paused.add(host)
+        else:
+            failures.pop(host,None)
+
+
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
     def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None,
@@ -920,6 +936,7 @@ class ParallelReview(w.Worker):
         directory_cache=evidence.directory_index(self.state,self.now())
         from threading import Lock
         search_lock=Lock()
+        search_failures=Counter()
         searches=0
         def one(k):
             if self.monotonic()>=self.deadline-30:
@@ -959,6 +976,7 @@ class ParallelReview(w.Worker):
                         searches+=1
                         audit={}
                         urls=destinations(self.fetcher,legal[k],source['name'],time.monotonic()+10,audit)
+                        pause_unavailable_indexes(self.fetcher,PROVIDERS,audit,search_failures)
                     local.report['indexProviders']=audit.get('providers',{})
                     local.report['indexQueries']=1
                     tried={e.get('url') for e in (t.get('result') or {}).get('fetchErrors',[])}

@@ -1667,6 +1667,19 @@ class AnnouncementDiscovery(unittest.TestCase):
         self.page=dict(finalUrl=self.site,sourceOwnership=self.owner,links=[self.link])
         self.pages={self.site:self.page}
 
+    def test_outage_is_per_host_and_consecutive_only(self):
+        from collections import Counter
+        from profile_batch import pause_unavailable_indexes
+        from types import SimpleNamespace
+        f=SimpleNamespace(paused={'limited.test'})
+        providers=[('a','https://down.test/','q'),('b','https://ok.test/','q')]
+        failures=Counter()
+        for code in ['unavailable','503','no-candidates','unavailable','unavailable']:
+            pause_unavailable_indexes(f,providers,{'providers':{'a':code,'b':'no-candidates'}},failures)
+        self.assertEqual(f.paused,{'limited.test'})
+        pause_unavailable_indexes(f,providers,{'providers':{'a':'502'}},failures)
+        self.assertEqual(f.paused,{'limited.test','down.test'})
+
     def test_same_host_model_detail_and_release_share_budget(self):
         from profile_batch import announcement_targets
         url=self.site+'products/xy-100'
@@ -1681,7 +1694,7 @@ class AnnouncementDiscovery(unittest.TestCase):
         from hashlib import sha256
         u=self.site
         claim='星蓝以自研的无人叉车机器人产品为核心提供标准化产品'
-        text='提供更多资料和服务支持，欢迎联系销售部门。\n星蓝与客户合作推出传感器新产品。\n'+claim
+        text='提供更多资料和服务支持，欢迎联系销售部门。\n星蓝与客户合作推出传感器新产品。\n星蓝联合主办机器人产业论坛日程重磅发布！\n'+claim
         docs={u:dict(finalUrl=u,text=text,contentHash=sha256(text.encode()).hexdigest())}
         r=dict(status='rule_unmatched',companyId=A,name='星蓝',sourceAssessments=[dict(self.owner,url=u)])
         task=dict(company=dict(name=r['name'],companyId=A),result=r)
