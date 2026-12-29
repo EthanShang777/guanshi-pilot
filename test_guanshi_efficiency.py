@@ -90,6 +90,9 @@ class RetryPriority(unittest.TestCase):
             stats = activity(root,before,after,{})
             self.assertEqual((stats['distinctCheckedLowerBound'],stats['productCheckedIds'],
                               stats['productCohortNewComplete']), (2,1,1))
+            self.assertEqual(stats['productCheckedByGaps'], {'0':0,'1':1,'2':0,'3':0})
+            save('coverage-sample', dict(run='70',attempted={A:['original',[3,3,1]],B:['reserved',[2,3,3]]}))
+            self.assertEqual(activity(root,before,after,{})['productCheckedByGaps']['1'],2)
             save('coverage-sample', dict(run='69',attempted={A:['original',[3,3,1]]}))
             self.assertNotIn('distinctCheckedLowerBound',activity(root,before,after,{}))
 

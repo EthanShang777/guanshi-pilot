@@ -131,6 +131,10 @@ def activity(folder, before, after, delivery):
             v[1] != before['rows'][k] for k, v in sample['attempted'].items()):
         raise ValueError('Attempted IDs do not match the baseline')
     result['productCheckedIds'] = len(checked)
+    # A scheduling lane is not a coverage grade. Count all attempted IDs,
+    # including control and protected slots, before joining other checks.
+    gaps = Counter(3-before['rows'][k].count(3) for k in checked)
+    result['productCheckedByGaps'] = {str(i): gaps[i] for i in range(4)}
     if 'productFunnel' in worker:
         funnel=worker['productFunnel']
         if funnel.get('attempted',0)!=len(checked):
