@@ -605,11 +605,17 @@ class RetainPinnedIntro(unittest.TestCase):
 class HeldIssuerTerms(unittest.TestCase):
     def test_exact_accepted_terms_only(self):
         from company_enrichment import retained_scan_intro
-        k='1716690ac447f1b61be4ca98'
-        intro={'terms': ['半导体电子信息产业', '半导体节能产业', '新能源产业'], 'url': 'https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/002129.phtml'}
-        digest='c664a886055a25be7ae0fb212510da4d90bb9b73fd6d77fc7caba9c2ec8016d6'
-        co=dict(companyId=k,name='TCL中环')
-        row=dict(name=co['name'],registeredName='TCL中环新能源科技股份有限公司',classification=dict(co,status='fetch_error'))
+        self.check_held('1d053f26d9a3df638bcecf04','新莱应材','昆山新莱洁净应用材料股份有限公司',
+                        '300260',['洁净不锈钢集成系统关键部件'],'1036e10e19c06b13b4be89737c1024d22be9f4075112daa09e61b247895c74ea')
+        self.check_held('1716690ac447f1b61be4ca98','TCL中环','TCL中环新能源科技股份有限公司',
+                        '002129',['半导体电子信息产业','半导体节能产业','新能源产业'],
+                        'c664a886055a25be7ae0fb212510da4d90bb9b73fd6d77fc7caba9c2ec8016d6')
+
+    def check_held(self,k,name,legal,code,terms,digest):
+        from company_enrichment import retained_scan_intro, ISSUER
+        intro=dict(terms=terms,url=ISSUER.format(code))
+        co=dict(companyId=k,name=name)
+        row=dict(name=name,registeredName=legal,classification=dict(co,status='fetch_error'))
         task=dict(active=True,company=dict(co,id=k),status='multi_business',
                   result=dict(co,status='multi_business',products=[{}]))
         def run(old=intro,fp=digest,subject=row,scan=task):
@@ -772,3 +778,29 @@ class ReviewedDirectoryTests(unittest.TestCase):
                            dict(sourceAssessments=[dict(source,ownerQuote='另一家企业')]),dict(reason='主体不符')):
                 self.assertIsNone(m.bound_public_statement(k,row,dict(task,result=result|change)))
             self.assertIsNone(m.bound_public_statement(k,dict(row,nameSources=[]),task))
+
+class CachedIssuerTest(unittest.TestCase):
+    def test_ticker_revision_and_terms_are_jointly_required(self):
+        import company_enrichment as m
+        from hashlib import sha256
+        k,e=next((k,v) for k,v in m.public_statements().items() if v.get('cachedTicker') and v['terms'])
+        code=e['cachedTicker']
+        co=dict(id=k,companyId=k,name=e['name'],rootId='root',registeredName=e['legal'])
+        row=dict(co,primaryId='root',classification=co,nameSources=[e['anchor']])
+        task=dict(active=True,result=co,company=co)
+        fact={f:e[f] for f in ('terms','url','hash')}
+        check=dict(code=code,identity=sha256(m.normalized_name(e['legal']).encode()).hexdigest(),fact=fact)
+        state=dict(companies={k:task},sourceDirectory=dict(tickers={k:code}),issuerChecks={k:check})
+        sources={e['url']:(None,e['terms'],e['hash'])}
+        def verify():
+            return m.cached_issuer_review(k,row,task,state,sources,e)
+        self.assertTrue(verify())
+        for change in (dict(hash='0'*64),dict(terms=[]),dict(url='https://other.example/')):
+            check['fact']=fact|change
+            self.assertIsNone(verify())
+        check['fact']=fact
+        sources['another']=sources[e['url']]
+        self.assertIsNone(verify())
+        sources.pop('another')
+        state['sourceDirectory']['tickers']['other']=code
+        self.assertIsNone(verify())

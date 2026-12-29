@@ -369,6 +369,7 @@ def requeued_display_name(key, row, task, sources, decision):
 # 52437813205. Bind each existing display to its stable ID, both names, full
 # public introduction (including URL and term order), and original source hash.
 _RECHECK_INTROS = {
+    '1d053f26d9a3df638bcecf04': '2ac302d7de640560b25188cadc9b23fec6ddd72b7d47f6bd0bd90d8f3796539e',
     '1716690ac447f1b61be4ca98': 'f34192e5b93b5b7d0457fb693de27c0bd9d881146a0f279884a3eaeac5eee081',
     'dbf0c4a7797a4eba614f5b74': 'e7a15b620350ecbb986f7a3ba52436418e66e63704db8bbcd118ada2f04f842a',
     '6173e6eed2ead366b07ac815': 'b5b783e005243186aa7a6ef26be960d452dddde4faea963f71ee9d31ad19bdeb',
@@ -388,8 +389,9 @@ def retained_scan_intro(k,row,task,sources,prior,recheck):
     public=row.get('classification') or {}
     # A held product proposal must not erase the previously displayed issuer
     # terms. Never publish the proposal or upgrade the original terms to a title.
-    if k=='1716690ac447f1b61be4ca98':
-        url=ISSUER.format('002129')
+    held_codes={'1716690ac447f1b61be4ca98':'002129','1d053f26d9a3df638bcecf04':'300260'}
+    if k in held_codes:
+        url=ISSUER.format(held_codes[k])
         if (set(sources)!={url} or task.get('active') is not True
                 or task.get('status')!='multi_business' or current.get('status')!='multi_business'
                 or public.get('status')!='fetch_error' or public.get('products')
@@ -823,7 +825,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='450038fc60bc9d23db42e1a1cefc1707e6d1ba491a1935b3357536ba8ed4f7df':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='c26e066a9524442b8c681bb100419f779426aaf40fefd37bdc85104370eccc00':
         raise ValueError('Public business review changed')
     return entries
 
@@ -869,6 +871,26 @@ def bound_public_statement(key,row,task):
                 or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
             return
     return {field:entry[field] for field in ('title','url','hash')}
+
+
+def cached_issuer_review(key,row,task,state,sources,entry):
+    # A taxonomy term and the full business sentence must be from the same page.
+    from business_queue import issuer_line, issuer_statement_current
+    code=entry['cachedTicker']
+    check=state.get('issuerChecks',{}).get(key,{})
+    fact=check.get('fact') or {}
+    url=entry['url']
+    terms=entry['terms']
+    expected={url:(None,terms,entry['hash'])} if terms else {}
+    if (not issuer_statement_current(key,row,state,dict(issuerCode=code))
+            or check.get('code')!=code or check.get('identity')!=sha256(normalized_name(entry['legal']).encode()).hexdigest()
+            or ISSUER.format(code)!=url or fact.get('url')!=url or fact.get('hash')!=entry['hash']
+            or sources!=expected or fact.get('terms')!=terms or any(term not in entry['title'] for term in terms)
+            or issuer_line(entry['title'])!=entry['title'] or task.get('profileHolds')
+            or fact.get('businessCandidate',entry['title'])!=entry['title']
+            or (row.get('subsector') or {}).get('url') not in (None,'',url)):
+        return
+    return bound_public_statement(key,row,task)
 
 
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
@@ -933,7 +955,14 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 or task.get('active') is False):
             yield k,'identity',None
             continue
-        if (not sources and k not in statements and k not in pending
+        reviewed=public_statements().get(k,{})
+        if reviewed.get('cachedTicker'):
+            if k not in statements and k not in pending and k not in state.get('deferredPublication',{}):
+                verified=cached_issuer_review(k,row,task,state,sources,reviewed)
+                if verified:
+                    yield k,'headline',verified
+                    continue
+        elif (not sources and k not in statements and k not in pending
                 and k not in state.get('deferredPublication',{}) and (k in public_statements() or k in exchange_originals())):
             verified=(exchange_original(k,row,task,state) if k in exchange_originals()
                       else bound_public_statement(k,row,task))
