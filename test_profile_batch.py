@@ -1593,3 +1593,36 @@ class DirectoryIdentity(unittest.TestCase):
             self.assertEqual(read.call_args.args[1],[site])
             self.assertEqual(pages,{site:{}})
             self.assertEqual(worker.report['registration'],'legalName')
+
+class RegistryRouting(unittest.TestCase):
+    def test_registry_only_is_not_a_failed_network_request(self):
+        from profile_batch import ProductReview
+        worker=ProductReview(make_state(A),None,lambda x:None)
+        url='https://www.qcc.com/firm/'+'e'*32+'.html'
+        with patch.object(w.Worker,'pages',return_value=({},{})) as read:
+            self.assertEqual(worker.pages({},[url]),({},{}))
+            read.assert_not_called()
+            self.assertEqual(worker.report['registryOnly'],1)
+            worker.pages({},[url,LINK])
+            self.assertEqual(read.call_args.args[1],[LINK])
+
+    def test_only_reorder_comparable_primary_work(self):
+        from profile_batch import order_primary_leads
+        state=make_state(A,B,C,D)
+        state['primaryReviewPending']=[A,B,C,D]
+        state['recentFinancing']=[C]
+        state['productSignals']={k:['a'*64,w.iso(NOW+timedelta(days=1))] for k in [B,C,D]}
+        groups={k:['prioritized',[1,1,0]] for k in [A,B,C,D]}
+        groups[B][0]='original'
+        for t in state['companies'].values():
+            t.update(status='queued',attempts=0,result={})
+            t['company'].update(inputSourceHash='a'*64,rootId='unknown',name='测试')
+        order=[A,B,C,D]
+        for k,t in state['companies'].items():
+            t.update(attempts=1,result=dict(companyId=k,status='queued'))
+        order_primary_leads(order,state,NOW,groups,{})
+        self.assertEqual(order,[D,B,C,A])
+        for held in ({D:LINK},{}):
+            order=[A,B,C,D]
+            order_primary_leads(order,state,NOW if held else NOW+timedelta(days=2),groups,held)
+            self.assertEqual(order,[A,B,C,D])

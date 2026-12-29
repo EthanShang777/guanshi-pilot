@@ -308,6 +308,36 @@ def prioritize_due_singles(order, spare, current, pending, rows, sample, rank, d
         order[i],order[other]=order[other],order[i]
 
 
+def order_primary_leads(order,state,now,evaluation,leads):
+    """Only reorder queued primary tasks inside their own equal-priority slots."""
+    primary=set(state.get('primaryReviewPending',()))
+    fixed=set(leads)|set(state.get('recentFinancing',()))|set(state.get('deferredPublication',{}))
+    signals=state['productSignals']
+    positions=defaultdict(list)
+    for i,k in enumerate(order):
+        group=evaluation.get(k,[])
+        if k not in primary or k in fixed or not group or group[0]!='prioritized':
+            continue
+        t=state['companies'][k]
+        c=t['company']
+        result=t.get('result') or {}
+        if (t['status']!='queued' or t.get('lastVerified')
+                or (result and (result.get('status')!='queued' or result.get('companyId')!=k
+                                or result.get('products') or result.get('diagnostics')))
+                or t.get('quarantinedClassifications') or t.get('requeueReason')
+                or any(c.get(f) for f in ('identityCandidates','legalCandidates','namesakes','redirect'))):
+            continue
+        positions[(*group[2:],w.priority_company(c),tuple(group[1]))].append(i)
+    def available(k):
+        signal=signals.get(k)
+        return bool(signal and signal[0] and signal[0]==state['companies'][k]['company'].get('inputSourceHash')
+                    and signal[1]>w.iso(now))
+    for slots in positions.values():
+        ranked=sorted((order[i] for i in slots),key=lambda k:not available(k))
+        for i,k in zip(slots,ranked,strict=True):
+            order[i]=k
+
+
 def select(state, now, limit, leads, *, coverage=None, sample=None):
     """Interleave double gaps, official leads, priority and overdue work."""
     frozen=protected(state)
@@ -457,6 +487,10 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         return select(state,now,limit,leads,coverage=coverage,sample=groups),{}
     order=select(state,now,len(tasks),leads,coverage=coverage,sample=groups)
     rows=coverage['rows']
+    if state.get('productSignals'):
+        fixed=set(leads)|set(held)|{k for k,v in (published or {}).items() if v.get('products')
+            or v.get('usingLastVerified') or v.get('status') in ('identity_conflict','source_conflict')}
+        order_primary_leads(order,state,now,groups,fixed)
     reserved=(set(leads)|set(held)|set(state.get('primaryReviewPending',()))|
               set(state.get('recentFinancing',()))|set(state.get('deferredPublication',{})))
     directory=state.get('sourceDirectory',{}).get('links',{})
@@ -622,8 +656,15 @@ class ProductReview(w.Worker):
 
     def pages(self,company,urls,offset=0,preferred_urls=()):
         from website_index import home
+        from business_queue import allowed
         pending=[url for url in urls if not evidence.INVESTOR_PAGE.fullmatch(url)]
         self.report['investorLinksSkipped']=len(urls)-len(pending)
+        if not preferred_urls:
+            usable=[url for url in pending if allowed(url)]
+            if pending and not usable:
+                self.report['registryOnly']=1
+                return {},{}
+            pending=usable
         row=getattr(self,'identity_row',{})
         legal=evidence.legal_owner(row)
         key=company.get('companyId')
@@ -741,6 +782,8 @@ class ParallelReview(w.Worker):
                         self.report['timeLimitReached']=True
                         continue
                     task,report,holds=result
+                    if report.get('registryOnly'):
+                        self.report['registryOnly']=self.report.get('registryOnly',0)+1
                     if report.get('registration'):
                         summary=self.report.setdefault('registrationChecks',{})
                         method=report['registration']
@@ -752,7 +795,8 @@ class ParallelReview(w.Worker):
                         # authorize a classification, business fact or publication.
                         status=task['status']
                         if status not in w.GOOD:
-                            route=('review_owner' if holds or status in ('identity_conflict','source_conflict')
+                            route=('find_source' if report.get('registryOnly') and not holds and status=='evidence_gap'
+                                   else 'review_owner' if holds or status in ('identity_conflict','source_conflict')
                                    else 'review_rule' if status=='rule_unmatched'
                                    else 'check_alternative' if status=='fetch_error'
                                    else 'review_heading' if k in headings and coverage['rows'][k][2]==3
