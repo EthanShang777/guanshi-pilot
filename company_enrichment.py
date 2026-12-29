@@ -825,12 +825,35 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='c26e066a9524442b8c681bb100419f779426aaf40fefd37bdc85104370eccc00':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='b94ed874fe80c743ef300a75bc3a978e396e7f0a936cedf87f46afdb72c1fb38':
         raise ValueError('Public business review changed')
     return entries
 
 
-def bound_public_statement(key,row,task):
+def projected_sector_matches(key,row,task,decision,entry):
+    """Bind an older unclassified check to the exact independently reviewed projection."""
+    from profile_evidence import sector_review_key, SECTORS
+    applied=row.get('profileEvidence') or {}
+    if (not decision or task.get('profileHolds') or not same_profile_proof(applied,decision)
+            or entry['legal']!=decision.get('legal')
+            or entry['name']!=applied.get('name') or entry['name']!=decision.get('name')
+            or row.get('primaryId')!=applied.get('root') or applied.get('root')!=decision.get('root')
+            or applied.get('label')!=decision.get('label')
+            or any(x.get('status') not in ('fetch_error','evidence_gap') or x.get('products')
+                   or x.get('usingLastVerified') for x in (task,task.get('result') or {},row.get('classification') or {}))):
+        return False
+    review=json.loads(Path(__file__).with_name('reviewed-archive-sectors.json').read_bytes()).get(key)
+    if not review:
+        return False
+    label,capture,ref,pin=review
+    return (pin==entry['sectorPin'] and ref[0]==entry['url'] and label==decision.get('label')
+            and SECTORS.get(label)==decision.get('root')
+            and any(proof.get('provider')=='qcc' and all(proof.get(f) for f in ('source','url','row'))
+                    and sector_review_key(key,entry['name'],entry['legal'],label,proof,capture,ref)==pin
+                    for proof in decision['proof']))
+
+
+def bound_public_statement(key,row,task,decision=None):
     from business_queue import allowed
     entry=public_statements().get(key)
     if not entry or task.get('active') is not True or task.get('quarantinedClassifications'):
@@ -865,8 +888,12 @@ def bound_public_statement(key,row,task):
                        or x.get('inputFingerprint')!=entry['reviewInput']
                        or x.get('checkedAt')!=entry['reviewedAt'] for x in (current,result))):
             return
-    for x in (company,task.get('result') or {},row.get('classification') or {}):
-        if (x.get('companyId')!=key or x.get('name')!=entry['name'] or x.get('rootId')!=row['primaryId']
+    projected=bool(entry.get('sectorPin'))
+    if projected and not projected_sector_matches(key,row,task,decision,entry):
+        return
+    for x in (company,result,current):
+        if (x.get('companyId')!=key or x.get('name')!=entry['name']
+                or x.get('rootId')!=row['primaryId'] and not (projected and x.get('rootId')=='unknown')
                 or x.get('status')=='source_conflict'
                 or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
             return
@@ -891,6 +918,53 @@ def cached_issuer_review(key,row,task,state,sources,entry):
             or (row.get('subsector') or {}).get('url') not in (None,'',url)):
         return
     return bound_public_statement(key,row,task)
+
+
+def retained_cached_exchange(k,row,task,state,sources,entry,prior,recheck):
+    """An unbound exchange directory may never replace or originate issuer text."""
+    from business_queue import issuer_review_current, issuer_line
+    public=row.get('classification') or {}
+    result=task.get('result') or {}
+    co=task.get('company') or {}
+    code=entry['cachedTicker']
+    base='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
+    checks=result.get('sourceAssessments') or []
+    check=state.get('issuerChecks',{}).get(k,{})
+    fact=check.get('fact') or {}
+    url=entry['url']
+    title=entry['title']
+    terms=entry['terms']
+    if (not code.startswith('6') or not issuer_review_current(k,state,dict(issuerCode=code))
+            or row.get('nameSources')!=[base+'?COMPANY_CODE='+code]
+            or entry.get('anchor')!=row['nameSources'][0] or task.get('active') is not True
+            or task.get('status')!='identity_conflict' or result.get('status')!='identity_conflict'
+            or public.get('status')!='fetch_error' or not product_source_gap(task,row)
+            or public.get('sourceAssessments') or task.get('lastVerified') or task.get('profileHolds')
+            or task.get('quarantinedClassifications') or len(checks)!=1
+            or checks[0].get('kind')!='regulatory' or checks[0].get('companyId')!=k
+            or checks[0].get('url')!=base or checks[0].get('sourceUrl')!=base
+            or not public.get('inputFingerprint') or public['inputFingerprint']!=result.get('inputFingerprint')
+            or any(x.get('products') or x.get('evidence') or x.get('usingLastVerified')
+                   or any((x.get('diagnostics') or {}).get('counts',{}).get(f)!=0
+                          for f in ('ambiguousMatches','matchedProducts','boundPages','productStatements'))
+                   for x in (public,result))
+            or co.get('id')!=k or row.get('registeredName')!=entry['legal']
+            or co.get('registeredName') not in (None,'',entry['legal']) or row['name']!=entry['name']
+            or any(x.get('companyId')!=k or x.get('name')!=row['name'] or x.get('rootId')!=row.get('primaryId')
+                   for x in (co,result,public))
+            or any(x.get(f) for x in (row,co) for f in
+                   ('namesakes','identityCandidates','legalCandidates','identityWarning','redirect'))
+            or check.get('code')!=code or check.get('identity')!=sha256(normalized_name(entry['legal']).encode()).hexdigest()
+            or url!=ISSUER.format(code) or not terms or fact.get('terms')!=terms
+            or fact.get('hash')!=entry['hash'] or fact.get('url')!=url
+            or sources!={url:(None,terms,entry['hash'])} or any(t not in title for t in terms)
+            or fact.get('businessCandidate',title)!=title or issuer_line(title)!=title
+            or (row.get('subsector') or {}).get('url') not in (None,'',url)):
+        return
+    if recheck is not None:
+        recheck.add(k)
+    if (prior or {}).get(k)==dict(title=title,url=url):
+        return dict(title=title,url=url,hash=entry['hash'])
 
 
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
@@ -962,10 +1036,14 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 if verified:
                     yield k,'headline',verified
                     continue
+                saved=retained_cached_exchange(k,row,task,state,sources,reviewed,prior,recheck)
+                if saved:
+                    yield k,'retained',saved
+                    continue
         elif (not sources and k not in statements and k not in pending
                 and k not in state.get('deferredPublication',{}) and (k in public_statements() or k in exchange_originals())):
             verified=(exchange_original(k,row,task,state) if k in exchange_originals()
-                      else bound_public_statement(k,row,task))
+                      else bound_public_statement(k,row,task,state.get('profileDecisions',{}).get(k)))
             ticker=public_statements().get(k,{}).get('ticker')
             if ticker:
                 codes=state.get('sourceDirectory',{}).get('tickers',{})

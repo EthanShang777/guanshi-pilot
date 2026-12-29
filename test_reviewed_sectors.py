@@ -68,3 +68,25 @@ class TestReviewedArchive(unittest.TestCase):
     def test_current_label_takes_precedence(self):
         d=self.run_case(rows=[self.row,dict(self.row,provider='direct',label='医疗器械')])
         self.assertEqual(d['root'],'health')
+
+    def test_public_statement_requires_exact_sector_proof(self):
+        import company_enrichment as m
+        k=self.key
+        d=self.run_case()
+        entry=dict(name=self.name,legal=self.legal,url=self.ref[0],hash='a'*64,
+                   sectorPin=self.map[k][-1],title='模拟与嵌入式芯片设计企业')
+        c=dict(companyId=k,id=k,name=self.name,rootId='unknown',status='fetch_error')
+        task=dict(active=True,company=c,result=c,status='fetch_error')
+        row=dict(name=self.name,registeredName=self.legal,classification=c,primaryId=d['root'],profileEvidence=d)
+        with patch.object(m,'public_statements',return_value={k:entry}),patch.object(Path,'read_bytes',return_value=json.dumps(self.map).encode()):
+            check=lambda r,t,v:m.bound_public_statement(k,r,t,v)
+            self.assertEqual(check(row,task,d)['title'],entry['title'])
+            for field in ('name','legal','root','label','proof'):
+                self.assertIsNone(check(row,task,dict(d,**{field:None})))
+            for change in [dict(primaryId='other'),dict(registeredName='其他有限公司'),dict(namesakes=True),
+                           dict(classification=dict(c,rootId='other')),dict(classification=dict(c,status='source_conflict'))]:
+                self.assertIsNone(check(row|change,task,d))
+            self.assertIsNone(check(row,task|dict(profileHolds=['conflict']),d))
+            self.assertIsNone(check(row,task|dict(result=c|dict(products=['x'])),d))
+            entry['sectorPin']='b'*64
+            self.assertIsNone(check(row,task,d))

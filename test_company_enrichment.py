@@ -728,6 +728,9 @@ class BoundStatements(unittest.TestCase):
             row=dict(name=item['name'],registeredName=item['legal'],classification=base,
                      nameSources=[item.get('anchor')],primaryId='root')
             task=dict(active=True,company=dict(base,id=k),result=base)
+            if item.get('sectorPin'):
+                self.assertIsNone(m.bound_public_statement(k,row,task))
+                continue
             proof=m.bound_public_statement(k,row,task)
             self.assertEqual(proof,{field:item[field] for field in ('url','hash','title')})
             self.assertNotIn('qcc.com',proof['url'])
@@ -804,3 +807,40 @@ class CachedIssuerTest(unittest.TestCase):
         sources.pop('another')
         state['sourceDirectory']['tickers']['other']=code
         self.assertIsNone(verify())
+
+class RetainRegulatory(unittest.TestCase):
+    def test_prior_text_is_required_and_product_conflict_stays(self):
+        import company_enrichment as m
+        from hashlib import sha256
+        k='d830c1ae311471d73d72c329'
+        e=m.public_statements()[k]
+        code=e['cachedTicker']
+        co=dict(id=k,companyId=k,name=e['name'],rootId='root',registeredName=e['legal'])
+        base=e['anchor'].split('?')[0]
+        page=dict(companyId=k,kind='regulatory',url=base,sourceUrl=base)
+        counts=dict(ambiguousMatches=0,matchedProducts=0,boundPages=0,productStatements=0)
+        public=dict(co,status='fetch_error',inputFingerprint='same',diagnostics=dict(counts=counts))
+        result=dict(public,status='identity_conflict',sourceAssessments=[page],
+                    reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。')
+        row=dict(co,primaryId='root',classification=public,nameSources=[e['anchor']])
+        task=dict(active=True,result=result,company=co,status='identity_conflict')
+        fact={f:e[f] for f in ('terms','url','hash')}
+        check=dict(code=code,identity=sha256(m.normalized_name(e['legal']).encode()).hexdigest(),fact=fact)
+        state=dict(companies={k:task},sourceDirectory=dict(tickers={k:code}),issuerChecks={k:check})
+        sources={e['url']:(None,e['terms'],e['hash'])}
+        old={k:dict(title=e['title'],url=e['url'])}
+        todo=set()
+        def check_old(prior=old):
+            return m.retained_cached_exchange(k,row,task,state,sources,e,prior,todo)
+        self.assertIsNone(check_old({}))
+        self.assertEqual(todo,{k})
+        self.assertEqual(check_old()['title'],e['title'])
+        self.assertEqual(result['status'],'identity_conflict')
+        self.assertIsNone(check_old({k:dict(old[k],title='其他')}))
+        for change in [dict(products=['x']),dict(inputFingerprint='new'),
+                       dict(sourceAssessments=[page,page]),dict(sourceAssessments=[page|dict(kind='third_party')])]:
+            task['result']=result|change
+            self.assertIsNone(check_old())
+        task['result']=result
+        state['sourceDirectory']['tickers']['other']=code
+        self.assertIsNone(check_old())
