@@ -688,3 +688,28 @@ class ExchangeRetention(unittest.TestCase):
         self.assertFalse(retained(accepted,check=dict(issuer,code='600001')))
         task['result']['sourceAssessments'][0]['kind']='third_party'
         self.assertFalse(retained(accepted))
+
+class RegistryBusiness(unittest.TestCase):
+    def test_regulatory_only_product_gap_requires_pinned_business_and_same_scan(self):
+        import company_enrichment as m
+        k=next(iter(m.registry_business()))
+        legal,code,fp,line=m.issuer_reviews()[k]
+        origin='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
+        if not code.startswith('6'):
+            origin='https://www.szse.cn/market/product/stock/list/index.html'
+        anchor=origin+'?COMPANY_CODE='+code if code.startswith('6') else origin
+        co=dict(id=k,companyId=k,name='同一企业',rootId='materials')
+        counts=dict(readablePages=1,matchedProducts=0,boundPages=0,ambiguousMatches=0)
+        result=dict(co,status='identity_conflict',checkedAt='2026-12-19T00:00:00Z',inputFingerprint='1'*64,
+                    diagnostics=dict(counts=counts),reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。')
+        page=dict(companyId=k,kind='regulatory',url=origin,sourceUrl=origin)
+        task=dict(company=co,result=dict(result,sourceAssessments=[page]),status='identity_conflict')
+        row=dict(name=co['name'],registeredName=legal,classification=result,nameSources=[anchor],primaryId='materials')
+        def run(r=row,t=task):
+            return m.registry_business_only(k,r,t,code)
+        self.assertTrue(run())
+        self.assertFalse(run(dict(row,nameSources=[])))
+        for change in [dict(checkedAt='later'),dict(inputFingerprint='x'),dict(reason='主体不符'),dict(products=[{}])]:
+            self.assertFalse(run(dict(row,classification=result|change)))
+        for change in [dict(kind='third_party'),dict(companyId='other'),dict(ownerQuote='其他企业')]:
+            self.assertFalse(run(t=dict(task,result=dict(result,sourceAssessments=[page|change]))))

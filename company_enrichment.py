@@ -586,6 +586,46 @@ def _issuer_line(key, row, state, sources):
     return dict(title=line,url=url,hash=digest)
 
 
+@lru_cache(None)
+def registry_business():
+    return frozenset(json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['registryBusiness'])
+
+
+def registry_business_only(key,row,task,code):
+    """The exchange list is insufficient for products. An independently reviewed
+    issuer business field may stand on its own for an exact, pinned identity."""
+    if key not in registry_business():
+        return False
+    sha='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
+    sz='https://www.szse.cn/market/product/stock/list/index.html'
+    registry=sha if code.startswith('6') else sz
+    anchor=sha+'?COMPANY_CODE='+code if code.startswith('6') else sz
+    public=row.get('classification') or {}
+    result=task['result']
+    checks=result.get('sourceAssessments') or []
+    if (row.get('nameSources')!=[anchor] or not product_source_gap(task,row)
+            or not row.get('primaryId') or task.get('lastVerified') or task.get('profileHolds')
+            or task.get('status')!='identity_conflict'
+            or not public.get('checkedAt') or public['checkedAt']!=result.get('checkedAt')
+            or not public.get('inputFingerprint') or public['inputFingerprint']!=result.get('inputFingerprint')
+            or public.get('reason')!=result.get('reason') or public.get('usingLastVerified')
+            or len(checks)!=1 or checks[0].get('kind')!='regulatory'
+            or checks[0].get('companyId')!=key or checks[0].get('ownerQuote')
+            or checks[0].get('url')!=registry or checks[0].get('sourceUrl')!=registry
+            or any(x.get('companyId')!=key or x.get('name')!=row['name']
+                   or x.get('rootId')!=row['primaryId'] or x.get('identityWarning')
+                   or x.get('legalCandidates') or x.get('redirect')
+                   for x in (task['company'],public,result))):
+        return False
+    for x in (public,result):
+        counts=(x.get('diagnostics') or {}).get('counts',{})
+        if (x.get('products') or x.get('evidence') or x.get('status')!='identity_conflict'
+                or counts.get('readablePages')!=1
+                or any(counts.get(f)!=0 for f in ('boundPages','ambiguousMatches','matchedProducts'))):
+            return False
+    return True
+
+
 def reviewed_issuer(key, row, state, sources):
     """Only unconflicted companies may receive a new issuer statement."""
     proof = _issuer_line(key, row, state, sources)
@@ -594,6 +634,8 @@ def reviewed_issuer(key, row, state, sources):
     task = state['companies'][key]
     if any(obj.get('status') == 'identity_conflict'
            for obj in (task, task['result'], row.get('classification') or {})):
+        if registry_business_only(key,row,task,state['issuerChecks'][key]['code']):
+            return proof
         return
     claim = dict(text=proof['title'], url=proof['url'], hash=proof['hash'], method='original')
     if statement_matches_sources(key, row['registeredName'], task, claim, sources):
