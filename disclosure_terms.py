@@ -61,6 +61,10 @@ def financing_amount(title, body):
            and not HISTORY.search(s) and not re.search('包括本轮|至此|已累计|以来',s)
            for s in re.split('[。！？；]',body)):
         return ''
+    from disclosure_scope import scoped_total
+    total=scoped_total(title,body)
+    if total:
+        return total
     primary=''
     for source,text in [('body',body),('title',title)]:
         results=set()
@@ -137,7 +141,8 @@ def roles(body):
     body=body.replace('，及包括','、')
     body=re.sub(r'[（(](?:排名|顺序|排序)不分先后[）)]','',body)
     body=re.sub(r'(?:领投|跟投)、',lambda m:m[0][:-1]+'，',body)
-    names,explicit=[],[]
+    from disclosure_scope import exclusive_parties
+    names,explicit=exclusive_parties(body),[]
     for sentence in re.split(r'[。！？\n]',body):
         sentence=sentence.strip()
         if not sentence:

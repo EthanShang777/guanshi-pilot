@@ -14,7 +14,7 @@ STATE = Path("ledger.json")
 SEED = "三有利康"
 ROW = re.compile(r'<h1>\s*<a[^>]+href="(/flash/(\d{8})-\d+\.html)"[^>]*>(.*?)</a>\s*</h1>\s*<p>(.*?)<span', re.S)
 COMPANY = re.compile(r'^(.{1,36}?)(?:宣布完成|宣布获得|已完成|再次获得|再获|完成|获得|获)')
-ROUND = re.compile(r'(?:Pre[-－ ]?)?[A-H][＋+\d-]*\s*轮|种子轮|天使轮|战略融资', re.I)
+from disclosure_scope import STAGE as ROUND, subject, review_multiple, canonical, reported_stage
 
 def fetch(url, *args):
     return subprocess.check_output(["curl", "-fsSL", "--retry", "3", "--max-time", "45", *args, url]).decode()
@@ -56,7 +56,7 @@ def scan(state):
     retry = []
     for event in state.get('events', []):
         if (not str(event['id']).isdigit() or event.get('first_close')
-                or (event.get('investors') and event.get('amount_display')) or pinned(event)
+                or (event.get('investors') and event.get('amount_display') and event.get('round')) or pinned(event)
                 or not 0 < (date.fromisoformat(cutoff)-date.fromisoformat(event['day'])).days <= 14):
             continue
         path = "/flash/" + event["day"].replace("-","") + "-" + str(event["id"]) + ".html"
@@ -74,6 +74,8 @@ def scan(state):
     return selected
 
 def registered_name(company, body):
+    if (name:=subject(company,body)):
+        return name
     # Only accept direct apposition in the financing subject, never an investor.
     prefix = re.split(r'完成|获得|宣布|融资|投资方|[。；]', body, maxsplit=1)[0]
     clause = re.match(r'^(?:近日，?|日前，?)?([一-龥A-Za-z0-9（）]{4,55}(?:有限公司|有限责任公司))[（(](?:以下)?简称[：: ]?[“"「]?'+re.escape(company)+r'[”"」]?[）)]',prefix.strip())
@@ -102,6 +104,12 @@ BUSINESS_TERMS = {
 def classify(company, body):
     if company in COMPANY_SECTORS:
         return COMPANY_SECTORS[company]
+    lead=body.split('。')[0]
+    if company and company in lead:
+        if re.search(r'AI for Science物质科学智能研发企业[^，。]{0,50}'+re.escape(company),lead,re.I):
+            return '人工智能'
+        if re.search(r'聚焦[^。]{0,32}AI虚拟器官[^。]{0,65}的'+re.escape(company),lead):
+            return '医疗健康'
     matches = [sector for sector,terms in BUSINESS_TERMS.items() if any(word in body for word in terms)]
     return matches[0] if len(matches)==1 else "待归类"
 
@@ -125,8 +133,7 @@ def apply(state, rows):
         company = m[1].strip(' ，：“”')
         if company.endswith('连续') and title[len(m[1]):].startswith('完成'):
             company=company[:-2]
-        match = ROUND.search(title) or ROUND.search(body)
-        stage = match[0].replace(' ','').upper() if match else ''
+        stage = reported_stage(title,body)
         legal = registered_name(company,body)
         parties = investors(body)
         if not parties and re.search(r'投资方(?:为|包括)', body):
@@ -154,6 +161,11 @@ def apply(state, rows):
                 # The retry window may fill an empty field. A new parser must
                 # not append a second spelling of an already recorded party.
                 parties=[]
+            if (stage and not existing.get('round') and not existing.get('first_close') and not pinned(existing)
+                    and url in existing['sources'] and existing['company']==company and existing['day']==day
+                    and ROUND.search(title) and not re.search('首次交割|首关|拟完成|此前|上轮|累计',body)
+                    and len({canonical(m[0]) for m in ROUND.finditer(title+'。'+body)})==1):
+                existing['round']=stage
             if amount and not existing.get("amount_display"):
                 existing["amount_display"] = amount
             if existing.get("sector","待归类")=="待归类":
@@ -167,6 +179,18 @@ def apply(state, rows):
                                round=stage,first_close=('首次交割' in body or '首关' in body),investors=parties,sources=[url]))
             if amount: events[-1]["amount_display"] = amount
         target = existing or events[-1]
+        if target['company']==company and url in target['sources'] and not pinned(target):
+            from disclosure_scope import observe
+            fact=observe(company,title,body,url)
+            fact['fields']={
+                'round':stage or None, 'amount':amount or None, 'investors':investors(body),
+                'sector':classify(company,body)
+            }
+            if not amount:
+                fact['amountStatus']=('explicitly_undisclosed' if re.search(
+                    r'(?:本轮|本次)(?:融资)?(?:金额|融资额)(?:暂未|未)(?:披露|公开|公布)',body)
+                    else 'needs_review' if re.search(r'亿|万元|累计|估值',title+body) else 'not_mentioned')
+            target.setdefault('disclosureEvidence',{})[url]=fact
         # Keep evidence keyed to the original report, not a second financing row.
         from daily_profile import extract
         hint=extract(company,legal,body)
@@ -462,6 +486,7 @@ if __name__=='__main__':
     previous_ids={e['id'] for e in state['events']}
     scanned=scan(state)
     rows,held=split(scanned)
+    review_multiple(state,held)
     today=datetime.now(ZONE).date()
     feeds=list(reports())
     apply(state,rows)
@@ -470,6 +495,7 @@ if __name__=='__main__':
     merge(state,held,feeds,today,fresh=fresh)
     snapshot=json.dumps(state,ensure_ascii=False,indent=2)+'\n'
     if args.replay_check:
+        review_multiple(state,held)
         apply(state,rows)
         merge(state,held,feeds,today,fresh=fresh)
         assert snapshot==json.dumps(state,ensure_ascii=False,indent=2)+'\n','重复运行改变了总账'

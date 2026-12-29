@@ -13,9 +13,10 @@ REVIEWED={
 }
 
 def split(rows):
+    from disclosure_scope import MULTIPLE
     single,held=[],[]
     for row in rows:
-        (held if MULTI.search(row[2]) else single).append(row)
+        (held if MULTI.search(row[2]) or MULTIPLE.search(row[2]) or MULTIPLE.search(row[3].split("。")[0]) else single).append(row)
     return single,held
 
 def index_names(today):
@@ -76,7 +77,7 @@ def merge(state,held,feeds,today,lookup=index_names,*,fresh=()):
             for r in report.get(key,{}).get('rows',[]):
                 if (r.get('source')==key and re.fullmatch(LINK[key],r['url'])
                         and cutoff<=r['day']<=today.isoformat()):
-                    pending[r['url']]=r
+                    pending[r['url']]=dict(r,review=True) if key in ('qbitai','ithome') else r
     grouped=defaultdict(list)
     known={u for e in events for u in e['sources']}
     for url,r in pending.items():

@@ -11,8 +11,12 @@ FEEDS = {
     'jiemian': 'https://www.jiemian.com/lists/65.html',
     '36kr': 'https://www.36kr.com/newsflashes',
     'cls': 'https://www.cls.cn/subject/10317',
+    'qbitai': 'https://www.qbitai.com/feed',
+    'ithome': 'https://www.ithome.com/rss/',
 }
 LINK = {
+    'qbitai': r'https://www\.qbitai\.com/\d{4}/\d{2}/\d+\.html',
+    'ithome': r'https://www\.ithome\.com/\d+/\d+/\d+\.htm',
     'pedaily': r'https://m\.pedaily\.cn/first/\d+\.shtml',
     'jiemian': r'https://www\.jiemian\.com/article/\d+\.html',
     '36kr': r'https://www\.36kr\.com/newsflashes/\d+',
@@ -31,6 +35,24 @@ def day(stamp):
     return datetime.fromtimestamp(int(stamp),ZONE).date().isoformat()
 
 def parse(key, data):
+    if key in ('qbitai','ithome'):
+        import xml.etree.ElementTree as ET
+        from email.utils import parsedate_to_datetime
+        if '<!DOCTYPE' in data.upper() or '<!ENTITY' in data.upper():
+            raise ValueError('Untrusted XML declarations')
+        for item in ET.fromstring(data).findall('./channel/item')[:100]:
+            url=(item.findtext('link') or '').strip()
+            if not re.fullmatch(LINK[key],url):
+                continue
+            try:
+                stamp=parsedate_to_datetime(item.findtext('pubDate') or '')
+                if stamp.tzinfo is None:
+                    continue
+            except (TypeError,ValueError,OverflowError):
+                continue
+            raw=item.findtext('{http://purl.org/rss/1.0/modules/content/}encoded') or item.findtext('description') or ''
+            yield stamp.astimezone(ZONE).date().isoformat(),url,text(item.findtext('title') or ''),text(raw)
+        return
     if key=='pedaily':
         for link,title,when,body in re.findall(r'<li data-url="(/first/\d+.shtml)"[^>]*data-title="([^"]+)"[^>]*data-time="([0-9-]+) [^"]+"[^>]*>.*?<div class="txt">(.*?)</div>',data,re.S):
             yield when,'https://m.pedaily.cn'+link,text(title),text(body)
@@ -62,12 +84,14 @@ def observation(key,when,url,title,body):
     match=COMPANY.search(title)
     if not match:return
     name=match[1].strip('“”「」 ')
-    stage=STAGE.search(title) or STAGE.search(body[:65])
-    stage=stage[0].replace('＋','+').upper() if stage else ''
+    from disclosure_scope import STAGE as scoped_stage, canonical, MULTIPLE
+    stage=scoped_stage.search(title) or STAGE.search(title) or scoped_stage.search(body[:100]) or STAGE.search(body[:65])
+    stage=canonical(stage[0]) if stage else ''
     if stage.startswith('战略'):stage='战略轮'
     if key=='jiemian' and (full:=re.search(r'^(?:\d+月\d+日，)?([\w·]{2,25})宣布完成',body)):
         if full[1].startswith(name):name=full[1]
-    review=bool(MULTI.search(title) or re.search(r'拟|计划|寻求|传闻|或将|累计|基金设立|周报|半年内',title.split('，')[0]))
+    # RSS may syndicate an existing story. It cannot serve as an independent vote.
+    review=bool(key in ('qbitai','ithome') or MULTIPLE.search(body.split('。')[0]) or MULTI.search(title) or re.search(r'拟|计划|寻求|传闻|或将|累计|基金设立|周报|半年内',title.split('，')[0]))
     names,explicit=roles(body)
     actors=[x for x in names if not re.search('某|旗下|投资方|本轮|财务顾问',x)]
     from daily_profile import extract

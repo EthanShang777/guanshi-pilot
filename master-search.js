@@ -312,7 +312,7 @@ function setupArchiveForm(form){
           for(const value of [r[10],r[3],r[5],r[6],r[7].join('、'),r[8],[r[4],r[9]].filter(Boolean).join(' / ')]){
             tr.insertCell().textContent=value||'未记录';
           }
-          tr.cells[3].replaceChildren(anchor(r[5]||'事件详情','deal.html?id='+r[0]));
+          tr.cells[3].replaceChildren(anchor(r[5]||'轮次待核实','deal.html?id='+r[0]));
           if(work){
             formatMoney(tr.cells[4]);formatMoney(tr.cells[6]);
             if(r[7].length)tr.cells[5].replaceChildren(...r[7].map((name,index)=>{
@@ -328,8 +328,9 @@ function setupArchiveForm(form){
               const ref=anchor('研究进展',items[0].href);
               ref.className='flow-profile';ref.title=items[0].title;company.append(ref);
             });
+            if(!r[7].length)parts.textContent='投资方待核实';
             renderParties(parts,r[7],ids);
-            tr.cells[4].textContent=r[6]||'金额未披露';
+            tr.cells[4].textContent=r[6]||'金额待核实';
             tr.cells[2].textContent=r[3]||'日期未披露';
           }
           if(r[9]){
