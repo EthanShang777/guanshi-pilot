@@ -549,3 +549,44 @@ class SyncFinancingTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class FlashFillTest(unittest.TestCase):
+    def test_empty_fields_only_replay_and_conflicts(self):
+        path=Path('historical-financing/reviewed-flash-fills.json')
+        reports=json.loads(path.read_bytes())
+        with sqlite3.connect(':memory:') as db:
+            db.row_factory=sqlite3.Row
+            db.execute('CREATE TABLE financing_events ('+','.join(k+' TEXT' for k in financing.FIELDS)+')')
+            def insert(row):
+                db.execute('INSERT INTO financing_events VALUES ('+','.join('?' for _ in financing.FIELDS)+')',
+                           [row[k] for k in financing.FIELDS])
+            for item in reports:
+                src=item['expected']
+                insert(financing.daily_row(dict(id=item['event'].split(':')[-1],company=item['name'],
+                       day=item['date'],sources=[item['url']],round=src['stage'],
+                       amount_display=src['amount'],investors=src['investors'])))
+            first=reports[0]
+            insert(event('other',first['legal'],'A轮',day=first['date']))
+            db.execute("UPDATE financing_events SET amount='old' WHERE event_id='cv:flash:90407'")
+            financing.sync_flash_fills(db,path)
+            def get(n):
+                return db.execute("SELECT * FROM financing_events WHERE event_id=?",['cv:flash:'+n]).fetchone()
+            self.assertEqual(get('90406')['round'],'')
+            self.assertEqual(get('90407')['amount'],'old')
+            self.assertEqual(get('90408')['primary_sector'],'医疗健康')
+            db.execute("DELETE FROM financing_events WHERE event_id='cv:flash:other'")
+            db.execute("UPDATE financing_events SET amount='' WHERE event_id='cv:flash:90407'")
+            financing.sync_flash_fills(db,path)
+            self.assertEqual(len(json.loads(get('90406')['investors_json'])),19)
+            self.assertEqual(get('90407')['round'],'种子轮')
+            self.assertEqual(len(json.loads(get('90407')['investors_json'])),3)
+            count=db.total_changes
+            financing.sync_flash_fills(db,path)
+            self.assertEqual(count,db.total_changes)
+
+    def test_unreviewed_payload(self):
+        from unittest.mock import Mock
+        path=Mock()
+        path.read_bytes.return_value=b'[]'
+        with self.assertRaisesRegex(ValueError,'file changed'):
+            financing.sync_flash_fills(None,path)

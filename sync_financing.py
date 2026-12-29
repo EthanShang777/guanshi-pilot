@@ -577,7 +577,69 @@ def pending_historical_corrections(db, batches, *, holds=None):
     return pending
 
 
+def sync_flash_fills(db, path):
+    """Only fill the reviewed fields on the original single-source CV event.
+    Unassigned daily events use the event key for their public company ID.
+    Never infer an attachment to a similarly named historical entity.
+    """
+    from financing_replay import PINS, DAY
+    payload=path.read_bytes()
+    if sha256(payload).hexdigest()!='2b6ffed3df42e27673b17553bf7ea85c79f7caaf43c72cf4e6bf161cee76eb3d':
+        raise ValueError('Reviewed flash file changed')
+    reports=json.loads(payload)
+    for item in reports:
+        eid=item['event']
+        n=eid.removeprefix('cv:flash:')
+        url=item['url']
+        if (n not in ('90406','90407','90408') or eid!='cv:flash:'+n or item['date']!=DAY
+                or url!='https://www.chinaventure.com.cn/flash/20261228-'+n+'.html'
+                or PINS[n]!=(item['name'],item['bodyHash'])
+                or stable_id('company',eid)!=item['companyKey']
+                or item['name'] not in item['legal'] or not item['legal'].endswith('有限公司')):
+            raise ValueError('Unbound reviewed flash')
+        original=item['expected']
+        before=daily_row(dict(id=n,company=item['name'],day=DAY,sources=[url],
+                              round=original['stage'],amount_display=original['amount'],investors=original['investors']))
+        after=before.copy()
+        for field in ('round','amount'):
+            if before[field] and before[field]!=item[field]:
+                raise ValueError('Refusing to replace an existing disclosure')
+            after[field]=item[field]
+        if original['investors']:
+            if original['investors']!=item['investors']:
+                raise ValueError('Existing participants differ')
+        else:
+            after['investors_json']=packed([dict(name=name,role='领投' if name in item['lead'] else None,
+                                                 amount=None) for name in item['investors']])
+        if item['sector']:
+            after.update(primary_sector=item['sector'],sector=item['sector'],sector_source=url)
+        changes=[k for k in FIELDS if before[k]!=after[k]]
+        current=query(db,'SELECT * FROM financing_events WHERE event_id=?',[eid])
+        if len(current)==1 and all(current[0][k]==after[k] for k in FIELDS):
+            print('Flash already covered',eid)
+            continue
+        if len(current)!=1 or any(current[0][k]!=before[k] for k in FIELDS):
+            print('Flash original differs, held',eid)
+            continue
+        assignments=','.join(k+'=?' for k in changes)
+        checks=' AND '.join(k+'=?' for k in FIELDS)
+        # The same source or issuer in the disclosure window needs separate review.
+        sql=f"""UPDATE financing_events SET {assignments} WHERE {checks}
+                AND NOT EXISTS (SELECT 1 FROM financing_events AS other
+                    WHERE other.date_key BETWEEN date(?,'-14 days') AND date(?,'+14 days')
+                    AND other.event_id<>? AND (other.company_name IN (?,?) OR
+                        other.raw_company_key IN (?,?) OR instr(other.sources_json,?)>0))
+                RETURNING event_id"""
+        names=[item['name'],item['legal']]
+        changed=query(db,sql,[*(after[k] for k in changes),*(before[k] for k in FIELDS),
+                              DAY,DAY,eid,*names,*names,url])
+        print('Flash filled' if changed else 'Flash conflict, held',eid)
+
+
 def sync_historical_corrections(db, directory):
+    flash=directory/'reviewed-flash-fills.json'
+    if flash.is_file():
+        sync_flash_fills(db,flash)
     batches = []
     for name, sync in (('investor', sync_investor_corrections), ('amount', sync_amount_corrections),
                        ('round', sync_round_corrections), ('date', sync_date_corrections),
