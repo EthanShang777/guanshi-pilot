@@ -126,7 +126,11 @@ def _reviewed_only_loss(key, old, value, report):
         return False
     candidate = value['companies'].get(key, {})
     alias = value.get('profileDecisions', {}).get(key)
-    if (candidate.get('companyId') != key or candidate.get('status') != 'identity_conflict'
+    # A rule reset can queue the first scan before it has any product facts.
+    # Only discard this empty proposal and restore the exact signed pin.
+    reset = (candidate.get('status') == 'queued' and candidate.get('products') == []
+             and candidate.get('reason') == '资料或分类规则更新，等待本地规则核查。')
+    if (candidate.get('companyId') != key or (not reset and candidate.get('status') != 'identity_conflict')
             or candidate.get('name') != pin['legal'] or candidate.get('rootId') != pin['root']
             or (alias is not None and alias.get('legal') != pin['legal'])):
         return False

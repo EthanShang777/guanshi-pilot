@@ -314,6 +314,13 @@ class IsolatedPublication(unittest.TestCase):
             self.assertEqual(result['subsectorDecisions'],old['subsectorDecisions'])
             self.assertEqual(result['profileDecisions'],{})
             self.assertEqual(result['companies'],{'other':extra})
+            reset=scan|dict(status='queued',products=[],reason='资料或分类规则更新，等待本地规则核查。')
+            def replay(row):
+                return isolate(old,new|dict(companies={key:row,'other':extra}),report,'1','2',set())
+            self.assertEqual(replay(reset),(result,held))
+            for change in (dict(products=['changed']),dict(reason='other'),dict(name='other'),dict(rootId='other')):
+                with self.assertRaises(ValueError):
+                    replay(reset|change)
             self.assertIn(key,new['companies'])
             for left,right,receipt in [
                 (old|{'subsectorDecisions':{}},new,report),
