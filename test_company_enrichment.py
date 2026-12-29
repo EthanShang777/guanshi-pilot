@@ -579,3 +579,24 @@ class RetainSameLegalEntity(unittest.TestCase):
         self.assertIsNone(check(old=dict(prior,title='更换原文')))
         fact['row']='a'*64
         self.assertIsNone(check())
+
+class RetainPinnedIntro(unittest.TestCase):
+    def test_only_exact_previous_terms_with_unchanged_owner(self):
+        import company_enrichment as m
+        k='1'*24
+        c=dict(name='星蓝',companyId=k,id=k)
+        r=dict(c,status='fetch_error')
+        t=dict(company=c,result=r,status='fetch_error',active=True)
+        row=dict(c,registeredName='北京星蓝科技有限公司',classification=r)
+        intro=dict(url='https://example.org/',terms=['设备'])
+        h='f'*64
+        pin=m.sha256(m.json.dumps([k,c['name'],row['registeredName'],intro,h],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        def run(old=intro,digest=h,subject=row):
+            return m.retained_scan_intro(k,subject,t,{intro['url']:(None,['设备'],digest)},{k:old},set())
+        with unittest.mock.patch.dict(m._RECHECK_INTROS,{k:pin}):
+            self.assertEqual(run(),dict(intro,hash=h))
+            self.assertFalse(run(old={}))
+            self.assertFalse(run(old=dict(intro,terms=[])))
+            self.assertFalse(run(digest='e'*64))
+            self.assertFalse(run(subject=dict(row,registeredName='其他有限公司')))
+            self.assertFalse(run(subject=dict(row,namesakes=['other'])))

@@ -366,6 +366,51 @@ def requeued_display_name(key, row, task, sources, decision):
             and product_source_gap(dict(task,result=old),row,key=key,decision=decision))
 
 
+# 52437813205. Bind each existing display to its stable ID, both names, full
+# public introduction (including URL and term order), and original source hash.
+_RECHECK_INTROS = {
+    'dbf0c4a7797a4eba614f5b74': 'e7a15b620350ecbb986f7a3ba52436418e66e63704db8bbcd118ada2f04f842a',
+    '6173e6eed2ead366b07ac815': 'b5b783e005243186aa7a6ef26be960d452dddde4faea963f71ee9d31ad19bdeb',
+    '0bd4b0a3ddb3380ca42cfd17': '9e2f7b09fe69c22cf0d7a8670af6809c8fba6ebe066f42ffaa5a3fa12fe1f9a8',
+    'a22cc8f47c54cb9ac241efe6': '3190d2d44bc3d8e636d24b7be548c9f1d48ea3010c7b5765e7a7327736b282d4',
+    '9d4cfeb9e88b43a2d5af0f86': 'e5a10c48a5408aabe1a5f9301c32faae5a604b61c8a2fa356371cdcda493a392',
+    '910136a7cfa3c7b419874de6': 'acc1a5dcc2bf7aaea7357712861190bd674b1bd5466c5755b496f97c0e366386',
+    '91df2572e7a2493ade7feecf': 'f5182e1d2822a3de547484094e2ae342daaffacb9550bb22c2a2bd368cc109ec',
+    'b6d76b78054aee6b0dee6a19': 'ed537dd0f53b24f8778ea73b3988d88328ee3fad3029cce2cb085edadf1445f9',
+}
+
+
+def retained_scan_intro(k,row,task,sources,prior,recheck):
+    from daily_profile import identity_conflict
+    current=task.get('result') or {}
+    company=task.get('company') or {}
+    public=row.get('classification') or {}
+    if (k not in _RECHECK_INTROS or not task.get('active') or task.get('lastVerified')
+            or task.get('quarantinedClassifications') or identity_conflict(row)
+            or task.get('status') not in ('fetch_error','evidence_gap')
+            or task.get('status')!=current.get('status')
+            or company.get('id')!=k or company.get('companyId')!=k
+            or not row.get('registeredName') or company.get('name')!=row.get('name')
+            or any(obj.get(field) for obj in (row,company) for field in
+                   ('namesakes','identityCandidates','legalCandidates','identityWarning','redirect'))
+            or any(obj.get('companyId')!=k or obj.get('name')!=row['name']
+                   or obj.get('products') or obj.get('evidence') or obj.get('status')=='source_conflict'
+                   or (obj.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for obj in (current,public))):
+        return
+    if recheck is not None:
+        recheck.add(k)
+    intro=(prior or {}).get(k) or {}
+    url=intro.get('url')
+    if url not in sources:
+        return
+    title,terms,fingerprint=sources[url]
+    payload=[k,row['name'],row['registeredName'],intro,fingerprint]
+    if (sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()==_RECHECK_INTROS[k]
+            and intro.get('title')==title and all(t in terms for t in intro.get('terms',[]))):
+        return dict(intro,hash=fingerprint)
+
+
 def accepted_intros(keys, read):
     # Only a guarded release can attest a previously displayed headline.
     marker = read('company-coverage.json')
@@ -375,14 +420,15 @@ def accepted_intros(keys, read):
         raise ValueError('Missing accepted business baseline')
     groups = defaultdict(list)
     for key in keys:
-        if re.fullmatch('[0-9a-f]{24}',key) and coverage['rows'].get(key,[0,0,0])[2] == 3:
+        if re.fullmatch('[0-9a-f]{24}',key) and (coverage['rows'].get(key,[0,0,0])[2] == 3 or
+                key in _RECHECK_INTROS and coverage['rows'].get(key,[0,0,0])[2]==2):
             groups[key[:2]].append(key)
     prior = {}
     for prefix, ids in groups.items():
         data = read('company-overview-'+prefix+'.json')
         for key in ids:
             intro = data[key].get('intro') or {}
-            if intro.get('title') and intro.get('url'):
+            if intro.get('url') and (intro.get('title') or key in _RECHECK_INTROS and intro.get('terms')):
                 prior[key] = intro
     if read('company-coverage.json') != marker:
         raise ValueError('Business baseline changed during comparison')
@@ -705,6 +751,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             if url in sources:
                 sources = {url: sources[url]}
                 same_gap = True
+        if k in _RECHECK_INTROS and k not in statements and (public.get('status')=='identity_conflict' or k in pending):
+            saved=retained_scan_intro(k,row,task,sources,prior,recheck)
+            if saved:
+                yield k,'retained',saved
+                continue
         if (public.get('status')=='identity_conflict' and not same_gap
                 and not held_product_headline(k,row,task,sources)
                 and not requeued_gap(k,row,task,sources,decision)):
