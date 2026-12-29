@@ -369,6 +369,7 @@ def requeued_display_name(key, row, task, sources, decision):
 # 52437813205. Bind each existing display to its stable ID, both names, full
 # public introduction (including URL and term order), and original source hash.
 _RECHECK_INTROS = {
+    '1716690ac447f1b61be4ca98': 'f34192e5b93b5b7d0457fb693de27c0bd9d881146a0f279884a3eaeac5eee081',
     'dbf0c4a7797a4eba614f5b74': 'e7a15b620350ecbb986f7a3ba52436418e66e63704db8bbcd118ada2f04f842a',
     '6173e6eed2ead366b07ac815': 'b5b783e005243186aa7a6ef26be960d452dddde4faea963f71ee9d31ad19bdeb',
     '0bd4b0a3ddb3380ca42cfd17': '9e2f7b09fe69c22cf0d7a8670af6809c8fba6ebe066f42ffaa5a3fa12fe1f9a8',
@@ -385,6 +386,31 @@ def retained_scan_intro(k,row,task,sources,prior,recheck):
     current=task.get('result') or {}
     company=task.get('company') or {}
     public=row.get('classification') or {}
+    # A held product proposal must not erase the previously displayed issuer
+    # terms. Never publish the proposal or upgrade the original terms to a title.
+    if k=='1716690ac447f1b61be4ca98':
+        url=ISSUER.format('002129')
+        if (set(sources)!={url} or task.get('active') is not True
+                or task.get('status')!='multi_business' or current.get('status')!='multi_business'
+                or public.get('status')!='fetch_error' or public.get('products')
+                or not current.get('products') or task.get('quarantinedClassifications')
+                or company.get('id')!=k or company.get('registeredName') not in ('',None,row.get('registeredName'))
+                or identity_conflict(row) or not row.get('registeredName')
+                or any(x.get('companyId')!=k or x.get('name')!=row['name']
+                       or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                       for x in (company,current,public))
+                or any(x.get(f) for x in (row,company) for f in
+                       ('namesakes','identityCandidates','legalCandidates','identityWarning','redirect'))):
+            return
+        if recheck is not None:
+            recheck.add(k)
+        intro=(prior or {}).get(k)
+        title,terms,digest=sources[url]
+        payload=[k,row['name'],row['registeredName'],intro,digest]
+        if (title is None and intro==dict(url=url,terms=terms)
+                and sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()==_RECHECK_INTROS[k]):
+            return dict(intro,hash=digest)
+        return
     if (k not in _RECHECK_INTROS or not task.get('active') or task.get('lastVerified')
             or task.get('quarantinedClassifications') or identity_conflict(row)
             or task.get('status') not in ('fetch_error','evidence_gap')

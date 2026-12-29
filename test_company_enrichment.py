@@ -600,3 +600,23 @@ class RetainPinnedIntro(unittest.TestCase):
             self.assertFalse(run(digest='e'*64))
             self.assertFalse(run(subject=dict(row,registeredName='其他有限公司')))
             self.assertFalse(run(subject=dict(row,namesakes=['other'])))
+
+
+class HeldIssuerTerms(unittest.TestCase):
+    def test_exact_accepted_terms_only(self):
+        from company_enrichment import retained_scan_intro
+        k='1716690ac447f1b61be4ca98'
+        intro={'terms': ['半导体电子信息产业', '半导体节能产业', '新能源产业'], 'url': 'https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/002129.phtml'}
+        digest='c664a886055a25be7ae0fb212510da4d90bb9b73fd6d77fc7caba9c2ec8016d6'
+        co=dict(companyId=k,name='TCL中环')
+        row=dict(name=co['name'],registeredName='TCL中环新能源科技股份有限公司',classification=dict(co,status='fetch_error'))
+        task=dict(active=True,company=dict(co,id=k),status='multi_business',
+                  result=dict(co,status='multi_business',products=[{}]))
+        def run(old=intro,fp=digest,subject=row,scan=task):
+            return retained_scan_intro(k,subject,scan,{intro['url']:(None,intro['terms'],fp)},{k:old},set())
+        self.assertEqual(run(),dict(intro,hash=digest))
+        self.assertFalse(run(old=None))
+        self.assertFalse(run(old=dict(intro,title='新增主营')))
+        self.assertFalse(run(fp='a'*64))
+        self.assertFalse(run(subject=dict(row,registeredName='其他股份有限公司')))
+        self.assertFalse(run(scan=dict(task,quarantinedClassifications=['hold'])))
