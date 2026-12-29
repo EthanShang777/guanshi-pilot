@@ -59,6 +59,16 @@ def _event_pair_basis(key, name, identity, preferred, visible):
     def event(row):
         return row.get('key'), row.get('day'), row.get('stage')
 
+    def reviewed_archive(row):
+        # The 2025 disclosure is flagged adjusted. Match the historical issuer
+        # row and the exact event independently of its participant labels.
+        return (key == '7f149f03cb36b4d05204fcf7' and event(row) == prior
+                and row.get('company') == brand and row.get('aliases') == [legal]
+                and row.get('sub') == sub and row.get('sources') == []
+                and identity.get('archiveEvidence') == dict(dataset='history_full', section='② 企业库', row=5768)
+                and row.get('sectorEvidence') == dict(primary='医疗健康', secondary=sub,
+                                                      label=sub, source='② 企业库 第5768行'))
+
     if (name not in (brand, legal) or identity.get('name') != brand
             or identity.get('registeredName') != legal or identity.get('legalCandidates')
             or not preferred or event(preferred) != recent or preferred.get('sub') != ''
@@ -66,7 +76,7 @@ def _event_pair_basis(key, name, identity, preferred, visible):
             or url not in (preferred.get('sources') or [])
             or not visible or visible[0] != preferred
             or any(row.get('companyHref') != 'company.html?id=' + key
-                   or row.get('sectorId') != root or row.get('identityAdjusted')
+                   or row.get('sectorId') != root or (row.get('identityAdjusted') and not reviewed_archive(row))
                    or row.get('sub') not in ('', sub) for row in visible)):
         return preferred
     detailed = [row for row in visible if row['sub']]

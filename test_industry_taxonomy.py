@@ -144,6 +144,26 @@ class CompanyBasisTests(unittest.TestCase):
             self.assertIs(reviewed_company_basis(key,'其他',identity,recent,rows),recent)
             self.assertIs(reviewed_company_basis('other',name,identity,recent,rows),recent)
 
+    def test_adjusted_medical_archive_requires_matching_row_and_alias(self):
+        from industry_disclosures import reviewed_company_basis, _REVIEWED_EVENT_PAIRS
+        key='7f149f03cb36b4d05204fcf7'
+        name,legal,root,sub,new,url,prior=_REVIEWED_EVENT_PAIRS[key]
+        archive=dict(dataset='history_full',section='② 企业库',row=5768)
+        identity=dict(name=name,registeredName=legal,archiveEvidence=archive)
+        def make(event):
+            return dict(company=name,key=event[0],day=event[1],stage=event[2],sectorId=root,
+                        companyHref='company.html?id='+key)
+        recent=dict(make(new),sub='',sources=[url])
+        basis=dict(primary='医疗健康',secondary=sub,label=sub,source='② 企业库 第5768行')
+        old=dict(make(prior),sub=sub,identityAdjusted=True,aliases=[legal],sectorEvidence=basis,sources=[])
+        def pick(row,issuer=identity):
+            return reviewed_company_basis(key,name,issuer,recent,[recent,row])
+        self.assertIs(pick(old),old)
+        for change in [dict(aliases=[]),dict(company='其他'),dict(sectorEvidence=dict(basis,source='other')),
+                       dict(key='other'),dict(sources=[url]),dict(sub=''),dict(day='2026-01-01')]:
+            self.assertIs(pick(dict(old,**change)),recent)
+        self.assertIs(pick(old,dict(identity,archiveEvidence=dict(archive,row=5769))),recent)
+
     def test_same_subject_keeps_prior_business_without_changing_disclosures(self):
         from industry_disclosures import reviewed_company_basis
         import copy
