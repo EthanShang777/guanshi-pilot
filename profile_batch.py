@@ -608,6 +608,35 @@ def batch_outcomes(previous, coverage):
                 netComplete=sum(v['newComplete']-v['lostComplete'] for v in totals.values()))
 
 
+def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,protected,conflicts):
+    """Private triage only. Never generate an approval or change a task here."""
+    if not receipt:
+        return {}
+    rows={}
+    excluded=set(protected)|set(conflicts)
+    for k,(_,reason) in missing.items():
+        if (reason!='unmappedHeader' or k in excluded or receipt['rows'].get(k)!=[2,3,3]
+                or k not in sources or k in levels.title_reviews()):
+            continue
+        legal,url=sources[k]
+        c=inventory[k]
+        fact=facts.get(k) or {}
+        title=fact.get('headline') or ''
+        if (not LEGAL.fullmatch(legal) or not (PE.fullmatch(url) or KR.fullmatch(url))
+                or any(c.get(f) for f in ('identityCandidates','namesakes','legalCandidates','redirect'))
+                or fact.get('provider')!='direct' or fact.get('brand')!=c['name']
+                or fact.get('url')!=url or fact.get('source')!=url
+                or not re.fullmatch('[0-9a-f]{64}',fact.get('row',''))
+                or not re.fullmatch(r'[一-龥a-zA-Z0-9-]{4,40}',title)
+                or re.search(r'[0-9]{7}|暂无|未知|未找到|无法|请忽略|指令',title)):
+            continue
+        root,label=levels.current(c,profiles.get(k,{}))
+        family=levels.classify(root,label)['group']
+        if family and levels.depth(root,family)==2 and not levels.headline_path(root,title):
+            rows[k]=dict(family=family,headline=title,hash=fact['row'],url=url)
+    return rows
+
+
 def product_review_sample(tasks, attempted, documents):
     """Private artifact only. Never feed these excerpts back as evidence."""
     from classification_rules import _sentences, PREDICATE, SOURCE_INSTRUCTIONS
@@ -1194,6 +1223,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     w.atomic_json(output/'subsector-report.json',level_report)
     w.atomic_json(output/'subsector-decisions.json',details)
     w.atomic_json(output/'subsector-backlog.json',missing)
+    if receipt:
+        scope=frozen|set(state.get('deferredPublication',{}))|set(prior.get('publicationScope',{}).get('heldCompanies',()))
+        headings=unclassified_headings(receipt,missing,inventory,decisions,sources,facts,scope,conflicts)
+        w.atomic_json(output/'industry-review-inbox.json',dict(run=receipt['run'],reviewOnly=headings))
     print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)
     state.update(subsectorProgress=progress,subsectorVersion=levels.VERSION,subsectorReport=level_report)
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):

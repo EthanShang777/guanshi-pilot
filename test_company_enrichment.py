@@ -447,7 +447,8 @@ class HeadlineContinuity(unittest.TestCase):
 
 class IssuerStatementTests(unittest.TestCase):
     def test_issuer_restore_is_bound_to_published_pair_after_failed_product_check(self):
-        for args in [('b6274e8aaa512db8736d72c9','中持股份','energy-environment','','污水处理'),
+        for args in [('606948a0e51ebfa004554c3a','弘元绿能','industrial','生产装备','机床'),
+                     ('b6274e8aaa512db8736d72c9','中持股份','energy-environment','','污水处理'),
                      ('6d32abe1caf7f5edadc8d6d5','银河微电','chips-computing','半导体','分立器件')]:
             with self.subTest(name=args[1]):
                 self._check_retained_statement(*args)

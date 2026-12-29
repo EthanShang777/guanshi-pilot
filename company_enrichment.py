@@ -555,15 +555,19 @@ def retained_issuer(key, row, state, sources, prior, recheck):
     if not direction:
         return
     if not proof['title'].startswith(direction):
-        # 银河微电's approved first term includes the sector and R&D qualifier.
-        # Match the whole term and its reviewed path, never a substring.
+        # The accepted sentence can begin with a verb or a qualified term.
+        # _issuer_line already checked every term, issuer, URL and content hash.
         from profile_sources import product
-        first = proof['title'].split('、', 1)[0]
-        path = row['subsector'].get('group'), direction
-        if (key != '6d32abe1caf7f5edadc8d6d5' or row.get('primaryId') != 'chips-computing'
-                or first != '半导体分立器件研发' or path != ('半导体', '分立器件')
-                or state['issuerChecks'][key]['fact']['terms'][0] != first
-                or product(row['primaryId'], first) != path):
+        first=state['issuerChecks'][key]['fact']['terms'][0]
+        path=row['subsector'].get('group'),direction
+        pinned={
+            '6d32abe1caf7f5edadc8d6d5': ('chips-computing','半导体分立器件研发','半导体','分立器件'),
+            '606948a0e51ebfa004554c3a': ('industrial','精密机床','生产装备','机床'),
+        }
+        if (pinned.get(key)!=(row.get('primaryId'),first,*path)
+                or not (proof['title'].startswith(first+'、') or proof['title']==first
+                        or proof['title']=='从事精密机床与单晶硅材料的研发、生产和销售')
+                or product(row['primaryId'],first)!=path):
             return
     if (registry + '?COMPANY_CODE=' + code not in (row.get('nameSources') or [])
             or len(checks) != 1 or checks[0].get('kind') != 'regulatory'
