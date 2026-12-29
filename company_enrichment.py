@@ -591,10 +591,43 @@ def registry_business():
     return frozenset(json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['registryBusiness'])
 
 
+@lru_cache(None)
+def exchange_originals():
+    entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['exchangeOriginals']
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='3b018bb2ff3ed4356178737d2d2478d1a5dbed69199c6942427ce6261fa60940':
+        raise ValueError('Exchange originals changed')
+    return entries
+
+
+def exchange_original(key,row,task,state):
+    """Review the separate business field only for an empty exchange product scan."""
+    from business_queue import suitable
+    from profile_business import objects
+    entry=exchange_originals()[key]
+    code=entry['code']
+    legal=entry['legal']
+    line=entry['title']
+    tickers=state.get('sourceDirectory',{}).get('tickers',{})
+    company=task.get('company') or {}
+    if (tickers.get(key)!=code or list(tickers.values()).count(code)!=1
+            or not re.fullmatch('[036][0-9]{5}',code) or entry['url']!=ISSUER.format(code)
+            or not HASH.fullmatch(entry['hash']) or not LEGAL.fullmatch(legal)
+            or row.get('registeredName')!=legal or row.get('name')!=entry['name']
+            or company.get('registeredName') not in ('',None,legal) or company.get('id')!=key
+            or task.get('active') is not True or task.get('quarantinedClassifications')
+            or any(o.get(f) for o in (row,company) for f in
+                   ('identityCandidates','namesakes','redirect','identityWarning','legalCandidates'))
+            or not clean(line,True) or not suitable(line) or not entry['terms']
+            or objects(line,True)!=entry['terms'] or any(t not in line for t in entry['terms'])
+            or key in state.get('issuerChecks',{}) or not registry_business_only(key,row,task,code)):
+        return
+    return {f:entry[f] for f in ('title','url','hash')}
+
+
 def registry_business_only(key,row,task,code):
     """The exchange list is insufficient for products. An independently reviewed
     issuer business field may stand on its own for an exact, pinned identity."""
-    if key not in registry_business():
+    if key not in registry_business() and exchange_originals().get(key,{}).get("code")!=code:
         return False
     sha='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
     sz='https://www.szse.cn/market/product/stock/list/index.html'
@@ -854,7 +887,7 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             continue
         statements[k]=entry
         pool.setdefault(k,{})
-    for key in public_statements().keys() & rows.keys():
+    for key in (public_statements().keys() | exchange_originals().keys()) & rows.keys():
         if key not in pool and key not in state.get('deferredPublication',{}):
             pool[key]={}
     pending = set(state['primaryReviewPending'])
@@ -882,8 +915,9 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             yield k,'identity',None
             continue
         if (not sources and k not in statements and k not in pending
-                and k not in state.get('deferredPublication',{}) and k in public_statements()):
-            verified=bound_public_statement(k,row,task)
+                and k not in state.get('deferredPublication',{}) and (k in public_statements() or k in exchange_originals())):
+            verified=(exchange_original(k,row,task,state) if k in exchange_originals()
+                      else bound_public_statement(k,row,task))
             if verified:
                 yield k,'headline',verified
                 continue

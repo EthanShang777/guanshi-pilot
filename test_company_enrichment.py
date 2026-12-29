@@ -731,3 +731,23 @@ class BoundStatements(unittest.TestCase):
                 self.assertIsNone(m.bound_public_statement(k,row|mutation,task))
             if item.get('anchor'):
                 self.assertIsNone(m.bound_public_statement(k,row|dict(nameSources=[]),task))
+
+class ExchangeOriginals(unittest.TestCase):
+    def test_bound_exchange_field_rejects_changed_owner_and_duplicate_code(self):
+        import company_enrichment as m
+        from unittest.mock import patch
+        k,item=next(iter(m.exchange_originals().items()))
+        co=dict(id=k,name=item['name'],registeredName=item['legal'])
+        task=dict(active=True,company=co)
+        codes={k:item['code']}
+        state=dict(sourceDirectory=dict(tickers=codes))
+        with patch.object(m,'registry_business_only',return_value=True):
+            self.assertEqual(m.exchange_original(k,co,task,state)['hash'],item['hash'])
+            for field in ('name','registeredName','identityWarning','identityCandidates','redirect'):
+                self.assertIsNone(m.exchange_original(k,co|{field:'other'},task,state))
+            self.assertIsNone(m.exchange_original(k,co,task,state|dict(issuerChecks={k:{}})))
+            codes['other']=item['code']
+            self.assertIsNone(m.exchange_original(k,co,task,state))
+        with patch.object(m,'registry_business_only',return_value=False):
+            codes.pop('other')
+            self.assertIsNone(m.exchange_original(k,co,task,state))
