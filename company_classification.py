@@ -95,7 +95,7 @@ DIRECTION_CUES = {
     '工业喷涂机器人': ['具身智能喷涂机器人'],
     '陪伴机器人': ['companion robot'],
     '自动化设备': ['在线式视觉点胶机', '全自动在线式点胶设备', '智能焊接工作站'],
-    '通信设备': ['随身 wifi', '随身 wi-fi'],
+    '通信设备': ['随身 wifi', '随身 wi-fi', '流量采集汇聚与分发设备'],
     'B2B电商': ['机电产品在线交易服务平台', '工业品在线交易服务平台'],
     '数据分析': ['三维空间数据极速浏览与分析软件', '三维空间数据分析软件'],
     '农业设备': ['pollination platform', 'mechanical pollination equipment'],
@@ -724,6 +724,11 @@ def _supports(direction, aliases, text, company):
             before = re.split(r'[。.!?;；\n]', text[max(0, match.start()-400):match.start()])[-1]
             after = re.split(r'[。.!?;；\n]', text[match.end():match.end()+160])[0]
             matched = match.group()
+            # Require a named series and the bound issuer as developer.
+            if term == '流量采集汇聚与分发设备' and not (
+                    re.fullmatch(r'[a-z][a-z0-9-]*(?: [a-z0-9-]+){0,2}系列产品是__company__研发的一款高密度', before)
+                    and re.match(r'[,，。]|$', after)):
+                continue
             clause = before + matched + after
             if not _affirmed(clause, term):
                 continue

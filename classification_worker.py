@@ -990,16 +990,27 @@ class Worker:
                     named_navigation = (2 <= len(title) <= 50 and path.count('/') <= 2
                                         and (link.get('navigation') or occurrences[target] > 1)
                                         and not re.fullmatch(r'news|blog|company|about|home|index|learn more|more|首页|新闻|公司|关于', title, re.I))
-                    if direct or home or secondary or named_navigation:
+                    detail = bool(re.search(r'/(?:products?/details?|pipeline-details?)/[^/]+$', path, re.I))
+                    pipeline = bool(re.search(r'/pipeline$', path, re.I) and '管线' in title)
+                    if direct or home or secondary or named_navigation or detail or pipeline:
                         parent = page.get('officialBinding', {})
                         owner_url = parent.get('sourceUrl') if parent.get('kind') == 'same_host_owner' else url
-                        targets[target] = (host, 0 if direct else 0.5 if named_navigation else 1 if home else 2, owner_url)
+                        priority = -1 if detail else 0 if direct or pipeline else 0.5 if named_navigation else 1 if home else 2
+                        if target not in targets or priority < targets[target][1]:
+                            targets[target] = (host, priority, owner_url)
             ranked = sorted(targets, key=lambda url: (targets[url][1], url))
             # Second hop opens product/model links discovered on an official
             # home/product page. Rotation also reaches name-only news links.
             if wave and ranked:
+                # A newly discovered product detail gets one slot even when
+                # the rotation would otherwise select two general pages.
+                details = [url for url in ranked if targets[url][1] < 0]
                 shift = offset % len(ranked)
                 ranked = ranked[shift:] + ranked[:shift]
+                if details and not any(url in details for url in ranked[:2]):
+                    first = details[offset % len(details)]
+                    ranked.remove(first)
+                    ranked.insert(0, first)
             selected = ranked[:2]
             if not selected or self.monotonic() >= page_deadline:
                 break

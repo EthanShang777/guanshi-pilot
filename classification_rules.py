@@ -237,6 +237,9 @@ def _product_name(quote, row, left=0, right=None):
     """Names need an explicit noun relation; category labels are never names."""
     right = len(quote) if right is None else right
     before, after = quote[left:row['start']], quote[row['end']:right]
+    if row['term'] == '流量采集汇聚与分发设备':
+        series = re.fullmatch(r'(' + EN_NAME + r')系列产品是.{2,60}研发的一款高密度', before)
+        return _clean_name(series[1]) if series else ''
     # Do not take the first word of a quoted category description as a brand
     # (e.g. "Embodied" from "Embodied World Model").
     for quoted in re.finditer(r'[「“‘\"]([^\n「」“”‘’\"]{2,70})[」”’\"]', quote):
