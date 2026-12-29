@@ -202,8 +202,18 @@ def pending_profile_recheck(key, row, task, sources):
     result = task.get('result') or {}
     company = task.get('company') or {}
     fingerprint = result.get('inputFingerprint') or ''
-    return (task.get('status') in ('fetch_error', 'rule_unmatched')
-            and public.get('status') == task.get('status') == result.get('status')
+    empty_retry = (task.get('status') == result.get('status') == 'evidence_gap'
+                   and public.get('status') in ('fetch_error','evidence_gap')
+                   and not task.get('profileHolds') and not task.get('quarantinedClassifications')
+                   and not task.get('lastVerified') and not result.get('usingLastVerified')
+                   and not any(x.get(f) for x in (public,result) for f in ('evidence','sourceAssessments'))
+                   and all(x.get('companyId')==key and x.get('rootId')==row.get('primaryId')
+                           for x in (company,public,result))
+                   and not any(x.get(f) for x in (row,company) for f in
+                               ('identityWarning','legalCandidates','namesakes','redirect','identityCandidates')))
+    unchanged = (task.get('status') in ('fetch_error', 'rule_unmatched')
+                 and public.get('status') == task.get('status') == result.get('status'))
+    return ((unchanged or empty_retry)
             and public.get('companyId') == key
             and public.get('name') == result.get('name') == company.get('name') == row['name']
             and LEGAL.fullmatch(legal) and not row.get('identityCandidates')
@@ -834,13 +844,20 @@ def projected_sector_matches(key,row,task,decision,entry):
     """Bind an older unclassified check to the exact independently reviewed projection."""
     from profile_evidence import sector_review_key, SECTORS
     applied=row.get('profileEvidence') or {}
+    result=task.get('result') or {}
+    queued=(task.get('status')==result.get('status')=='queued'
+            and task.get('company',{}).get('rootId')==result.get('rootId')==row.get('primaryId')
+            and result.get('reason')=='资料或分类规则更新，等待核查'
+            and not task.get('lastVerified') and not result.get('evidence')
+            and not result.get('sourceAssessments'))
+    statuses=('fetch_error','evidence_gap','queued') if queued else ('fetch_error','evidence_gap')
     if (not decision or task.get('profileHolds') or not same_profile_proof(applied,decision)
             or entry['legal']!=decision.get('legal')
             or entry['name']!=applied.get('name') or entry['name']!=decision.get('name')
             or row.get('primaryId')!=applied.get('root') or applied.get('root')!=decision.get('root')
             or applied.get('label')!=decision.get('label')
-            or any(x.get('status') not in ('fetch_error','evidence_gap') or x.get('products')
-                   or x.get('usingLastVerified') for x in (task,task.get('result') or {},row.get('classification') or {}))):
+            or any(x.get('status') not in statuses or x.get('products') or x.get('evidence')
+                   or x.get('usingLastVerified') for x in (task,result,row.get('classification') or {}))):
         return False
     review=json.loads(Path(__file__).with_name('reviewed-archive-sectors.json').read_bytes()).get(key)
     if not review:
@@ -1108,6 +1125,16 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 and task.get('status')==task.get('result',{}).get('status')
                 and bound_headline(k,row,task,sources)):
             if pending_profile_recheck(k, row, task, sources):
+                if task.get('status')=='evidence_gap':
+                    approved=reviewed_introduction(k,row,state,sources)
+                    if approved and k not in statements:
+                        if recheck is not None:
+                            recheck.add(k)
+                        if (prior or {}).get(k)==dict(title=approved['title'],url=approved['url']):
+                            yield k,'retained',approved
+                            continue
+                    yield k,'pending',None
+                    continue
                 if recheck is not None:
                     recheck.add(k)
                 previous = (prior or {}).get(k) or {}

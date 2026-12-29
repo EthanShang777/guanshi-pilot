@@ -844,3 +844,26 @@ class RetainRegulatory(unittest.TestCase):
         task['result']=result
         state['sourceDirectory']['tickers']['other']=code
         self.assertIsNone(check_old())
+
+class TestEmptyRetry(unittest.TestCase):
+    def test_empty_retry_is_prior_only(self):
+        import company_enrichment as m
+        from unittest.mock import patch
+        k='a'*24
+        url='https://m.pedaily.cn/vc/company/218.html'
+        co=dict(companyId=k,id=k,name='星蓝芯片',rootId='unknown')
+        before=dict(co,status='fetch_error',inputFingerprint='c'*64,diagnostics=dict(counts=dict(ambiguousMatches=0)))
+        row=dict(co,registeredName='宁波星蓝芯片科技有限公司',primaryId='unknown',classification=before)
+        task=dict(company=co,active=True,status='evidence_gap',result=dict(before,status='evidence_gap'))
+        text=dict(title='光通信芯片研发商',url=url)
+        fact=dict(url=url,headline=text['title'],row='a'*64)
+        state=dict(companies={k:task},primaryReviewPending=[k],issuerChecks={},subsectorChecks={},
+                   profileChecks={url:dict(id=k,legal=row['registeredName'],fact=fact)})
+        def check(old):
+            return next(m.evidence(state,{k:row},{k:old}))[1]
+        with patch.object(m,'reviewed_introduction',return_value=dict(text,hash=fact['row'])):
+            self.assertEqual(check(text),'retained')
+            for old in [{},dict(text,url='other'),dict(text,title='不同')]:
+                self.assertEqual(check(old),'pending')
+            task['result']['sourceAssessments']=[dict(kind='unresolved')]
+            self.assertEqual(check(text),'pending')

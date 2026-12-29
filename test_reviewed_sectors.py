@@ -90,3 +90,18 @@ class TestReviewedArchive(unittest.TestCase):
             self.assertIsNone(check(row,task|dict(result=c|dict(products=['x'])),d))
             entry['sectorPin']='b'*64
             self.assertIsNone(check(row,task,d))
+
+    def test_queued_only_after_exact_projection(self):
+        import company_enrichment as m
+        k=self.key
+        d=self.run_case()
+        e=dict(name=self.name,legal=self.legal,url=self.ref[0],hash='c'*64,
+               sectorPin=self.map[k][-1],title='模拟与嵌入式芯片设计企业')
+        c=dict(companyId=k,id=k,name=self.name,rootId=d['root'])
+        q=dict(c,status='queued',reason='资料或分类规则更新，等待核查')
+        task=dict(active=True,company=c,result=q,status='queued')
+        row=dict(name=self.name,registeredName=self.legal,classification=q,primaryId=d['root'],profileEvidence=d)
+        with patch.object(m,'public_statements',return_value={k:e}),patch.object(Path,'read_bytes',return_value=json.dumps(self.map).encode()):
+            self.assertTrue(m.bound_public_statement(k,row,task,d))
+            for change in [dict(reason='其他'),dict(rootId='unknown'),dict(evidence=['new']),dict(products=['x'])]:
+                self.assertIsNone(m.bound_public_statement(k,row,task|dict(result=q|change),d))
