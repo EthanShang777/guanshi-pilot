@@ -158,9 +158,9 @@ def online(run=None, expected=None, get=read_site):
     return result
 
 
-def retry(operation, sleep=time.sleep):
+def retry(operation, sleep=time.sleep, *, delays=(0,8,24)):
     history = []
-    for delay in (0, 8, 24):
+    for delay in delays:
         if delay:
             sleep(delay)
         try:
@@ -168,7 +168,7 @@ def retry(operation, sleep=time.sleep):
         except (ValueError, TypeError, KeyError, IndexError, subprocess.SubprocessError, OSError) as err:
             history.append(type(err).__name__)
             print('read-only attempt',len(history),'failed',history[-1],flush=True)
-            if len(history) == 3:
+            if len(history) == len(delays):
                 raise
 
 
@@ -189,7 +189,9 @@ if __name__ == '__main__':
         spec = parse((tmp/'prepare.json').read_bytes())
         need(spec['revision'] == os.environ['GITHUB_SHA'] and spec['attempt'] == os.environ['GITHUB_RUN_ATTEMPT'],
              'different build')
-        data = retry(lambda: online(run, spec['expected']))
+        # CDN propagation can expose the previous marker or a mixed shard set.
+        # Re-read the entire pinned candidate, never accept a partial comparison.
+        data = retry(lambda: online(run, spec['expected']), delays=(0,8,24,45,75))
     else:
         raise ValueError('unknown mode')
     data.update(revision=os.environ['GITHUB_SHA'], attempt=os.environ['GITHUB_RUN_ATTEMPT'])

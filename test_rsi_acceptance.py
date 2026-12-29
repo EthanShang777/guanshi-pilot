@@ -99,6 +99,10 @@ class Directory(unittest.TestCase):
         with self.assertRaises(ValueError):
             delivery.retry(lambda: delivery.need(False,'persistent'),sleeps.append)
         self.assertEqual(sleeps,[8,24]*2)
+        sleeps.clear()
+        v=iter([False]*4+[True])
+        self.assertEqual(delivery.retry(step,sleeps.append,delays=(0,8,24,45,75))['result'],1)
+        self.assertEqual(sleeps,[8,24,45,75])
 
 
 class Receipts(unittest.TestCase):
