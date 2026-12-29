@@ -390,7 +390,7 @@ jobs:
           # Save the accepted files before publish_company_entry rebuilds the overview shards.
           # UI-only replay. Preserve and check every original introduction and institution brand.
           if { [ "${{ inputs.institution_assets_only }}" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; } ||
-             { [[ "$PUBLISHED_RUN" = 51260076087 || "$PUBLISHED_RUN" = 51262671903 ]] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "${{ inputs.institution_assets_only }}" != true ]; }; then
+             { [[ "$PUBLISHED_RUN" = 51260076087 || "$PUBLISHED_RUN" = 51262671903 || "$PUBLISHED_RUN" = 52437813205 ]] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "${{ inputs.institution_assets_only }}" != true ]; }; then
             mkdir "$RUNNER_TEMP/accepted-overviews"
             cp public/records/company-overview-??.json "$RUNNER_TEMP/accepted-overviews/"
           fi
@@ -491,9 +491,14 @@ jobs:
           # The classifier advanced between 51260076087 and 51261542357. Pin only
           # the accepted original and its verified UI replay. Daily jobs stay live.
           if { [ "$ASSETS_ONLY" = true ] && [ "$PUBLISHED_RUN" = 50989107730 ]; } ||
-             { [[ "$PUBLISHED_RUN" = 51260076087 || "$PUBLISHED_RUN" = 51262671903 ]] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "$ASSETS_ONLY" != true ]; }; then
+             { [[ "$PUBLISHED_RUN" = 51260076087 || "$PUBLISHED_RUN" = 51262671903 || "$PUBLISHED_RUN" = 52437813205 ]] && [ -z "$CLASSIFICATION_QUEUE" ] && [ "$ASSETS_ONLY" != true ]; }; then
             test -d "$RUNNER_TEMP/accepted-overviews"
             case "$PUBLISHED_RUN" in
+              52437813205)
+                # The concurrent 400-company scan was not published. Use the
+                # actual production input from the original deployment log.
+                source_ref=5a10dbaf68e98fff3c204103d925d92ca3a7624c
+                digest=b10ec3c778e6a16b34c4edacab7eed859c73bfbb18c2c2b35e26890750f7e90a ;;
               50989107730)
                 source_ref=584efd8f663469ed75634677d1f2c1bc268087ce
                 digest=91afcd0ecf7b55ce5c3b770de2bd8050cad523726b4ea4187b78dc9dd888b2f4 ;;
