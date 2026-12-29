@@ -1667,6 +1667,31 @@ class AnnouncementDiscovery(unittest.TestCase):
         self.page=dict(finalUrl=self.site,sourceOwnership=self.owner,links=[self.link])
         self.pages={self.site:self.page}
 
+    def test_same_host_model_detail_and_release_share_budget(self):
+        from profile_batch import announcement_targets
+        url=self.site+'products/xy-100'
+        self.page['links']=[dict(url=url,text='XY-100 移动机器人'),self.link,
+                            dict(url=url+'b',text='XY-109 兼容机器人'),
+                            dict(url=url+'c',text='客户的XY-110 传感器')]
+        self.assertEqual(announcement_targets(self.co,self.pages,{}),[self.url,url])
+        self.assertEqual(announcement_targets(self.co,self.pages,{url:'blocked'}),[self.url])
+
+    def test_late_issuer_statement_is_private_and_hash_bound(self):
+        from profile_batch import product_review_sample
+        from hashlib import sha256
+        u=self.site
+        claim='星蓝以自研的无人叉车机器人产品为核心提供标准化产品'
+        text='提供更多资料和服务支持，欢迎联系销售部门。\n星蓝与客户合作推出传感器新产品。\n'+claim
+        docs={u:dict(finalUrl=u,text=text,contentHash=sha256(text.encode()).hexdigest())}
+        r=dict(status='rule_unmatched',companyId=A,name='星蓝',sourceAssessments=[dict(self.owner,url=u)])
+        task=dict(company=dict(name=r['name'],companyId=A),result=r)
+        def run():
+            return product_review_sample({A:task},[A],docs)['declarationsReviewOnly']
+        self.assertEqual([x['quote'] for x in run()[A]],[claim])
+        self.assertNotIn('products',r)
+        docs[u]['text']+='changed'
+        self.assertFalse(run())
+
     def test_restrict_to_two_owned_product_leads(self):
         from profile_batch import announcement_targets
         self.page['links']+= [dict(self.link,url=self.url+str(i)) for i in range(4)]

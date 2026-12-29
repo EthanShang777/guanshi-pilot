@@ -681,6 +681,7 @@ def product_review_sample(tasks, attempted, documents):
     funnel=Counter()
     review={}
     models={}
+    declarations={}
     for k in attempted:
         r=tasks[k].get('result') or {}
         counts=r.get('diagnostics',{}).get('counts',{})
@@ -708,6 +709,16 @@ def product_review_sample(tasks, attempted, documents):
                     and not any(company.get(f) for f in ('identityCandidates','namesakes','legalCandidates','redirect'))
                     and not counts.get('ambiguousMatches') and '?' not in url
                     and page['contentHash']==sha256(page['text'].encode()).hexdigest()):
+                # Scan the entire bound document, including later statements.
+                # Shortlists only. Publication still re-fetches and validates.
+                for line in _sentences(page['text']):
+                    if (not 16<=len(line)<=160 or SOURCE_INSTRUCTIONS.search(line)
+                            or re.search(r'合作|子公司|授权|客户|融资|投资|拟研发|计划|未来|并非|尚未|未曾|[<>@]|https?://|[0-9]{7}',line)
+                            or not re.search(re.escape(name)+r'[^。；;!?]{0,24}(?:自研|自主研发|自主生产|推出|发布|打造)',line)):
+                        continue
+                    bucket=declarations.setdefault(k,[])
+                    if len(bucket)<4 and not any(x['quote']==line for x in bucket):
+                        bucket.append(dict(url=url,hash=page['contentHash'],quote=line))
                 pattern=(re.escape(name)+r'(?:宣布其|宣布)?自主研发的(?:国家[1-5]类)?创新药'
                          r'[^，。；;!?\n@<>]{2,45}?[（(]研发代号[：:]\s*([A-Z]{1,8}-[0-9]{2,5})[)）]')
                 for match in re.finditer(pattern,page['text']):
@@ -725,7 +736,8 @@ def product_review_sample(tasks, attempted, documents):
                     break
     funnel['namedReviewCompanies']=len(models)
     funnel['namedReviewProducts']=sum(len(v) for v in models.values())
-    return dict(companies=dict(funnel),reviewOnly=review,namedReviewOnly=models)
+    funnel['declarationCompanies']=len(declarations)
+    return dict(companies=dict(funnel),reviewOnly=review,namedReviewOnly=models,declarationsReviewOnly=declarations)
 
 
 def announcement_targets(company,pages,errors):
@@ -749,14 +761,18 @@ def announcement_targets(company,pages,errors):
             if (not url or url in pages or url in errors or not url.startswith('https://')
                     or any(c in url for c in '?#@') or safe_lead(url)!=url or w.diagnostic_url(url)!=url
                     or urlsplit(origin).netloc!=urlsplit(url).netloc
-                    or not re.search(r'/(?:press-releases?|news(?:-center)?|announcements?|newsroom)/',url,re.I)
                     or not 6<=len(title)<=180 or SOURCE_INSTRUCTIONS.search(title)
                     or re.search(r'融资|获投|招聘|投资者|合作伙伴|客户|fundrais|investor|partner|customer',title,re.I)
-                    or not re.search(r'研发|发布|推出|临床|首发|上市申请|launch|introduc|unveil',title,re.I)
                     or not re.search(r'(?<![a-zA-Z0-9])[A-Z]{1,8}[- ]?\d{2,5}[A-Za-z]?(?![a-zA-Z0-9])',title)):
                 continue
-            targets[url]=None
-    return list(targets)[:2]
+            if (re.search(r'/(?:press-releases?|news(?:-center)?|announcements?|newsroom)/',url,re.I)
+                    and re.search(r'研发|发布|推出|临床|首发|上市申请|launch|introduc|unveil',title,re.I)):
+                targets[url]=0
+            elif (re.search(r'/(?:products?|product-detail|devices|models)/[^/]+',url,re.I)
+                    and re.search(r'机器人|机床|芯片|传感器|控制器|测序仪|激光器|robot|sensor|processor',title,re.I)
+                    and not re.search(r'适配|兼容|代理|经销|compatible|reseller|accessor',title,re.I)):
+                targets[url]=1
+    return sorted(targets,key=targets.get)[:2]
 
 
 class ProductReview(w.Worker):
@@ -943,6 +959,7 @@ class ParallelReview(w.Worker):
                         searches+=1
                         audit={}
                         urls=destinations(self.fetcher,legal[k],source['name'],time.monotonic()+10,audit)
+                    local.report['indexProviders']=audit.get('providers',{})
                     local.report['indexQueries']=1
                     tried={e.get('url') for e in (t.get('result') or {}).get('fetchErrors',[])}
                     for u in urls:
@@ -980,6 +997,14 @@ class ParallelReview(w.Worker):
                     task,report,holds=result
                     for field in ('announcementReads','announcementBound','indexQueries','indexLeads'):
                         self.report[field]=self.report.get(field,0)+report.get(field,0)
+                    if coverage and report['attempted']:
+                        lane=lanes.get(k,'reserved')
+                        metrics=self.report.setdefault('sourceByLane',{}).setdefault(lane,Counter())
+                        counts=(task.get('result') or {}).get('diagnostics',{}).get('counts',{})
+                        metrics.update({f:int(bool(counts.get(f))) for f in ('readablePages','boundPages','productStatements')})
+                        metrics.update({f:int(bool(report.get(f))) for f in ('indexQueries','indexLeads','registryOnly')})
+                    for provider,outcome in report.get('indexProviders',{}).items():
+                        self.report.setdefault('providerResults',{}).setdefault(provider,Counter())[outcome]+=1
                     if report.get('registryOnly'):
                         self.report['registryOnly']=self.report.get('registryOnly',0)+1
                     if report.get('registration'):
