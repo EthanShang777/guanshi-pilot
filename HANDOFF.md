@@ -130,3 +130,8 @@ industry_v2.py 和 profile_subsectors.py 同批推送会同时触发日更与分
 ## 历史融资空批次
 
 候选清单非空不保证产生待入队文件。融资和基金预检各自记录本次新增文件及摘要，明确无产物时记录 null。只读取最终选中工作树的两份回执，允许仅更新预检证明或完全无变化。缺回执、缺文件、内容变化及额外队列变更均须阻断。不可用忽略 git add 错误的方式处理空目录。
+
+### Index discovery and coverage attribution
+In classification 52619203168 the comparison label in coverage-sample was reserved for 11 of 15 actual single-lane searches. Use sourceTrace.lane (or a same-run batchObservation with no older merged assignments) for dispatch, and attempted for controls. Empty seedSourceUrls and missing fetchErrors do not establish whether a search ran. The alternate Bing query only replaces a future due lookup after a parsed no-candidates response with identical company, legal name and input fingerprint. It does not make a second request or approve a product. Treat absent traces from older runs as unknown.
+
+The product branch changes three inputs to rule_version. Pin the recomputed validator alongside its immediately preceding live version before running test_review16. Do not edit the fixed evidence lock or reset attempts. Both 52591353666 and 52619203168 have three attempts, no acceptedRun and 39 protected IDs. The 42 target products cannot be counted as verified from those snapshots.

@@ -18,9 +18,9 @@ REPO = 'EthanShang777/guanshi-pilot'
 PLAN = Path('classification-reviews/49186550839.json')
 LOCK = PLAN.with_suffix('.lock.json')
 TAG = 'review49186550839'
-# a94a5499 changed task ordering, not evidence or product rules.
-PREVIOUS = 'c733a81da00c6d7a54204dac'
-CURRENT = 'fa9ab8f248ff7393a0cc1abd'
+# 52619203168 is the pre-detail-navigation checkpoint. Keep the fixed plan and product locks unchanged.
+PREVIOUS = 'fa9ab8f248ff7393a0cc1abd'
+CURRENT = '0c4b29c2529aa24abc83133f'
 
 
 def require(ok, message):
