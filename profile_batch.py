@@ -170,6 +170,29 @@ def coverage_snapshot(fetch, inventory, recent):
         return
 
 
+def untried_official_site(key,company,task,url):
+    """An unbound third-party page is not an entity dispute. Require a new host."""
+    from daily_profile import identity_conflict
+    from website_index import host
+    result=task.get('result') or {}
+    pages=result.get('sourceAssessments') or []
+    domain=host(url).removeprefix('www.') if isinstance(url,str) else ''
+    if (not domain or not pages or task.get('status')!='identity_conflict'
+            or result.get('status')!='identity_conflict' or result.get('companyId')!=key
+            or result.get('name')!=company.get('name') or result.get('products') or result.get('evidence')
+            or identity_conflict(dict(classification=result)) or company.get('identityWarning')
+            or (result.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')!=0
+            or any(a.get('companyId')!=key or a.get('kind') not in ('third_party','unresolved','regulatory')
+                   or a.get('ownerQuote') for a in pages)):
+        return False
+    seen=[a.get('url') for a in pages+result.get('fetchErrors',[])]
+    try:
+        return all(isinstance(u,str) and w.urlsplit(u).hostname and
+                   w.urlsplit(u).hostname.rstrip('.').removeprefix('www.')!=domain for u in seen)
+    except ValueError:
+        return False
+
+
 def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
     """Use a verified homepage only as a URL to check again, never as product evidence."""
     from website_index import home, keyhash, allowed
@@ -203,7 +226,8 @@ def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
             url=fact.get('url','')
             if (key in leads or key in held or receipt['rows'][key]==[3,3,3]
                     or not task.get('active') or task.get('lastVerified') or task.get('quarantinedClassifications')
-                    or task.get('status') not in ('queued','rule_unmatched','fetch_error','evidence_gap')
+                    or (task.get('status') not in ('queued','rule_unmatched','fetch_error','evidence_gap')
+                        and not untried_official_site(key,co,task,url))
                     or task.get('requeueReason') or w.date_value(task.get('nextCheckAt'))>now
                     or not allowed(co) or co.get('companyId')!=key or co.get('id')!=key
                     or not re.fullmatch('[0-9a-f]{20}',fact.get('identity',''))
@@ -643,6 +667,7 @@ def product_review_sample(tasks, attempted, documents):
     from recent_company import safe_lead
     funnel=Counter()
     review={}
+    models={}
     for k in attempted:
         r=tasks[k].get('result') or {}
         counts=r.get('diagnostics',{}).get('counts',{})
@@ -661,17 +686,108 @@ def product_review_sample(tasks, attempted, documents):
                     or w.diagnostic_url(url)!=url or safe_lead(url)!=url or page.get('finalUrl')!=url
                     or not re.fullmatch('[a-f0-9]{64}',page.get('contentHash',''))):
                 continue
+            # Keep distinct product codes from the same publisher. Do not use
+            # an index headline or a third-party reference as a product fact.
+            company=tasks[k].get('company',{})
+            name=company.get('name','')
+            if (name and company.get('companyId')==k and name==r.get('name')
+                    and not tasks[k].get('quarantinedClassifications') and not tasks[k].get('lastVerified')
+                    and not any(company.get(f) for f in ('identityCandidates','namesakes','legalCandidates','redirect'))
+                    and not counts.get('ambiguousMatches') and '?' not in url
+                    and page['contentHash']==sha256(page['text'].encode()).hexdigest()):
+                pattern=(re.escape(name)+r'(?:宣布其|宣布)?自主研发的(?:国家[1-5]类)?创新药'
+                         r'[^，。；;!?\n@<>]{2,45}?[（(]研发代号[：:]\s*([A-Z]{1,8}-[0-9]{2,5})[)）]')
+                for match in re.finditer(pattern,page['text']):
+                    quote=match[0]
+                    if not re.search(r'合作|子公司|授权|客户|https?://|[0-9]{7}',quote) and not SOURCE_INSTRUCTIONS.search(quote):
+                        bucket=models.setdefault(k,{})
+                        if len(bucket)<4:
+                            bucket.setdefault(match[1],dict(url=url,hash=page['contentHash'],quote=quote))
+            if k in review:
+                continue
             for line in _sentences(page['text']):
                 if (16<=len(line)<=115 and PREDICATE.search(line) and not SOURCE_INSTRUCTIONS.search(line)
                         and not re.search(r'@|https?://|[0-9]{7}|[<>]',line)):
                     review[k]=dict(url=url,hash=page['contentHash'],excerpt=line)
                     break
-            if k in review:
-                break
-    return dict(companies=dict(funnel),reviewOnly=review)
+    funnel['namedReviewCompanies']=len(models)
+    funnel['namedReviewProducts']=sum(len(v) for v in models.values())
+    return dict(companies=dict(funnel),reviewOnly=review,namedReviewOnly=models)
+
+
+def announcement_targets(company,pages,errors):
+    """Discover model-specific originals only. A heading never proves a product."""
+    from classification_rules import SOURCE_INSTRUCTIONS
+    from recent_company import safe_lead
+    from urllib.parse import urlsplit
+    key=company.get('companyId')
+    if not key or not evidence.legal_owner(company):
+        return []
+    targets={}
+    for origin,page in pages.items():
+        owner=page.get('sourceOwnership',{})
+        if (owner.get('kind')!='official' or owner.get('companyId')!=key
+                or page.get('finalUrl')!=origin or not origin.startswith('https://')
+                or owner.get('sourceUrl')!=origin or not owner.get('ownerQuote')):
+            continue
+        for link in page.get('links',[]):
+            url=link.get('url','')
+            title=link.get('text','').strip()
+            if (not url or url in pages or url in errors or not url.startswith('https://')
+                    or any(c in url for c in '?#@') or safe_lead(url)!=url or w.diagnostic_url(url)!=url
+                    or urlsplit(origin).netloc!=urlsplit(url).netloc
+                    or not re.search(r'/(?:press-releases?|news(?:-center)?|announcements?|newsroom)/',url,re.I)
+                    or not 6<=len(title)<=180 or SOURCE_INSTRUCTIONS.search(title)
+                    or re.search(r'融资|获投|招聘|投资者|合作伙伴|客户|fundrais|investor|partner|customer',title,re.I)
+                    or not re.search(r'研发|发布|推出|临床|首发|上市申请|launch|introduc|unveil',title,re.I)
+                    or not re.search(r'(?<![a-zA-Z0-9])[A-Z]{1,8}[- ]?\d{2,5}[A-Za-z]?(?![a-zA-Z0-9])',title)):
+                continue
+            targets[url]=None
+    return list(targets)[:2]
 
 
 class ProductReview(w.Worker):
+    def add_announcements(self,company,pages,errors):
+        from threading import BoundedSemaphore
+        from classification_rules import propose
+        targets=announcement_targets(company,pages,errors)
+        if not targets or propose(company,pages).get('products'):
+            return
+        start=self.monotonic()
+        for url in targets:
+            if self.monotonic()>=min(self.deadline-30,start+12):
+                break
+            host=w.urlsplit(url).hostname
+            with self.cache_lock:
+                gate=self.host_limits.setdefault(host,BoundedSemaphore(2))
+            if not gate.acquire(blocking=False):
+                continue
+            try:
+                with self.cache_lock:
+                    if url in self.document_errors:
+                        continue
+                    raw=self.documents.get(url)
+                if not raw:
+                    self.report['announcementReads']=self.report.get('announcementReads',0)+1
+                    try:
+                        raw=self.fetcher.page(url,self.now())
+                    except w.FetchError as exc:
+                        with self.cache_lock:
+                            self.document_errors[url]=str(exc)
+                        continue
+                    raw={k:v for k,v in raw.items() if k not in
+                         {'sourceOwnership','officialBinding','boundOfficial','officialDomainVerified','companyId'}}
+                    with self.cache_lock:
+                        self.documents[url]=raw
+                if raw.get('finalUrl')!=url:
+                    continue
+                owner=w.source_ownership(company,raw,url)
+                if owner.get('kind')=='official' and owner.get('companyId')==company['companyId']:
+                    pages[url]=dict(raw,sourceOwnership=owner)
+                    self.report['announcementBound']=self.report.get('announcementBound',0)+1
+            finally:
+                gate.release()
+
     def profile(self,task):
         source=super().profile(task)
         self.identity_row={}
@@ -745,6 +861,11 @@ class ProductReview(w.Worker):
             self.report['newSiteProbes']=1
         if matches or directories:
             self.report['registration']=matches[0] if matches else 'unconfirmed'
+        task=self.state['companies'].get(key,{})
+        if (not task.get('lastVerified') and not task.get('quarantinedClassifications')
+                and self.identity_row.get('name')==company.get('name')
+                and evidence.normalized_name(legal)==evidence.normalized_name(evidence.legal_owner(company))):
+            self.add_announcements(company,pages,errors)
         return pages,errors
 
 
@@ -811,6 +932,8 @@ class ParallelReview(w.Worker):
                         self.report['timeLimitReached']=True
                         continue
                     task,report,holds=result
+                    for field in ('announcementReads','announcementBound'):
+                        self.report[field]=self.report.get(field,0)+report.get(field,0)
                     if report.get('registryOnly'):
                         self.report['registryOnly']=self.report.get('registryOnly',0)+1
                     if report.get('registration'):
