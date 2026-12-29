@@ -570,7 +570,7 @@ def retained_issuer(key, row, state, sources, prior, recheck):
         first=state['issuerChecks'][key]['fact']['terms'][0]
         path=row['subsector'].get('group'),direction
         line=re.sub(r'^(?:主要)?从事','',proof['title'])
-        if (not re.match(re.escape(first)+r'(?:[、和与，,]|的|$)',line)
+        if (not re.match(re.escape(first)+r'(?:[、和与及，,]|的|$)',line)
                 or not row.get('primaryId') or not path[0]
                 or path not in (product(row['primaryId'],first),disclosure_product(row['primaryId'],first))):
             return

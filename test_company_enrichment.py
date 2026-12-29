@@ -447,7 +447,11 @@ class HeadlineContinuity(unittest.TestCase):
 
 class IssuerStatementTests(unittest.TestCase):
     def test_issuer_restore_is_bound_to_published_pair_after_failed_product_check(self):
-        for args in [('6e96293f781973042b4141e0','宁水集团','industrial','生产装备','机械水表'),
+        for args in [('67a80d9f6634c583190023bc', '继峰股份', 'auto-mobility', '整车与零部件', '汽车内饰件'),
+                     ('4420fd1f8ad9879edd16d34c', 'ST葫芦娃', 'health', '药品与生物制品', '中成药'),
+                     ('5b5fa9b765281b8feb87bdfe', '卓郎智能', 'industrial', '生产装备', '智能化纺织成套设备'),
+                     ('64d87b29c52f38e9cded6905', '华达科技', 'auto-mobility', '整车与零部件', '乘用车车身零部件'),
+                     ('6e96293f781973042b4141e0','宁水集团','industrial','生产装备','机械水表'),
                      ('d6fb894dd30f6ecaa31d036a','德宏股份','auto-mobility','整车与零部件','车用交流发电机'),
                      ('606948a0e51ebfa004554c3a','弘元绿能','industrial','生产装备','机床'),
                      ('b6274e8aaa512db8736d72c9','中持股份','energy-environment','','污水处理'),
