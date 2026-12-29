@@ -244,6 +244,14 @@ def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
         return {}
 
 
+# Official navigation may require more hops than the worker's discovery budget.
+# Use the detail URL only as a fresh source, never as a stored site or ownership proof.
+REVIEWED_DETAIL_LEADS = {
+    '58dd55ce7b840a87eef5394d': ('恒为科技', '恒为科技（上海）股份有限公司',
+                                 'https://embedway.com/', 'https://www.embedway.com/product/detail/417'),
+}
+
+
 def homepage_profile(key,source,company,lead):
     from website_index import allowed, keyhash
     url,expected=lead
@@ -256,6 +264,11 @@ def homepage_profile(key,source,company,lead):
             or (keyhash(company)!=expected and not LEGAL.fullmatch(legal or ''))
             or any(source.get(f) for f in ('websiteUrl','officialWebsite','website'))):
         return source
+    detail=REVIEWED_DETAIL_LEADS.get(key)
+    if (detail and detail[:3]==(company['name'],legal,url)
+            and company.get('id')==company.get('companyId')==key and source.get('companyId',key)==key
+            and (source.get('classification') or {}).get('companyId',key)==key and allowed(company)):
+        url=w.source_document(detail[3])
     return dict(source,websiteUrl=url)
 
 
