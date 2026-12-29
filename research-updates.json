@@ -2377,5 +2377,86 @@
     "edition": "2026-12-28",
     "kind": "update",
     "dotsComment": 8144387969
+  },
+  {
+    "topic": "ai4s",
+    "report": "2026-12-21-ai4s",
+    "evidence": "中外制药与 Frontier 签署药物发现授权协议",
+    "question": "数学智能体的研究成果，怎样从自证进入独立验收？",
+    "read": "上期中外制药的协议提醒我们，科研供给与外部验收不能互换。OpenAI 于12月27日将署期25日的八篇新稿及 Lean 证明合入公开仓库，主张将 BSD 猜想推进至完整公式；其形式化指南也披露部分比较结果在 Lean 之外。MIT 研究者12月24日复查通过的48项检查针对上批第386组，并非这次第387组。新成果的可检验范围扩大，但尚不能把前一批的独立验证外推到后一批，也无自动改进机制、商业回款或全面数学正确性的独立证明。",
+    "check": "针对第387组独立构建命题、核查依赖与假设并在隔离环境复验；把形式化覆盖范围、未形式化论证及同行审阅结论分开记录。",
+    "sources": [
+      {
+        "title": "OpenAI：第387组文稿与 Lean 形式化公开合入记录",
+        "date": "2026-12-27",
+        "url": "https://github.com/openai/math/pull/11"
+      },
+      {
+        "title": "OpenAI：第387组 Lean 形式化范围",
+        "date": "2026-12-27",
+        "url": "https://github.com/openai/math/blob/main/lean/docs/387.md"
+      },
+      {
+        "title": "MIT Andrew Sutherland：第386组弱 BSD 等证明复查",
+        "date": "2026-12-24",
+        "url": "https://math.mit.edu/~drew/openai-bsd/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "科研智能体",
+          "形式化验证",
+          "独立验收",
+          "数学证明"
+        ],
+        "text": "科研交付的门槛不只在产出更多结果，还在新结果能否被独立复核，尤其是涉及模型新造理论及证明依赖时。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-21-ai4s",
+        "state": "support",
+        "why": "独立复核的版本和范围不可由上批结果替代，科研供给仍需单独验收。"
+      }
+    ],
+    "edition": "2026-12-28",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-21-ai-applications",
+    "evidence": "Wachtell Lipton 经过数月试点后部署 Legora",
+    "question": "上游模型改变安全策略后，企业智能体如何保持合格交付？",
+    "read": "上期 Legora 在具名律所完成多月试点后正式部署，仍未披露长期任务产出。12月27日 Google DeepMind 宣布对 Gemini Carbon 与 Neon 逐步推出专门安全防护，强调保留教育和防御性安全工作，并承认可能发生不必要的拒绝。即使应用不变，上游策略更新也可能改变合法任务完成率。这不是新模型发布或已证实的客户流失；企业应用持续产出还需考察模型版本与策略更新后的稳定性。",
+    "check": "选取已获授权的正常代码审查、合规和教学任务，在策略更新前后对照合格完成率、误拒率、人工转接率与总处理时长，不测试规避防护。",
+    "sources": [
+      {
+        "title": "Google DeepMind：Gemini 专门安全防护公告",
+        "date": "2026-12-27",
+        "url": "https://deepmind.google/blog/dedicated-cryptanalysis-safeguards-for-gemini/"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "企业智能体",
+          "模型治理",
+          "误拒率",
+          "业务验收"
+        ],
+        "text": "采购方应以合法业务任务在模型策略更新后的持续达标情况评价平台与应用交付，而非只测首次部署。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-21-ai-applications",
+        "state": "open",
+        "why": "策略更新可能影响合法任务通过率，尚无原客户实际任务变化数据。"
+      }
+    ],
+    "discovery": "https://aihot.news/items/ik7fiy5fvsmmbswgnp4yo40tn",
+    "edition": "2026-12-28",
+    "kind": "daily"
   }
 ]
