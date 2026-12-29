@@ -786,6 +786,39 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
         return dict(accepted,hash=digest)
 
 
+@lru_cache(None)
+def public_statements():
+    """Manually verified, literal statements and hashes of public originals only."""
+    entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='17fcca223e2c250a2fa95a0d2a1613455458e4518c1b26e5aeda1d1c3257440a':
+        raise ValueError('Public business review changed')
+    return entries
+
+
+def bound_public_statement(key,row,task):
+    from business_queue import allowed
+    entry=public_statements().get(key)
+    if not entry or task.get('active') is not True or task.get('quarantinedClassifications'):
+        return
+    legal=entry['legal']
+    company=task.get('company') or {}
+    if (row.get('registeredName')!=legal or not LEGAL.fullmatch(legal)
+            or company.get('registeredName') not in ('',None,legal)
+            or row.get('name')!=entry['name'] or company.get('id')!=key
+            or not row.get('primaryId') or not clean(entry['title'],True)
+            or not HASH.fullmatch(entry['hash']) or not allowed(entry['url'])
+            or entry.get('anchor') and entry['anchor'] not in (row.get('nameSources') or [])
+            or any(obj.get(flag) for obj in (row,company) for flag in
+                   ('redirect','namesakes','identityCandidates','identityWarning','legalCandidates'))):
+        return
+    for x in (company,task.get('result') or {},row.get('classification') or {}):
+        if (x.get('companyId')!=key or x.get('name')!=entry['name'] or x.get('rootId')!=row['primaryId']
+                or x.get('status') in ('identity_conflict','source_conflict')
+                or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
+            return
+    return {field:entry[field] for field in ('title','url','hash')}
+
+
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
     if isolated is None:
         isolated = isolated_issuers(rows, {})
@@ -821,6 +854,9 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             continue
         statements[k]=entry
         pool.setdefault(k,{})
+    for key in public_statements().keys() & rows.keys():
+        if key not in pool and key not in state.get('deferredPublication',{}):
+            pool[key]={}
     pending = set(state['primaryReviewPending'])
     for k, sources in pool.items():
         row = rows[k]
@@ -845,6 +881,12 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 or task.get('active') is False):
             yield k,'identity',None
             continue
+        if (not sources and k not in statements and k not in pending
+                and k not in state.get('deferredPublication',{}) and k in public_statements()):
+            verified=bound_public_statement(k,row,task)
+            if verified:
+                yield k,'headline',verified
+                continue
         decision=state.get('profileDecisions',{}).get(k,{})
         # A queued product recheck leaves independently bound issuer terms intact.
         issuer_recheck = (

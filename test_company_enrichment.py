@@ -713,3 +713,21 @@ class RegistryBusiness(unittest.TestCase):
             self.assertFalse(run(dict(row,classification=result|change)))
         for change in [dict(kind='third_party'),dict(companyId='other'),dict(ownerQuote='其他企业')]:
             self.assertFalse(run(t=dict(task,result=dict(result,sourceAssessments=[page|change]))))
+
+class BoundStatements(unittest.TestCase):
+    def test_public_business_original_cannot_transfer_to_an_alias(self):
+        import company_enrichment as m
+        for k,item in m.public_statements().items():
+            base=dict(companyId=k,name=item['name'],rootId='root')
+            row=dict(name=item['name'],registeredName=item['legal'],classification=base,
+                     nameSources=[item.get('anchor')],primaryId='root')
+            task=dict(active=True,company=dict(base,id=k),result=base)
+            proof=m.bound_public_statement(k,row,task)
+            self.assertEqual(proof,{field:item[field] for field in ('url','hash','title')})
+            self.assertNotIn('qcc.com',proof['url'])
+            for mutation in (dict(registeredName='无关有限公司'),dict(redirect='other'),
+                             dict(classification=base|dict(status='source_conflict')),
+                             dict(classification=base|dict(companyId='other'))):
+                self.assertIsNone(m.bound_public_statement(k,row|mutation,task))
+            if item.get('anchor'):
+                self.assertIsNone(m.bound_public_statement(k,row|dict(nameSources=[]),task))
