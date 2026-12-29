@@ -74,3 +74,24 @@ class DirectoryTests(unittest.TestCase):
         for prior in [('health','待细分','','原行业保留'), ('software-enterprise','企业应用','旧方向','档案产品线')]:
             self.assertEqual(dp.refine(prior,self.key,self.name,self.root,self.raw,
                               [(self.group,self.leaf)],self.detail,iv.PATHS),prior)
+
+class ArchiveRevisionTests(unittest.TestCase):
+    def test_label_cannot_move_to_changed_source_or_legal_name(self):
+        key='d'*24
+        url='https://m.pedaily.cn/vc/company/218.html'
+        legal='杭州云谷微控科技有限公司'
+        fact=dict(brand='云谷微控',label='B2B',headline='半导体B2B平台服务商',
+                  provider='direct',row='a'*64,source=url,url=url)
+        fields=[key,legal,legal,fact['brand'],fact['label'],fact['headline'],url,fact['row'],'电子商务',[legal]]
+        pin=dp.sha256(dp.json.dumps(fields,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+        with patch.object(dp,'OWNER_TITLES',{key:['电子商务',[legal],pin]}):
+            self.assertEqual(dp.header_label(key,legal,legal,fact),'电子商务')
+            for field in fact:
+                self.assertIsNone(dp.header_label(key,legal,legal,fact|{field:'其他'}))
+            self.assertIsNone(dp.header_label(key,legal,'北京云谷微控科技有限公司',fact))
+
+    def test_statement_needs_exact_original_decision(self):
+        for key,(name,detail,code,pin) in dp.STATEMENTS.items():
+            sub.validate(detail,key)
+            self.assertIsNone(dp.statement_path(key,dict(name=name),dict(name=name,legal=detail['legal']),{}))
+            self.assertIsNone(dp.statement_path(key,dict(name=name),{},dict(status='identity_conflict')))

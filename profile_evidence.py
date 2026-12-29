@@ -287,6 +287,23 @@ def resolve(inventory, aliases, manual, frozen, records, owners, links, prior):
                 reviewed = archived_sector(k, co, prior.get(k, {}), rows, reviews)
                 if reviewed:
                     labels.add(reviewed)
+            from directory_paths import OWNER_TITLES, header_label
+            if (k in OWNER_TITLES and k not in manual and not prior.get(k, {}).get('root')
+                    and not co.get('originalDirection') and co.get('registeredName') in (None, '', legal)
+                    and not any(co.get(f) for f in ('identityWarning', 'redirect', 'legalCandidates', 'namesakes'))):
+                headers = [x for x in valid if x['provider'] == 'direct']
+                if len(headers) == 1:
+                    fact = headers[0]
+                    name = co['name']
+                    brand_key = key_name(fact['brand'])
+                    label = header_label(k, name, legal, fact)
+                    if (label and len(urls) == 1 and not (names[brand_key] | candidates[brand_key]) - {k}
+                            and all(x.get('brand') in (legal, fact['brand'])
+                                    and x.get('label') in ('', '-', fact['label'])
+                                    and (x['provider'] == 'qcc' or x['url'] == fact['url']) for x in rows)):
+                        labels = {label}
+                        if name == legal:
+                            decision.pop('name', None)
             roots = {SECTORS.get(v) for v in labels}
             existing = co.get('originalDirection','')
             if (len(roots)==1 and None not in roots and

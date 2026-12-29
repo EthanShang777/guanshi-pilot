@@ -11,7 +11,12 @@ from profile_evidence import LEGAL, PE, KR
 @lru_cache(maxsize=1)
 def reviews():
     path = Path(__file__).with_name("directory-path-reviews.json")
-    return json.loads(path.read_bytes()) if path.is_file() else {}
+    table = json.loads(path.read_bytes()) if path.is_file() else {}
+    for key, (_, record, _) in OWNER_TITLES.items():
+        if key in table:
+            raise ValueError("Duplicate directory title approval")
+        table[key] = record
+    return table
 
 
 def binding(key, name, root, raw, legal, url, digest, headline, group, leaf, code):
@@ -38,6 +43,16 @@ def literal(key, root, raw, legal, url, digest, headline):
 
 def refine(result, key, name, root, raw, paths, decision, families):
     """Use only an independently approved destination for this projected detail."""
+    if key in STATEMENTS and decision and decision.get('method') == 'reviewed':
+        expected, exact, code, _ = STATEMENTS[key]
+        target = families.get(code)
+        if (name == expected and decision == exact and target and len(paths) == 1
+                and (root, raw) == (exact['root'], exact['raw'])
+                and tuple(paths[0]) == (exact['group'], exact['direction'])
+                and target[0] == result[0] and not result[2]
+                and result[1] == '待细分' and result[3] in ('档案产品线', '主业待核', '原行业保留')):
+            return target[0], target[1], exact['direction'], '档案产品线'
+        return result
     row = reviews().get(key)
     if (not row or len(paths) != 1 or not decision or decision.get('method')
             or (root, raw) != (decision.get('root'), decision.get('raw'))
@@ -56,3 +71,378 @@ def refine(result, key, name, root, raw, paths, decision, families):
             or result[0] not in ('unknown', target[0])):
         return result
     return target[0], target[1], pair[1], '档案产品线'
+
+
+# Only approved disclosures whose title and URL were also read back on the site.
+STATEMENTS = {
+  "3fefd5d33a6ab9658df5e057": [
+    "药明巨诺",
+    {
+      "method": "reviewed",
+      "legal": "上海药明巨诺生物科技有限公司",
+      "url": "https://www.jwtherapeutics.com/",
+      "hash": "a98073979f94cbb27fdda63b1897c368f7c94f324d0d57eeceab998ba3a3597e",
+      "root": "health",
+      "raw": "医药",
+      "group": "药品与生物制品",
+      "direction": "细胞免疫治疗产品"
+    },
+    "13.01",
+    "2b2393b47078ac245bae51c2b824dadc4cac687b1e32ca44bd131345b216488a"
+  ],
+  "4246474af0056c9286c03d41": [
+    "耐柯森",
+    {
+      "method": "reviewed",
+      "legal": "耐柯森（北京）工业技术有限公司",
+      "url": "https://kw.beijing.gov.cn/xwdt/kcyx/xwdtyqqy/202606/t20260629_4733694.html",
+      "hash": "c2f81396eec7e2d65134113634ebbc8f55668618bbf1ef32af052640a428af48",
+      "root": "industrial",
+      "raw": "工业制造",
+      "group": "生产装备",
+      "direction": "板式换热器"
+    },
+    "08.01",
+    "6178ab633eaaf563e54f2a96276757cef0dce5d87174c8a1de424713cdb63852"
+  ],
+  "cd813b948ff8630caa06af2b": [
+    "科锐国际",
+    {
+      "method": "reviewed",
+      "legal": "北京科锐国际人力资源股份有限公司",
+      "url": "https://static.cninfo.com.cn/finalpage/2025-04-26/1223299939.PDF#page=138",
+      "hash": "1db991f89a5144a1ee88e595f7be5503d9f4e765d2230afe4f673086edb4d4e2",
+      "root": "education-talent",
+      "raw": "人力资源服务",
+      "group": "人才服务",
+      "direction": "中高端人才访寻与招聘流程外包"
+    },
+    "18.04",
+    "0c74473068f9c208908948ed4066d05c14996cb0ee1d8de05e8a8dcb33f90758"
+  ],
+  "0d4735c466776db1bccba809": [
+    "南芯科技",
+    {
+      "method": "reviewed",
+      "legal": "上海南芯半导体科技股份有限公司",
+      "url": "https://static.sse.com.cn/stock/disclosure/announcement/c/202512/688484_20251217_5FJ1.pdf#page=42",
+      "hash": "3579b2f6277d958ff0e9f383274d932866daae864d1e829edbb55205e5b0a309",
+      "root": "chips-computing",
+      "raw": "芯片设计",
+      "group": "芯片设计",
+      "direction": "模拟与嵌入式芯片设计"
+    },
+    "01.01",
+    "afb10862d85a7d1ffe0e9929b19b8ff608ff81e44476c736799251cdae852411"
+  ],
+  "13310d15047fb48ad1b9d0b9": [
+    "奥华电子",
+    {
+      "method": "reviewed",
+      "legal": "西安奥华电子仪器股份有限公司",
+      "url": "https://static.cninfo.com.cn/finalpage/2020-06-11/1207920425.PDF#page=6",
+      "hash": "42343415ce5f2ea752a897b777f5922c68b1777e16929fbe7561a944786f5515",
+      "root": "industrial",
+      "raw": "工业制造",
+      "group": "仪器与检测",
+      "direction": "石油测井与测试仪器"
+    },
+    "08.02",
+    "5520d0c41a1aa2ef30dcb74ff09a94074d850909c230799d1c22c1206475f339"
+  ],
+  "1c93262df031189e1edbd685": [
+    "德美联合医疗",
+    {
+      "method": "reviewed",
+      "legal": "德美联合（重庆）医疗科技有限公司",
+      "url": "https://money.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=11971332&stockid=688050",
+      "hash": "d7d8c898edb5d2a77a7e47a27d9c872d6d4f38ad435b8246aae025235012caeb",
+      "root": "health",
+      "raw": "医疗器械",
+      "group": "医疗器械与诊断",
+      "direction": "运动医学植入物与手术工具"
+    },
+    "13.02",
+    "55c5e01b4cfb2ee30a90f68ea087c2b1ea9c2ea65b810c0dbab8da9a55afc638"
+  ],
+  "2f62c7c85c7546078c64b32d": [
+    "镭测科技",
+    {
+      "method": "reviewed",
+      "legal": "北京镭测科技有限公司",
+      "url": "https://www.leice.com/list.asp?classid=9",
+      "hash": "e21947979d69eaa6b3e53ec56f934793abcff39bb778b2bf93ee7e5864c58d8e",
+      "root": "industrial",
+      "raw": "工业制造",
+      "group": "仪器与检测",
+      "direction": "高精度激光测量仪器"
+    },
+    "08.02",
+    "087f11b3d2eed7af98e50c350a71c487b539cfec7811bc88b2eec09111c74c00"
+  ],
+  "558cd71ec9d5464779a19224": [
+    "晶方科技",
+    {
+      "method": "reviewed",
+      "legal": "苏州晶方半导体科技股份有限公司",
+      "url": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-02-28/603005_20260228_AYEI.pdf#page=9",
+      "hash": "4b116cd481236195e10ee5eb5180bf18f59e332912c4599ef587d1f5e9649d40",
+      "root": "chips-computing",
+      "raw": "半导体",
+      "group": "半导体",
+      "direction": "传感器领域的封装测试"
+    },
+    "01.02",
+    "d8caed3829f904168a48276bb327e0deca3c85616b3ed78b4e2533db60f9f5fd"
+  ],
+  "66d158eaacb1c2abd8563819": [
+    "钜泉科技",
+    {
+      "method": "reviewed",
+      "legal": "钜泉光电科技（上海）股份有限公司",
+      "url": "https://static.cninfo.com.cn/finalpage/2025-08-30/1224625243.PDF#page=11",
+      "hash": "262cfd1b9430113936f1b9cae82ada40747dd4e8e8b465a4457388fa394f5041",
+      "root": "chips-computing",
+      "raw": "集成电路",
+      "group": "半导体",
+      "direction": "智能电网终端设备芯片"
+    },
+    "01.01",
+    "0de6781a9f673b2c92f25015fc35d55f7a5ff9c7112e3623bc6dc74068da6110"
+  ],
+  "adeb85c845cf9c69af09295d": [
+    "英集芯",
+    {
+      "method": "reviewed",
+      "legal": "深圳英集芯科技股份有限公司",
+      "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225519143.PDF#page=10",
+      "hash": "4e3a7a873512406edf56ca6e97157c8b4f0039c49b7df7a02a7436899f389bc9",
+      "root": "chips-computing",
+      "raw": "芯片设计",
+      "group": "芯片设计",
+      "direction": "数模混合集成电路"
+    },
+    "01.01",
+    "cabd8a6bd7cd1a438185004846030e0a2cea794d00d07408d4ecdc8f18899cff"
+  ],
+  "e146f1df0de2672cbc127f79": [
+    "优控智行",
+    {
+      "method": "reviewed",
+      "legal": "苏州优控智行科技有限公司",
+      "url": "https://www.sipac.gov.cn/kjzszx/tpxw/202401/b2a33c7de9b64df49d9088f45ccb4fe9.shtml",
+      "hash": "678233a8ffb6464abc96ea43ebe57f72b076e73060fad20abfbbd938a47828dd",
+      "root": "auto-mobility",
+      "raw": "汽车出行",
+      "group": "智能驾驶系统",
+      "direction": "智能驾驶系统方案与域控制器"
+    },
+    "09.03",
+    "969c855c2b9ba0f456ab7ed1d5092161545486eaf7c3729f68dd0b59e8a6e3ff"
+  ],
+  "e32e1d1f2ef40988120b47cb": [
+    "赛诺医疗",
+    {
+      "method": "reviewed",
+      "legal": "赛诺医疗科学技术股份有限公司",
+      "url": "https://static.cninfo.com.cn/finalpage/2026-03-26/1225032368.PDF#page=6",
+      "hash": "59aa8d3d1d2e9761d6d387c70aff4bcd165f17be6645a9d46fe406d350c29054",
+      "root": "health",
+      "raw": "医疗器械",
+      "group": "医疗器械与诊断",
+      "direction": "高端介入医疗器械"
+    },
+    "13.02",
+    "bbadbd2c6c7107988b67b4dfc8c1862734d1ded0d63fff10d59d0234f9548871"
+  ],
+  "ebcd426986aebdb36f56c134": [
+    "理邦仪器",
+    {
+      "method": "reviewed",
+      "legal": "深圳市理邦精密仪器股份有限公司",
+      "url": "https://static.cninfo.com.cn/finalpage/2025-04-24/1223236831.PDF#page=2",
+      "hash": "571750ba44d5a6faece7432f09618f88ecc808b250d67d714f538e282e70ed44",
+      "root": "health",
+      "raw": "医疗器械",
+      "group": "医疗器械与诊断",
+      "direction": "医疗电子设备与体外诊断产品"
+    },
+    "13.02",
+    "0e0ccf5c298b08178a4e844b84de261189cecb3c1bfdf5da754f1797fef93e70"
+  ],
+  "bf9bb7c5e64aff262252e529": [
+    "芯辰半导体",
+    {
+      "method": "reviewed",
+      "legal": "芯辰半导体（苏州）有限公司",
+      "url": "https://www.xinchensemi.com/",
+      "hash": "082ab7acde56ea18fa0cf02067930779f7ec2d0baa9975ffa8fb0f06fb016800",
+      "root": "chips-computing",
+      "raw": "集成电路",
+      "group": "半导体",
+      "direction": "半导体光电芯片"
+    },
+    "01.02",
+    "f36f253afb5014055a2ab8c3be56222b151b3137a3f03f96fe0ab6f0c91f30a7"
+  ]
+}
+
+
+def statement_path(key, row, profile, entry):
+    if key not in STATEMENTS:
+        return
+    name, detail, code, pin = STATEMENTS[key]
+    if (name != row.get('name') or name != profile.get('name')
+            or row.get('registeredName') not in (None, '', detail['legal'])
+            or detail['legal'] != profile.get('legal')
+            or entry.get('status') in ('identity_conflict', 'source_conflict')
+            or any(row.get(f) for f in ('identityCandidates', 'namesakes', 'identityWarning',
+                                        'legalCandidates', 'redirect'))):
+        return
+    from company_enrichment import public_statements
+    source = public_statements().get(key)
+    archive = json.loads(Path(__file__).with_name('reviewed-archive-sectors.json').read_bytes()).get(key)
+    data = [key, profile, archive, source, detail, code]
+    if sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest() == pin:
+        return detail
+
+
+# Only the reviewed publisher header, not a generic event or registry label.
+OWNER_TITLES = {
+ "61781d83a7eaed57706698f9": [
+  "电子商务",
+  [
+   "致美生活（北京）科技有限公司",
+   "零售与交易平台",
+   "二手时尚闲置交易",
+   "15.03",
+   "8c9a54d07f9a1f292fc85f43346959b0694aa49487aa602c609226aae951a9b3"
+  ],
+  "e024869bb09c3fc35366e2cb3163ac8fd20c971855d66fd6ffcbc33391574087"
+ ],
+ "8751889139f4bb4acf021e55": [
+  "电子商务",
+  [
+   "批批网",
+   "零售与交易平台",
+   "服装B2B平台",
+   "15.03",
+   "fc027cb7a459a2c7dd3a726e952b5b95d909094319bf2c25d5483660afc776d7"
+  ],
+  "65db9f314dd7cbbedbbb59498edbe8ccd68a1b8228d33492c3c5d5b89a9e9920"
+ ],
+ "934dfca5dc3018b743c2f754": [
+  "电子商务",
+  [
+   "成都药王科技股份有限公司",
+   "零售与交易平台",
+   "医药电商B2B交易",
+   "15.03",
+   "203d334568698a72e62b7085cdf4a04e6f6f8ef7f482941526775c00141d917a"
+  ],
+  "c54496118f480acbb2365e803d6e2cf8aef0f00416b4257a70dc7893a774683d"
+ ],
+ "999e2a67a12a977a9264f1a8": [
+  "企业服务",
+  [
+   "世展智能",
+   "管理与行业软件",
+   "活动管理平台",
+   "06.03",
+   "b22714f77ad3982f9e51d72a6031cf4a0326a74ba44db6bc528570f6b7d1ff38"
+  ],
+  "0bf9c740f2f2cfe7263c4a95eb059a56db6d17bf8fd667fc3c93fca116b2e45f"
+ ],
+ "aee2955c90d323f0f9ec41b1": [
+  "企业服务",
+  [
+   "愿景仿视",
+   "数据与云服务",
+   "仿真可视技术",
+   "06.06",
+   "762bdcceed803837f993ca0ee2729b5246519ed269ced83a0e314da0ee490822"
+  ],
+  "67bd5ce6bf7d5948fed37d63b2eb0f605f78b9b13f03dde910e7d3368d9f4e92"
+ ],
+ "c280a123159351b53003cfb7": [
+  "电子商务",
+  [
+   "铭朋信息",
+   "零售与交易平台",
+   "生活用品采购平台",
+   "15.03",
+   "97fe88c9a22ab8c98f1d2410d03ec048867fee72652942f07ad7b27e7f7a2676"
+  ],
+  "c8750268c05288240b41ed878083d9577627181deab491b72700755760880ff3"
+ ],
+ "c3d5f135f350e1a3d1fad17b": [
+  "电子商务",
+  [
+   "北京创锐文化传媒有限公司",
+   "零售与交易平台",
+   "化妆品团购特卖",
+   "15.03",
+   "155325d4ec3d8275d020312c2105b1cd3f0c5ac7cbf073c74cb599a0cd49d633"
+  ],
+  "392b6af94518c5d5c50251ccb741d15002d2ac7a199e23c10b86625424ca5081"
+ ],
+ "cfb58f2975d9d9b165b8319e": [
+  "金融服务",
+  [
+   "天道计然",
+   "信贷服务",
+   "个人消费金融",
+   "17.01",
+   "e3c1996f4669fee7d283cf80e2226ff42a1e39609631e0e51cbb6ef06b9e4633"
+  ],
+  "5d565cd26b84f72c98001ac15135335319c8672d5fa2cfafe72d0b46e6608b62"
+ ],
+ "d0a8e0b4ed6b933a67cfd01a": [
+  "电子元器件",
+  [
+   "磁明科技",
+   "电子器件",
+   "继电器开关",
+   "03.02",
+   "c300d39e85f96485b174db5c2b16b7fd8f313774b14a79cd6aab4299749b5ddd"
+  ],
+  "64fb51e1314cef93aee4fd3cc1a9389081b632c323e308fde3f6daf5530ba70e"
+ ],
+ "d5d22be8e84404496ad5cdb0": [
+  "电子商务",
+  [
+   "醋溜网络",
+   "零售与交易平台",
+   "淘宝商品导购",
+   "15.03",
+   "018b16a068b779ac57662bed99b54a86715cec09a0f1e42cac3d09ae846a0fb5"
+  ],
+  "36f7db98e203f01fff0155ce42026a589743ecb5efed266fecfb8172b4f2fa7f"
+ ],
+ "e278d6aa0b7c4f6799c4e08b": [
+  "行业信息化",
+  [
+   "绿云科技",
+   "管理与行业软件",
+   "酒店云PMS",
+   "06.04",
+   "535579295022284ff40b5a85d389771f66495a1da8cb8865be1181e3672c2fd5"
+  ],
+  "5237d9ba6a6498d117ad6eed7b768114337e0c30b643f749b2efc34c78d8db4a"
+ ]
+}
+
+
+def header_label(key, name, legal, fact):
+    if key not in OWNER_TITLES or not LEGAL.fullmatch(legal or ''):
+        return
+    label, record, expected = OWNER_TITLES[key]
+    url = fact.get('url') or ''
+    if (name != record[0] or name not in (legal, fact.get('brand'))
+            or fact.get('provider') != 'direct' or fact.get('source') != url
+            or not PE.fullmatch(url) or not re.fullmatch('[a-f0-9]{64}', fact.get('row') or '')):
+        return
+    fields = [key, name, legal, fact.get('brand'), fact.get('label'), fact.get('headline'),
+              url, fact.get('row'), label, record]
+    if sha256(json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest() == expected:
+        return label

@@ -673,7 +673,9 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
             detail=headline_path(r,fact.get('headline'))
             if not detail and key in sources and fact.get('provider')=='direct' and fact.get('url')==sources[key][1]:
                 entry=directory_paths.reviews().get(key)
-                if not entry or (row.get('name')==fact.get('brand')==entry[0]
+                if not entry or (row.get('name')==entry[0] and
+                                 ((key not in directory_paths.OWNER_TITLES and row.get('name')==fact.get('brand'))
+                                  or (key in directory_paths.OWNER_TITLES and label and directory_paths.header_label(key, row.get('name'), sources[key][0], fact) == label))
                                  and fact.get('source')==fact['url']
                                  and row.get('registeredName') in ('',None,sources[key][0])
                                  and not any(row.get(f) for f in ('namesakes','identityWarning','legalCandidates','redirect'))
@@ -701,6 +703,8 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
             elif key in sources and reason!='sourceConflict':
                 reason='unmappedHeader' if fact else 'pendingSource'
             reviewed = REVIEWED_BUSINESS.get(key)
+            if key in directory_paths.STATEMENTS and key not in conflicts:
+                reviewed = directory_paths.statement_path(key, row, profiles.get(key, {}), entries.get(key, {}))
             if (reviewed and reason == 'needsEvidence' and not proof
                     and (legal_names or {}).get(key) == reviewed['legal']
                     and (r,label) == (reviewed['root'],reviewed['raw'])
@@ -751,7 +755,7 @@ def validate(d, key=None):
     if depth(root,group,direction)<=depth(root,base['group'],base['direction']):
         raise ValueError('No additional company detail')
     if d.get('method') == 'reviewed':
-        if d != REVIEWED_BUSINESS.get(key):
+        if d != REVIEWED_BUSINESS.get(key) and d != directory_paths.STATEMENTS.get(key, (None, None))[1]:
             raise ValueError('Reviewed business evidence does not match this company')
     elif d.get('method'):
         if not (valid_proof(d) and depth(root,*source_path(root,raw))<3
@@ -772,13 +776,18 @@ def validate(d, key=None):
 def project(records, source=Path('company-classifications.json')):
     """Recheck the root, raw label, ID and any issuer evidence at snapshot time."""
     from industry_disclosures import company_direction
-    decisions=json.loads(source.read_bytes()).get('subsectorDecisions',{}) if source.exists() else {}
+    doc=json.loads(source.read_bytes()) if source.exists() else {}
+    decisions=doc.get('subsectorDecisions',{})
+    source_profiles=doc.get('profileDecisions',{})
     for path in records.glob('company-??.json'):
         rows=json.loads(path.read_bytes())
         changed=False
         for key,row in rows.items():
             old=row.pop('subsector',None)
             d=decisions.get(key)
+            if (d and key in directory_paths.STATEMENTS and d.get('method') == 'reviewed'
+                    and not directory_paths.statement_path(key, row, source_profiles.get(key, {}), row.get('classification', {}))):
+                d = None
             if (d and not row.get('redirect') and row.get('primaryId')==d['root']
                     and company_direction(key,row.get('sub') or '')==d['raw']
                     and not verified(row.get('classification',{}))
