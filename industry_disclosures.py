@@ -26,6 +26,18 @@ def company_direction(key, recorded):
 # company identities and last detailed events still support the existing
 # company paths. These pairs do not add a direction to a financing event.
 _REVIEWED_EVENT_PAIRS = {
+    '3ca65ca2c2a0ddfdd0bc562a': (
+        '灵童机器人', '灵童机器人（杭州）有限公司', 'robotics-automation', '桌面人形机器人',
+        ('b5e34ba089eb727c7dc515a7', '2026-12-28', 'Pre-A轮'), 'https://www.zhangtongshe.com/article/detail?id=105182',
+        ('859d7958069599f717d84ccf', '2026-05-14', 'B轮')),
+    'f90001d57ac0ddde69439311': (
+        '质禾科技', '杭州质禾科技有限公司', 'chips-computing', '芯片半导体',
+        ('a827dbc5933ad5e28df4f2fa', '2026-12-28', 'A轮'), 'https://www.zhangtongshe.com/article/detail?id=105198',
+        ('a28806e1a308d3f5f10c1743', '2026-09-04', 'A+轮')),
+    '7f149f03cb36b4d05204fcf7': (
+        '易如精智', '北京易如精智医学技术有限公司', 'health', '医疗器械',
+        ('0259fba44abf9fcc896bb32b', '2026-12-28', 'Pre-A轮'), 'https://news.pedaily.cn/202612/573762.shtml',
+        ('2039f87f3c9d2e6a04418a44', '2025-12-19', 'Pre-A轮')),
     '63840b2d8fabed7299e0d779': (
         '电科星拓', '成都星拓微电子科技股份有限公司', 'chips-computing', '芯片半导体',
         ('ce4999774b405583cd53126b', '2026-12-22', 'Pre-IPO轮'), 'https://www.cls.cn/detail/2573759',
