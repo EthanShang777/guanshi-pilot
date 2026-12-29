@@ -354,6 +354,7 @@ def classify_population(companies,tax,*,details=None,exclude=()):
     from sector_atlas import PROOFS
     from profile_subsectors import public_path,verified
     result={}
+    from directory_paths import refine as refine_directory
     approvals=approved_product_index()
     for key,(root,raw,name,*_) in companies.items():
         products=verified(tax.get('companyClassifications',{}).get(key,{}))
@@ -366,6 +367,9 @@ def classify_population(companies,tax,*,details=None,exclude=()):
                and tax.get('companyClassifications',{}).get(key,{}).get('status')!='identity_conflict'
                and approved_product(key,name,root,raw,paths,decision,approvals))
         result[key]=resolve(key,name,root,raw,paths,PROOFS,translate=bool(ready))
+        if (key not in exclude and not products and key in tax.get('companyLevels',{})
+                and tax.get('companyClassifications',{}).get(key,{}).get('status')!='identity_conflict'):
+            result[key]=refine_directory(result[key],key,name,root,raw,paths,decision,PATHS)
     return result
 
 def level_receipt(companies,tax,primary):

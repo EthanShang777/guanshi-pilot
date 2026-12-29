@@ -799,3 +799,33 @@ class IndependentBusinessTest(TestCase):
         self.task.pop('profileHolds')
         self.task['result']['reason']='主体冲突'
         self.assertEqual(self.read(),[])
+
+    def test_archived_review_has_no_product_due_or_public_side_effects(self):
+        self.task.update(status='fetch_error',nextCheckAt='2027-01-01T00:00:00Z')
+        self.state.update(primaryReviewPending=[K])
+        fact=dict(provider='direct',source=URL,url=URL,brand=ROW['name'],row='c'*64,headline='光通信芯片研发商')
+        item=dict(id=K,legal=LEGAL,fact=fact,next='2027-01-01T00:00:00Z')
+        self.state['profileChecks']={URL:item}
+        self.state['subsectorChecks']={URL:item}
+        def scan():
+            return b.archived_review_queue(self.state,self.coverage,INV,NOW,set())
+        self.assertEqual([x['id'] for x in scan()],[K])
+        self.assertEqual(self.state['primaryReviewPending'],[K])
+        self.assertEqual(self.state['businessQueue'],{})
+        self.assertEqual(b.archived_review_queue(self.state,self.coverage,INV,NOW,{K}),[])
+        for change in [dict(id='b'*24),dict(legal='其他有限公司'),dict(fact=dict(fact,row='f'*64)),
+                       dict(fact=dict(fact,headline='其他业务'))]:
+            self.state['subsectorChecks'][URL]=item|change
+            self.assertEqual(scan(),[])
+
+    def test_compact_company_needs_consistent_reviewed_name(self):
+        self.co['registeredName']=''
+        self.task.update(status='fetch_error')
+        fact=dict(provider='direct',source=URL,url=URL,brand=ROW['name'],row='c'*64,headline='光通信芯片研发商')
+        self.state['profileChecks']={URL:dict(id=K,legal=LEGAL,fact=fact,next='2027-01-01T00:00:00Z')}
+        def scan(binding):
+            with patch.object(b,'reviewed_names',return_value={K:binding}):
+                return b.archived_review_queue(self.state,self.coverage,{K:self.co},NOW,set())
+        self.assertEqual(len(scan(ROW)),1)
+        for bad in [{},dict(ROW,name='其他'),dict(ROW,registeredName='其他有限公司')]:
+            self.assertEqual(scan(bad),[])

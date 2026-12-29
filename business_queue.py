@@ -490,6 +490,53 @@ def cooldown_days(kind):
     return 3
 
 
+def archived_review_queue(state, coverage, inventory, now, frozen):
+    """Private review index only. Match both archive caches once, independent of product due dates."""
+    from profile_sources import directory_index
+    from profile_evidence import normalized_name
+    if not coverage or coverage['rows'].keys()!=inventory.keys():
+        return []
+    pending=set(state.get('primaryReviewPending',()))
+    skip=set(frozen)|set(state.get('deferredPublication',{}))
+    manual=reviewed_names()
+    found=defaultdict(list)
+    for url,(k,owner,digest,_) in directory_index(state,now).items():
+        if k not in inventory or k in skip or not (PE.fullmatch(url) or KR.fullmatch(url)):
+            continue
+        grades=coverage['rows'][k]
+        if grades.count(3)!=2 and k not in pending:
+            continue
+        task=state['companies'].get(k,{})
+        co=task.get('company') or {}
+        dec=state.get('profileDecisions',{}).get(k,{})
+        binding=manual.get(k,{})
+        legal=dec.get('legal') or binding.get('registeredName') or co.get('registeredName') or co.get('name','')
+        if (binding and (binding.get('name')!=co.get('name') or binding.get('registeredName')!=legal
+                         or binding.get('id') and stable_id('company',binding['id'])!=k)):
+            continue
+        name=co.get('name')
+        if (not name or not LEGAL.fullmatch(legal) or normalized_name(legal)!=owner
+                or co.get('id')!=k or co.get('companyId')!=k or name!=inventory[k].get('name')
+                or dec.get('name',name)!=name or task.get('active') is not True
+                or task.get('profileHolds') or task.get('quarantinedClassifications')
+                or task.get('status') in ('identity_conflict','source_conflict')
+                or (task.get('result') or {}).get('status') in ('identity_conflict','source_conflict')
+                or any(x.get('registeredName') not in (None,'',legal) for x in (co,inventory[k]))
+                or any(x.get(f) for x in (co,inventory[k]) for f in
+                       ('namesakes','identityCandidates','legalCandidates','identityWarning','redirect'))):
+            continue
+        hits=[state.get(bucket,{}).get(url) for bucket in ('profileChecks','subsectorChecks')]
+        facts=[x.get('fact') or {} for x in hits if x]
+        if any(x and x.get('legal')!=legal for x in hits) or not all(
+                f.get('brand')==name and f.get('row')==digest and f.get('headline')
+                and f.get('headline')==facts[0].get('headline') for f in facts):
+            continue
+        found[k].append(dict(id=k,title=facts[0]['headline'],url=url,hash=digest,
+                             primaryPending=k in pending,grades=grades))
+    return sorted((v[0] for v in found.values() if len(v)==1),
+                  key=lambda x:(x['grades'].count(3)!=2,x['id']))
+
+
 def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, *, budget=45):
     """Private review only. Never change profile decisions, approvals or product status."""
     from company_enrichment import product_source_gap
@@ -1028,6 +1075,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     if coverage and isinstance(fetcher,SharedFetcher):
         review=independent_reviews(state,coverage,inventory,fetcher,now,frozen,rows)
+        review['archivedForReview']=archived_review_queue(state,coverage,inventory,now,frozen)
         w.atomic_json(output/'independent-review.json',review)
     queue['report']=report
     # Keep the ID-level audit in the private run artifact, outside the public site and logs.

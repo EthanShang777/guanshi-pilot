@@ -14,6 +14,7 @@ from sector_taxonomy import classify_sector
 
 from profile_business import product, archive_object, concrete, disclosure_product
 from profile_sources import valid as valid_proof
+import directory_paths
 
 VERSION = '2026-12-15.4'
 # Broad source labels can narrow a primary sector, never imply a product.
@@ -471,7 +472,11 @@ REVIEWED_TITLE_FORMS = frozenset({
 def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
     """A reviewed literal specialty belongs to one exact publisher record only."""
     approval=title_reviews().get(key)
-    if not approval or not headline:
+    if not approval:
+        if depth(root,*source_path(root,raw)) < 3:
+            return directory_paths.literal(key,root,raw,legal,url,fingerprint,headline)
+        return
+    if not headline:
         return
     group,direction,pin=approval
     # In a compound such as 燃气综合开发商, 开发 is part of the activity
@@ -667,7 +672,13 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
             fact=facts.get(key,{})
             detail=headline_path(r,fact.get('headline'))
             if not detail and key in sources and fact.get('provider')=='direct' and fact.get('url')==sources[key][1]:
-                detail=reviewed_title(key,r,label,*sources[key],fact.get('row'),fact.get('headline'))
+                entry=directory_paths.reviews().get(key)
+                if not entry or (row.get('name')==fact.get('brand')==entry[0]
+                                 and fact.get('source')==fact['url']
+                                 and row.get('registeredName') in ('',None,sources[key][0])
+                                 and not any(row.get(f) for f in ('namesakes','identityWarning','legalCandidates','redirect'))
+                                 and entries.get(key,{}).get('status')!='identity_conflict'):
+                    detail=reviewed_title(key,r,label,*sources[key],fact.get('row'),fact.get('headline'))
             proof={}
             extra=(supplemental or {}).get(key)
             proposed=disclosure_product(r,extra['term']) if extra else None
