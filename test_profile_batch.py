@@ -1723,3 +1723,12 @@ class AnnouncementDiscovery(unittest.TestCase):
         self.assertEqual(list(run()[A]),['XY-107'])
         task['company']['namesakes']=['other']
         self.assertFalse(run())
+
+class QualificationReview(unittest.TestCase):
+    def test_certifications_and_headings_do_not_create_products(self):
+        from profile_quality import risk
+        for suffix in ('','。'):
+            self.assertEqual(risk(dict(direction='系统集成',description='拥有完整的软硬件开发、系统集成资质、信息安全认证、质量管理体系认证'+suffix)),'qualification_not_product')
+        self.assertEqual(risk(dict(direction='数据分析',productName='CSM 2.0',description='两个关键词:CSM 2.0 数据分析方法论')),'methodology_not_product')
+        self.assertFalse(risk(dict(direction='系统集成',description='拥有系统集成资质，承接系统集成项目')))
+        self.assertFalse(risk(dict(direction='数据分析',description='提供图形化操作界面和拖拉拽式数据分析工具')))

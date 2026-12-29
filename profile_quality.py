@@ -33,6 +33,12 @@ def risk(product):
         return 'report_not_product'
     if direction and re.search(re.escape(direction)+r'(?:工厂|行业客户|企业|领域客户).{0,25}(?:解决方案|服务|系统|设备)',text):
         return 'customer_industry'
+    # Certificates and methodology headings do not establish an offering.
+    if (direction=='系统集成' and re.search(r'系统集成(?:业务)?资质',text)
+            and not re.search(r'(?:提供|交付|承接)[^。！？]{0,20}系统集成(?:服务|项目)',text)):
+        return 'qualification_not_product'
+    if direction=='数据分析' and '数据分析方法论' in text and not DELIVERY.search(text):
+        return 'methodology_not_product'
     # An engineering step in a sensor development workflow is not evidence
     # of a standalone systems integration service.
     if (not name and direction=='系统集成' and text.count(direction)==1
