@@ -346,6 +346,8 @@ def stage(queue,entry,payload,check,*,commit=True):
         if commit and enqueue(path,work,queue)!=2:
             raise ValueError('Queue changed')
         print('Prechecked',n,len(entry['checks']),'new checks;',len(web),'web targets;',len(browser),'browser scenarios',flush=True)
+        if commit:
+            return {'ready/'+path.name:q.digest_bytes(path.read_bytes()), 'blobs/'+h:h}
 
 
 def projection(rows,funds,facts):
@@ -501,9 +503,12 @@ def main(queue,limit):
         stage(queue,entry,payload,q.read_database,commit=False)
         print('Shadow only until 1382 accepted. Pending',len(prior),'additional',len(chosen),flush=True)
         return
-    stage(queue,entry,payload,q.read_database)
+    outputs=stage(queue,entry,payload,q.read_database)
     print('Prepared financing batch',n,len(chosen),flush=True)
+    return outputs
 
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]),int(sys.argv[2]) if len(sys.argv)>2 else DAILY_LIMIT)
+    outputs=main(Path(sys.argv[1]),int(sys.argv[2]) if len(sys.argv)>2 else DAILY_LIMIT)
+    if os.getenv('PREFLIGHT_RECEIPTS')=='1':
+        q.save(Path('.finance-outputs.json'),outputs)

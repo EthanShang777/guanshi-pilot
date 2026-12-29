@@ -62,6 +62,7 @@ jobs:
       contents: write
     env:
       PYTHONPATH: .:history_worker
+      PREFLIGHT_RECEIPTS: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,7 +178,7 @@ jobs:
             export CHECKED_MAIN="$REPLACEMENT_MAIN"
           elif [[ "$RETRY" == true ]]; then cd replay; fi
           python3 "$GITHUB_WORKSPACE/history_worker/preflight_base.py" verify
-          git -C queue add -- ready blobs
+          python3 "$GITHUB_WORKSPACE/history_worker/preflight_base.py" stage-outputs
           if [[ -f queue/preparation/preflight-plan.json ]]; then
             cp queue/preparation/preflight-plan.json queue/preparation/preflight-proof.json
             git -C queue add -- preparation/preflight-proof.json
