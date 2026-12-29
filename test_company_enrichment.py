@@ -447,7 +447,9 @@ class HeadlineContinuity(unittest.TestCase):
 
 class IssuerStatementTests(unittest.TestCase):
     def test_issuer_restore_is_bound_to_published_pair_after_failed_product_check(self):
-        for args in [('606948a0e51ebfa004554c3a','弘元绿能','industrial','生产装备','机床'),
+        for args in [('6e96293f781973042b4141e0','宁水集团','industrial','生产装备','机械水表'),
+                     ('d6fb894dd30f6ecaa31d036a','德宏股份','auto-mobility','整车与零部件','车用交流发电机'),
+                     ('606948a0e51ebfa004554c3a','弘元绿能','industrial','生产装备','机床'),
                      ('b6274e8aaa512db8736d72c9','中持股份','energy-environment','','污水处理'),
                      ('6d32abe1caf7f5edadc8d6d5','银河微电','chips-computing','半导体','分立器件')]:
             with self.subTest(name=args[1]):
@@ -483,6 +485,12 @@ class IssuerStatementTests(unittest.TestCase):
             return [obj for _,reason,obj in values if reason in ('headline','retained')],recheck
         self.assertEqual(evaluate(None),([], {key}))
         self.assertEqual(evaluate(),([dict(prior,hash=digest)], {key}))
+        if name=='德宏股份':
+            card403=dict(card,status='fetch_error',fetchErrors=[dict(url=registry,reason='source HTTP 403')],
+                         diagnostics=dict(counts=dict(readablePages=0,boundPages=0,matchedProducts=0,ambiguousMatches=0)))
+            self.assertEqual(evaluate(company=dict(row,classification=card403)),([dict(prior,hash=digest)],{key}))
+            for change in (dict(evidence=[{}]),dict(sourceAssessments=[{}]),dict(fetchErrors=[]),dict(diagnostics={})):
+                self.assertFalse(evaluate(company=dict(row,classification=card403|change))[0])
         if group:
             for changes in [dict(group='其他'),dict(direction='器件'),dict(direction=''),dict(url=url+'x')]:
                 self.assertFalse(evaluate(company=dict(row,subsector=row['subsector']|changes))[0])
