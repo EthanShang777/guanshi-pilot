@@ -2458,5 +2458,84 @@
     "discovery": "https://aihot.news/items/ik7fiy5fvsmmbswgnp4yo40tn",
     "edition": "2026-12-28",
     "kind": "daily"
+  },
+  {
+    "topic": "ai-hardware",
+    "report": "2026-12-28-ai-hardware",
+    "evidence": "顺为与金山办公参与 WithEcho 天使轮",
+    "question": "手机背面的待办屏能否让用户在买硬件后继续付月费？",
+    "read": "Moonphase 在12月28日的公告中给出磁吸电子墨水屏 Flip 的预售安排，计划于2027年1月7日开放预订，建议零售价299美元，限时早鸟价229美元，另有月度订阅。早报关注手机软件能否替代额外硬件，Flip 提供了另一种检验方式。它借用手机联网，配套应用整理录音，硬件增加的是随手按键记录和翻过手机就能看到的待办提醒。即便用户愿意为少解锁几次手机买单，也未必愿意持续为整理服务付费。公告没有给出月费金额、实际交付量或续费率。",
+    "check": "交付后让同一批用户交替使用手机小组件和背屏，比较每百条口述承诺中按时完成的数量，再分早鸟和原价用户追踪90天退货与续费。",
+    "sources": [
+      {
+        "title": "Moonphase 公布 Flip 背屏的预售时间、价格与订阅安排",
+        "date": "2026-12-28",
+        "url": "https://www.prnewswire.com/news-releases/moonphase-flip-puts-a-quiet-ai-assistant-on-the-back-of-your-phone-302975047.html"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "Moonphase Flip",
+          "磁吸背屏",
+          "语音待办",
+          "订阅续费",
+          "电子墨水屏"
+        ],
+        "text": "若背屏只增加记录条数，却没有减少遗忘或逾期，硬件购买意愿就难以解释后续订阅价值。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-ai-hardware",
+        "state": "open",
+        "why": "硬件报价与月订阅分列，可分别检验购买和持续使用，预售尚未开始。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "update",
+    "dotsComment": 8179512062
+  },
+  {
+    "topic": "ai-infra",
+    "report": "2026-12-28-ai-infra",
+    "evidence": "SK海力士开始生产八层32GB HBM4E",
+    "question": "每个词元只调用约3%的专家，视频推理能省下多少显存？",
+    "read": "vLLM 团队12月29日补充的 MAGI-2 昇腾适配说明显示，每个词元在一个专家层只选用4096个专家中的128个，但整个推理系统仍须能访问36层合计约4639亿个路由专家参数。周报提出要按合格任务衡量算力供给，这里可以进一步区分计算量和存储需求。不同词元可能选中不同专家，3.125%的选用比例不能直接换算成显存占用比例。把部分权重放在主机内存还可能增加传输等待。团队明确指出，昇腾910B和950DT的八路文本编码与视频解码在线配置仍待端到端验证，实际能多交付多少合格视频尚不清楚。",
+    "check": "固定芯片数量、视频时长、分辨率和并发量，对照不同权重常驻比例，记录峰值显存、传输等待、超时重试与每小时通过音画验收的片段数。",
+    "sources": [
+      {
+        "title": "vLLM 团队补充 MAGI-2 在昇腾上的专家路由与混合精度实现",
+        "date": "2026-12-29",
+        "url": "https://github.com/vllm-project/vllm-project.github.io/commit/44909a395f7f530d276af5d25772bcfd6d99c550"
+      },
+      {
+        "title": "vLLM-Omni 的 MAGI-2 部署与测试说明",
+        "date": "2026-12-29",
+        "url": "https://vllm.ai/blog/2026-12-29-magi2-day0"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "MAGI-2",
+          "昇腾950",
+          "专家路由",
+          "权重卸载",
+          "显存峰值"
+        ],
+        "text": "若腾出的显存让更多请求并行，但传输排队也使超时重试增加，就要看每小时合格片段数是否净增。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-ai-infra",
+        "state": "support",
+        "why": "稀疏路由缩小单次计算范围，系统仍需存取完整权重，在线合格吞吐量尚待验证。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "update",
+    "dotsComment": 8179512062
   }
 ]
