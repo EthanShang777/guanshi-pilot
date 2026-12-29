@@ -184,7 +184,54 @@ def direct_page(legal, url, page):
                 provider='direct', website=site, headline=headline if len(headline)<=48 else '')
 
 
+def sector_review_key(key, name, legal, label, proof, capture, reference):
+    """Bind one offline review to its exact public event reference and archived table."""
+    fields = [key, name, legal, label, proof['source'], proof['url'], proof['row'], capture, reference]
+    return sha256(json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+
+
+def archived_sector(key, co, old, rows, reviews):
+    """Only fill an empty sector on a previously approved, unchanged company."""
+    review = reviews.get(key)
+    if (not review or co.get('rootId') != 'unknown' or co.get('originalDirection')
+            or not old.get('legal') or old.get('root') or not old.get('name') or old['name'] != co['name']
+            or co.get('registeredName') not in (None, '', old['legal'])
+            or any(co.get(f) for f in ('namesakes', 'identityWarning', 'legalCandidates',
+                                      'identityCandidates', 'redirect'))):
+        return
+    if not isinstance(review, list) or len(review) != 4:
+        return
+    label, capture, reference, pin = review
+    if not isinstance(reference, list) or len(reference) != 3:
+        return
+    url, location, anchor = reference
+    if (not all(isinstance(t, str) and t.strip() for t in reference)
+            or not re.fullmatch(r'https://(?:static\.sse\.com\.cn|static\.cninfo\.com\.cn|'
+                                r'big5\.sse\.com\.cn|money\.finance\.sina\.com\.cn|'
+                                r'www\.leice\.com|www\.jwtherapeutics\.com|kw\.beijing\.gov\.cn|'
+                                r'www\.xinchensemi\.com|www\.sipac\.gov\.cn)/\S*', url)):
+        return
+    if label not in SECTORS or not re.fullmatch('[a-f0-9]{64}', capture):
+        return
+    # An additional label, a second entity or a changed brand requires a new review.
+    if (len({r['url'] for r in rows if r['provider'] == 'qcc'}) != 1
+            or any(r.get('label') not in ('', '-', label) or r['brand'] != old['name']
+                   for r in rows)):
+        return
+    for rec in rows:
+        if rec['provider'] != 'qcc':
+            continue
+        proof = {field: rec[field] for field in ('source', 'url', 'row', 'provider')}
+        if (proof in old.get('proof', []) and QCC.fullmatch(proof['source'])
+                and re.fullmatch(r'https://www\.qcc\.com/firm/[a-f0-9]{32}\.html', proof['url'])
+                and re.fullmatch(r'[0-9]+\.[0-9]+', proof['row'])
+                and sector_review_key(key, co['name'], old['legal'], label, proof, capture, reference) == pin):
+            return label
+
+
 def resolve(inventory, aliases, manual, frozen, records, owners, links, prior):
+    path = Path(__file__).with_name("reviewed-archive-sectors.json")
+    reviews = json.loads(path.read_bytes()) if path.is_file() else {}
     names = defaultdict(set)
     for k, company in inventory.items():
         for text in [company['name'],company.get('registeredName',''),*aliases.get(k,[])]:
@@ -236,6 +283,10 @@ def resolve(inventory, aliases, manual, frozen, records, owners, links, prior):
                 holds['nameConflictOrGeneric'] += 1
         if co['rootId']=='unknown' or prior.get(k,{}).get('root'):
             labels = {r['label'] for r in valid if r['label'] and r['label']!='-'}
+            if not labels and k not in manual and decision.get('name') == co['name']:
+                reviewed = archived_sector(k, co, prior.get(k, {}), rows, reviews)
+                if reviewed:
+                    labels.add(reviewed)
             roots = {SECTORS.get(v) for v in labels}
             existing = co.get('originalDirection','')
             if (len(roots)==1 and None not in roots and
