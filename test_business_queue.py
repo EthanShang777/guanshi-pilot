@@ -771,3 +771,31 @@ class OfficialBusinessSpecificity(TestCase):
             self.assertIsNone(b.statement(company,page,'https://www.vestwell.com/'))
         page['text']='Vestwell offers workplace retirement savings plans for small businesses.'
         self.assertEqual(b.statement(company,page,'https://www.vestwell.com/'),page['text'])
+
+class IndependentBusinessTest(TestCase):
+    def setUp(self):
+        self.fetcher=b.SharedFetcher()
+        self.co=dict(ROW,id=K,companyId=K,seedSourceUrls=[URL])
+        result=dict(reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。')
+        self.task=dict(active=True,status='identity_conflict',company=self.co,result=result)
+        self.state=dict(companies={K:self.task},businessQueue={})
+        self.coverage=dict(rows={K:[3,3,0]})
+
+    def read(self):
+        with patch.object(b,'reviewed_names',return_value={}),patch.object(self.fetcher,'page',return_value=PAGE):
+            return b.independent_reviews(self.state,self.coverage,INV,self.fetcher,NOW,set(),{})['decisions']
+
+    def test_review_only_cooldown_and_changed_binding(self):
+        self.assertEqual(self.read()[0]['title'],'光通信芯片研发商')
+        self.assertEqual(self.read(),[])
+        self.assertNotIn('facts',self.state['businessQueue'])
+        self.assertEqual(self.task['status'],'identity_conflict')
+        self.co['registeredName']='其他股份有限公司'
+        self.assertEqual(self.read(),[])
+
+    def test_hold_and_real_conflict_never_pass(self):
+        self.task['profileHolds']=['hold']
+        self.assertEqual(self.read(),[])
+        self.task.pop('profileHolds')
+        self.task['result']['reason']='主体冲突'
+        self.assertEqual(self.read(),[])

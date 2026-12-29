@@ -594,7 +594,7 @@ def registry_business():
 @lru_cache(None)
 def exchange_originals():
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['exchangeOriginals']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='3b018bb2ff3ed4356178737d2d2478d1a5dbed69199c6942427ce6261fa60940':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='ddeea8da3a85b96f173d2c351565e55dcf78eacde5dd55cd4a73db150ab9a15d':
         raise ValueError('Exchange originals changed')
     return entries
 

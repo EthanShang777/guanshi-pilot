@@ -16,7 +16,7 @@ import time
 from urllib.parse import urlsplit, urljoin
 
 import classification_worker as w
-from company_names import reviewed_names
+from company_names import reviewed_names, stable_id
 from profile_evidence import direct_page, PE, KR, LEGAL, UNAVAILABLE
 from profile_sources import identity, issuer, SINA, SINA_LINK
 from unicodedata import normalize
@@ -490,6 +490,99 @@ def cooldown_days(kind):
     return 3
 
 
+def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, *, budget=45):
+    """Private review only. Never change profile decisions, approvals or product status."""
+    from company_enrichment import product_source_gap
+    from profile_sources import direct_links
+    if not coverage or coverage['rows'].keys()!=inventory.keys():
+        return {}
+    queue=state['businessQueue']
+    history=queue.setdefault('independentReads',{})
+    skip=set(frozen)|set(state.get('deferredPublication',{}))|set(state.get('primaryReviewPending',()))
+    now_s=w.iso(now)
+    for stamp,until in list(history.items()):
+        if until<=now_s:
+            del history[stamp]
+    manual=reviewed_names()
+    choices=defaultdict(list)
+    for k,levels in coverage['rows'].items():
+        if k in skip or levels not in ([3,3,0],[3,3,2]):
+            continue
+        task=state['companies'].get(k,{})
+        co=task.get('company') or {}
+        binding=manual.get(k,{})
+        legal=binding.get('registeredName') or co.get('registeredName') or co.get('name','')
+        if (binding and (binding.get('name')!=co.get('name') or (binding.get('id') and stable_id('company',binding['id'])!=k))
+                or any(o.get('registeredName') not in ('',None,legal) for o in (co,inventory[k]))):
+            continue
+        if (not LEGAL.fullmatch(legal) or co.get('id')!=k or co.get('companyId')!=k
+                or co.get('name')!=inventory[k].get('name') or task.get('active') is not True
+                or task.get('quarantinedClassifications') or task.get('profileHolds')
+                or task.get('status')=='source_conflict'
+                or any(r.get(f) for r in (co,inventory[k]) for f in
+                       ('redirect','namesakes','identityCandidates','identityWarning','legalCandidates'))):
+            continue
+        conflict=task.get('status')=='identity_conflict'
+        if conflict and not product_source_gap(task,dict(co,registeredName=legal)):
+            continue
+        links=set(state.get('sourceDirectory',{}).get('links',{}).get(k,()))
+        links.update(direct_links(rows.get(k,{})))
+        links.update(direct_links(dict(nameSources=co.get('seedSourceUrls',[]))))
+        originals=set(binding.get('sources',[]))|set(co.get('seedSourceUrls',[]))
+        links.update(direct_links(dict(nameSources=list(originals))))
+        for url in originals:
+            if (allowed(url) and re.fullmatch(r'https://(?:www\.36kr\.com|www\.chinaventure\.com\.cn|'
+                                               r'finance\.sina\.com\.cn|news\.pedaily\.cn)/[a-zA-Z0-9_./-]+',url)
+                    and not listing_only(url) and not url.lower().endswith('.pdf')):
+                choices[url].append((not conflict,k,legal,co['name']))
+        for url in links:
+            if PE.fullmatch(url) or KR.fullmatch(url):
+                choices[url].append((not conflict,k,legal,co['name']))
+    jobs=[]
+    for url,owners in choices.items():
+        if len(owners)!=1:
+            continue
+        ordinary,k,legal,name=owners[0]
+        stamp=sha256(json.dumps([k,legal,name,url]).encode()).hexdigest()
+        if stamp in history:
+            continue
+        if any((state.get(f,{}).get(url) or {}).get('next','')>now_s
+               for f in ('profileChecks','subsectorChecks')) and url not in fetcher.pending:
+            continue
+        jobs.append((url not in fetcher.pending,ordinary,k,url,legal,name,stamp))
+    deadline=time.monotonic()+budget
+    results=[]
+    failures=Counter()
+    for live,_,k,url,legal,name,stamp in sorted(jobs):
+        if time.monotonic()>=deadline or len(results)>=120:
+            break
+        host=urlsplit(url).hostname
+        if live and (host in fetcher.paused or failures[host]>=3):
+            continue
+        days=21
+        item=dict(id=k,url=url,shared=not live)
+        try:
+            page=fetcher.page(url,now)
+            fact=direct_page(legal,url,page)
+            item['reason']='unbound'
+            if not fact and page.get('finalUrl')==url and not (PE.fullmatch(url) or KR.fullmatch(url)):
+                line=statement(dict(name=name,companyId=k,registeredName=legal,sourceUrls=[url]),page,url)
+                if line and line.startswith(legal) and re.fullmatch('[0-9a-f]{64}',page.get('contentHash','')):
+                    item.update(reason='review',title=line,hash=page['contentHash'])
+            if (fact and fact['brand']==name and fact.get('headline')
+                    and re.fullmatch('[0-9a-f]{64}',fact.get('row',''))):
+                item.update(reason='review',title=fact['headline'],hash=fact['row'])
+            failures[host]=0
+        except w.FetchError as error:
+            kind=failure_kind(error)
+            item['reason']='fetch_'+kind
+            days=cooldown_days(kind)
+            failures[host]+=1
+        history[stamp]=w.iso(now+timedelta(days=days))
+        results.append(item)
+    return dict(coverageRun=coverage.get('run'),decisions=results)
+
+
 def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats, *, issuers=None, attempted_now=()):
     """Check one already-linked publisher profile for a due, one-gap company.
 
@@ -933,6 +1026,9 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 checkedProfiles=len(rows),reusedRequests=fetcher.reused,
                 newRecords=len(((set(proofs)-start_facts)|(cache-previous_cache))&base),
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
+    if coverage and isinstance(fetcher,SharedFetcher):
+        review=independent_reviews(state,coverage,inventory,fetcher,now,frozen,rows)
+        w.atomic_json(output/'independent-review.json',review)
     queue['report']=report
     # Keep the ID-level audit in the private run artifact, outside the public site and logs.
     w.atomic_json(output/'business-report.json',dict(report, issuerCandidates=issuer_candidates,
