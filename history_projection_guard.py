@@ -39,6 +39,46 @@ def selected_records(root, targets):
     return records
 
 
+
+# Four approved short names introduced after snapshots 2077 and 2148.
+# Reverting only name, legal aliases and corresponding investor labels restored
+# every original full record digest and all sixteen pinned backlink digests.
+# Bind the exact queue version and both full records. No field is ignored.
+_REVIEWED_DISPLAY = {'records/company-12.json:126b2b42ea02e8190a49ffda': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'ea7bfdff6a54da7c23cb58dff94e4ba7f4650cd2eedcbb792ef8f88d522c13b7', '3be0b4e9d117aa32f7558b59fa346cce7212c265094966f4dd2f4913358be3e7'],
+    'records/company-3a.json:3af0ef81658f4a8472aa2645': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'a293f2ec0e08c829197f182d73211af4761e1f32b68e088475e83edcaff2e8ba', 'f12cd7a873fda6c44a61249ce9e29e5d793d5e28b6026cc7df04a53603111191'],
+    'records/company-f9.json:f97196d4fdc2a75c13b9e28b': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'd961d81d3afc1876f290c9fb8bc7012306d38e0a69f27b151b7512fd5ec00f6d', '5f6deff0a8ce458bdad8148b201bb77bc74adcf31a0d869ba7c9e2fe8f3582b9'],
+    'records/deal-2b.json:2bebdc38442a2d90e541ee43': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '3600c8555ad2ea0fa42b294c9de4c6cebaa7370fdb43f7a778de72cfbc53782c', '50a4e692fbbbca14c7b0fe99ba6c875994d98de28b7d9922ce52c9fe71e4c30c'],
+    'records/deal-53.json:53e7839a32ce2b4df153cc66': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'c7bdae4d67abae32a76b1e4b7255c64d5bd717b91e09c62b4a7d3bf3af966601', '3d0b531f492acc8a31bf6caa5d57d03d71556aa2fac5af228d43c27d34687f1a'],
+    'records/deal-af.json:afa8c708e60fd387bc348d40': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '7cebf1a722f036652efa5b6a74a01c283bd13c84a6cd3c45ddb283de2c6ca155', '839e29d753450039a1fc5d6481be14a66882c84c7acc1127d023c716f43f3bff'],
+    'records/institution-11.json:11d38a72a4d3f82770f03c9d': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'd8d684c7899da5ff6092c5f50bbd4c1f1bbff06842904205816ba78eca908b5c', '444c197759790c3d70df5d8d63756809bb2c2ffcbe0d92e21118394f56c28fb4'],
+    'records/institution-1c.json:1c017a0d64c81c7e94421973': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'a4a47423272290bae2eba7e0743662a059a2d86d59a495e9f43f96cb5796343c', 'cc3cd1ad45416958e70d7c7238adb2ae2d21d4f63b57939bfd73c7c8c46e91d4'],
+    'records/institution-2f.json:2f905538048b9ccea83e91a3': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '5f07a285a7897a9076acdc8ae4872b51da6d7cc1f08e8e9cfd2d9a34644f25e3', '8968214776642ce5144d8eadf7895f97d700c730bb255f8213ac73ccf7335d27'],
+    'records/institution-33.json:33892188ecedac51386952b3': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '390d19edd96d2e0ed411ede10a5fcb3a75e2271630adf576fc76ad8c814cf261', '7f1e01b488a8ad2456b8ace085fc57c99c45eac8ccf2999c7881645b106c9705'],
+    'records/institution-4e.json:4e7df3a3645ffc5fc4f643fa': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '87f6367af1f5e4686358af85a88e359510363514c7d6b93961ad8f1e73a80771', '3786805ba7b982dc87400f135462115d775bd2c0c475f1da1fbbd0f240e177d3'],
+    'records/institution-5d.json:5da9cd481b0364fbff453caf': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'f1046b6abf54074592c9b8689eba492df432818ab2b66a09840265888f30fc8d', '138a8532eb7d723ce8bf07ea354984cc53f4811b5e0017be4feb9dae525c965d'],
+    'records/institution-92.json:92d6b858a4428a23457aa113': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '65a0bd9ff0c2fcb4511b9b31bba447a3d4fc1667bde6f2018a359649f0c8ec3a', 'e0b2a344c2c5a91f75bb69a1fc75d4575fa79fe20c54d739453d9b35cf47f4c6'],
+    'records/institution-a3.json:a3cff4b75872ac935ca0b5a0': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '947cfb33e857700476e48ed1e5929f0d336e2ab36bd970582ff7ed8e8996d60b', '7e40d42429602f0be7d7e8e47b27ec9ff741463bb297e2eaa4bb0a57fe0047fa'],
+    'records/institution-c0.json:c01a8bbc51b792cd302c0da7': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'e830778d2899b2e97eedb15e2b5a0da40bcf5e4985c6cc9597a230ff0698f226', '90110a239ecac0c0e0f868f4a881068a2ad54b601f0a4bb6896a1827599cad49'],
+    'records/institution-d6.json:d6a1cd9cb6670d7017e4e110': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '7db2a50d9498774543e244ca346dd09a2c3662bd64a163a5b0e252344434bd2c', 'c836e3b38f682a02211df074fba9ed7a12a98df2ae2f3fbe97006ceef96457a7'],
+    'records/search-2026.json:2bebdc38442a2d90e541ee43': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', 'c717dd74d402c42622729587548d22a153ca628ebd92ec925795468533148ca3', '9b1e70ae7652cd13e308ac73c3672688c7afa367c981698af126d85cf8e836a2'],
+    'records/search-2026.json:53e7839a32ce2b4df153cc66': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '7cf9c7070824eb035823478b847a1c81409264f101e0d8d770f5174f5a9db041', '8c0bbf1838eccdb464bed3e7b11835945a016efd07b05172b28bf8bb23f5757b'],
+    'records/search-2026.json:afa8c708e60fd387bc348d40': ['5dc201955eafee30e45455e2f151d8f36bfac6f05cdc55d6a06499232cc2acc2', '864580031b5026b6ffb3f964e62093599e1075cfde87df95277e1bdc23f12c47', '44c535fa564e94768c65f00eda2d9d2188bb6d3ea85b933455de66f4be5e6fe3'],
+    'records/search-2026.json:cd83b61274c4c117adfd2a1f': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '57a30383c7fb998fa7ca1a9321380cc17678176e5dd100d433bf4538db88d5bb', '345188a1fc4a34423ae8fd2d67e60fde1891bfd57a1de58f0b3ef8dced0f4ede'],
+    'records/company-6a.json:6a1356bb1ad23834b88afe94': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '5a27a73d09f2bb1f8f86474b2ab58a2082b398c79257b4f86aaa852b7bb2baf0', '3380efd1a1d2d9f5bf7d1048ed7460516b3e83bcd29cdd90f560009044997a65'],
+    'records/deal-cd.json:cd83b61274c4c117adfd2a1f': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '138e972f8894f705ace2e3b16ebbea4c7980b42505afe98afc8da9e4592a0e4e', '0d507e232716b1bb0bf381f220b97b8d9d69219bffbc9b00eca5f4d9a02b5486'],
+    'records/institution-2b.json:2be2145f669229b225dba541': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', 'adec5034e33cb21fbf327d8ed3a57388b889fef8b6a6d29c2953941dd197c709', 'e839cf36eda84f9321972f10aac93867f2ab9d9ff43d0e9c0aafcfdb8bf1e4e4'],
+    'records/institution-3d.json:3d27878cca0f26956ceeabe5': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '13007d2506c44af0c74499be6ec51cbcd93acc36427a6abea52e7156221b2e8a', '79b12f16e358a731e31a9194e9faf38125aa8b957f95481190ecd59c9c720fbe'],
+    'records/institution-49.json:497b36ff5d41e53b19d503b6': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '72dd87ff8b1c7dc8e5916bc6a4cde0b0974a63647287d09849ad3f40822c1600', '815783ce165ca12c5cf87ac848f1839ccc20bc708598afe04cace5dc97443711'],
+    'records/institution-5a.json:5a8addb811d4cfd4a53641dc': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', 'cd2893716b158ef8ae985bba608d2595ad4378dbf6cd2ad7561e2a1c688ad988', '04a2b689c297cd9d6ab7c5f8a3164bbc4200b358d1d6480c4a91e24a5d9411b7'],
+    'records/institution-a5.json:a5ccfd0ce848ecebf74ae6b8': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '88b99f2b8921af295c6254593a072d925f73a1866543bddc8ee1134f7acdf956', 'de6f73d28dccda1f50c29f4467aaca447bd9d4e9e33ebfc5ef546297cc835e5f'],
+    'records/institution-ac.json:ac723b61ced994ec42185052': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '0ef95bf941e661603b6ceabf511d17b6326ee067828f7cb4a90bc562d9104abd', 'df32954bcff0a37f3c021a66ffc17d9320423ba59899ea0614ccfb370fd72422']}
+
+def reviewed_display(ref, owner, frozen, item):
+    pin=_REVIEWED_DISPLAY.get(ref)
+    if pin and owner and pin[:2]==[owner.get('version'),frozen] and digest(item)==pin[2]:
+        return pin[2]
+
+
 def reviewable(web,entries,root=Path('public')):
     """Return full new fingerprints only for reviewed representation changes."""
     from record_identity import stable_id
@@ -151,6 +191,11 @@ def reviewable(web,entries,root=Path('public')):
             company = records(name).get(cid)
             if participant_delta(company, spec, pin):
                 result[ref] = digest(company)
+    for ref in _REVIEWED_DISPLAY.keys() & web.keys():
+        name,ident=ref.split(':')
+        matched=reviewed_display(ref,owners.get(ref),web[ref],records(name).get(ident))
+        if matched:
+            result[ref]=matched
     return result
 
 

@@ -751,3 +751,24 @@ class ExchangeOriginals(unittest.TestCase):
         with patch.object(m,'registry_business_only',return_value=False):
             codes.pop('other')
             self.assertIsNone(m.exchange_original(k,co,task,state))
+
+class ReviewedDirectoryTests(unittest.TestCase):
+    def test_directory_scan_never_transfers_after_check_or_evidence_changes(self):
+        import company_enrichment as m
+        from unittest.mock import patch
+        import json
+        from hashlib import sha256
+        k,item=next((k,d) for k,d in m.public_statements().items() if d.get('reviewInput'))
+        source=dict(companyId=k,kind='unresolved',url=item['url'])
+        digest=sha256(json.dumps([source],sort_keys=True).encode()).hexdigest()
+        co=dict(id=k,companyId=k,name=item['name'],registeredName=item['legal'],rootId='root')
+        result=dict(co,status='identity_conflict',reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
+                    inputFingerprint=item['reviewInput'],checkedAt=item['reviewedAt'],sourceAssessments=[source])
+        row=dict(co,primaryId='root',classification=result,nameSources=[item['url']])
+        task=dict(company=co,result=result,status='identity_conflict',active=True)
+        with patch.object(m,'public_statements',return_value={k:dict(item,checks=digest)}):
+            self.assertTrue(m.bound_public_statement(k,row,task))
+            for change in (dict(checkedAt='new'),dict(inputFingerprint='other'),dict(products=[{}]),
+                           dict(sourceAssessments=[dict(source,ownerQuote='另一家企业')]),dict(reason='主体不符')):
+                self.assertIsNone(m.bound_public_statement(k,row,dict(task,result=result|change)))
+            self.assertIsNone(m.bound_public_statement(k,dict(row,nameSources=[]),task))

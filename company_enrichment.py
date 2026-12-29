@@ -823,7 +823,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='17fcca223e2c250a2fa95a0d2a1613455458e4518c1b26e5aeda1d1c3257440a':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='ffb2ac13e9c1cf7b4034142d5b041eb87984f1339198b112036fb7e30e65262c':
         raise ValueError('Public business review changed')
     return entries
 
@@ -844,9 +844,28 @@ def bound_public_statement(key,row,task):
             or any(obj.get(flag) for obj in (row,company) for flag in
                    ('redirect','namesakes','identityCandidates','identityWarning','legalCandidates'))):
         return
+    result=task.get('result') or {}
+    current=row.get('classification') or {}
+    conflicted=any(x.get('status')=='identity_conflict' for x in (company,task,result,current))
+    if conflicted:
+        from profile_sources import direct_links
+        checks=result.get('sourceAssessments') or []
+        if (not entry.get('reviewInput') or not entry.get('reviewedAt')
+                or task.get('status')!='identity_conflict' or not product_source_gap(task,row)
+                or entry['url'] not in direct_links(row) or task.get('lastVerified')
+                or task.get('profileHolds') or not checks or not result.get('reason')
+                or current.get('reason')!=result['reason']
+                or any(c.get('kind') not in ('third_party','unresolved') or c.get('companyId')!=key
+                       for c in checks)
+                or sha256(json.dumps(checks,sort_keys=True).encode()).hexdigest()!=entry.get('checks')
+                or any(x.get('status')!='identity_conflict' or x.get('usingLastVerified')
+                       or x.get('products') or x.get('evidence')
+                       or x.get('inputFingerprint')!=entry['reviewInput']
+                       or x.get('checkedAt')!=entry['reviewedAt'] for x in (current,result))):
+            return
     for x in (company,task.get('result') or {},row.get('classification') or {}):
         if (x.get('companyId')!=key or x.get('name')!=entry['name'] or x.get('rootId')!=row['primaryId']
-                or x.get('status') in ('identity_conflict','source_conflict')
+                or x.get('status')=='source_conflict'
                 or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
             return
     return {field:entry[field] for field in ('title','url','hash')}
@@ -918,6 +937,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 and k not in state.get('deferredPublication',{}) and (k in public_statements() or k in exchange_originals())):
             verified=(exchange_original(k,row,task,state) if k in exchange_originals()
                       else bound_public_statement(k,row,task))
+            ticker=public_statements().get(k,{}).get('ticker')
+            if ticker:
+                codes=state.get('sourceDirectory',{}).get('tickers',{})
+                if (codes.get(k)!=ticker or list(codes.values()).count(ticker)!=1
+                        or not verified or verified['url']!=ISSUER.format(ticker)
+                        or task.get('profileHolds') or k in state.get('issuerChecks',{})):
+                    verified=None
             if verified:
                 yield k,'headline',verified
                 continue

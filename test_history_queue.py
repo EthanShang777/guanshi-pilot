@@ -187,3 +187,17 @@ class HistoryQueueTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class DisplayProjectionTest(__import__('unittest').TestCase):
+    def test_only_the_exact_reviewed_pair_and_queue_version_pass(self):
+        import history_projection_guard as guard
+        from unittest.mock import patch
+        item={'name':'简称','events':[['event','A轮']]}
+        after=guard.digest(item)
+        with patch.dict(guard._REVIEWED_DISPLAY,{'target':['version','old',after]}):
+            check=lambda row,old='old',version='version':guard.reviewed_display('target',dict(version=version),old,row)
+            self.assertEqual(check(item),after)
+            self.assertIsNone(check(item,'changed'))
+            self.assertIsNone(check(item,version='changed'))
+            self.assertIsNone(check(dict(item,events=[])))
+            self.assertIsNone(check(dict(item,name='别名')))
