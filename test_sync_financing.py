@@ -590,3 +590,25 @@ class FlashFillTest(unittest.TestCase):
         path.read_bytes.return_value=b'[]'
         with self.assertRaisesRegex(ValueError,'file changed'):
             financing.sync_flash_fills(None,path)
+
+class NamedPartyTest(unittest.TestCase):
+    def test_only_original_row_changes_and_replay_is_empty(self):
+        path=Path('historical-financing/reviewed-named-parties.json')
+        first,other=json.loads(path.read_bytes())
+        with sqlite3.connect(':memory:') as db:
+            db.row_factory=sqlite3.Row
+            db.execute('CREATE TABLE financing_events ('+','.join(k+' TEXT' for k in financing.FIELDS)+')')
+            for item in (first,other):
+                row=financing.daily_row(dict(item,investors=item['before']))
+                if item==other:
+                    row['round']='changed'
+                db.execute('INSERT INTO financing_events VALUES ('+','.join('?' for _ in financing.FIELDS)+')',
+                           [row[k] for k in financing.FIELDS])
+            financing.sync_named_parties(db,path)
+            changed=db.total_changes
+            self.assertEqual(changed,3)
+            financing.sync_named_parties(db,path)
+            self.assertEqual(db.total_changes,changed)
+            names=json.loads(db.execute('SELECT investors_json FROM financing_events WHERE event_id=?',
+                                        ['cv:flash:'+first['id']]).fetchone()[0])
+            self.assertEqual([x['name'] for x in names],first['investors'])

@@ -149,3 +149,10 @@ class Terms(unittest.TestCase):
             state['events'][0].update(change)
             with self.assertRaises(ValueError):
                 check_intake(state['events'],[(PATH,DAY,TITLE,BODY)],{'1234567'})
+
+class NamedLists(unittest.TestCase):
+    def test_counted_group_is_not_a_party(self):
+        text='近日，甲公司宣布完成60亿元A轮融资，20余家产业和财务投资机构参投，包括：甲基金、西子联合等产业资本，以及乙投资、丙资本等财务投资者，丁集团持续参投。'
+        self.assertEqual(investors(text),['甲基金','西子联合','乙投资','丙资本','丁集团'])
+        self.assertEqual(investors('本轮融资由甲乙集团及下属杭州科创公司领投，老股东天地创投连续三轮追加投资。'),
+                         ['甲乙集团','杭州科创公司','天地创投'])

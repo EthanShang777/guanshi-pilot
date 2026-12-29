@@ -138,6 +138,14 @@ def roles(body):
     """Return names plus the subset backed by an explicit current participation verb."""
     if POOLED.search(compact(body.split('。')[0])):
         return [],[]
+    # Counted participants are a partial list. Keep only literal named members.
+    listed=re.fullmatch(r'[^。；]{1,90}完成[^。；]{1,25}轮融资，\d+余家产业和财务投资机构参投，包括：'
+                        r'([\w、·]{2,180})等产业资本，以及([\w、·]{2,220})等财务投资者，'
+                        r'([\w·]{2,20})持续参投。(?:\(投中网\))?',compact(body))
+    if listed:
+        names=listed[1].split('、')+listed[2].split('、')+[listed[3]]
+        if all(2<=len(n)<=33 and (n=='西子联合' or not UNSAFE.search(n)) for n in names) and len(names)==len(set(names)):
+            return names,names.copy()
     body=body.replace('，及包括','、')
     body=re.sub(r'[（(](?:排名|顺序|排序)不分先后[）)]','',body)
     body=re.sub(r'(?:领投|跟投)、',lambda m:m[0][:-1]+'，',body)
@@ -184,6 +192,9 @@ def roles(body):
             if not group or re.search('轮融资|上轮|过往|此前|历史|拟|将由|^(?:[A-H]|天使|种子).*轮由',group):
                 continue
 
+            group=re.sub(r'(?<=集团)及下属(?=.{2,28}公司$)','及',group)
+            if role[0] in ('追加投资','追加投入','追投','加注'):
+                group=re.sub(r'连续[一二三四五六七八九十0-9]+轮$','',group)
             found=list(names_in_group(group))
             names.extend(found)
             if role[0] not in ('投资','追加','持续加码','加码'):

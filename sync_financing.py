@@ -636,7 +636,43 @@ def sync_flash_fills(db, path):
         print('Flash filled' if changed else 'Flash conflict, held',eid)
 
 
+def sync_named_parties(db, path):
+    """Replay two reviewed source paragraphs only on an exact unassigned daily row."""
+    payload=path.read_bytes()
+    if sha256(payload).hexdigest()!='232f8927eef32285361842c713cf0235531d9fd395053b06240c316383fe1977':
+        raise ValueError('Named participant review changed')
+    ledger={e['id']:e for e in json.loads(Path('ledger.json').read_bytes())['events']}
+    for item in json.loads(payload):
+        source=item['sources'][0]
+        event=ledger[item['id']]
+        proof=event['disclosureEvidence'][source]
+        if (proof['sha256']!=item['bodyHash'] or proof['fields']['investors']!=item['investors']
+                or any(event.get(k)!=item[k] for k in ('id','company','day','sources','round','amount_display','investors'))):
+            raise ValueError('Reviewed disclosure no longer matches ledger')
+        before=daily_row(dict(item,investors=item['before']))
+        after=daily_row(item)
+        eid=before['event_id']
+        rows=query(db,'SELECT * FROM financing_events WHERE event_id=?',[eid])
+        if len(rows)==1 and all(rows[0][k]==after[k] for k in FIELDS):
+            print('Participants already covered',eid)
+            continue
+        if len(rows)!=1 or any(rows[0][k]!=before[k] for k in FIELDS):
+            print('Participants held for changed row',eid)
+            continue
+        where=' AND '.join(k+'=?' for k in FIELDS)
+        changed=query(db,f"""UPDATE financing_events SET investors_json=? WHERE {where}
+            AND NOT EXISTS (SELECT 1 FROM financing_events AS other WHERE other.event_id<>?
+            AND (instr(other.sources_json,?)>0 OR (other.company_name=?
+            AND other.date_key BETWEEN date(?,'-14 days') AND date(?,'+14 days'))))
+            RETURNING event_id""",[after['investors_json'],*(before[k] for k in FIELDS),eid,source,
+                                    item['company'],item['day'],item['day']])
+        print('Participants corrected' if changed else 'Participants held for conflict',eid)
+
+
 def sync_historical_corrections(db, directory):
+    named=directory/'reviewed-named-parties.json'
+    if named.is_file():
+        sync_named_parties(db,named)
     flash=directory/'reviewed-flash-fills.json'
     if flash.is_file():
         sync_flash_fills(db,flash)
