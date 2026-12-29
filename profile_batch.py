@@ -244,6 +244,14 @@ def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
         return {}
 
 
+# Official navigation may require more hops than the worker's discovery budget.
+# Use the detail URL only as a fresh source, never as a stored site or ownership proof.
+REVIEWED_DETAIL_LEADS = {
+    '58dd55ce7b840a87eef5394d': ('恒为科技', '恒为科技（上海）股份有限公司',
+                                 'https://embedway.com/', 'https://www.embedway.com/product/detail/417'),
+}
+
+
 def homepage_profile(key,source,company,lead):
     from website_index import allowed, keyhash
     url,expected=lead
@@ -256,6 +264,11 @@ def homepage_profile(key,source,company,lead):
             or (keyhash(company)!=expected and not LEGAL.fullmatch(legal or ''))
             or any(source.get(f) for f in ('websiteUrl','officialWebsite','website'))):
         return source
+    detail=REVIEWED_DETAIL_LEADS.get(key)
+    if (detail and detail[:3]==(company['name'],legal,url)
+            and company.get('id')==company.get('companyId')==key and source.get('companyId',key)==key
+            and (source.get('classification') or {}).get('companyId',key)==key and allowed(company)):
+        url=w.source_document(detail[3])
     return dict(source,websiteUrl=url)
 
 
@@ -451,6 +464,9 @@ def heading_signals(state, legal, now):
                    or (other[url].get('fact') or {}).get('row')!=fact['row']) for other in checks):
                 continue
             task=state['companies'][k]
+            company=task['company']
+            if levels.heading_hold(k,company.get('rootId'),company.get('originalDirection',''),legal[k],fact):
+                continue
             signals[k].add(w.digest([url,fact['row'],legal[k],task.get('inputHash'),
                                      task.get('ruleVersion'),state.get('subsectorVersion')]))
     return {k:next(iter(values)) for k,values in signals.items() if len(values)==1}
@@ -914,6 +930,11 @@ def pause_unavailable_indexes(fetcher, providers, audit, failures):
             failures.pop(host,None)
 
 
+def index_key(task,legal):
+    company=task['company']
+    return sha256(json.dumps([company.get(k) for k in ('companyId','name','inputSourceHash')]+[legal]).encode()).hexdigest()
+
+
 class ParallelReview(w.Worker):
     """Only independent company copies run concurrently. Merge in selection order."""
     def run_joint(self, limit, leads, workers=4, stride=32, published=None, coverage=None, homepages=None,
@@ -962,6 +983,7 @@ class ParallelReview(w.Worker):
                 def discover_profile(t):
                     nonlocal searches
                     source=ProductReview.profile(local,t)
+                    local.report['indexSkip']='owner_or_existing_site'
                     if (not local.identity_row or evidence.legal_owner(source)!=legal[k]
                             or any(source.get(f) for f in ('websiteUrl','website','officialWebsite'))
                             or (source.get('classification') or {}).get('status') in ('identity_conflict','source_conflict')):
@@ -970,12 +992,24 @@ class ParallelReview(w.Worker):
                     from recent_company import safe_lead
                     from urllib.parse import urlsplit
                     with search_lock:
+                        local.report['indexSkip']=('budget' if searches>=48 else
+                            'deadline' if self.monotonic()>=self.deadline-60 else 'paused')
                         if (searches>=48 or self.monotonic()>=self.deadline-60
                                 or all(urlsplit(endpoint).hostname in self.fetcher.paused for _,endpoint,_ in PROVIDERS)):
                             return source
+                        local.report.pop('indexSkip',None)
                         searches+=1
                         audit={}
-                        urls=destinations(self.fetcher,legal[k],source['name'],time.monotonic()+10,audit)
+                        key=index_key(t,legal[k])
+                        alternate=t.get('emptyBingQuery')==key
+                        urls=destinations(self.fetcher,legal[k],source['name'],time.monotonic()+10,audit,
+                                          alternate=alternate)
+                        local.report['alternateQuery']=alternate
+                        outcome=audit.get('providers',{}).get('bing')
+                        if outcome=='no-candidates' and not alternate:
+                            t['emptyBingQuery']=key
+                        elif outcome in ('candidates','no-candidates'):
+                            t.pop('emptyBingQuery',None)
                         pause_unavailable_indexes(self.fetcher,PROVIDERS,audit,search_failures)
                     local.report['indexProviders']=audit.get('providers',{})
                     local.report['indexQueries']=1
@@ -1017,6 +1051,10 @@ class ParallelReview(w.Worker):
                         self.report[field]=self.report.get(field,0)+report.get(field,0)
                     if coverage and report['attempted']:
                         lane=lanes.get(k,'reserved')
+                        self.coverage_sample.setdefault('sourceTrace',{})[k]=dict(
+                            lane=lane, index=report.get('indexSkip') or
+                            ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
+                            providers=report.get('indexProviders',{}), alternate=bool(report.get('alternateQuery')))
                         metrics=self.report.setdefault('sourceByLane',{}).setdefault(lane,Counter())
                         counts=(task.get('result') or {}).get('diagnostics',{}).get('counts',{})
                         metrics.update({f:int(bool(counts.get(f))) for f in ('readablePages','boundPages','productStatements')})

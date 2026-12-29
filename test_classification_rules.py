@@ -438,3 +438,17 @@ class DeterministicRules(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class NetworkSeries(unittest.TestCase):
+    def test_bound_developer_and_literal_model(self):
+        text='OptiPlus U系列产品是恒为科技研发的一款高密度流量采集汇聚与分发设备，采用正交架构。'
+        company=dict(name='恒为科技',registeredName='恒为科技（上海）股份有限公司',
+                     aliases=[],rootId='unknown',inEmbodiedTopic=False)
+        def check(line):
+            return extract(company['registeredName']+'\n'+line,company)[0]['products']
+        self.assertEqual([(p['productName'],p['direction']) for p in check(text)],
+                         [('OptiPlus U','通信设备')])
+        for other in (text.replace('恒为科技','其他公司'),text.replace('设备','设备配件'),
+                      text.replace('研发','代理'),text.replace('研发','计划研发'),
+                      '流量采集汇聚与分发设备', '客户案例：'+text):
+            self.assertFalse(check(other),other)

@@ -255,10 +255,29 @@ def title_binding(key, root, raw, legal, url, fingerprint, headline, group, dire
     return sha256(json.dumps(fields,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 
 
+@lru_cache(maxsize=1)
+def heading_holds():
+    path=Path(__file__).with_name('profile-heading-holds.json')
+    return json.loads(path.read_bytes()) if path.is_file() else {}
+
+
+def heading_hold(key,root,raw,legal,fact):
+    """Only suppress repeated review of an identical rejected title. Never approve a path."""
+    item=heading_holds().get(key)
+    if not item or not fact or fact.get('provider')!='direct' or fact.get('source')!=fact.get('url'):
+        return
+    reason,pin=item
+    group=source_path(root,raw)[0]
+    if title_binding(key,root,raw,legal,fact.get('url'),fact.get('row'),
+                     fact.get('headline'),group,reason)==pin:
+        return reason
+
+
 # Nonstandard word boundaries in direct publisher titles. The final component
 # is the complete remaining text, including punctuation. Never split a new
 # title on a suffix alone. These forms still require an exact per-ID review.
 REVIEWED_TITLE_FORMS = frozenset({
+    ('communications-electronics','通信设备与网络','光电子器件','等研发制造商'),
     ('auto-mobility', '车辆流通与服务', '汽配供应链', '龙头服务商'),
     ('consumer-retail', '零售与交易平台', '无人值守自助购物消费场景', '搭建商'),
     ('health', '医疗器械与诊断', '脑血管介入器械设备', '智能化研发商'),
@@ -702,6 +721,10 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
                         proof=dict(legal=legal,url=url,hash=fact['row'],headline=fact['headline'])
             elif key in sources and reason!='sourceConflict':
                 reason='unmappedHeader' if fact else 'pendingSource'
+                if fact and fact.get('url')==sources[key][1]:
+                    hold=heading_hold(key,r,label,sources[key][0],fact)
+                    if hold:
+                        reason='reviewHeading:'+hold
             reviewed = REVIEWED_BUSINESS.get(key)
             if key in directory_paths.STATEMENTS and key not in conflicts:
                 reviewed = directory_paths.statement_path(key, row, profiles.get(key, {}), entries.get(key, {}))

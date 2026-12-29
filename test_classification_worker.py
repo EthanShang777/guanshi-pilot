@@ -848,6 +848,26 @@ class WorkerRecoveryTests(unittest.TestCase):
         self.assertEqual(discovered['officialBinding']['sourceUrl'], SOURCE)
         self.assertNotIn('boundOfficial', discovered)
 
+    def test_detail_link_survives_rotation_without_expanding_budget(self):
+        fetcher = Fetcher()
+        host = 'https://example.com'
+        paths = {'/products':['/pipeline','/product/detail/417','/solutions','/careers/product/detail/1'],
+                 '/pipeline':['/pipeline-details/3','/solutions/a','/solutions/b']}
+        def linked(url, now):
+            links = [{'url':host+path,'text':'项目管线' if path=='/pipeline' else ''}
+                     for path in paths.get(url[len(host):],[])]
+            if url == SOURCE:
+                links.append({'url':'https://other.example/product/detail/1','text':'Product'})
+            return dict(text=OFFICIAL_QUOTE,finalUrl=url,retrievedAt=w.iso(now),links=links)
+        with patch.object(fetcher,'page',side_effect=linked):
+            pages,errors=worker(make_state(A),fetcher).pages(
+                dict(company(A),officialDomains=['example.com'],sourceUrls=[SOURCE]),[SOURCE],1)
+        self.assertFalse(errors)
+        self.assertEqual(len(pages),5)
+        for path in ('/product/detail/417','/pipeline-details/3'):
+            self.assertEqual(pages[host+path]['officialBinding']['sourceUrl'],SOURCE)
+        self.assertTrue(all(u.startswith(host+'/') and 'careers' not in u for u in pages))
+
     def test_named_navigation_product_is_discovered_without_category_in_url(self):
         state, fetcher = make_state(A), Fetcher()
         target = 'https://example.com/axis'

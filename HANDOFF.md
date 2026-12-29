@@ -136,3 +136,8 @@ industry_v2.py 和 profile_subsectors.py 同批推送会同时触发日更与分
 在实际执行环境运行 `python3 -B guanshi_cloud_check.py`。先用当前分支对应的 Git 对象，缺失时按提交读取原始文件，避免把近百 MB 状态输出到对话。也可用 `--archive 文件.zip` 传入分类状态工件。工件字节和大小必须匹配当前远端 Git 树，不能靠文件名推断。空历史、状态不完整、在途或版本漂移时重新核实。
 
 脚本不会获取执行锁。执行者仍须确认唯一交接、现有工作区占用、GitHub Actions 并发组与发布守卫，写入前复查远端，禁止以桌面快照或锁文件缺失推定可写。发布结果取自正式站一致的覆盖回执，selectionInput 仅表示选批输入。guanshi_efficiency.py --update 需要实际发布作业对应的 RUNNER_TEMP 及其回执。
+
+### Index discovery and coverage attribution
+In classification 52619203168 the comparison label in coverage-sample was reserved for 11 of 15 actual single-lane searches. Use sourceTrace.lane (or a same-run batchObservation with no older merged assignments) for dispatch, and attempted for controls. Empty seedSourceUrls and missing fetchErrors do not establish whether a search ran. The alternate Bing query only replaces a future due lookup after a parsed no-candidates response with identical company, legal name and input fingerprint. It does not make a second request or approve a product. Treat absent traces from older runs as unknown.
+
+The product branch changes three inputs to rule_version. Pin the recomputed validator alongside its immediately preceding live version before running test_review16. Do not edit the fixed evidence lock or reset attempts. Both 52591353666 and 52619203168 have three attempts, no acceptedRun and 39 protected IDs. The 42 target products cannot be counted as verified from those snapshots.

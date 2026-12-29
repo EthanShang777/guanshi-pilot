@@ -59,7 +59,7 @@ class Results(HTMLParser):
             return
 
 
-def destinations(fetcher,legal,name,until,audit):
+def destinations(fetcher,legal,name,until,audit,*,alternate=False):
     """Each independent index can fail closed without suppressing later evidence reads."""
     from xml.etree import ElementTree as ET
     audit.update(search='unavailable',pages=0,providers={})
@@ -74,6 +74,9 @@ def destinations(fetcher,legal,name,until,audit):
         try:
             suffix=' 官网' if re.search('[一-龥]',legal) else ' official website'
             query=('"'+legal+'"' if provider=='bing' else legal)+suffix
+            if provider=='bing' and alternate:
+                # Rotate a previously empty query, never retry a blocked provider here.
+                query=(name+' '+legal if distinctive(name,legal) else legal)+suffix
             _,_,body=fetcher.raw(endpoint+urlencode({param:query}),max_bytes=900000,static_json=True)
             if provider=='bing':
                 if re.search(br'<!\s*(DOCTYPE|ENTITY)',body,re.I):

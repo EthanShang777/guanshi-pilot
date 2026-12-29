@@ -318,6 +318,38 @@ class BatchTests(unittest.TestCase):
                     dict(co,classification=dict(status='identity_conflict'))]:
             self.assertIs(homepage_profile(A,row,co,lead),row)
 
+    def test_reviewed_detail_requires_exact_home_and_fresh_owner(self):
+        from profile_batch import homepage_profile, ProductReview
+        from website_index import keyhash
+        key='58dd55ce7b840a87eef5394d'
+        url='https://www.embedway.com/product/detail/417'
+        owner='恒为科技（上海）股份有限公司'
+        company=dict(companyId=key,id=key,name='恒为科技',rootId='unknown',aliases=[],seedSourceUrls=[])
+        row=dict(name='恒为科技',registeredName=owner)
+        lead=('https://embedway.com/',keyhash(row))
+        source=homepage_profile(key,row,company,lead)
+        self.assertEqual(source['websiteUrl'],url)
+        self.assertNotIn('websiteUrl',row)
+        self.assertFalse(w.company_context(company,source)['officialDomains'])
+        for changed,co,hint in [(dict(row,classification={'companyId':B}),company,lead),
+                (dict(row,companyId=B),company,lead),(dict(row,id=B),company,lead),(row,dict(company,id=B),lead),
+                (dict(row,namesakes=[A]),company,lead),(row,company,(lead[0],'a'*20)),
+                (row,company,('https://example.com/',lead[1])),
+                (dict(row,registeredName=LEGAL),company,(lead[0],keyhash(dict(name=LEGAL))))]:
+            self.assertNotEqual(homepage_profile(key,changed,co,hint).get('websiteUrl'),url)
+        for footer in (owner,LEGAL):
+            state={}
+            w.reconcile_inventory(state,{key:company},'v1',NOW)
+            fetcher=Fetcher((key,))
+            fetcher.profiles[key]=source
+            fetcher.text=('OptiPlus U系列产品是恒为科技研发的一款高密度流量采集汇聚与分发设备。'
+                          '\nCopyright © 2026 '+footer)
+            job=ProductReview(state,fetcher,lambda _:None,now=lambda:NOW)
+            job.process(key)
+            self.assertEqual(fetcher.page_calls,[url])
+            products=state['companies'][key]['result']['products']
+            self.assertEqual([p['productName'] for p in products],['OptiPlus U'] if footer==owner else [])
+
     def test_coverage_requires_a_complete_stable_online_version(self):
         from profile_batch import coverage_snapshot
         anchor=dict(run='20',publicationGuard=1,companies=1)
