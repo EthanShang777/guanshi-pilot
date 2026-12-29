@@ -620,3 +620,71 @@ class HeldIssuerTerms(unittest.TestCase):
         self.assertFalse(run(fp='a'*64))
         self.assertFalse(run(subject=dict(row,registeredName='其他股份有限公司')))
         self.assertFalse(run(scan=dict(task,quarantinedClassifications=['hold'])))
+
+class ExchangeRetention(unittest.TestCase):
+    def test_accepted_statement_survives_only_exact_exchange_read(self):
+        key='a20226b087b43c863e328b4f'
+        row={'classification': {'companyId': 'a20226b087b43c863e328b4f',
+                            'diagnostics': {'counts': {'ambiguousMatches': 0,
+                                                       'boundPages': 0,
+                                                       'matchedProducts': 0,
+                                                       'productStatements': 0,
+                                                       'readablePages': 0,
+                                                       'unmatchedStatements': 0}},
+                            'fetchErrors': [{'reason': 'source connection failed: OSError',
+                                             'url': 'https://www.szse.cn/market/product/stock/list/index.html'}],
+                            'name': '尤夫股份',
+                            'products': [],
+                            'reason': '部分候选来源未能读取，产品证据待核。',
+                            'rootId': 'materials',
+                            'status': 'fetch_error'},
+         'name': '尤夫股份',
+         'nameSources': ['https://www.szse.cn/market/product/stock/list/index.html'],
+         'primaryId': 'materials',
+         'registeredName': '浙江尤夫高新纤维股份有限公司',
+         'subsector': {'direction': '涤纶工业长丝',
+                       'group': '基础材料与化工',
+                       'url': 'https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/002427.phtml'}}
+        task={'active': True,
+         'company': {'companyId': 'a20226b087b43c863e328b4f',
+                     'id': 'a20226b087b43c863e328b4f',
+                     'name': '尤夫股份',
+                     'rootId': 'materials'},
+         'result': {'companyId': 'a20226b087b43c863e328b4f',
+                    'diagnostics': {'counts': {'ambiguousMatches': 0,
+                                               'boundPages': 0,
+                                               'matchedProducts': 0,
+                                               'productStatements': 0,
+                                               'readablePages': 1,
+                                               'unmatchedStatements': 0}},
+                    'name': '尤夫股份',
+                    'products': [],
+                    'reason': '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。',
+                    'rootId': 'materials',
+                    'sourceAssessments': [{'companyId': 'a20226b087b43c863e328b4f',
+                                           'kind': 'regulatory',
+                                           'reason': '监管原文，需另行核对文件中的公司主体。',
+                                           'sourceUrl': 'https://www.szse.cn/market/product/stock/list/index.html',
+                                           'url': 'https://www.szse.cn/market/product/stock/list/index.html'}],
+                    'status': 'identity_conflict'},
+         'status': 'identity_conflict'}
+        issuer={'code': '002427',
+         'fact': {'hash': 'c80db6126f93cc293b7e1ad82fd97080c1e0173e12069f8dd72859b218435842',
+                  'terms': ['涤纶工业长丝'],
+                  'url': 'https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/002427.phtml'},
+         'identity': 'f3f9e342b38045db1f99836e522e4944af16a4d421f1569ba13347f7cbcc4c6e',
+         'next': '2027-01-15T04:31:28Z'}
+        accepted={'title': '涤纶工业长丝的研发、生产和销售',
+         'url': 'https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/002427.phtml'}
+        def retained(previous,subject=row,check=issuer):
+            state=dict(profileChecks={},subsectorChecks={},companies={key:task},
+                       issuerChecks={key:check},primaryReviewPending=[])
+            return [fact['title'] for _,reason,fact in evidence(state,{key:subject},{key:previous})
+                    if reason=='retained']
+        self.assertEqual(retained(accepted),[accepted['title']])
+        self.assertFalse(retained(None))
+        self.assertFalse(retained(dict(accepted,title='不同原文')))
+        self.assertFalse(retained(accepted,dict(row,nameSources=[])))
+        self.assertFalse(retained(accepted,check=dict(issuer,code='600001')))
+        task['result']['sourceAssessments'][0]['kind']='third_party'
+        self.assertFalse(retained(accepted))

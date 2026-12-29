@@ -600,6 +600,31 @@ def reviewed_issuer(key, row, state, sources):
         return proof
 
 
+# Exact pre-existing issuer statements and empty exchange scans from 52459198396.
+# These pins cannot authorize a new statement or a product classification.
+_EXCHANGE_RECHECK = {
+    "17403662d8d55219fef9b0e1": "8a775a49b0ae177e396558b848a1b579244c58d4241958d5bc957d5a6acf5fd4",
+    "4ca39693fad6e18690973aee": "527157743e770160c03ae8c9155ad42ab7b98f8a12d4d55e8195ede065a113fd",
+    "71cedcc2e294f1003dd54a25": "f8f9c763703419e7df314185a03f6e9630bb9d653f23255a12bf14a7ae6b31b1",
+    "8934699ade7abd0d1a3f554a": "983f3292970065a3b4e0c70451056a7c9f67770f40333c84ecdb7fa17942fa32",
+    "a20226b087b43c863e328b4f": "627d0ce715c3ad7d79d202e892b5fcf974e8b86e15d8e13d90d19b093cd61907",
+    "aa8c2eb244d9b1309ee90fcd": "a5b05ca3b0088c0b13847831cae529f24292fa6ebcf21422d266ca694d90eb0e",
+    "aec7b1613ff7746a815f70cd": "f644c0ac0763073cd6013774b4225492678c1c2be0c479ecaadd3c33fd7e5a92",
+    "cb8a10451e75df3db7bb51b2": "84a3f45e03f025fcdc20f067a9693af0414106deff1e227b5c2093baf17c0762",
+    "cbc3cf0c7f53b9200dec0079": "f267e26502319ffd0a60ac32bdff9cdc19bd43bad461307fba4bba21b61ec161",
+    "d0f7a9d6c0227e1a56b78f0b": "731a94c7a788dd902a87680c757fce79d5931d8da8df4d4730811040f795d06b",
+    "d18257a58619587064dc7ed6": "7748ab33b1df5a2bde6256070996205f82e5000e290982f409862418a06164b9",
+    "d30a4117c710d1c66d37142d": "1895891db352467eed0329246b65f8d5424f7ad19206b816f95fe16dea82546c",
+    "d3bb3e4470c731e312bf8540": "86fb839bce578e59470c60da2d9b7175a22afb07dd75aabe8a22ab2e3e72e2ed",
+    "d3fb0d59baca1b80f7d7e00b": "f0bdf716525db19235fcdd7b095193e39c5177fdd5fd7edb7bb8d33878c53cc5",
+    "d5b463d656b9327de74a727e": "34da01f3a97a76294fc6edf1d9aedca173ef9675e9c8fc863c10025f45f070b4",
+    "d80ed023aad425d34bc665a6": "8e6367ab33eaf6a173edca342101ffcdfc971401a31b469654fa80297e5237e1",
+    "d863756621679d5cf48e4865": "2c4d1cfdca2b1efeb4e8a1705fd0d710c8cb1519a2279d91a7af606bc4005c34",
+    "d94f956c764baa4d49177387": "893bbf79a388c8082b2d855e296efcef191d3f8d3b8ae7e6f62f01726aaaa857",
+    "e24ba6c27083aa32bd7df85a": "76030413e6e3450e6e5150e926e70a41e047b1b422f89afd0deefd93ccc4ce92"
+}
+
+
 def retained_issuer(key, row, state, sources, prior, recheck):
     """Keep the exact accepted statement after a regulatory-only product scan.
 
@@ -623,6 +648,24 @@ def retained_issuer(key, row, state, sources, prior, recheck):
     registry = 'https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
     code = state['issuerChecks'][key]['code']
     checks = result.get('sourceAssessments') or []
+    if key in _EXCHANGE_RECHECK and public.get('status')=='fetch_error':
+        registry=(registry if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
+        counts=(public.get('diagnostics') or {}).get('counts',{})
+        data=[key,row['registeredName'],row['name'],row.get('primaryId'),row.get('nameSources'),
+              row.get('subsector'),public.get('fetchErrors'),proof]
+        if (sha256(json.dumps(data,ensure_ascii=False,sort_keys=True).encode()).hexdigest()!=_EXCHANGE_RECHECK[key]
+                or public.get('evidence') or public.get('sourceAssessments') or len(checks)!=1
+                or any(counts.get(f)!=0 for f in ('readablePages','boundPages','matchedProducts','ambiguousMatches'))
+                or checks[0].get('kind')!='regulatory' or checks[0].get('companyId')!=key
+                or checks[0].get('url')!=registry or checks[0].get('sourceUrl')!=registry
+                or any(x.get('companyId')!=key or x.get('name')!=row['name'] or x.get('rootId')!=row.get('primaryId')
+                       for x in (task['company'],public,result))):
+            return
+        if recheck is not None:
+            recheck.add(key)
+        if (prior or {}).get(key)==dict(title=proof['title'],url=proof['url']):
+            return proof
+        return
     direction = row['subsector'].get('direction')
     if not direction:
         return
