@@ -125,10 +125,14 @@ def prepare(queue,seeds):
     scope=dict(eventKeys=[],journalDigests=[],fundKeys=[s['fundId'] for s in seeds],institutionKeys=[],records=sorted(web))
     entry=dict(schema=1,batches=[n],checks=checks,browser=browser,web=web,perBatch={str(n):scope},perBatchProof={str(n):proof},
                files={str(fm.SEED):[q.digest_bytes(original),q.digest_bytes(payload)]},**proof)
-    fb.stage(queue,entry,payload,q.read_database)
+    outputs=fb.stage(queue,entry,payload,q.read_database)
     print('Fund packet',n,len(seeds),'funds',sum(len(s['partners']) for s in seeds),'institutional LP relations')
+    return outputs
 
 if __name__=='__main__':
     mode,queue,cache=sys.argv[1:]
     if mode=='verify':q.save(Path(cache),verify_sources(Path(queue)))
-    elif mode=='stage':prepare(Path(queue),q.load(Path(cache)))
+    elif mode=='stage':
+        outputs=prepare(Path(queue),q.load(Path(cache)))
+        if os.getenv('PREFLIGHT_RECEIPTS')=='1':
+            q.save(Path('.fund-outputs.json'),outputs)
