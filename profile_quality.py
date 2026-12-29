@@ -69,6 +69,17 @@ def review(task, published, now):
         # Recheck already served paths only for the explicit equipment correction.
         reasons={p['id']:why for p in value['products'] if (why:=risk(p))
                  and (p['id'] not in served or why=='battery_manufacturing_equipment')}
+        # One production line for EV components is not a vehicle offering.
+        # Keep the equipment path and archive the rejected split with its proof.
+        for item in value['products']:
+            if (item.get('direction')=='新能源汽车' and item.get('productName')=='三电'
+                    and len(item.get('evidenceRefs',[]))==1
+                    and any(other.get('direction')=='自动化产线' and other.get('rootId')=='industrial'
+                            and other.get('evidenceRefs')==item['evidenceRefs'] and other['id'] not in reasons
+                            for other in value['products'])
+                    and any(e['id'] in item['evidenceRefs'] and e.get('quote')=='新能源汽车“三电”自动化产线'
+                            for e in value['evidence'])):
+                reasons[item['id']]='vehicle_line_not_vehicle'
         from urllib.parse import urlsplit
         # A byline or user page needs separate manufacturer evidence.
         bylines={e['id'] for e in value.get('evidence',[]) if e.get('id')

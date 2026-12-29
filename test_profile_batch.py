@@ -1798,3 +1798,19 @@ class DiscoveryQuotaTests(unittest.TestCase):
         stats=Counter([lanes[k] for k in order if k in lanes][:100])
         self.assertEqual(stats['maintenance'],5)
         self.assertGreaterEqual(stats['single'],50)
+
+class EquipmentScope(unittest.TestCase):
+    def test_ev_production_line_does_not_supply_a_vehicle(self):
+        from profile_quality import review
+        car=dict(id='car',rootId='auto-mobility',direction='新能源汽车',productName='三电',evidenceRefs=['e'])
+        line=dict(id='line',rootId='industrial',direction='自动化产线',group='工业软件与集成',
+                  productName='',evidenceRefs=['e'])
+        proof=dict(id='e',quote='新能源汽车“三电”自动化产线',contentHash='a'*64)
+        value=dict(products=[car,line],evidence=[proof],status='multi_business',nextCheckAt='later')
+        task=dict(result=value,lastVerified=value)
+        self.assertEqual(set(review(task,value,NOW)),{'car'})
+        for key in ['result','lastVerified']:
+            self.assertEqual(task[key]['products'],[line])
+            self.assertEqual(task[key]['evidence'],[proof])
+        self.assertFalse(review(task,value,NOW))
+        self.assertFalse(review(dict(result=dict(value,products=[car])),value,NOW))
