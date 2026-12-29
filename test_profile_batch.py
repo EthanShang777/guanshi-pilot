@@ -1732,3 +1732,31 @@ class QualificationReview(unittest.TestCase):
         self.assertEqual(risk(dict(direction='数据分析',productName='CSM 2.0',description='两个关键词:CSM 2.0 数据分析方法论')),'methodology_not_product')
         self.assertFalse(risk(dict(direction='系统集成',description='拥有系统集成资质，承接系统集成项目')))
         self.assertFalse(risk(dict(direction='数据分析',description='提供图形化操作界面和拖拉拽式数据分析工具')))
+
+class DiscoveryQuotaTests(unittest.TestCase):
+    def test_due_unranked_single_gets_discovery_without_moving_holds(self):
+        from profile_batch import batch_plan
+        from collections import Counter
+        keys=[f'{i:024x}' for i in range(800)]
+        s=make_state(*keys)
+        rows={}
+        owners={}
+        for i,k in enumerate(keys):
+            t=s['companies'][k]
+            t['company'].update(companyId=k,id=k,registeredName='',seedSourceUrls=[])
+            if i<400:
+                t.update(status='evidence_gap',attempts=1,result=dict(companyId=k,status='evidence_gap'))
+                owners[k]=f'北京测试{i}科技有限公司'
+            rows[k]=[3,3,0] if i<400 else [3,3,3]
+        s['companies'][keys[0]]['company']['namesakes']=['other']
+        s['companies'][keys[1]]['status']='identity_conflict'
+        s['recentFinancing']=[keys[2]]
+        s['companies'][keys[3]]['profileHolds']={'x':{}}
+        sample={}
+        order,lanes=batch_plan(s,NOW,800,{},dict(run='1',rows=rows),sample,legal=owners)
+        self.assertEqual(len(set(order)),800)
+        self.assertFalse(set(keys[:4])&lanes.keys())
+        self.assertFalse({k for k,x in sample.items() if x[0]=='original'}&lanes.keys())
+        stats=Counter([lanes[k] for k in order if k in lanes][:100])
+        self.assertEqual(stats['maintenance'],5)
+        self.assertGreaterEqual(stats['single'],50)

@@ -503,7 +503,7 @@ def retry_product_urls(k,task):
 
 
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
-               headings=None, published=None, held=()):
+               headings=None, published=None, held=(), legal=None):
     if limit<=0:
         return [],{}
     tasks=state['companies']
@@ -545,7 +545,17 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                    and status in ('queued','evidence_gap','fetch_error')
                    and not blocked_retry(result,now,urls=()))
         retry=retry_product_urls(k,task)
-        if (k in reserved or group=='original' or (not group and not retry and not fresh and (k not in archived or status=='queued'))
+        # A unique, archive-bound legal name enables a fresh discovery pass.
+        # No previous URL or company name alone proves product ownership.
+        registered=(legal or {}).get(k)
+        find=bool(registered and LEGAL.fullmatch(registered) and rows[k].count(3)<3
+                  and company.get('companyId')==k and company.get('id')==k
+                  and not company.get('identityWarning') and not company.get('redirect')
+                  and company.get('registeredName') in (None,'',registered)
+                  and status in ('evidence_gap','fetch_error')
+                  and not result.get('evidence') and not result.get('sourceAssessments')
+                  and not task.get('profileHolds'))
+        if (k in reserved or group=='original' or (not group and not find and not retry and not fresh and (k not in archived or status=='queued'))
                 or prior.get('status') in ('identity_conflict','source_conflict')
                 or prior.get('usingLastVerified') or prior.get('products')
                 or status not in ('queued','rule_unmatched','fetch_error','evidence_gap')
@@ -566,15 +576,15 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         seen=business.get('seenLinks',{}).get(k)
         # Discovery hints never bypass fresh page retrieval and owner checks.
         if complete==3 or (linked and status=='fetch_error' and task.get('attempts',0)>=2
-                           and not bound and k not in archived):
+                           and not bound and not find and k not in archived):
             lane='maintenance'
-        elif complete==2 and (linked or fresh or bound or k in archived):
+        elif complete==2 and (linked or fresh or bound or k in archived or find):
             lane='single'
         elif complete==1 and row[2]==3:
             lane='double'
         else:
             lane='discovery'
-        if bound or fresh or (linked and not blocked_retry(result,now,urls)):
+        if bound or fresh or find or (linked and not blocked_retry(result,now,urls)):
             actionable.add(k)
         slots.append(i)
         lanes[k]=lane
@@ -595,7 +605,10 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         discovery=queues['discovery']
         if wanted=='single' and not queues[wanted] and discovery and rows[discovery[0]].count(3)==2:
             wanted='discovery'
-        queue=queues[wanted] or next(q for q in queues.values() if q)
+        # Borrow only from unfinished work while it exists. A dry double
+        # lane must not turn the entire batch into maintenance.
+        queue=queues[wanted] or next((queues[n] for n in ('discovery','single','double')
+                                      if queues[n]),queues['maintenance'])
         # Only lend an unproductive slot when another lane has a source.
         # Maintenance remains FIFO, including old companies with no URLs.
         if queue is not queues['maintenance'] and queue[0] not in actionable:
@@ -881,7 +894,7 @@ class ParallelReview(w.Worker):
         homepages=homepages or {}
         headings=heading_signals(self.state,legal,self.now()) if legal and coverage and limit and not self.calibrating else {}
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
-                               calibration=self.calibrating,headings=headings,published=published,held=held)
+                               calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal)
         self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))
         outcomes=defaultdict(Counter)
         self.report['homepageCandidates']=len(homepages)
@@ -889,6 +902,9 @@ class ParallelReview(w.Worker):
         self.coverage_sample={'run':(coverage or {}).get('run'),'attempted':{},'followup':{}}
         self.report.update(selected=len(batch),batchLimit=limit,timeLimitReached=False,firstChecks=0)
         directory_cache=evidence.directory_index(self.state,self.now())
+        from threading import Lock
+        search_lock=Lock()
+        searches=0
         def one(k):
             if self.monotonic()>=self.deadline-30:
                 return
@@ -907,6 +923,36 @@ class ParallelReview(w.Worker):
                     return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
                 local.profile=profile
             hints=(retry_product_urls(k,task)+archived_urls(self.state,k,task['company'])) if k in lanes else []
+            if (lanes.get(k) in ('single','double','discovery') and k in (legal or {})
+                    and not hints and task['status'] in ('evidence_gap','fetch_error')
+                    and not task.get('profileHolds') and hasattr(self.fetcher,'paused')):
+                def discover_profile(t):
+                    nonlocal searches
+                    source=ProductReview.profile(local,t)
+                    if (not local.identity_row or evidence.legal_owner(source)!=legal[k]
+                            or any(source.get(f) for f in ('websiteUrl','website','officialWebsite'))
+                            or (source.get('classification') or {}).get('status') in ('identity_conflict','source_conflict')):
+                        return source
+                    from official_discovery import destinations, PROVIDERS
+                    from recent_company import safe_lead
+                    from urllib.parse import urlsplit
+                    with search_lock:
+                        if (searches>=48 or self.monotonic()>=self.deadline-60
+                                or all(urlsplit(endpoint).hostname in self.fetcher.paused for _,endpoint,_ in PROVIDERS)):
+                            return source
+                        searches+=1
+                        audit={}
+                        urls=destinations(self.fetcher,legal[k],source['name'],time.monotonic()+10,audit)
+                    local.report['indexQueries']=1
+                    tried={e.get('url') for e in (t.get('result') or {}).get('fetchErrors',[])}
+                    for u in urls:
+                        if (u.startswith('https://') and '?' not in u and safe_lead(u)==u and u not in tried
+                                and not evidence.project_directory(u) and not evidence.INVESTOR_PAGE.fullmatch(u)):
+                            # A search result is only a seed. Require fresh independent ownership.
+                            local.report['indexLeads']=1
+                            return dict(source,nameSources=[u,*source.get('nameSources',[])])
+                    return source
+                local.profile=discover_profile
             original_company=task['company']
             if hints:
                 seeds=list(dict.fromkeys([*original_company.get('seedSourceUrls',[]),*hints]))
@@ -932,7 +978,7 @@ class ParallelReview(w.Worker):
                         self.report['timeLimitReached']=True
                         continue
                     task,report,holds=result
-                    for field in ('announcementReads','announcementBound'):
+                    for field in ('announcementReads','announcementBound','indexQueries','indexLeads'):
                         self.report[field]=self.report.get(field,0)+report.get(field,0)
                     if report.get('registryOnly'):
                         self.report['registryOnly']=self.report.get('registryOnly',0)+1

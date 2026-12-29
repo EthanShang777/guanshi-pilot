@@ -258,6 +258,11 @@ def title_binding(key, root, raw, legal, url, fingerprint, headline, group, dire
 # is the complete remaining text, including punctuation. Never split a new
 # title on a suffix alone. These forms still require an exact per-ID review.
 REVIEWED_TITLE_FORMS = frozenset({
+    ('auto-mobility', '车辆流通与服务', '汽配供应链', '龙头服务商'),
+    ('consumer-retail', '零售与交易平台', '无人值守自助购物消费场景', '搭建商'),
+    ('health', '医疗器械与诊断', '脑血管介入器械设备', '智能化研发商'),
+    ('health', '诊疗与健康服务', '移动健康营养师', '服务平台'),
+    ('property-construction', '开发与工程', '生态环境规划设计工程', '建设'),
     # Literal title boundaries reviewed against inbox 52419612557. Each also requires a per-company evidence pin.
     ('agriculture-food', '种植与养殖', '蔬菜产业及其相关服务', '商'),
     ('auto-mobility', '整车与零部件', '汽车座椅舒适系统', '方案集成与生产'),
