@@ -21,7 +21,7 @@ test('离线核验独立企业和保留企业的可见资料', async t => {
     overview[id]={events:[],intro:{title:text,url:'https://example.invalid/source'}};
   }
   const records = {'company-ab':companies,'company-overview-ab':overview,
-                   'primary-a':{},'answer-briefs':{},'weekly-companies':{}};
+                   'primary-a':{},'answer-briefs':{},'answer-evidence-links':{},'weekly-companies':{}};
   const script=['investor-compare','answer-work'].map(name=>fs.readFileSync(__dirname+'/'+name+'.js','utf8')).join('\n;\n');
   await context.route('**/*',route=>{
     const url = new URL(route.request().url());
@@ -31,7 +31,7 @@ test('离线核验独立企业和保留企业的可见资料', async t => {
         '<main id="aw-result" data-company-entry="1"></main><script src="answer-work.js"></script>'});
       if (url.pathname==='/answer-work.js') return route.fulfill({contentType:'application/javascript',body:script});
       const key=url.pathname.match(/^\/records\/([\w-]+)\.json$/)?.[1];
-      if (key in records && (key==='weekly-companies'||url.search==='?v=300'))
+      if (key in records && (key==='weekly-companies'||(key==='answer-evidence-links'&&!url.search)||url.search==='?v=300'))
         return route.fulfill({json:records[key]});
     }
     unexpected.push(url.pathname+url.search);

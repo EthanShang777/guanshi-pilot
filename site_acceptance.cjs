@@ -91,8 +91,16 @@ async function verify(browser, width) {
     assert.equal(new URL(page.url()).searchParams.get('id'),id===brand?brand:fund);
     if(id===brand)continue;
     await page.locator('.iw-activity summary').click();
-    await page.getByText('芯能创投',{exact:true}).first().waitFor();
-    for(const ref of [co,deal])assert(await page.locator('a[href*="'+ref+'"]').count());
+    // New deals can push this fixed co-investor past the first five.
+    const peers=page.locator('.iw-activity');
+    const investor=peers.getByRole('link',{name:'芯能创投',exact:true});
+    const more=peers.getByRole('button',{name:/^更多共同投资方/});
+    await investor.or(more).first().waitFor();
+    for(let i=0;i<10 && !await investor.isVisible() && await more.isVisible();i++)await more.click();
+    await investor.waitFor();
+    assert.match(await investor.getAttribute('href'),/ff96cd1b77bac8a375a426d6/);
+    const group=investor.locator('..');
+    for(const ref of [co,deal])assert(await group.locator('a[href*="'+ref+'"]').count());
   }
   const recentResponse=await page.request.get(base+'records/recent-financing-company-audit.json');
   assert(recentResponse.ok(),'recent financing receipt');

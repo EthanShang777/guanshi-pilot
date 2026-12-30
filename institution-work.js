@@ -45,7 +45,7 @@ const institutionWork = (() => {
       const repeats=scoped.filter(e=>day.test(e.date)&&earlier.get(e.companyId)<e.date);
       const first=scoped.filter(e=>earlier.get(e.companyId)===e.date);
       box.append(node('h3','筛选范围 · 首次披露 '+first.length+' 笔 · 再次参与 '+repeats.length+' 笔'));
-      const panel=node('div','正在读取共同投资…');
+      const panel=node('div','正在读取共同投资…','iw-co-investors');
       box.append(panel);
       async function showPeers(){
         const index=await institutionPortfolio.peersFor(scope);
