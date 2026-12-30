@@ -224,6 +224,25 @@ _PORTFOLIO_REVIEW_PINS = {
 }
 
 
+_OFFICIAL_SITE_SECTOR_PINS = {
+    "00b5842be0526a0b5df7a491": "4b51b22e7ad2e26b6b72fdc306c9caf2bea5a71c170432583d96c204afd6108a",
+    "251997db0cbcb3c13ab6a386": "2c7cd14dbbc894529b8ee59a3df3a823db23ec5e15c3259350be7664daec1e9d",
+    "260f7c20e8f385fe673be8c5": "cfb3ed02e8e3b0af6b0ef5e97267dc3bdd98922786edba0635a76047d215d6db",
+    "3ebffccd36999ec8caa3e5ac": "cb9ceb7103f56d657cf9364daea14c84d5906e306eb1be8a27feea2924299124",
+    "6a500b8188055a462d9f6763": "9c008d45e0918859a26cae4fb55581c166ea0e2bd44623efde0fa2ef2e8b4f55",
+    "76cd56b1a666c018fd636bcc": "7cdec574255d8b94fd4f94465ec92cf0e3fa8ea81b0f71fda9ccab397ddd9839",
+    "8350178ebd6da62ac2d0f1fc": "175bed86d5c5ecdba1f29f73962b1a6089224be2b4de947819ddc94d2bc5537d",
+    "8ee4d8dd0fe9a82d2daaece1": "e3426942515936b704cd1a585c10b4010bafe851cb0480b0c88fb054ba695b79",
+    "917b7081c2609eee1108bc73": "a092b123f1415faeb2763f6c1f0f8d997bc9cb250e3e2e8f4c80ceb5c320c341",
+    "9c997174f8487bf49c9584a5": "210d672fe98c65b0dcf1e516df2b70b9fbac4c7cdecef99e0307bb0c20f7cdd1",
+    "a484ac05600a079cd683dabc": "c8cf5455ae53784ef863daf5b791d4ed3a3342708e48a12b65b9c98464a21887",
+    "c586bbea30b957a585b9acda": "3df5c6b9775410a8ac2ad111842236c91195f0e949309fa4172e71706ce78f21",
+    "d204222495ada439e4747620": "00e0437265db1227a70dff893828af6809048b156a9cfd58b2d25255c41104c4",
+    "df2b4452e4bc985a2931831f": "f48b07acff257f204c66e1269b275a0ab63867a61d1cff3ddb7417808d68b1e5",
+    "e5191c016ef07e0bd2f7ac35": "7ec8f5321b4d07a64f2d575386cabafec439b62b42db6c34ad80b201558ea74a"
+}
+
+
 def archived_sector(key, co, old, rows, reviews):
     """Only fill an empty sector on a previously approved, unchanged company."""
     review = reviews.get(key)
@@ -247,7 +266,7 @@ def archived_sector(key, co, old, rows, reviews):
     if portfolio_owner and _PORTFOLIO_REVIEW_PINS.get(key) != pin:
         return
     if (not all(isinstance(t, str) and t.strip() for t in reference)
-            or not portfolio_owner and not re.fullmatch(r'https://(?:static\.sse\.com\.cn|static\.cninfo\.com\.cn|'
+            or not portfolio_owner and _OFFICIAL_SITE_SECTOR_PINS.get(key) != pin and not re.fullmatch(r'https://(?:static\.sse\.com\.cn|static\.cninfo\.com\.cn|'
                                 r'big5\.sse\.com\.cn|money\.finance\.sina\.com\.cn|'
                                 r'www\.leice\.com|www\.jwtherapeutics\.com|kw\.beijing\.gov\.cn|'
                                 r'www\.xinchensemi\.com|www\.sipac\.gov\.cn)/\S*', url)):

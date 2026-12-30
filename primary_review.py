@@ -3,7 +3,7 @@ from collections import Counter
 from industry_v2 import VERSION,resolve,approved_product_index,approved_product
 from sector_atlas import PROOFS
 from directory_paths import refine as refine_directory
-from industry_v2 import PATHS
+from industry_v2 import PATHS, issuer_focus, _ISSUER_FOCUS
 from profile_projection import validate as validate_profile
 from profile_subsectors import validate as validate_detail,verified,current
 from industry_taxonomy import classify
@@ -45,6 +45,12 @@ def audit(inventory,data,missing,leads,frozen=()):
                 and products.get(k,{}).get('status')!='identity_conflict'):
             slug,g,d,why=refine_directory((slug,g,d,why),k,co['name'],r,raw,pairs,detail,PATHS)
         reason=missing.get(k,[0,''])[1]
+        if (k in _ISSUER_FOCUS and k not in frozen and reason not in ('identityConflict','sourceConflict','familyConflict')
+                and not any(co.get(f) for f in ('identityCandidates','identityWarning','redirect','namesakes','legalCandidates'))):
+            focus = issuer_focus(k, co['name'], r, raw, paths or [(r,g0,d0) for g0,d0 in pairs], products.get(k,{}))
+            if focus:
+                slug,g,d,why=focus
+                urls.append(_ISSUER_FOCUS[k][3])
         if k in frozen or co.get('identityCandidates') or reason in ('identityConflict','sourceConflict','familyConflict'):
             status='hold'
         elif slug=='unknown':status='needs_evidence'

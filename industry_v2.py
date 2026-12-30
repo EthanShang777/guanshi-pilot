@@ -358,6 +358,55 @@ def approved_product(key, name, root, raw, paths, decision, approvals):
     return True
 
 
+# Issuer descriptions supplement, never replace, the verified product paths.
+_ISSUER_FOCUS = {
+    "158eb1dee154ba6eb0957123": [
+        "宝兰德",
+        "06.01",
+        "中间件",
+        "https://www.bessystem.com/about/info?p=106",
+        "d80452331ec795c06b4cb83dbbc4ba2e76ede29440f8d0b90049d6f59a6fd7ba"
+    ],
+    "2bfc9bf1b32660765c83b0f8": [
+        "芯源微",
+        "01.03",
+        "涂胶显影设备",
+        "https://www.kingsemi.com/index.php/About/index",
+        "dfbdd2ab3249c6146f4f35bd042dc45be6ae9c93bc62b44d693e220cf41866ee"
+    ],
+    "3191a36856702fcf092ff9c9": [
+        "正元智慧",
+        "06.04",
+        "智慧校园软件",
+        "https://www.hzsun.com/about",
+        "7c0d9e8f1414e2982b066d703ad15b5cbdf2783d75b5dec2fee938789a7690e5"
+    ],
+    "1e808f48c3abddcb1cf7083c": [
+        "图南股份",
+        "12.01",
+        "高温合金",
+        "https://static.cninfo.com.cn/finalpage/2026-04-18/1225117116.PDF#page=2",
+        "2844ddf4df6ac070f2fba1c1bf9771bc5742227fca3fcaee7f2916374e9583c2"
+    ]
+}
+
+
+def issuer_focus(key, name, root, raw, rows, entry):
+    record = _ISSUER_FOCUS.get(key)
+    if not record:
+        return
+    expected, code, leaf, url, binding = record
+    if (name != expected or entry.get('companyId') != key or entry.get('name') != name
+            or entry.get('rootId') != root or entry.get('usingLastVerified')
+            or PATHS[code][0] != root or not rows or any(r[0] != root for r in rows)
+            or any(not p.get('factsVerified') or not p.get('pathVerified') for p in entry.get('products', []))):
+        return
+    identity = [name, root, raw, entry.get('status'), entry.get('inputFingerprint'),
+                sorted([list(r) for r in rows])]
+    if sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest() == binding:
+        return (*PATHS[code][:2], leaf, '产品依据')
+
+
 def classify_population(companies,tax,*,details=None,exclude=()):
     from sector_atlas import PROOFS
     from profile_subsectors import public_path,verified
@@ -378,6 +427,10 @@ def classify_population(companies,tax,*,details=None,exclude=()):
         if (key not in exclude and not products and key in tax.get('companyLevels',{})
                 and tax.get('companyClassifications',{}).get(key,{}).get('status')!='identity_conflict'):
             result[key]=refine_directory(result[key],key,name,root,raw,paths,decision,PATHS)
+        if key in _ISSUER_FOCUS and key not in exclude:
+            focus = issuer_focus(key, name, root, raw, rows, tax.get('companyClassifications', {}).get(key, {}))
+            if focus:
+                result[key] = focus
     return result
 
 def level_receipt(companies,tax,primary):
@@ -529,7 +582,8 @@ def publish(records,players,save):
         for k,i in shard.items():
             row=paths[i]
             if row[4]=='产品依据':
-                row=(*row,SOURCES[k][3] if k in SOURCES else PROOFS[k][0])
+                url = _ISSUER_FOCUS[k][3] if k in _ISSUER_FOCUS else (SOURCES[k][3] if k in SOURCES else PROOFS[k][0])
+                row=(*row,url)
             rows[k]=row
         refs[prefix]=dump(records/f'primary-{prefix}.json',rows)
     # Same IDs as the company directory. No extra full company payload on initial page load.
