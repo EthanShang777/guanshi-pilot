@@ -1008,7 +1008,48 @@ def business_status(products):
     return 'multi_business' if len(paths) > 1 else 'verified'
 
 
-def validate_proposal(company, proposal, pages, checked_at):
+
+# Exact issuer, canonical product URL, label, model and literal quote reviewed together.
+_REVIEWED_DEFINITIONS = frozenset({
+    '7bca2ff220247c7d0c6fc90997df55ce503f9539c5bdfb2863a79513b99d8418',  # 宜联生物 YL201
+    '8923c944b077ae7655dbc92078ee803a17355d75160df497b7b06f8cc3ce0834',  # 博创智能 BD超级电动注塑机
+    'e711daedaf66d4432a85a5cc148caf73c6ead73fa06cfa46515e2694464ce309',  # 中瑞宏芯半导体 碳化硅肖特基二极管
+    '09bc3b6b0f6e9c52c2cd534b63e8c97d34e80a66bd0683f53cc676d838e6d237',  # 中瑞宏芯半导体 碳化硅 MOSFET
+    '13c99d3be7997da779e0456cb0489b61dad96daf48925783ccac7e2484cc8d9b',  # 芯源微 KS-FT18-300 堆叠式涂胶显影机
+    'a6f4ef9f83a1ce65cb958f301b7bd1cda3376929c681be96b4df95b57050e155',  # 正元智慧 易通云平台
+})
+
+
+def _reviewed_definition(company, page, label, name, quote):
+    if not page or not name or not company.get('registeredName'):
+        return False
+    if any(company.get(f) for f in ('namesakes','identityWarning','redirect','identityCandidates','legalCandidates')):
+        return False
+    url = page.get('finalUrl', '')
+    key = [company.get('companyId'), company['registeredName'], company.get('name'), url, name, label, quote]
+    raw = json.dumps(key, ensure_ascii=False, separators=(',', ':')).encode()
+    if sha256(raw).hexdigest() not in _REVIEWED_DEFINITIONS:
+        return False
+    if (page.get('sourceOwnership', {}).get('kind') != 'official'
+            or not _legal_binding(page, company) or not _excerpt(quote, page.get('text',''))
+            or sha256(page['text'].encode()).hexdigest()!=page.get('contentHash')):
+        return False
+    text = ' '.join(normalize('NFKC', page['text']).split())
+    if normalize('NFKC', company['registeredName']) not in text:
+        return False
+    if label == '机械设备':
+        return (name+' 技术居于国际先进水平,直驱电动注塑机 产品特点' in text
+                and '直驱开合模技术' in text and '直驱注射技术' in text)
+    if label == '半导体设备':
+        return name+' KS-FT18为公司自研开发的产品平台' in text and '半导体产线' in text
+    if label == '云服务':
+        return '云服务解决方案 '+quote+name+'构建了' in text
+    if label == '功率半导体':
+        return '碳化硅功率半导体' in text[:120] and '自主研发的碳化硅肖特基二极管' in quote
+    return label == '抗体药物' and '宣布其自主研发的抗体偶联药物'+name in quote
+
+
+def validate_proposal(company, proposal, pages, checked_at, *, reviewed_definition=False):
     """Validate a rules proposal against fetched text and return a public entry.
 
     No network calls, clock reads, record writes, or proposer-declared positive
@@ -1130,7 +1171,9 @@ def validate_proposal(company, proposal, pages, checked_at):
                     (_supports_named_definition(label, aliases, name, row['quote'], page)
                      or _supports_app_definition(label, aliases, name, row['quote'], page, company)
                      or _supports_mobile_robot_spec(label, name, row['quote'], page)
-                     or _supports_power_market_product(label, name, row['quote'], company))
+                     or _supports_power_market_product(label, name, row['quote'], company)
+                     or (reviewed_definition and _reviewed_definition(
+                         company, page, label, name, row['quote'])))
                     for row in evidence_rows if row['sourceKind'] == 'official_product'
                     for page in [_page_for(pages, row['url'])])
             terms = [label, *aliases, *DIRECTION_CUES.get(label, [])]

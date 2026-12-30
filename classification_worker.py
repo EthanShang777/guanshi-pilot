@@ -625,7 +625,10 @@ def load_inventory(fetch_json, public_base, roots=ROOTS_DEFAULT):
 
 def reconcile_inventory(state, inventory, version, now):
     state.setdefault('schemaVersion', 1)
-    if state.get('ruleVersion') != version:
+    from classification_compat import FIXED_REVIEW_TRANSITION
+    previous = state.get('ruleVersion')
+    fixed_review_only = (previous, version) == FIXED_REVIEW_TRANSITION
+    if previous != version and not fixed_review_only:
         state['ruleCalibration'] = {'ruleVersion': version, 'status': 'pending', 'createdAt': iso(now)}
     tasks = state.setdefault('companies', {})
     for key, company in sorted(inventory.items()):
@@ -637,6 +640,12 @@ def reconcile_inventory(state, inventory, version, now):
                                      'status': 'queued', 'reason': '等待自动核查'}})
         quarantine_rejected(task, now)
         changed = task.get('inputHash') != fingerprint
+        # The explicitly audited update only adds opt-in fixed review evidence.
+        # Recalculate both input hashes. A company edit or stale hash remains due.
+        if (changed and fixed_review_only and task.get('active') is True
+                and task.get('ruleVersion') == previous and task.get('company') == company
+                and task.get('inputHash') == digest({'company': company, 'version': previous})):
+            changed = False
         task.update(company=company, active=True, inputHash=fingerprint, ruleVersion=version)
         if changed:
             task.update(status='queued', nextCheckAt=iso(now))
@@ -1145,6 +1154,22 @@ def prior_if_unchanged(prior, result):
     return result
 
 
+def _compatible_fixed_fact(task, fact, state_version):
+    # Do not re-label evidence. Preserve only the exact active result of an
+    # unchanged automatic task across this one opt-in review-only upgrade.
+    from classification_compat import FIXED_REVIEW_TRANSITION
+    company = task.get('company') or {}
+    version = validation_version(fact, verified=True)
+    return ((version, state_version) == FIXED_REVIEW_TRANSITION
+            and task.get('active') is True and task.get('ruleVersion') == state_version
+            and task.get('status') in GOOD and fact == task.get('lastVerified')
+            and fact == task.get('result') and fact.get('status') == task.get('status')
+            and fact.get('companyId') == company.get('id') == company.get('companyId')
+            and fact.get('name') == company.get('name')
+            and version not in REJECTED_RULE_VERSIONS
+            and task.get('inputHash') == digest({'company': company, 'version': state_version}))
+
+
 def restore_verified(state, prior):
     from company_classification import business_status
     # The old remote queue is retained. Obsolete paid job metadata has no
@@ -1165,7 +1190,8 @@ def restore_verified(state, prior):
         previous = prior.get(key) or {}
         last = task.get('lastVerified') or {}
         fact_version = validation_version(last, verified=True)
-        if last and fact_version != state.get('ruleVersion'):
+        if (last and fact_version != state.get('ruleVersion')
+                and not _compatible_fixed_fact(task, last, state.get('ruleVersion'))):
             if same_published_facts(last, previous):
                 if not fact_version:
                     last['validatedRuleVersion'] = validation_version(previous, verified=True) or LEGACY_PUBLISHED_VERSION
@@ -1210,7 +1236,9 @@ def public_output(state, prior=None):
         if verified:
             fact_version = validation_version(verified, verified=True)
             if (validation_version(verified) in REJECTED_RULE_VERSIONS or fact_version in REJECTED_RULE_VERSIONS
-                    or (fact_version != state.get('ruleVersion') and not same_published_facts(verified, previous))):
+                    or (fact_version != state.get('ruleVersion')
+                        and not _compatible_fixed_fact(task, verified, state.get('ruleVersion'))
+                        and not same_published_facts(verified, previous))):
                 verified = None
         result_version = validation_version(result)
         rejected = result_version in REJECTED_RULE_VERSIONS or (

@@ -26,7 +26,11 @@ def audit(inventory,data,missing,leads,frozen=()):
         if profile.get('root'):
             urls.extend(p['url'] for p in profile['proof'])
         if paths:
+            # Match industry_v2.classify_population. Two products in one direction
+            # are not competing primary classifications.
             pairs=[p[1:] for p in paths]
+            if len(paths)>1 and len(set(paths))==1 and paths[0][0]==r:
+                pairs=pairs[:1]
         elif detail and (r,raw)==(detail['root'],detail['raw']):
             pairs=[(detail['group'],detail['direction'])]
             if detail.get('url'):urls.append(detail['url'])

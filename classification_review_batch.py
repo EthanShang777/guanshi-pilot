@@ -207,7 +207,16 @@ def evaluate(case, task, profile, fetcher, checked_at):
             product.update(stage=stage['stage'], stageQuote=stage['quote'],
                            factQuote=evidence[-2]['quote'])
         products.append(product)
-    result = validate_proposal(company, {'products': products, 'evidence': evidence}, pages, iso(checked_at))
+    options = {}
+    if case.get('reviewedDefinition') is True:
+        if (any(profile.get(k) for k in ('identityWarning','namesakes','redirect','identityCandidates','legalCandidates'))
+                or case['id'] != company['companyId'] or profile.get('name') != company['name']
+                or not profile.get('registeredName')
+                or any(p['rootId'] != profile.get('primaryId') for p in products)
+                or any(pages[r['url']].get('finalUrl') != r['url'] for r in case['products'])):
+            raise ValueError('Reviewed definition identity or source changed')
+        options['reviewed_definition'] = True
+    result = validate_proposal(company, {'products': products, 'evidence': evidence}, pages, iso(checked_at), **options)
     expected = {(p['rootId'], p['group'], p['direction'], p['productName']) for p in products}
     actual = {(p['rootId'], p['group'], p['direction'], p['productName']) for p in result.get('products', [])
               if p.get('pathVerified')}

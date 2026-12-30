@@ -271,6 +271,14 @@ def resolve(key,name,root,raw,paths=(),proofs=None,*,translate=False):
                     and PATHS.get(GROUPS.get(group), ())[:2]==exact[:2]
                     for group,leaf in paths)):
         return (*exact,'档案业务')
+    # Both verified data products support the existing software root.
+    # Neither determines which product line is the primary business.
+    if (key=='158eb1dee154ba6eb0957123' and name=='宝兰德'
+            and root=='software-enterprise' and raw=='行业信息化'
+            and len(paths)==2 and set(map(tuple,paths))=={
+                ('数据与云服务','数据库'),('数据与云服务','数据治理')}
+            and hits and all(hit[0]==current for hit in hits)):
+        return current,'待细分','','原行业保留'
     if len(hits)>1 or len(paths)>1:
         return (current if current in LABELS and current not in SPLIT else 'unknown','待细分','','多业务待核')
     if current in LABELS and current not in SPLIT and current!='unknown':

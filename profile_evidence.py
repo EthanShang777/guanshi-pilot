@@ -190,6 +190,40 @@ def sector_review_key(key, name, legal, label, proof, capture, reference):
     return sha256(json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
+_PORTFOLIO_REVIEW_PINS = {
+    "0c89bb8ea572676c35e8b5a6": "f95341102ddf7916b1442a91505ccef8280a8c026f087b26378aba896d17aca0",
+    "0dd262ceb13dfdb87f81b0e4": "cf9ba570d8ea1f19536a5314b3a5ada331c5796880a8abceede104ae247a0fd2",
+    "18b1a41d521d0b2bb544f870": "149a2f47d86b595d62791df1baac0ee3bae71fb865093f1db60c9d24236d8b7a",
+    "2022e1a6234eca4ee0862e77": "844ad3bea5436ceb4fcdb21542c8d4f6dbd05471e9d32badb8daed296bd233ba",
+    "26c57688c480c5ae1904c94f": "18ec0d1f5b3d971d9fc56205f0bae88b9c1b2e64f56a7326355ab151131c9f47",
+    "339ceb2137c6da940c4d3456": "d26168d91b51d3e08e621e94813e0cc1e76d1b975038fa5fbe2bd804eb0d73b7",
+    "380fe1ad3b827977d361965e": "86ca993d61bfd076081f4d38995765974d5bbd3f74c5b88c4705e4ef5db8e9cd",
+    "40dd4bb87b182a39f9bbeb8a": "d06f5b3a0ce5c972620beaf4a0034e02ff91330b823a856a41237100cb2d6539",
+    "4ba6b79293b9f6374a6438e2": "da4a734e5afc9781389d65b2c9efb7b8fad630240932c6c1b2ec052ef7916cb3",
+    "5cf6e4a38249958972b7401f": "7b99ce49272df3f7555f319a0e245314abff9f5062dcf569fc7cbff1c358e0c8",
+    "691da55772b82ac281bc320b": "84573114a3c01d8da97bd3a0126321302412c06de8f89eee563405b0c3a8e632",
+    "6b2b24a8a0881a757ae10199": "c21a4e2e19c8152990856ad2fead7f3a1e97ba27ff6348d465147faa2ebedd5d",
+    "6d0433651767e749dda31cc7": "bc2c23fdc4f09a59f643cd48d2144ec760fd28c9dc1638ff1461d74e04146077",
+    "707c1b6574cbb8ae1ccddc9d": "be9f6cdf0c41079ddb9e0c1f9dffc9bfcb04689ba41023dabf96d4dad58de363",
+    "72adf036190603f77b126efa": "7d9f4eadeeff8c5c25fa6dc30fc81dc9de20162c96cd33fddde4d7a39f885e6c",
+    "7358320adceb19ff26a36627": "fce3150cb1a49aad337db292267deea8b3e94939357c5cc20f45417a05d79ab2",
+    "7629068cae1a8d345df0fdc0": "fe30e277ef1a02a20b9ddc0c8d5c4162a95c087981ddaabf44d37ef403623dc3",
+    "78e7dc945303e3f0462d3b2f": "4f28f7e2b1e82692160da9d1c8fe0016ad30686d6877d60cd4eb5b9bf28884bb",
+    "81c3c74d7bf8f39c3220d3f7": "4119579694f3e2300b4a4a1f38fdeada981b790a11b41126a676bdab60fc6c29",
+    "8a69b1700577ccf650884f3f": "7ec6f749b1e3b09be8f7ba6ce1db34773a3ec73662ad1329565d10d4546647fb",
+    "90cad1b04a42a86eb9489f59": "36b7acb6da206325ce3f4af98505722176c8edcf1ebfdaaa3d32a996d8eb012e",
+    "9947c8bac6deda7bb079c9bf": "d9d237507ad9cf4a6aa273b851dc90f70cc18b11009179626480212b499ca43e",
+    "995e16add52840b711ac37d2": "d75493d2cf6c71617eb13037e3a1569092384ff8fec7fd64fc91abbc3f9ec0da",
+    "99654e50e4b7a3d4ab9b241d": "b5ccd72d07afe860a6dd7068a8323e533460c02cdd06f6866020af0bff84f835",
+    "dcef8ed4688012219dfe389e": "dc1f5e83cbff9bc10323213ba041636f9979fc97bd6cf84b444f5c8ff8a84a1a",
+    "debc1924d46981759a627c3d": "aec8af112d9c91164a537dc2bc98accd1c31a7bea98ead7b99146e6c5402a0a3",
+    "df18af9606d13151c5d36f1f": "6c2242ad19900a6c2a5941d6d89a315e83fb973b52703b363a165453818d341a",
+    "dfc5752c4a5c81fada74ae4c": "f7fe2747d66abd877a5725266ec405af352cfad62268b06be996c65fac721eb9",
+    "f2eebeefb365d21745d543d1": "19dea7788852c6f2a5ad74f4536de79b37dfd89b6434abb99ee9d08a5f2aa542",
+    "fba243dcf26cd62d3f56f7cd": "7521c02518817504b3d0347feeb965200c2b8f77a90a4c6d2c58ae3b4a7f1cd5"
+}
+
+
 def archived_sector(key, co, old, rows, reviews):
     """Only fill an empty sector on a previously approved, unchanged company."""
     review = reviews.get(key)
@@ -205,8 +239,15 @@ def archived_sector(key, co, old, rows, reviews):
     if not isinstance(reference, list) or len(reference) != 3:
         return
     url, location, anchor = reference
+    # Portfolio URLs are shared pages. Permit only the exact approved instance, owner and quote.
+    portfolio_owner = {
+        'https://www.qimingvc.com/cn/portfolio': '7070f9088e456682f0f84f815ebda761',
+        'https://sourcecodecap.com/companies/': 'de7f47e09c8e05e6021ababdf6bc58e7',
+    }.get(url) if isinstance(url, str) else None
+    if portfolio_owner and _PORTFOLIO_REVIEW_PINS.get(key) != pin:
+        return
     if (not all(isinstance(t, str) and t.strip() for t in reference)
-            or not re.fullmatch(r'https://(?:static\.sse\.com\.cn|static\.cninfo\.com\.cn|'
+            or not portfolio_owner and not re.fullmatch(r'https://(?:static\.sse\.com\.cn|static\.cninfo\.com\.cn|'
                                 r'big5\.sse\.com\.cn|money\.finance\.sina\.com\.cn|'
                                 r'www\.leice\.com|www\.jwtherapeutics\.com|kw\.beijing\.gov\.cn|'
                                 r'www\.xinchensemi\.com|www\.sipac\.gov\.cn)/\S*', url)):
@@ -222,6 +263,8 @@ def archived_sector(key, co, old, rows, reviews):
         if rec['provider'] != 'qcc':
             continue
         proof = {field: rec[field] for field in ('source', 'url', 'row', 'provider')}
+        if portfolio_owner and proof['source'] != 'https://www.qcc.com/investor/' + portfolio_owner + '.html':
+            continue
         if (proof in old.get('proof', []) and QCC.fullmatch(proof['source'])
                 and re.fullmatch(r'https://www\.qcc\.com/firm/[a-f0-9]{32}\.html', proof['url'])
                 and re.fullmatch(r'[0-9]+\.[0-9]+', proof['row'])

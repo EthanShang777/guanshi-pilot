@@ -903,7 +903,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='b94ed874fe80c743ef300a75bc3a978e396e7f0a936cedf87f46afdb72c1fb38':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='59140b3cfc87eb88a910c3865c1e05a2d92f96eb08cda4ff697da3a9936b02bd':
         raise ValueError('Public business review changed')
     return entries
 

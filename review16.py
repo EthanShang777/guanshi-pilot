@@ -20,7 +20,8 @@ LOCK = PLAN.with_suffix('.lock.json')
 TAG = 'review49186550839'
 # 52619203168 is the pre-detail-navigation checkpoint. Keep the fixed plan and product locks unchanged.
 PREVIOUS = 'fa9ab8f248ff7393a0cc1abd'
-CURRENT = '0c4b29c2529aa24abc83133f'
+DETAIL_NAVIGATION = '0c4b29c2529aa24abc83133f'
+CURRENT = 'bc56942c6822d9a698543e85'
 
 
 def require(ok, message):
@@ -84,7 +85,7 @@ def validate(plan, lock, state, read):
     ids = set(lock['companies'])
     require(len(ids) == 39 and ids == {r['id'] for r in plan['cases']}, 'company set')
     require(rule_version(classification_catalog()) == CURRENT and
-            state['ruleVersion'] in (plan['ruleVersion'], PREVIOUS, CURRENT), 'unknown validator')
+            state['ruleVersion'] in (plan['ruleVersion'], PREVIOUS, DETAIL_NAVIGATION, CURRENT), 'unknown validator')
     for key in ids:
         task = state['companies'][key]
         verify_identity(key, task, lock['companies'][key]['identity'], read)
