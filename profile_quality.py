@@ -25,6 +25,21 @@ def risk(product):
         return 'component_not_equipment'
     if direction=='光伏' and '光伏储能' in text and '光伏' not in text.replace('光伏储能',''):
         return 'storage_not_generation'
+    if name=='膜王' and re.search(r'报道|连签大单',text):
+        return 'modifier_or_headline'
+    if re.search(r'前身.{0,45}设备厂.{0,4}成立',text) and not re.search(r'生产|销售|交付',text):
+        return 'predecessor_not_product'
+    if ((direction=='汽车制造' and re.search(r'产品应用于?汽车制造',text))
+            or (direction=='新能源汽车' and re.search(r'新能源汽车(?:动力总成研发测试|研产供销服协同平台)',text))):
+        return 'customer_industry'
+    if direction=='健康管理' and re.search(r'汽车体检设备|汽车售后维保',text):
+        return 'vehicle_diagnostics_not_medical'
+    if direction=='光刻胶' and '光刻胶单体' in text and '光刻胶' not in text.replace('光刻胶单体',''):
+        return 'intermediate_not_finished_product'
+    if direction=='锂电池' and '提供铝塑膜' in text and '锂电池包装' in text:
+        return 'packaging_not_cell'
+    if direction=='数据分析' and text.rstrip('。')=='数据分析和工程咨询':
+        return 'insufficient_delivery_evidence'
     # Patient education is not a manufacturer's declaration. A publisher
     # may host editorial and user-authored material on its own domain.
     if '疫苗' in direction and re.search(r'接种|预防措施|护身符|免疫规划|防疫建议',text):

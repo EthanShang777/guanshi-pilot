@@ -64,3 +64,16 @@ class RetainText(unittest.TestCase):
         self.assertIsNone(check(dict(r,registeredName='其他有限公司')))
         fact['row']='0'*64
         self.assertIsNone(check())
+
+    def test_false_products_from_customer_and_component_context(self):
+        from profile_quality import risk
+        for direction,text in [('新能源汽车','打造新能源汽车研产供销服协同平台'),
+                               ('新能源汽车','提供新能源汽车动力总成研发测试、第三方认证'),
+                               ('汽车制造','产品应用汽车制造'),('健康管理','新能源汽车体检设备'),
+                               ('光刻胶','研发半导体光刻胶单体'),('锂电池','提供铝塑膜完成锂电池包装'),
+                               ('自动化设备','公司前身自动化设备厂正式成立'),('数据分析','数据分析和工程咨询。')]:
+            self.assertTrue(risk(dict(direction=direction,description=text)),text)
+        self.assertTrue(risk(dict(productName='膜王',description='报道锂电池“膜王”连签大单')))
+        for direction,text in [('健康管理','提供个人健康管理服务'),('光刻胶','研发光刻胶单体及光刻胶'),
+                               ('锂电池','自主研发锂电池'),('新能源汽车','生产新能源汽车')]:
+            self.assertFalse(risk(dict(direction=direction,description=text)))
