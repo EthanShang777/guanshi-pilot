@@ -168,14 +168,14 @@ def tracked_projects(html,day,old):
     date_match=re.search(r'Updated ([A-Z][a-z]{2} \d{1,2}, \d{4})',doc.get_text(' ',strip=True))
     if not date_match:raise ValueError('Missing project date')
     observed=datetime.strptime(date_match[1],'%b %d, %Y').date()
-    if not 0<=(day-observed).days<=1:
+    if not 0<=(day-observed).days<=7:
         raise ValueError(f'Out-of-window project date {observed}')
     table=doc.select_one('table')
     if not table:raise ValueError('Missing project table')
     headers=[c.get_text(strip=True) for c in table.select('thead th')]
     rows=table.select('tbody tr')
     if len(rows)!=20 or headers[3:7]!=['Project','Creator','Status','Category'] or headers[9:12]!=['Pledged','Funded','Backers']:
-        raise ValueError('Incomplete project list')
+        raise ValueError(f'Incomplete project list ({len(rows)} rows, {len(headers)} columns)')
     notes=json.loads((BASE/'tracked-briefs.json').read_text())
     result={}
     for tr in rows:
@@ -235,7 +235,7 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
         if not force and not boards.due(rule,prev,now):continue
         changed=True
         event=dict(attempt=day,slot='pm' if now.hour>=16 else 'am',asOf=prev.get('asOf'),frequency=rule['frequency'])
-        if 'retryAfterHour' in rule:event['hour']=now.hour
+        if 'retryAfterHour' in rule and prev.get('attempt')==day:event['retried']=True
         events[job]=event
         observed=day
         try:
@@ -263,8 +263,14 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
                     except ValueError as error:
                         print('Kicksonar validation:',clean(error)[:120],flush=True)
                         raise
-                    stats.update(provider='Kicksonar',direct=False)
                     event.update(kind='Kicksonar')
+                    if observed==data['sources'][src].get('asOf') and observed<day:
+                        # An unchanged dated table cannot add a second observation.
+                        data['sources'][src]['ok']=True
+                        event.update(ok=True,asOf=observed,observations=0)
+                        print(job,event,flush=True)
+                        continue
+                    stats.update(provider='Kicksonar',direct=False)
             elif src=='GitHub':
                 rows=github_rows(data,fetch,now,job=='GitHub Weekly')
             else:

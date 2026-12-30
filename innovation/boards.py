@@ -12,9 +12,9 @@ def due(rule,status,now):
     slot='pm' if now.hour>=16 else 'am'
     if status.get('attempt')==str(day):
         if 'retryAfterHour' in rule:
-            # Older jobs have only an am/pm slot. Allow one recovery after UTC midnight.
+            # Allow one catch-up after UTC midnight, even if both runs are in the am slot.
             return (day.weekday() in rule['weekdays']
-                    and status.get('hour',0)<rule['retryAfterHour']<=now.hour
+                    and not status.get('retried') and now.hour>=rule['retryAfterHour']
                     and (status.get('ok') is False or status.get('asOf')!=str(day)))
         return rule.get('twice',False) and slot=='pm' and status.get('slot')=='am'
     if day.month in rule.get('dailyMonths',[]):return True

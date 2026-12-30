@@ -87,7 +87,7 @@ class Channels(unittest.TestCase):
         self.assertEqual(rows[0]['backers'],1504)
         self.assertNotIn('amount',rows[0])
         self.assertEqual(rows[0]['observedFrom'],TRACKER)
-        for bad in [self.tracker_html(19),html.replace('Dec 22','Dec 20'),html.replace('Dec 22','Dec 23'),html.replace('Backers','Followers'),html.replace('a-11"','a-10"')]:
+        for bad in [self.tracker_html(19),html.replace('Dec 22','Dec 14'),html.replace('Dec 22','Dec 23'),html.replace('Backers','Followers'),html.replace('a-11"','a-10"')]:
             with self.assertRaises(ValueError):tracked_projects(bad,day,{})
 
     def test_tracker_midnight_keeps_source_day_and_retries_after_utc_rollover(self):
@@ -122,8 +122,33 @@ class Channels(unittest.TestCase):
         now=datetime(2026,12,30,10,37,tzinfo=LOCAL)
         previous=dict(attempt='2026-12-30',slot='am',ok=False,asOf='2026-12-22')
         self.assertTrue(boards.due(rule,previous,now))
-        self.assertFalse(boards.due(rule,dict(previous,hour=10),now.replace(hour=19)))
+        self.assertFalse(boards.due(rule,dict(previous,hour=10,retried=True),now.replace(hour=19)))
         self.assertFalse(boards.due(rule,dict(previous,ok=True,asOf='2026-12-30'),now))
+
+    def test_delayed_tracker_recovers_once_without_rewriting_history(self):
+        from collect import TRACKER
+        now=datetime(2031,1,1,15,20,tzinfo=LOCAL)
+        html=self.tracker_html().replace('Dec 22, 2026','Dec 30, 2030')
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'catalog.json'
+            data=json.loads(CAT.read_bytes())
+            data['jobs']['Kickstarter']=dict(attempt='2031-01-01',hour=15,ok=False)
+            out.write_text(json.dumps(data))
+            def collect_table(table,force=False):
+                run(lambda url:table if url==TRACKER else '{}',out,only=['Kickstarter'],now=now,force=force)
+                return json.loads(out.read_bytes())
+            recovered=collect_table(html)
+            self.assertTrue(recovered['sources']['Kickstarter']['ok'])
+            self.assertEqual(recovered['sources']['Kickstarter']['asOf'],'2030-12-30')
+            self.assertEqual(collect_table(''),recovered)
+            repeated=collect_table(html.replace('1,504','1,555'),force=True)
+            self.assertTrue(repeated['sources']['Kickstarter']['ok'])
+            self.assertEqual(repeated['products'],recovered['products'])
+            for date in ['Dec 29, 2030','Dec 23, 2030','Jan 2, 2031']:
+                after=collect_table(html.replace('Dec 30, 2030',date),force=True)
+                self.assertFalse(after['sources']['Kickstarter']['ok'])
+                self.assertEqual(after['sources']['Kickstarter']['asOf'],'2030-12-30')
+                self.assertEqual(after['products'],recovered['products'])
 
     def test_ces_refresh_preserves_product_identity_and_cover(self):
         from collect import merge,row,CES
