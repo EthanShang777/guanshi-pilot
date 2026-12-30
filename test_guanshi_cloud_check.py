@@ -44,6 +44,16 @@ class Probe(unittest.TestCase):
         self.assertEqual(result['state']['selectionInput'],'12')
         self.assertNotIn('published',result)
 
+    def test_missing_sample_is_not_a_stale_run_or_write_authority(self):
+        state=json.loads(self.raw)
+        del state['batchObservation']
+        self.raw=json.dumps(state).encode()
+        self.bind()
+        result=self.check()
+        self.assertIsNone(result['state']['selectionInput'])
+        self.assertFalse(result['lockAcquired'])
+        self.assertTrue(result['readOnly'])
+
     def test_empty_history_not_idle(self):
         self.page.update(total_count=0,workflow_runs=[])
         with self.assertRaisesRegex(ValueError,'Missing Actions'):

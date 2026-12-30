@@ -76,7 +76,10 @@ def state_summary(raw, blob):
         raise ValueError('Pending classification delivery')
     return dict(blob=blob['sha'],bytes=len(raw),inventory=len(state['companies']),
                 primaryPending=len(state['primaryReviewPending']),
-                selectionInput=state['batchObservation']['run'],pendingDelivery=False)
+                # An inventory change invalidates the previous scan sample.
+                # Never substitute an older publication ID as selection input.
+                selectionInput=state['batchObservation']['run'] if 'batchObservation' in state else None,
+                pendingDelivery=False)
 
 
 def state_bytes(commit, archive):
