@@ -683,7 +683,9 @@ jobs:
       - name: Verify company enrichment on Pages
         if: success() && (steps.deploy.outcome == 'success' || steps.retry_pages.outcome == 'success')
         run: |
-          for attempt in 1 2 3 4; do
+          # Pages sometimes still serves the previous run for over a minute.
+          # Require both exact byte comparisons on the same attempt.
+          for attempt in {1..12}; do
             if curl -fsSL --max-time 20 "https://ethanshang777.github.io/guanshi-pilot/records/company-coverage.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/coverage.json" &&
               cmp public/records/company-coverage.json "$RUNNER_TEMP/coverage.json" &&
               curl -fsSL --max-time 20 "https://ethanshang777.github.io/guanshi-pilot/records/publication-coverage.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live-coverage.json" &&
