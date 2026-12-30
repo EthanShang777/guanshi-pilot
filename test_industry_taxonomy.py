@@ -183,3 +183,23 @@ class CompanyBasisTests(unittest.TestCase):
         for rows in [[recent], [recent,dict(old,sources=[])], [recent,old,old]]:
             self.assertIs(reviewed_company_basis(*args,recent,rows),recent)
         self.assertIs(reviewed_company_basis(*args[:2],{},recent,visible),recent)
+
+
+class AgriculturalDisclosure(unittest.TestCase):
+    def test_agriculture_requires_both_sources_same_owner_and_unchanged_prior_event(self):
+        from industry_disclosures import agricultural_profile_basis as basis
+        key='ae68a5530d90b229bfaad7f3'
+        legal='北京麦麦趣耕科技有限公司'
+        approval=dict(legal=legal,root='agriculture-food',label='农业科技')
+        a=dict(key='7aad21f71a81c5734c8ed7c8',day='2025-09-17',sectorId='unknown')
+        b=dict(key='c93100fce01fe73296b18be1',company=legal,day='2026-12-29',stage='A轮',sectorId='ai',
+               sources=['https://www.thepaper.cn/newsDetail_forward_34807055',
+                        'https://kfqgw.beijing.gov.cn/cxyzkfq/cxcg/202612/t20261207_4973524.html'])
+        self.assertIs(basis(key,legal,b,[b,a],approval),a)
+        self.assertEqual(b['sectorId'],'ai')
+        for change in (dict(company='other'),dict(sources=b['sources'][:1]),dict(key='other'),dict(sub='other')):
+            other=b|change
+            self.assertIs(basis(key,legal,other,[other,a],approval),other)
+        for rows in ([b],[b,a,a],[b,a|dict(sectorId='ai')]):
+            self.assertIs(basis(key,legal,b,rows,approval),b)
+        self.assertIs(basis(key,legal,b,[b,a],{}),b)

@@ -790,6 +790,10 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                     preferred = sector_basis(preferred, visible, issuer_basis[k])
                 from industry_disclosures import reviewed_company_basis
                 preferred = reviewed_company_basis(k, entity_row['name'], reviewed_names.get(k, {}), preferred, visible)
+                if k == 'ae68a5530d90b229bfaad7f3' and Path('company-classifications.json').exists():
+                    from industry_disclosures import agricultural_profile_basis
+                    approved = json.loads(Path('company-classifications.json').read_bytes()).get('profileDecisions', {})
+                    preferred = agricultural_profile_basis(k, entity_row['name'], preferred, visible, approved.get(k, {}))
                 parts[k[:2]][k].update(profile=profile, research=research, researchOnly=entity_row.get('researchOnly',False),
                     primary=preferred['sector'] if preferred else '', sub=preferred['sub'] if preferred else '',
                     primaryId=preferred['sectorId'] if preferred else 'unknown', subId=preferred['subId'] if preferred else '',

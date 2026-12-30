@@ -109,3 +109,24 @@ def reviewed_company_basis(key, name, identity, preferred, visible):
                and row.get('sub') == '新材料'
                and 'https://m.pedaily.cn/vc/company/657370.html' in row.get('sources', [])]
     return matches[0] if len(matches) == 1 else preferred
+
+
+def agricultural_profile_basis(key, name, preferred, visible, decision):
+    """Keep the verified agricultural application separate from this AI financing tag."""
+    legal = '北京麦麦趣耕科技有限公司'
+    if (key != 'ae68a5530d90b229bfaad7f3' or name != legal
+            or decision.get('legal') != legal or decision.get('root') != 'agriculture-food'
+            or decision.get('label') != '农业科技' or len(visible) != 2 or not preferred
+            or preferred.get('key') != 'c93100fce01fe73296b18be1'
+            or preferred.get('company') != legal or preferred.get('sectorId') != 'ai'
+            or preferred.get('day') != '2026-12-29' or preferred.get('stage') != 'A轮'
+            or preferred.get('sub') or not {
+                'https://www.thepaper.cn/newsDetail_forward_34807055',
+                'https://kfqgw.beijing.gov.cn/cxyzkfq/cxcg/202612/t20261207_4973524.html'
+            }.issubset(preferred.get('sources', []))):
+        return preferred
+    # Retain the baseline on which profile_projection applies the approved
+    # agriculture decision. No event record or financing label is rewritten.
+    old = [event for event in visible if event.get('key') == '7aad21f71a81c5734c8ed7c8'
+           and event.get('day') == '2025-09-17' and event.get('sectorId') == 'unknown']
+    return old[0] if len(old) == 1 else preferred
