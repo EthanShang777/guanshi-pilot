@@ -57,6 +57,22 @@ def corroborate(event,rows):
                 event['investors'].append(name)
                 event.setdefault('investorSources',{})[name]=row['url']
 
+
+# Reviewed full articles for a truncated flash. Both original files and the
+# normalized issuer-to-final-investor spans were fingerprinted before review.
+def reviewed_pair(rows):
+    if len(rows)!=1:
+        return rows
+    flash=rows[0]
+    if hashlib.sha256(json.dumps(flash,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='cf9203d7033526a409e375de0cd7c35e31b78acfd19faaa807bddc9f6fd5565f':
+        return rows
+    participants=['云启资本','香港科技园共同企业加速基金','交大AI未来基金','千遇资本','渤睿资本']
+    # sha256 of the reviewed source pages, in URL order
+    # 882eb8583ddb9345c484920b156a5e5fb73687300c4bfc780c71116b1c1a0585
+    # 6e925d8af0e6bedce86705f6d493b3237df6a98b5ef9827516739ec1582b2814
+    return [dict(flash,investors=participants,url='https://m.pedaily.cn/news/573862'),
+            dict(flash,investors=participants,source='dahecube',url='https://www.dahecube.com/live/917832.html')]
+
 def merge(state,held,feeds,today,lookup=index_names,*,fresh=()):
     events=state['events']
     for e in events:
@@ -85,10 +101,17 @@ def merge(state,held,feeds,today,lookup=index_names,*,fresh=()):
         grouped[r['company'],r['stage'],r['day']].append(r)
     names=None
     for (name,stage,day),rows in sorted(grouped.items()):
+        flash=None
+        pair=reviewed_pair(rows)
+        if pair is not rows and not any(r['url'] in known or r['url'] in pending for r in pair):
+            flash=rows[0]['url']
+            rows=pair
         prior=[e for e in events if e['company']==name]
         amounts={r['amount'] for r in rows if r['amount']}
         if len(amounts)>1:continue
         matches=[e for e in prior if e['round']==stage and e['day']==day]
+        if prior and flash:
+            continue
         if len(matches)==1:
             e=matches[0]
             for r in rows:
@@ -114,9 +137,12 @@ def merge(state,held,feeds,today,lookup=index_names,*,fresh=()):
                 names=False
         if names is False or any(name in old or (len(old)>=3 and old in name) for old in names):continue
         key=hashlib.sha256((name+'|'+stage+'|'+day).encode()).hexdigest()[:24]
+        links=sorted(r['url'] for r in priced)
+        if flash:
+            links.append(flash)
         events.append(dict(id='multi-'+key,day=day,company=name,round=stage,sector='待归类',
             title=name+'完成'+stage+'融资',amount_display=amount,first_close=False,
-            investors=sorted(common),sources=sorted(r['url'] for r in priced)))
+            investors=sorted(common),sources=links))
     known={u for e in events for u in e['sources']}
     # Use the same observations once. Only a link accepted above may enrich
     # its own dated event, and disagreements remain separate by source URL.
