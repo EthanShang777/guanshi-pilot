@@ -564,7 +564,22 @@ def project(root,state,run,scan_live,reader=None,seconds=MAX_SECONDS,review=None
 
 
 def verify(root,run):
+    import subprocess
     from publication_guard import live
+    # CDN edges can advance one shard at a time. Always retry the full check
+    # against the original local artifact, never just the missing field.
+    for attempt in range(4):
+        token = run if not attempt else f'{run}-verify-{attempt}'
+        try:
+            return _verify_once(root,run,lambda name,_: live(name,token))
+        except (ValueError,KeyError,subprocess.CalledProcessError) as error:
+            if attempt == 3:
+                raise
+            print('Retrying exact website readback',attempt+1,type(error).__name__)
+            time.sleep(12)
+
+
+def _verify_once(root,run,live):
     report=read(root/MARKER)
     if report['run']!=run or live(MARKER,run)!=report:
         raise ValueError('Website checkpoint readback failed')
@@ -581,6 +596,8 @@ def verify(root,run):
         if profile['officialSite']['url']!=fact['url']:
             raise ValueError('Website missing on published profile '+k)
         print('Website profile checked',method,k,host(fact['url']))
+    if live(MARKER,run)!=report:
+        raise ValueError('Website checkpoint changed during readback')
 
 
 if __name__=='__main__':

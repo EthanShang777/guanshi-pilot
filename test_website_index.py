@@ -145,3 +145,19 @@ class Website(TestCase):
             write(root/MARKER,dict(shards=['website-a.json'],run='43',verified=0))
             with self.assertRaises(ValueError):
                 previous(root,'43')
+
+
+class ExactWebsiteReadback(TestCase):
+    def test_lag_retries_but_never_accepts_mixed_or_stale_markers(self):
+        import website_index as w
+        from unittest.mock import patch
+        from pathlib import Path
+        current=dict(run='123',shards=[])
+        old=dict(run='122',shards=[])
+        with patch.object(w,'read',return_value=current),patch.object(w.time,'sleep'),patch('publication_guard.live') as get:
+            get.side_effect=[current,old,current,current]
+            w.verify(Path('.'),'123')
+            self.assertEqual(get.call_count,4)
+            get.side_effect=[old]*4
+            with self.assertRaises(ValueError):
+                w.verify(Path('.'),'123')
