@@ -1890,3 +1890,37 @@ class HomepageQuotaTests(unittest.TestCase):
         self.assertEqual(lanes[keys[5]],'single')
         self.assertEqual(lanes[keys[6]],'discovery')
         self.assertEqual(batch_plan(s,NOW,80,leads,receipt,{},homepages=sites)[0],order[:80])
+
+class CertificateScope(unittest.TestCase):
+    def test_certificate_and_sensor_are_not_finished_products(self):
+        from profile_quality import risk
+        for number in ('9001','14001','45001'):
+            self.assertEqual(risk(dict(productName='ISO'+number,description='ISO'+number+' :2015 电池有限公司_2',
+                                       direction='动力电池')),'certification_not_product')
+        self.assertEqual(risk(dict(direction='无人机',description='F20 无人机定位终端')),'component_not_aircraft')
+        self.assertFalse(risk(dict(direction='无人机',description='公司研发生产工业无人机并已交付客户。')))
+
+class RecheckPacing(unittest.TestCase):
+    def test_pace_only_unpublished_rechecks_preserving_fixed_and_fifo(self):
+        from profile_batch import pace_quarantined_rechecks
+        from copy import deepcopy
+        keys=[f'{i:024x}' for i in range(180)]
+        state=make_state(*keys)
+        prior={}
+        for k in keys[:60]:
+            t=state['companies'][k]
+            t.update(status='queued',requeueReason='old',quarantinedClassifications=[dict(sourceField='result',reason='old')])
+            t['company']['companyId']=k
+            prior[k]=dict(companyId=k,name=t['company']['name'],status='queued')
+        prior[keys[1]]['products']=[{}]
+        state['companies'][keys[2]]['quarantinedClassifications'][0]['sourceField']='lastVerified'
+        state['primaryReviewPending']=[keys[3]]
+        before=deepcopy(state)
+        order=keys[:]
+        lanes=dict.fromkeys(keys[60:],'single')
+        pace_quarantined_rechecks(order,lanes,state,prior,{keys[0]},{keys[4]:['original']})
+        self.assertEqual(keys[:5],order[:5])
+        self.assertEqual([k for k in order if k not in lanes],keys[:60])
+        self.assertEqual([k for k in order if k in lanes],keys[60:])
+        self.assertEqual(sum(k not in lanes for k in order[5:105]),5)
+        self.assertEqual(state,before)

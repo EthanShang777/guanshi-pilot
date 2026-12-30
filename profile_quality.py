@@ -19,6 +19,21 @@ def risk(product):
     name=(product.get('productName') or '').strip()
     text=(product.get('description') or '').strip()
     direction=product.get('direction') or ''
+    if re.fullmatch(r'ISO\s*(?:9001|14001|45001)',name,re.I) and re.search(
+            r'ISO\s*(?:9001|14001|45001)\s*[:：]\s*20\d\d',text,re.I):
+        return 'certification_not_product'
+    if direction=='无人机' and re.search('无人机(?:定位终端|感知避障系统|多传感器融合目标检测系统)',text):
+        return 'component_not_aircraft'
+    if direction=='自动化设备' and '生产光纤核心器件的自动化设备' in text:
+        return 'internal_production_tool'
+    if direction=='自动驾驶' and '自动驾驶行业解决方案' in text and '数据脱敏' in text:
+        return 'customer_industry'
+    if direction=='数据分析' and '企业培训动态' in text:
+        return 'feature_not_standalone'
+    if direction=='数据采集与标注' and '任务运维监控' in text and '异构' in text:
+        return 'data_sync_not_labeling'
+    if direction in ('锂电池','动力电池') and (text==direction or '平台与产品开发 - 珠海冠宇电池股份有限公司' in text):
+        return 'category_heading'
     if name=='新势力' and re.search(r'新势力[”」』"]?崛起|产业变革与未来蓝图',text):
         return 'modifier_or_headline'
     if direction=='智能装备' and re.search(r'零部件[,， ]*进入智能装备领域',text):

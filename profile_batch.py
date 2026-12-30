@@ -535,6 +535,35 @@ def flexible_placeholder(key,task,prior):
     return True
 
 
+def pace_quarantined_rechecks(order, lanes, state, published, fixed, groups):
+    """Only pace withdrawn, unpublished product attempts. Never unlock their evidence."""
+    candidates=[]
+    pending=set(state.get('primaryReviewPending',()))
+    for i,k in enumerate(order):
+        if k in lanes or k in fixed or k in pending or k in groups:
+            continue
+        t=state['companies'][k]
+        old=published.get(k,{})
+        row=t['company']
+        q=t.get('quarantinedClassifications')
+        if (t.get('status')=='queued' and t.get('requeueReason') and q
+                and not any(t.get(v) for v in ('profileHolds','lastVerified'))
+                and not any(row.get(v) for v in ('namesakes','identityCandidates','legalCandidates','identityWarning','redirect'))
+                and old.get('status')=='queued' and not old.get('products') and not old.get('usingLastVerified')
+                and old.get('companyId')==row.get('companyId')==k and old.get('name')==row.get('name')
+                and all(isinstance(x,dict) and x.get('sourceField')=='result'
+                        and x.get('reason')==t['requeueReason'] for x in q)):
+            candidates.append(i)
+    if not candidates:
+        return
+    # Preserve both queues' internal order, filling unused positions if one drains.
+    positions=sorted(candidates+[i for i,k in enumerate(order) if k in lanes])
+    backlog=deque(order[i] for i in candidates)
+    flexible=deque(order[i] for i in positions if order[i] in lanes)
+    for j,i in enumerate(positions):
+        order[i]=(backlog if backlog and (j%20==0 or not flexible) else flexible).popleft()
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                headings=None, published=None, held=(), legal=None, homepages=None):
     if limit<=0:
@@ -657,6 +686,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
             queue=next((queues[name] for name in ('single','double','discovery')
                         if queues[name] and queues[name][0] in actionable),queue)
         order[i]=queue.popleft()
+    if published:
+        pace_quarantined_rechecks(order,lanes,state,published,reserved|set(leads),groups)
     batch=order[:limit]
     return batch,{k:lanes[k] for k in batch if k in lanes}
 
@@ -714,6 +745,44 @@ def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,prote
         if family and levels.depth(root,family)==2 and not levels.headline_path(root,title):
             rows[k]=dict(family=family,headline=title,hash=fact['row'],url=url)
     return rows
+
+
+def recovery_candidates(tasks, attempted, documents):
+    """Private original-page leads only. Never mutate tasks or mark a product verified."""
+    import classification_product_recovery as recovery
+    from classification_rules import SOURCE_INSTRUCTIONS
+    from urllib.parse import urlsplit
+    out={}
+    for k in attempted:
+        task=tasks[k]
+        result=task.get('result') or {}
+        c=task.get('company',{})
+        if (result.get('status')!='rule_unmatched' or task.get('status')!='rule_unmatched'
+                or result.get('companyId')!=k or c.get('companyId')!=k
+                or result.get('name')!=c.get('name') or result.get('products')
+                or any(task.get(key) for key in ('quarantinedClassifications','lastVerified','profileHolds'))
+                or (result.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
+            continue
+        bound={a.get('url') for a in result.get('sourceAssessments',[])
+               if a.get('companyId')==k and a.get('kind')=='official'}
+        originals={u:documents[u] for u in bound if u and u in documents
+                   and w.diagnostic_url(u)==u and '?' not in u}
+        if not originals:
+            continue
+        blocked={urlsplit(x['url']).hostname for x in result.get('fetchErrors',[]) if x.get('url')}
+        candidates=[]
+        for entry in recovery.recover(c,originals,{},blocked):
+            url=entry['url']
+            if (urlsplit(url).hostname in blocked or len(entry['quote'])>180
+                    or SOURCE_INSTRUCTIONS.search(entry['quote'])
+                    or re.search(r'@|https?://|[0-9]{7}|[<>]',entry['quote'])):
+                continue
+            candidates.append(dict(entry,hash=originals[url]['contentHash']))
+            if len(candidates)==4:
+                break
+        if candidates:
+            out[k]=candidates
+    return out
 
 
 def product_review_sample(tasks, attempted, documents):
@@ -986,7 +1055,7 @@ class ParallelReview(w.Worker):
                 ('calibration',self.calibrating),('history',k in held or k in self.state.get('deferredPublication',{})),
                 ('recent',k in recent),('dedicated',k in leads),('homepage',k in homepages),
                 ('control',groups.get(k,[None])[0]=='original'),('primary',k in pending),
-                ('unranked',k not in groups)) if active),'otherHold')
+                ('quarantine',bool(self.state['companies'][k].get('quarantinedClassifications'))),('unranked',k not in groups)) if active),'otherHold')
         self.report['reservedReasons']=dict(Counter(reasons.values()))
         outcomes=defaultdict(Counter)
         self.report['homepageCandidates']=len(homepages)
@@ -1012,11 +1081,14 @@ class ParallelReview(w.Worker):
                 def profile(t):
                     source=ProductReview.profile(local,t)
                     if k not in leads:
-                        return homepage_profile(k,source,t['company'],homepages[k])
+                        bound=homepage_profile(k,source,t['company'],homepages[k])
+                        local.report['homepageBound']=bound is not source
+                        return bound
                     return source if source.get('websiteUrl') else dict(source,websiteUrl=leads[k])
                 local.profile=profile
             hints=(retry_product_urls(k,task)+archived_urls(self.state,k,task['company'])) if k in lanes else []
-            if (lanes.get(k) in ('single','double','discovery') and k in (legal or {})
+            if (k not in homepages and k not in leads and lanes.get(k) in ('single','double','discovery')
+                    and k in (legal or {})
                     and (not hints or all(evidence.project_directory(u) for u in hints))
                     and (task['status'] in ('evidence_gap','fetch_error') or
                          (task['status']=='queued' and groups.get(k,[None])[0]=='prioritized'
@@ -1099,7 +1171,9 @@ class ParallelReview(w.Worker):
                     if coverage and report['attempted']:
                         lane=lanes.get(k,'reserved')
                         self.coverage_sample.setdefault('sourceTrace',{})[k]=dict(
-                            lane=lane, reservation=reasons.get(k), index=report.get('indexSkip') or
+                            lane=lane, reservation=reasons.get(k),
+                            homepageCandidate=k in homepages, homepageBound=bool(report.get('homepageBound')),
+                            index=report.get('indexSkip') or
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
                             providers=report.get('indexProviders',{}), alternate=bool(report.get('alternateQuery')))
                         metrics=self.report.setdefault('sourceByLane',{}).setdefault(lane,Counter())
@@ -1439,6 +1513,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         w.atomic_json(output/'coverage-sample.json',worker.coverage_sample)
         if receipt and limit:
             sample=product_review_sample(state['companies'],worker.coverage_sample['attempted'],worker.documents)
+            sample['recoveryReviewOnly']=recovery_candidates(state['companies'],worker.coverage_sample['attempted'],worker.documents)
             w.atomic_json(output/'product-funnel.json',sample)
             worker.report['productFunnel']=sample['companies']
         worker.report['selectionRun']=worker.coverage_sample['run']

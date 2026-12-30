@@ -6,9 +6,145 @@ from pathlib import Path
 import re
 import unicodedata
 
-from institution_views import EXCLUDED_STAGES
+from institution_views import EXCLUDED_STAGES, reviewed_sources
 from investor_scope import policy_tag, event_group, role_only, FUND_OPERATOR
 from investment_currency import deal_index, fund_evidence, signals, UNNAMED
+
+
+# Source statements are descriptive only, never payment, currency, or stage filters.
+_INVESTOR_BACKGROUND = {
+    "337f1b15a91543a55963e143": [
+        "纽尔利资本",
+        "母基金、直投、私募股权二手份额 · 医疗健康、半导体与智能制造、新能源与碳中和、消费科技",
+        "https://www.nrl-capital.cn/d/about/company.htm"
+    ],
+    "11893ec526aad05bb6886ea2": [
+        "工银投资",
+        "债转股及配套业务",
+        "https://v.icbc.com.cn/userfiles/resources/icbcltd/download/2026/2025AnnualReportA.pdf#page=60"
+    ],
+    "12cc8112747366510313a25a": [
+        "Granite Asia",
+        "私募股权、私人信贷、公开市场",
+        "https://www.graniteasia.com/news/psa-international-and-granite-asia-launch-us50-million-fund-to-scale-global-supply-chain-innovation"
+    ],
+    "9fd9604543bb349e21addd83": [
+        "RA Capital Management",
+        "早期至后期 · 治疗、诊断、医疗技术",
+        "https://www.racap.com/healthcare"
+    ],
+    "fe0fec48e76739c4df68e166": [
+        "启明创投",
+        "2006年成立 · 早期、成长 · 科技、医疗创新",
+        "https://www.qimingvc.com/cn/about"
+    ],
+    "461e7e3b0d355076a54b7e05": [
+        "嘉程资本",
+        "早期 · 科技",
+        "https://www.jiachengcap.com/p/about-us"
+    ],
+    "727d38f8afeeb9378d488746": [
+        "经纬创投",
+        "2008年成立 · 早期、早成长 · 软件、科技、先进制造、消费",
+        "https://www.mpc.vc/about"
+    ],
+    "be65a9426ffb8af59c142e8c": [
+        "信宸资本",
+        "并购",
+        "https://www.citiccapital.com/zh/business/private-equity/"
+    ],
+    "28457cd162edfd6741bab1e7": [
+        "夏尔巴投资",
+        "基因技术、生物医药、器械诊断、医疗服务",
+        "https://www.hengqin.gov.cn/finance/institution/private-equity-companies/content/post_3608296.html"
+    ],
+    "9d5418671835a25f2b5928d0": [
+        "华业天成",
+        "2015年成立 · 半导体、AI 基础设施、智能终端、智能应用",
+        "https://huacapital.com/about.html"
+    ],
+    "8812695f0d28da1bb0387265": [
+        "源码资本",
+        "2014年成立 · 种子、早期、成长 · AI 与机器人、智能制造、互联网与消费、生命科学",
+        "https://sourcecodecap.com/about/"
+    ],
+    "af2cb0b1e5e9e1dcd85e8d63": [
+        "红杉中国",
+        "2005年成立 · 种子、成长、并购、公开市场",
+        "https://www.hongshan.com/about-us/"
+    ],
+    "c8bae290d9f449d66458f933": [
+        "中信建投资本",
+        "2009年成立 · 股权直投基金、市场化母基金及基础设施投资基金 · 高成长企业和产业整合中的并购机会",
+        "https://ccmc.csc108.com/company/about"
+    ],
+    "982840fc9e8a92019f171d93": [
+        "元禾控股",
+        "2001年成立 · 早期、小型企业、长期投资 · 集成电路、生物医药、高端制造、人工智能等",
+        "https://www.oriza.com/p/web/bid-xrgct6iq3yf.html"
+    ],
+    "b607ecdd8b83e7990e54b6ae": [
+        "高榕创投",
+        "早期、成长 · AI 与硬科技、互联网与消费、生物科技与医疗服务",
+        "https://www.banyanvc.com/"
+    ],
+    "4c1ab81e658ceccfa14a7aee": [
+        "广发信德",
+        "2008年成立 · PE、VC、并购和夹层投资 · 半导体、机器人、商业航天、新能源及医疗等",
+        "https://www.gfinvestment.cn/about"
+    ],
+    "c00a9d86884100d8cce46308": [
+        "元生创投",
+        "早期、成长 · 新药、医疗器械、体外诊断及精准医疗",
+        "https://bioventure.com.cn/"
+    ],
+    "d508ffff10a78296f7da1d73": [
+        "弘晖基金",
+        "长期价值投资 · 实体经济与科技创新",
+        "https://www.hlc.com.cn/"
+    ],
+    "b606743fd8369b6f8191ecfb": [
+        "襄禾资本",
+        "早期 · 科技创新",
+        "https://www.xianghecap.com/about"
+    ],
+    "3f40a337aca84f8b07705a17": [
+        "本草资本",
+        "新药研发、医疗器械、临床诊断、医疗服务",
+        "https://3ebiovc.cn/"
+    ],
+    "293bfaa04324d0dfea4f6fe6": [
+        "华控基金",
+        "2007年成立 · 私募股权投资 · 人工智能、量子技术、商业航天等",
+        "https://www.thcapital.com.cn/"
+    ],
+    "c9a3a13c9ba7dc7fe2edb1af": [
+        "恒旭资本",
+        "2019年成立 · 股权投资、资产投资 · 硬科技、健康消费及新能源基础设施",
+        "https://www.hengxucapital.com/"
+    ],
+    "cc070776e701c9ff58fe78f8": [
+        "国投创新",
+        "2009年成立 · 早期、成长期及并购 · 智能制造、人工智能、集成电路等",
+        "https://sdicfund.com/gtcx/gywm/A6201index_1.htm"
+    ],
+    "dfa9ba04d91c960795361729": [
+        "孚腾资本",
+        "母基金、S基金和直投基金 · 科技创新",
+        "https://www.fortera-capital.com/about.html"
+    ],
+    "77b4a53f47e4074a592e2e94": [
+        "上海科创基金",
+        "2017年成立 · 市场化母基金 · 集成电路、生物医药、人工智能等",
+        "https://www.sigchina.com/site/news_details/3187"
+    ]
+}
+
+
+def investor_background(key, name):
+    record = _INVESTOR_BACKGROUND.get(key)
+    if record and record[0] == name:
+        return [record[1], record[2]]
 
 
 def phase(label):
@@ -149,7 +285,7 @@ def publish(out):
             if row['name']!=name or row.get('redirect') or row.get('evidenceOnly'):
                 raise ValueError('Inconsistent institution directory '+key)
             entries=cases(row['events'])
-            records=[*curated.get(name,()),*lists.get(key,())]
+            records=[*curated.get(name,()),*lists.get(key,()),*reviewed_sources(key,name)]
             flags,notes=labels(name,kind,records,funds.get(key,{}))
             attested=sorted({tag for tag,_,_ in records if tag in ('state','industrial','vc','financial')})
             if attested:
@@ -192,6 +328,9 @@ def publish(out):
             mask=''.join(event_group(e[3]) for e in entries)
             if mask.strip('0'):
                 placements[key]=mask
+            if detail := investor_background(key, name):
+                if detail not in notes:
+                    notes.append(detail)
             rounds,checks,receipts=signals(entries,key,name,units,allocations)
             if flags or rounds or receipts or notes or "1" in mask or FUND_OPERATOR.search(name):
                 facts[key]=dict(tags=flags,sources=notes,kind=kind,policy=policy,vehicle=vehicles.get(key,''),

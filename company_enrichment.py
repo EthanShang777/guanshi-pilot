@@ -910,7 +910,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='3599f6d0e6484a09d15839f5a444630e8b80505ae1f21d8e3c429cd569961a41':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='f586318d1cf2ee10388316c27b908c2607b55165220c261f6a62cdf81c05a759':
         raise ValueError('Public business review changed')
     return entries
 
@@ -1127,6 +1127,68 @@ def retained_reset(key, row, task, state, sources, prior, recheck):
         return dict(intro,hash=pin['hash'])
 
 
+def retained_battery_statement(key,row,task,sources,prior,recheck):
+    """Only preserve an already displayed issuer statement after rejecting certificate pages."""
+    approved=public_statements().get(key,{})
+    public=row.get('classification') or {}
+    company=task.get('company',{})
+    current=task.get('result') or {}
+    quarantine=task.get('quarantinedClassifications') or []
+    if (key!='3f4638e3fe20c5366b291739' or sources or task.get('active') is not True
+            or task.get('status')!='evidence_gap' or current.get('status')!='evidence_gap'
+            or task.get('lastVerified') or public.get('status') not in ('fetch_error','evidence_gap')
+            or len(quarantine)!=1 or quarantine[0].get('sourceField')!='lastVerified'
+            or quarantine[0].get('fingerprint')!='eaf44fdeea7735f3dc589dbd4574f2b31108488cf10bc301df036441911fe220'
+            or {i:v.get('reason') for i,v in task.get('profileHolds',{}).items()}!={
+                'f7e64a48a589e5b4':'category_heading','e3031fc2900c1eba':'category_heading',
+                'fbae93a0b9027f84':'certification_not_product','53d52262e1dd0b5e':'certification_not_product',
+                'f43d9e5a104a9687':'certification_not_product'}
+            or not approved or row.get('registeredName')!=approved['legal'] or row.get('name')!=approved['name']
+            or company.get('id')!=key or company.get('registeredName') not in ('',None,approved['legal'])
+            or approved['anchor'] not in row.get('nameSources',[]) or approved['hash']!=reset_reviews().get(key,{}).get('hash')
+            or row.get('primaryId')!='energy-environment'
+            or any(x.get(f) for x in (company,row) for f in ('redirect','namesakes','identityWarning','identityCandidates','legalCandidates'))
+            or any(x.get('companyId')!=key or x.get('name')!=approved['name'] or x.get('products')
+                   or x.get('rootId')!=row['primaryId'] or x.get('usingLastVerified')
+                   or x.get('diagnostics',{}).get('counts',{}).get('ambiguousMatches') for x in (company,current,public))):
+        return
+    if recheck is not None:
+        recheck.add(key)
+    intro={f:approved[f] for f in ('title','url')}
+    if (prior or {}).get(key)==intro:
+        return dict(intro,hash=approved['hash'])
+
+
+def reviewed_pair_matches(key, row, state, sources, entry):
+    """Accept only the two original directory records reviewed together."""
+    from profile_sources import direct_links
+    pin=entry.get('directoryPair')
+    if not pin or len(sources)!=2 or entry.get('url') not in sources:
+        return False
+    if set(direct_links(row))!=set(sources):
+        return False
+    if not any(candidate_url.startswith('https://m.pedaily.cn/vc/company/') for candidate_url in sources):
+        return False
+    if not entry['url'].startswith('https://pitchhub.36kr.com/project/'):
+        return False
+    records={}
+    for field in ('profileChecks','subsectorChecks'):
+        for url in sources:
+            item=state.get(field,{}).get(url)
+            if item is None:
+                continue
+            fact=item.get('fact') or {}
+            if (item.get('id')!=key or item.get('legal')!=entry['legal']
+                    or fact.get('provider')!='direct' or fact.get('brand')!=entry['name']
+                    or not fact.get('headline') or fact.get('source')!=url or fact.get('url')!=url
+                    or sources[url]!=(fact['headline'],fact.get('objects',[]),fact.get('row'))
+                    or not HASH.fullmatch(fact.get('row',''))):
+                return False
+            records[url]=fact
+    return (set(records)==set(sources) and sha256(json.dumps(records,sort_keys=True,
+            ensure_ascii=False).encode()).hexdigest()==pin and sha256(entry['title'].encode()).hexdigest()==entry['hash'])
+
+
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
     if isolated is None:
         isolated = isolated_issuers(rows, {})
@@ -1178,6 +1240,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
                   and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                   and not public.get('products'))
+        if (k=='3f4638e3fe20c5366b291739' and k not in isolated and k not in pending
+                and k not in statements and k not in state.get('deferredPublication',{})
+                and repeated[normalized_name(names[k])]==1):
+            saved=retained_battery_statement(k,row,task,sources,prior,recheck)
+            if saved:
+                yield k,'retained',saved
+                continue
         if (k in ('3680eac948582ce1b22f2608','158eb1dee154ba6eb0957123')
                 and k not in isolated and k not in statements and k not in state.get('deferredPublication',{})
                 and repeated[normalized_name(names[k])]==1):
@@ -1214,7 +1283,8 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 if saved:
                     yield k,'retained',saved
                     continue
-        elif (not sources and k not in statements and k not in pending
+        elif ((reviewed_pair_matches(k,row,state,sources,reviewed) if reviewed.get('directoryPair') else not sources)
+                and k not in statements and k not in pending
                 and k not in state.get('deferredPublication',{}) and (k in public_statements() or k in exchange_originals())):
             verified=(exchange_original(k,row,task,state) if k in exchange_originals()
                       else bound_public_statement(k,row,task,state.get('profileDecisions',{}).get(k)))

@@ -47,3 +47,15 @@ class Rotation(TestCase):
         self.assertEqual(self.scan()['index'],'paused')
         self.assertFalse(self.queries)
         self.assertNotIn('emptyBingQuery',self.task)
+
+    def test_bound_homepage_is_never_replaced_by_empty_index_search(self):
+        from website_index import keyhash
+        self.task.update(status='evidence_gap')
+        worker=ParallelReview(self.state,self.fetch,lambda s:None,now=lambda:NOW)
+        lead=('https://example.org/',keyhash(self.fetch.profiles[A]))
+        with patch('profile_batch.batch_plan',return_value=([A],{A:'single'})):
+            worker.run_joint(1,{},coverage=dict(run='1',rows={A:[3,3,0]}),
+                             legal={A:self.owner},homepages={A:lead})
+        self.assertFalse(self.queries)
+        self.assertIn(lead[0],self.fetch.page_calls)
+        self.assertTrue(worker.coverage_sample['sourceTrace'][A]['homepageBound'])

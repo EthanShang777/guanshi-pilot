@@ -165,3 +165,6 @@ reserved 是配额外位置的合计。按 reservedReasons 与 coverage-sample.s
 
 ### 官网线索与归属冲突
 homepage_leads 只提供复查入口。先保留 select 的对照及专用位置，再让无争议、已绑定的普通官网按实际缺口竞争配额。检查 sourceTrace 和真正单缺数，不能将通道改名算提速。产品来源的 third_party 可能指向投资机构页，不能认领为企业官网。对另有全称绑定的存档目录，可独立核对原文及行业，不得解除产品冲突。美均电子用 https://www.mjecu.com/qyjs 交叉核验底盘业务，华龛生物用 https://www.cytoniche.com/3D_bionics.html 交叉核验微载体业务。行业审批仍绑定原目录逐字标题、网址、主体、原方向及指纹。
+
+### 已绑定官网与搜索回退
+普通官网进入配额后，要防止 discover_profile 覆盖已选 homepage_profile。先检查 sourceTrace.homepageCandidate 与 homepageBound，再核 URL 是否实读。两者均不能当作产品证据。product-funnel 的 recoveryReviewOnly 只供复核，不能回写任务。旧双目录正文审核必须校验两个独立网址、主体、全部原始记录指纹及原文短句，任一变化退回原审核流程。

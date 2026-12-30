@@ -906,3 +906,28 @@ class ResetRetention(unittest.TestCase):
             self.assertIsNone(replay(s={}))
             self.assertIsNone(replay(t=dict(task,profileHolds=['hold'])))
             self.assertEqual(task['status'],'queued')
+
+class PairedHeadlines(unittest.TestCase):
+    def test_two_exact_owner_records_or_no_review(self):
+        import company_enrichment as m
+        key='f'*24
+        pe='https://m.pedaily.cn/vc/company/123.html'
+        kr='https://pitchhub.36kr.com/project/1234567890123456'
+        row={'nameSources':[pe,kr]}
+        records={u:dict(url=u,source=u,brand='示例',headline=h,provider='direct',row='1'*64)
+                 for u,h in [(pe,'养殖服务商'),(kr,'水产品品牌')]}
+        state={'profileChecks':{u:dict(id=key,legal='示例有限公司',fact=f)for u,f in records.items()}}
+        sources={u:(f['headline'],[],f['row'])for u,f in records.items()}
+        entry=dict(name='示例',legal='示例有限公司',url=kr,title='水产品品牌',
+                   hash=m.sha256('水产品品牌'.encode()).hexdigest(),
+                   directoryPair=m.sha256(m.json.dumps(records,sort_keys=True,ensure_ascii=False).encode()).hexdigest())
+        def check(st=state,subject=row,src=sources,pin=entry):
+            return m.reviewed_pair_matches(key,subject,st,src,pin)
+        self.assertTrue(check())
+        self.assertFalse(check(st={}))
+        self.assertFalse(check(src={pe:sources[pe]}))
+        self.assertFalse(check(subject=dict(nameSources=[kr])))
+        self.assertFalse(check(pin=dict(entry,title='替代主业')))
+        self.assertFalse(check(st=dict(state,subsectorChecks={pe:dict(state['profileChecks'][pe],id='other')})))
+        records[pe]['row']='a'*64
+        self.assertFalse(check())
