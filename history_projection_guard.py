@@ -73,6 +73,42 @@ _REVIEWED_DISPLAY = {'records/company-12.json:126b2b42ea02e8190a49ffda': ['5dc20
     'records/institution-a5.json:a5ccfd0ce848ecebf74ae6b8': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '88b99f2b8921af295c6254593a072d925f73a1866543bddc8ee1134f7acdf956', 'de6f73d28dccda1f50c29f4467aaca447bd9d4e9e33ebfc5ef546297cc835e5f'],
     'records/institution-ac.json:ac723b61ced994ec42185052': ['3d632ea31c6afe8a96a29233f9f50c9870cc60fb6959d8f0f9d238f8c499563e', '0ef95bf941e661603b6ceabf511d17b6326ee067828f7cb4a90bc562d9104abd', 'df32954bcff0a37f3c021a66ffc17d9320423ba59899ea0614ccfb370fd72422']}
 
+# Batch 2184. Reverting only the reviewed 群元共振 short name and legal
+# alias fields reproduced all six full records and all seven backlink pins.
+_REVIEWED_DISPLAY.update({
+    "records/search-2026.json:096448e9620f3ec3c5da1028": [
+        "41475b3045a7ee73a804c96735f5f5f38df49e620bead612347493d04fca6f5f",
+        "ed9d9e7a9a79a027afc5622ba155467dd73b171c8be3f45cb685bfc2b8d084f7",
+        "baf30d50b8431b6520a4cad07fff9e95a4d10be81cc8a35bad037d1ca3adade1"
+    ],
+    "records/company-47.json:4777de5d2ab01101c1a4d5d0": [
+        "41475b3045a7ee73a804c96735f5f5f38df49e620bead612347493d04fca6f5f",
+        "62460e6e33013efa7dc8a6ef85589b6ef9b17536fa1f4b62dc3742f58c0ceede",
+        "9d528f23ccae9ab1ed2f6e4c0923c2fc50ff8902724bc126ee460af9c89d3162"
+    ],
+    "records/deal-09.json:096448e9620f3ec3c5da1028": [
+        "41475b3045a7ee73a804c96735f5f5f38df49e620bead612347493d04fca6f5f",
+        "a57dc844913355b9a003f6837674ebceee6ba318d0acdd9ca17a5d509a218cf0",
+        "abb163a510e8dfbcbf8278c12a13c7f33a03177f9fab388aba71220cfdea2c7f"
+    ],
+    "records/institution-0a.json:0af0d35e0a91ab34f3c67675": [
+        "41475b3045a7ee73a804c96735f5f5f38df49e620bead612347493d04fca6f5f",
+        "36bc5654ef68b7cdcae5f24c6593ce81664ff739acae245da317c035250ba6f8",
+        "3b659ecc187b74eb1de1e4cd2be9de203b031ff02a08d6a4d72e51293c2f758b"
+    ],
+    "records/institution-91.json:91aa947ffefff3f70ccd6c43": [
+        "41475b3045a7ee73a804c96735f5f5f38df49e620bead612347493d04fca6f5f",
+        "c68fcda02b01062050fbc19cae0b945fe92ad3d1f98c2be29e2a4d03c4699e2f",
+        "4a690e4a56cc37f85ddc4462e3569920b109d321f72e374e3c574a3d5801f6ee"
+    ],
+    "records/institution-ed.json:ed188730f8b27c0f114749ff": [
+        "41475b3045a7ee73a804c96735f5f5f38df49e620bead612347493d04fca6f5f",
+        "427da15b7080ec5643408fad0a474f266535357c9172b9cd69fefd6375ce61d2",
+        "6b0da8b27c30765bc22142d41348c21ae40904a3c69fe4de5861dd7e9a2ccf09"
+    ]
+})
+
+
 def reviewed_display(ref, owner, frozen, item):
     pin=_REVIEWED_DISPLAY.get(ref)
     if pin and owner and pin[:2]==[owner.get('version'),frozen] and digest(item)==pin[2]:
