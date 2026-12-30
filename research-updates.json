@@ -2537,5 +2537,190 @@
     "edition": "2026-12-29",
     "kind": "update",
     "dotsComment": 8179512062
+  },
+  {
+    "topic": "embodied-intelligence",
+    "report": "2026-12-28-embodied-intelligence",
+    "evidence": "Figure 建立400台机器人的真实试错设施",
+    "question": "5B机器人模型能否把现场试错成本降下来？",
+    "read": "本期以 Figure 的现场失败采集和跨本体训练讨论数据复用。12月28日原力灵机公开 DM1-Flash 权重及推理实现。在其披露的 RoboChallenge Zero 八项真机零样本比较中，5B 模型成功率为35%、平均耗时166秒，GPT-6.3 Astra 分别为70%和754秒。小模型较快但成功率仍有缺口，不能只比较一次动作耗时，更不能推断客户现场已节约成本。开放权重使相同工位直接对照成为可能。",
+    "check": "选择同一组真实工位、相同成功标准和人工接管规则，比较两种模型连续多轮执行的每项合格任务时间、重试次数、人工干预和部署成本。",
+    "sources": [
+      {
+        "title": "原力灵机 OpenDM：DM1-Flash 发布记录与评测",
+        "date": "2026-12-28",
+        "url": "https://github.com/dexmal/opendm"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "DM1-Flash",
+          "具身模型",
+          "零样本控制",
+          "现场试错"
+        ],
+        "text": "将失败重试和接管计入每项合格产出的成本，而不是只按成功示例的动作速度估值。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-embodied-intelligence",
+        "state": "support",
+        "why": "小模型的速度收益与成功率缺口并存，仍须以反复完成任务的总成本检验数据价值。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "daily"
+  },
+  {
+    "topic": "world-model",
+    "report": "2026-12-28-world-model",
+    "evidence": "Martel 把场景直接表示为可编辑三维资产",
+    "question": "Duo 1.2 的长时间互动能否超越画面一致性？",
+    "read": "本期 Martel 的显式空间重访与 DR-JEPA 的内部状态预测表明，长时间画面一致和正确状态演化是两件事。12月28日 inclusionAI 发布 Duo 1.2 模型版本，公开基础、蒸馏及量化权重；团队展示同一三小时会话中的四帧画面，并称可同时接收视听输入和生成角色回应。该展示支持长时外观保持的进一步探索，却不证明退出视野的物体状态或因果关系始终正确，默认演示也只支持每副本一个活跃会话。",
+    "check": "设计三种独立长会话：角色外观变化、物体离开再进入视野、说话中途改变目标；盲测身份一致、状态回忆、插话处理、延迟及每有效分钟计算开销。",
+    "sources": [
+      {
+        "title": "inclusionAI：Duo 1.2 发布与三小时会话示例",
+        "date": "2026-12-28",
+        "url": "https://github.com/inclusionAI/Duo"
+      },
+      {
+        "title": "inclusionAI：Duo 1.2 基础权重及许可",
+        "date": "2026-12-28",
+        "url": "https://huggingface.co/inclusionAI/Duo-1.2-causal-base"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "Duo 1.2",
+          "交互世界模型",
+          "长时一致性",
+          "实时音视频"
+        ],
+        "text": "单一连续会话的稳定外观是必要而非充分条件，用户干预后是否保留正确的内部状态决定可用性。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-world-model",
+        "state": "open",
+        "why": "实时长会话外观改善，动态物体状态与因果一致仍缺独立验证。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-applications",
+    "report": "2026-12-28-ai-applications",
+    "evidence": "美团小美连接个人助理与生活服务履约",
+    "question": "手机上的应用原型能否转化为真实的软件交付？",
+    "read": "本期美团小美的履约接口和 Voyager 的协作开发提示我们：降低操作门槛不等于完成交付。OpenAI Developers 在12月28日（北京时间29日）公告 Codex Cloud 支持从手机或电脑描述 iPhone、iPad 应用并在对话旁交互预览。官方帮助说明预览只覆盖部分 SwiftUI，原生构建、签名和安装仍需 Mac 与 Xcode。由此降低的是交互原型试错成本，而不是原生测试与上架的全部成本。",
+    "check": "选定需要系统权限和纯界面的两类应用，分别记录原型首次可用时间、转为真机可运行版本的人工修复时间、首个用户验收与四周留存。",
+    "sources": [
+      {
+        "title": "OpenAI Developers：iPhone 与 iPad 应用预览公告",
+        "date": "2026-12-28",
+        "url": "https://x.com/OpenAIDevs/status/2137619257206976604"
+      },
+      {
+        "title": "OpenAI Help：Codex Cloud 预览范围与原生构建限制",
+        "date": "2026-12-29",
+        "url": "https://help.openai.com/en/articles/20001545-using-codex-cloud"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "Codex Cloud",
+          "应用生成",
+          "原生交付",
+          "开发者工具"
+        ],
+        "text": "分离预览阶段与真实安装验收，评估生成工具是否扩大可交付软件的供给，而非以原型数替代收入。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-ai-applications",
+        "state": "support",
+        "why": "原型迭代入口扩张，但实际安装与验收仍存在额外环节。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-infra",
+    "report": "2026-12-28-ai-infra",
+    "evidence": "SK海力士开始生产八层32GB HBM4E",
+    "question": "小型专用文档模型能否减少每份合格文档的计算开销？",
+    "read": "本期 Vercel 路由案例讨论软件如何提高有效算力供给。12月28日蚂蚁数科公开0.8B参数 DT-OCR-1.0；其模型卡在单张 A800、同步推理和并发160的条件下报告4.09页每秒、两套基准平均95.95分，接入 HPS 后报告6.77页每秒与95.94分。整页解析仍要结合版面检测模块。该对照说明专用模型和服务编排可能同时影响吞吐，但厂商评测不是实际账单，也不等同复杂客户文档的准确交付。",
+    "check": "在同一硬件、同一批复杂表格与扫描件、相同验收标准下，对照通用模型、专用模型和专用模型加服务框架，记录完整页成本、尾延迟、识别错误及人工校订分钟数。",
+    "sources": [
+      {
+        "title": "蚂蚁数科：DT-OCR-1.0 模型卡及评测口径",
+        "date": "2026-12-28",
+        "url": "https://huggingface.co/inclusionAI/DT-OCR-1.0"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "DT-OCR-1.0",
+          "专用模型",
+          "推理吞吐",
+          "合格文档成本"
+        ],
+        "text": "模型参数和峰值吞吐只是分子；真正需要比较的是包含版面检测、错误返工和人工校订的完整业务成本。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-ai-infra",
+        "state": "support",
+        "why": "专用模型与服务编排改变吞吐，仍需按完整任务质量和成本验证有效算力供给。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "daily"
+  },
+  {
+    "topic": "ai-hardware",
+    "report": "2026-12-28-ai-hardware",
+    "evidence": "顺为与金山办公参与 WithEcho 天使轮",
+    "question": "手机智能体的额外硬件价值应如何与纯软件方案区分？",
+    "read": "本期硬件专题提出，独立设备必须取得手机或电脑软件无法同等便利提供的能力。北京时间12月29日，Manina CLI v0.2.58 发布说明称在其 Windows 测试电脑上，iPhone 主屏幕点击中位耗时从12.7秒改善到1.85秒，并改善了指针确认与连接恢复。单步点击速度不表示完整任务吞吐，也不证明额外硬件不再需要；电脑参与的控制路径继续改进，使独立板卡的必要性成为可以单独对照的问题。",
+    "check": "用同一手机、授权任务及相同验收标准，对照电脑控制路径和独立板卡路径；测断连恢复、无人值守时长、合格任务成本与人工干预，不以点击速度代替完整交付。",
+    "sources": [
+      {
+        "title": "Manina v0.2.58：发布与点击检查改进",
+        "date": "2026-12-29",
+        "url": "https://github.com/Manina-AI/manina/releases/tag/v0.2.58"
+      }
+    ],
+    "lenses": [
+      {
+        "terms": [
+          "Manina",
+          "手机智能体",
+          "端侧交互",
+          "硬件独有价值"
+        ],
+        "text": "硬件只有在无电脑、长时连续执行等场景产生可计量增益时，才可能获得独立于软件的付费空间。"
+      }
+    ],
+    "impacts": [
+      {
+        "report": "2026-12-28-ai-hardware",
+        "state": "open",
+        "why": "电脑软件路径继续改善，硬件必须证明额外而非可替代的任务增益。"
+      }
+    ],
+    "edition": "2026-12-29",
+    "kind": "daily"
   }
 ]
