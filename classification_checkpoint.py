@@ -91,5 +91,16 @@ def checkpoint(directory):
     print('Classification checkpoint saved', expected[:12])
 
 
+def push_lease(commit):
+    """Only advance the dedicated controller ref. Never update main or queue."""
+    import re
+    if not re.fullmatch('[a-f0-9]{40}',commit):
+        raise ValueError('Expected lease commit')
+    ref='refs/heads/codex/guanshi-publish-lock'
+    result=remote_command('.', 'push','origin',commit+':'+ref)
+    if result.returncode and remote_ref('.',ref)!=commit:
+        raise RuntimeError('Lease push rejected: '+push_failure_kind(result.stderr))
+
+
 if __name__ == '__main__':
     checkpoint(sys.argv[1] if len(sys.argv) > 1 else os.environ['CLASSIFICATION_STATE_DIR'])

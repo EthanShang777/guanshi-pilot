@@ -151,3 +151,7 @@ The product branch changes three inputs to rule_version. Pin the recomputed vali
 
 ### 首次产品扫描与既有融资主营
 预检报 Company identity changed 时，对照该次 headSha 的旧任务、候选及逐项损失。旧任务不存在也会触发此错误。若新任务仅有第三方报道而无官方产品归属，先按稳定 ID 核实正式 recent-company-evidence 的事件、全称、原文、网址与原始响应 SHA256，再按现有 recent-company-reviewed 规则复核。保留诊断，不把融资报道转为官方产品证据，不改变主体冲突及历史冻结守卫。发布基线变化后重新全站预检。
+
+### 云端执行锁与调度核查
+guanshi_cloud_check.py 是只读预检。执行权以 Actions 实际取得并回读 codex/guanshi-publish-lock 的提交为准。分类写入任务仅从明确标为 Guanshi classification released 的提交快进，释放须核对同一运行、尝试号和作业。未知状态、取消或遗留锁先核对 Actions 和未决交付，禁止凭时间抢锁。桌面退场时使用同一释放格式。审核回放和普通选批分别核算。
+reserved 是配额外位置的合计。按 reservedReasons 与 coverage-sample.sourceTrace 分析原因，并按正式输入计算实际单缺。只有主体与根完全一致的空排队记录可以调整待主类队列的干预位，不清除任何待审状态。对照、历史、已核产品与主体冲突继续隔离。

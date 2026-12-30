@@ -165,6 +165,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Acquire and read back exclusive cloud writer
+        if: inputs.verify_only != true
+        run: python3 -B classification_lease.py acquire
       - name: Restore the deferred publication checkpoint
         run: |
           export CLASSIFICATION_STATE_DIR="$RUNNER_TEMP/company-classification-state"
@@ -208,6 +211,9 @@ jobs:
         with:
           name: classification-deferred-release-${{ github.run_attempt }}
           path: ${{ runner.temp }}/company-classification/
+      - name: Release only this run's lease
+        if: always() && inputs.verify_only != true
+        run: python3 -B classification_lease.py release
   classify:
     needs: [eligibility, release_deferred]
     if: always() && !cancelled() && needs.eligibility.outputs.eligible == 'true'
@@ -229,8 +235,11 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_guanshi_efficiency test_disclosure_business test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_classification_lease test_guanshi_efficiency test_disclosure_business test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
+      - name: Acquire and read back exclusive cloud writer
+        if: inputs.verify_only != true
+        run: python3 -B classification_lease.py acquire
       - name: Restore durable classification state
         env:
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
@@ -358,3 +367,6 @@ jobs:
             ${{ runner.temp }}/company-classification/
             ${{ runner.temp }}/company-classification-state/classification-state.json
           if-no-files-found: warn
+      - name: Release only this run's lease
+        if: always() && inputs.verify_only != true
+        run: python3 -B classification_lease.py release

@@ -518,6 +518,23 @@ def retry_product_urls(k,task):
     return sorted(dict.fromkeys(urls),key=lambda u:not re.search('/(?:product|solution|platform|docs)',u,re.I))[:2]
 
 
+def flexible_placeholder(key,task,prior):
+    c=task['company']
+    if (task.get('status')!='queued' or c.get('id')!=key or c.get('companyId')!=key
+            or not c.get('name') or task.get('profileHolds') or task.get('lastVerified')
+            or task.get('requeueReason') or task.get('quarantinedClassifications')
+            or any(c.get(f) for f in ('identityWarning','redirect','identityCandidates','namesakes','legalCandidates'))):
+        return False
+    for value in (prior,task.get('result')):
+        if (not value or value.get('status')!='queued' or value.get('companyId')!=key
+                or value.get('name')!=c['name'] or value.get('rootId')!=c.get('rootId')
+                or value.get('reason') not in ('资料或分类规则更新，等待本地规则核查。','资料或分类规则更新，等待核查')
+                or any(value.get(f) for f in ('products','usingLastVerified','verifiedAt','diagnostics',
+                                              'sourceAssessments','evidence','verifiedRuleVersion'))):
+            return False
+    return True
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                headings=None, published=None, held=(), legal=None):
     if limit<=0:
@@ -531,7 +548,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         fixed=set(leads)|set(held)|{k for k,v in (published or {}).items() if v.get('products')
             or v.get('usingLastVerified') or v.get('status') in ('identity_conflict','source_conflict')}
         order_primary_leads(order,state,now,groups,fixed)
-    reserved=(set(leads)|set(held)|set(state.get('primaryReviewPending',()))|
+    pending=set(state.get('primaryReviewPending',()))
+    reserved=(set(leads)|set(held)|
               set(state.get('recentFinancing',()))|set(state.get('deferredPublication',{})))
     directory=state.get('sourceDirectory',{}).get('links',{})
     business=state.get('businessQueue',{})
@@ -568,14 +586,19 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                   and company.get('companyId')==k and company.get('id')==k
                   and not company.get('identityWarning') and not company.get('redirect')
                   and company.get('registeredName') in (None,'',registered)
-                  and status in ('evidence_gap','fetch_error')
+                  and (status in ('evidence_gap','fetch_error') or
+                       (status=='queued' and group=='prioritized' and not result.get('diagnostics')))
                   and not result.get('evidence') and not result.get('sourceAssessments')
                   and not task.get('profileHolds'))
-        if (k in reserved or group=='original' or (not group and not find and not retry and not fresh and (k not in archived or status=='queued'))
+        # A queue reset is not a prior decision. Move only the scheduling
+        # position of an exact empty placeholder, never its review state.
+        flexible_pending=(group=='prioritized' and flexible_placeholder(k,task,prior))
+        if (k in reserved or (k in pending and not flexible_pending) or group=='original' or (not group and not find and not retry and not fresh and (k not in archived or status=='queued'))
                 or prior.get('status') in ('identity_conflict','source_conflict')
                 or prior.get('usingLastVerified') or prior.get('products')
                 or status not in ('queued','rule_unmatched','fetch_error','evidence_gap')
-                or task.get('lastVerified') or task.get('requeueReason')
+                or task.get('lastVerified') or task.get('requeueReason') or task.get('profileHolds')
+                or company.get('identityWarning') or company.get('redirect')
                 or task.get('quarantinedClassifications') or result.get('products')
                 or company.get('identityCandidates') or company.get('namesakes')
                 or company.get('legalCandidates') or counts.get('ambiguousMatches')
@@ -949,6 +972,18 @@ class ParallelReview(w.Worker):
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
                                calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal)
         self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))
+        reasons={}
+        pending=set(self.state.get('primaryReviewPending',()))
+        recent=set(self.state.get('recentFinancing',()))
+        for k in batch:
+            if k in lanes:
+                continue
+            reasons[k]=next((reason for reason,active in (
+                ('calibration',self.calibrating),('history',k in held or k in self.state.get('deferredPublication',{})),
+                ('recent',k in recent),('dedicated',k in leads),('homepage',k in homepages),
+                ('control',groups.get(k,[None])[0]=='original'),('primary',k in pending),
+                ('unranked',k not in groups)) if active),'otherHold')
+        self.report['reservedReasons']=dict(Counter(reasons.values()))
         outcomes=defaultdict(Counter)
         self.report['homepageCandidates']=len(homepages)
         self.report['homepageSelected']=len(set(batch)&homepages.keys())
@@ -978,13 +1013,21 @@ class ParallelReview(w.Worker):
                 local.profile=profile
             hints=(retry_product_urls(k,task)+archived_urls(self.state,k,task['company'])) if k in lanes else []
             if (lanes.get(k) in ('single','double','discovery') and k in (legal or {})
-                    and not hints and task['status'] in ('evidence_gap','fetch_error')
-                    and not task.get('profileHolds') and hasattr(self.fetcher,'paused')):
+                    and (not hints or all(evidence.project_directory(u) for u in hints))
+                    and (task['status'] in ('evidence_gap','fetch_error') or
+                         (task['status']=='queued' and groups.get(k,[None])[0]=='prioritized'
+                          and not (task.get('result') or {}).get('diagnostics')))
+                    and not task.get('profileHolds') and not task.get('lastVerified')
+                    and not task.get('quarantinedClassifications') and hasattr(self.fetcher,'paused')):
                 def discover_profile(t):
                     nonlocal searches
                     source=ProductReview.profile(local,t)
                     local.report['indexSkip']='owner_or_existing_site'
                     if (not local.identity_row or evidence.legal_owner(source)!=legal[k]
+                            or source.get('companyId',k)!=k or source.get('id',k)!=k
+                            or not LEGAL.fullmatch(legal[k] or '')
+                            or blocked_retry(t.get('result') or {},self.now(),())
+                            or t.get('company',{}).get('identityWarning')
                             or any(source.get(f) for f in ('websiteUrl','website','officialWebsite'))
                             or (source.get('classification') or {}).get('status') in ('identity_conflict','source_conflict')):
                         return source
@@ -1052,7 +1095,7 @@ class ParallelReview(w.Worker):
                     if coverage and report['attempted']:
                         lane=lanes.get(k,'reserved')
                         self.coverage_sample.setdefault('sourceTrace',{})[k]=dict(
-                            lane=lane, index=report.get('indexSkip') or
+                            lane=lane, reservation=reasons.get(k), index=report.get('indexSkip') or
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
                             providers=report.get('indexProviders',{}), alternate=bool(report.get('alternateQuery')))
                         metrics=self.report.setdefault('sourceByLane',{}).setdefault(lane,Counter())
