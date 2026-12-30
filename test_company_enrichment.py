@@ -627,6 +627,21 @@ class HeldIssuerTerms(unittest.TestCase):
         self.assertFalse(run(subject=dict(row,registeredName='其他股份有限公司')))
         self.assertFalse(run(scan=dict(task,quarantinedClassifications=['hold'])))
 
+        row['classification']['status']='queued'
+        self.assertFalse(run())
+        held=dict(sourceField='lastVerified',fingerprint='cbdd309b350a0d32bb420f19c62a1d3f80bcc071f276fc61e6765b071f164fba')
+        task['quarantinedClassifications']=[held]
+        task['lastVerified']=task['result']
+        if code=='002129':
+            self.assertEqual(run(),dict(intro,hash=digest))
+            self.assertFalse(run(old=None))
+            self.assertFalse(run(fp='b'*64))
+            self.assertFalse(run(scan=dict(task,profileHolds=['blocked'])))
+        else:
+            self.assertFalse(run())
+        held['fingerprint']='0'*64
+        self.assertFalse(run())
+
 class ExchangeRetention(unittest.TestCase):
     def test_accepted_statement_survives_only_exact_exchange_read(self):
         key='a20226b087b43c863e328b4f'

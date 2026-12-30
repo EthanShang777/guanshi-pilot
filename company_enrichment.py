@@ -455,10 +455,17 @@ def retained_scan_intro(k,row,task,sources,prior,recheck):
     held_codes={'1716690ac447f1b61be4ca98':'002129','1d053f26d9a3df638bcecf04':'300260'}
     if k in held_codes:
         url=ISSUER.format(held_codes[k])
+        holds=task.get('quarantinedClassifications') or []
+        # The same archived lastVerified is still isolated after requeue.
+        requeued=(k=='1716690ac447f1b61be4ca98' and public.get('status')=='queued'
+                  and task.get('lastVerified')==current and not task.get('profileHolds')
+                  and isinstance(holds,list) and len(holds)==1 and isinstance(holds[0],dict)
+                  and holds[0].get('sourceField')=='lastVerified'
+                  and holds[0].get('fingerprint')=='cbdd309b350a0d32bb420f19c62a1d3f80bcc071f276fc61e6765b071f164fba')
         if (set(sources)!={url} or task.get('active') is not True
                 or task.get('status')!='multi_business' or current.get('status')!='multi_business'
-                or public.get('status')!='fetch_error' or public.get('products')
-                or not current.get('products') or task.get('quarantinedClassifications')
+                or (not requeued and (public.get('status')!='fetch_error' or holds))
+                or public.get('products') or not current.get('products')
                 or company.get('id')!=k or company.get('registeredName') not in ('',None,row.get('registeredName'))
                 or identity_conflict(row) or not row.get('registeredName')
                 or any(x.get('companyId')!=k or x.get('name')!=row['name']
@@ -903,7 +910,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='59140b3cfc87eb88a910c3865c1e05a2d92f96eb08cda4ff697da3a9936b02bd':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='3599f6d0e6484a09d15839f5a444630e8b80505ae1f21d8e3c429cd569961a41':
         raise ValueError('Public business review changed')
     return entries
 
@@ -938,6 +945,30 @@ def projected_sector_matches(key,row,task,decision,entry):
                     for proof in decision['proof']))
 
 
+def reviewed_filing_matches(key, row, decision, entry):
+    """Check an issuer statement in the same SSE filing as the reviewed industry.
+    This does not accept the disputed website, its products, or any other issuer.
+    """
+    from profile_evidence import sector_review_key
+    if (entry['filingHash'] != 'fae2b9c229c535c2e7aae7bf45d62f9e306db66acbaf086f9dea90d175f0f187'
+            or key != '716de7478a80023f352596d9' or not decision
+            or decision.get('legal') != entry['legal'] or decision.get('name') != entry['name']
+            or decision.get('root') != row.get('primaryId') or decision.get('root') != 'energy-environment'
+            or decision.get('label') != '光伏' or not same_profile_proof(row.get('profileEvidence') or {}, decision)
+            or entry['url'] != 'https://static.sse.com.cn/stock/disclosure/announcement/c/202412/688223_20241213_NIQU.pdf#page=41'
+            or sha256(entry['title'].encode()).hexdigest() != entry['hash']):
+        return False
+    review = json.loads(Path(__file__).with_name('reviewed-archive-sectors.json').read_bytes()).get(key)
+    if not review:
+        return False
+    label, capture, ref, pin = review
+    return (pin == entry['sectorPin'] and label == decision['label'] and ref[2] in entry['title']
+            and ref[0].partition('#')[0] == entry['url'].partition('#')[0]
+            and any(p.get('provider') == 'qcc' and p.get('url') in (row.get('nameSources') or ())
+                    and sector_review_key(key, entry['name'], entry['legal'], label, p, capture, ref) == pin
+                    for p in decision['proof']))
+
+
 def bound_public_statement(key,row,task,decision=None):
     from business_queue import allowed
     entry=public_statements().get(key)
@@ -957,12 +988,15 @@ def bound_public_statement(key,row,task,decision=None):
     result=task.get('result') or {}
     current=row.get('classification') or {}
     conflicted=any(x.get('status')=='identity_conflict' for x in (company,task,result,current))
+    filing = bool(entry.get('filingHash'))
+    if filing and (not conflicted or not reviewed_filing_matches(key,row,decision,entry)):
+        return
     if conflicted:
         from profile_sources import direct_links
         checks=result.get('sourceAssessments') or []
         if (not entry.get('reviewInput') or not entry.get('reviewedAt')
                 or task.get('status')!='identity_conflict' or not product_source_gap(task,row)
-                or entry['url'] not in direct_links(row) or task.get('lastVerified')
+                or (not filing and entry['url'] not in direct_links(row)) or task.get('lastVerified')
                 or task.get('profileHolds') or not checks or not result.get('reason')
                 or current.get('reason')!=result['reason']
                 or any(c.get('kind') not in ('third_party','unresolved') or c.get('companyId')!=key
@@ -973,7 +1007,7 @@ def bound_public_statement(key,row,task,decision=None):
                        or x.get('inputFingerprint')!=entry['reviewInput']
                        or x.get('checkedAt')!=entry['reviewedAt'] for x in (current,result))):
             return
-    projected=bool(entry.get('sectorPin'))
+    projected=bool(entry.get('sectorPin')) and not filing
     if projected and not projected_sector_matches(key,row,task,decision,entry):
         return
     for x in (company,result,current):
