@@ -130,3 +130,23 @@ def agricultural_profile_basis(key, name, preferred, visible, decision):
     old = [event for event in visible if event.get('key') == '7aad21f71a81c5734c8ed7c8'
            and event.get('day') == '2025-09-17' and event.get('sectorId') == 'unknown']
     return old[0] if len(old) == 1 else preferred
+
+
+def biotechnology_profile_basis(key, name, preferred, visible):
+    # https://www.lifewe.cn/ identifies this exact issuer and its synthetic
+    # biology business. Preserve the separate materials financing disclosure.
+    if (key != '4233040e652009c0925901f1' or not visible or preferred != visible[0]
+            or name not in ('量维生物','陕西量维生物工程有限公司')
+            or preferred.get('company') not in ('量维生物','陕西量维生物工程有限公司')
+            or preferred.get('key')!='61d710c7a0764ad21a2654a3'
+            or preferred.get('day')!='2026-12-29' or preferred.get('stage')!='战略融资'
+            or preferred.get('sectorId')!='materials' or preferred.get('sub')
+            or 'https://news.pedaily.cn/202612/573841.shtml' not in preferred.get('sources',[])
+            or any(r.get('companyHref')!='company.html?id='+key for r in visible)):
+        return preferred
+    history = [('75a9ec999c0585a4f46847dd','2024-06-25'), ('9521fca9279e4087f09d9f4f','2023-12-19'),
+               ('fd95bc597c670ac3c0c9d87f','2022-07-04'), ('2a21ff9b5773daa2540f0ca2','2021-11-01')]
+    if ([(r.get('key'),r.get('day')) for r in visible[1:]] == history
+            and all(r.get('sectorId')=='health' and r.get('sub')=='生物技术' for r in visible[1:])):
+        return visible[1]
+    return preferred

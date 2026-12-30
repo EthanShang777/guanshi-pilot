@@ -203,3 +203,18 @@ class AgriculturalDisclosure(unittest.TestCase):
         for rows in ([b],[b,a,a],[b,a|dict(sectorId='ai')]):
             self.assertIs(basis(key,legal,b,rows,approval),b)
         self.assertIs(basis(key,legal,b,[b,a],{}),b)
+
+    def test_biotech_preserves_four_matched_disclosures(self):
+        from industry_disclosures import biotechnology_profile_basis as choose
+        k='4233040e652009c0925901f1'
+        base=dict(companyHref='company.html?id='+k,company='陕西量维生物工程有限公司')
+        event=dict(base,key='61d710c7a0764ad21a2654a3',day='2026-12-29',stage='战略融资',sectorId='materials',
+                   sources=['https://news.pedaily.cn/202612/573841.shtml'])
+        prior=[dict(base,key=i,day=d,sectorId='health',sub='生物技术')for i,d in
+               [('75a9ec999c0585a4f46847dd','2024-06-25'),('9521fca9279e4087f09d9f4f','2023-12-19'),
+                ('fd95bc597c670ac3c0c9d87f','2022-07-04'),('2a21ff9b5773daa2540f0ca2','2021-11-01')]]
+        self.assertIs(choose(k,'量维生物',event,[event,*prior]),prior[0])
+        for change in (dict(company='other'),dict(key='other'),dict(sources=[]),dict(stage='other')):
+            x=event|change
+            self.assertIs(choose(k,'量维生物',x,[x,*prior]),x)
+        self.assertIs(choose(k,'量维生物',event,[event,*prior[:3]]),event)

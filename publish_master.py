@@ -788,8 +788,9 @@ def build(rows, fund_facts=(), *, identity_rules=None, institution_facts=()):
                 preferred = next((d for d in visible if d['sectorId'] != 'unknown'), latest)
                 if k in issuer_basis:
                     preferred = sector_basis(preferred, visible, issuer_basis[k])
-                from industry_disclosures import reviewed_company_basis
+                from industry_disclosures import reviewed_company_basis, biotechnology_profile_basis
                 preferred = reviewed_company_basis(k, entity_row['name'], reviewed_names.get(k, {}), preferred, visible)
+                preferred = biotechnology_profile_basis(k, entity_row['name'], preferred, visible)
                 if k == 'ae68a5530d90b229bfaad7f3' and Path('company-classifications.json').exists():
                     from industry_disclosures import agricultural_profile_basis
                     approved = json.loads(Path('company-classifications.json').read_bytes()).get('profileDecisions', {})
