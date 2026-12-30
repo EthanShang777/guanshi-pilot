@@ -148,3 +148,6 @@ The product branch changes three inputs to rule_version. Pin the recomputed vali
 - 单缺配额的分母是扣除受保护任务后的可调名额。统计时再用选批输入的逐户评级重算实际单缺。资料重发的 attempted 为零，跨批归因须关联原始 coverage-sample 与前后正式站回执。
 - Dots 的新增融资标签与企业原主分类可能分属不同维度。预检要同时核对 profileDecisions 和 subsectorDecisions。保留融资原始行业，只有主体、来源、历史事件逐项匹配才复用企业分类。
 - Pages 已部署但验收未通过时，先核对正式版本、完整记录、入库回执和历史确认，不能据失败状态重复写入。共同投资方可能因新增事件移到第二页，展开后再按机构、企业和事件链接验收。
+
+### 首次产品扫描与既有融资主营
+预检报 Company identity changed 时，对照该次 headSha 的旧任务、候选及逐项损失。旧任务不存在也会触发此错误。若新任务仅有第三方报道而无官方产品归属，先按稳定 ID 核实正式 recent-company-evidence 的事件、全称、原文、网址与原始响应 SHA256，再按现有 recent-company-reviewed 规则复核。保留诊断，不把融资报道转为官方产品证据，不改变主体冲突及历史冻结守卫。发布基线变化后重新全站预检。
