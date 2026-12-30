@@ -984,6 +984,47 @@ def retained_cached_exchange(k,row,task,state,sources,entry,prior,recheck):
         return dict(title=title,url=url,hash=entry['hash'])
 
 
+@lru_cache(maxsize=1)
+def reset_reviews():
+    path = Path(__file__).with_name('business-reset-reviews.json')
+    return json.loads(path.read_bytes()) if path.is_file() else {}
+
+
+def reset_binding(key, row, task, state, sources, intro, digest):
+    # Pin the old projection to both the refreshed source pool and the exact
+    # legal identity. A change to the product queue cannot authorize new text.
+    fields = ('name','registeredName','primaryId','classification','namesakes',
+              'identityCandidates','legalCandidates','redirect','identityWarning','nameSources')
+    data = [key, {f:row.get(f) for f in fields}, task.get('company'), task.get('result'),
+            task.get('quarantinedClassifications'), task.get('lastVerified'),
+            key in state['primaryReviewPending'], state.get('profileDecisions',{}).get(key),
+            sources, state.get('issuerChecks',{}).get(key,{}).get('fact'),
+            [review().get(key) for review in (introduction_reviews, disclosure_reviews,
+                                             exchange_originals, public_statements)],
+            intro, digest]
+    return sha256(json.dumps(data,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+
+def retained_reset(key, row, task, state, sources, prior, recheck):
+    pin = reset_reviews().get(key)
+    if (not pin or task.get('active') is not True or task.get('profileHolds')
+            or key in state.get('deferredPublication',{})
+            or task.get('status')!='queued' or task.get('result',{}).get('status')!='queued'
+            or (row.get('classification') or {}).get('companyId')!=key):
+        return
+    code = pin.get('code')
+    if code:
+        tickers = state.get('sourceDirectory',{}).get('tickers',{})
+        if tickers.get(key)!=code or list(tickers.values()).count(code)!=1:
+            return
+    if recheck is not None:
+        recheck.add(key)
+    intro = (prior or {}).get(key)
+    if (intro and intro.get('title') and intro.get('url') and HASH.fullmatch(pin['hash'])
+            and reset_binding(key,row,task,state,sources,intro,pin['hash'])==pin['binding']):
+        return dict(intro,hash=pin['hash'])
+
+
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
     if isolated is None:
         isolated = isolated_issuers(rows, {})
@@ -1035,6 +1076,12 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
                   and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                   and not public.get('products'))
+        if (k not in isolated and k not in statements and repeated[normalized_name(names[k])]==1
+                and task.get('status')=='queued'):
+            retained=retained_reset(k,row,task,state,sources,prior,recheck)
+            if retained:
+                yield k,'retained',retained
+                continue
         if (k=='d9a3671499c02c370ed519d7' and k not in isolated and k not in pending
                 and k not in statements and same_gap and repeated[normalized_name(names[k])]==1):
             saved=pinned_existing_intro(k,row,task,sources,state,prior,recheck)

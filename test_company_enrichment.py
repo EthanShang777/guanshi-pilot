@@ -867,3 +867,27 @@ class TestEmptyRetry(unittest.TestCase):
                 self.assertEqual(check(old),'pending')
             task['result']['sourceAssessments']=[dict(kind='unresolved')]
             self.assertEqual(check(text),'pending')
+
+
+class ResetRetention(unittest.TestCase):
+    def test_requires_exact_prior_and_preserves_no_product_decision(self):
+        import company_enrichment as m
+        key='a'*24
+        row=dict(name='issuer',registeredName='issuer legal',classification=dict(companyId=key))
+        task=dict(status='queued',active=True,result=dict(status='queued'),company=dict(id=key))
+        state=dict(primaryReviewPending=[])
+        intro=dict(title='verified prior title',url='https://example.org/')
+        digest='b'*64
+        sources={intro['url']:(intro['title'],[],digest)}
+        binding=m.reset_binding(key,row,task,state,sources,intro,digest)
+        with unittest.mock.patch.object(m,'reset_reviews',return_value={key:dict(binding=binding,hash=digest)}):
+            def replay(r=row,t=task,s=sources,p=intro):
+                return m.retained_reset(key,r,t,state,s,{key:p},set())
+            self.assertEqual(replay(),dict(intro,hash=digest))
+            self.assertIsNone(replay(p=None))
+            self.assertIsNone(replay(p=dict(intro,title='changed')))
+            self.assertIsNone(replay(r=dict(row,registeredName='other')))
+            self.assertIsNone(replay(t=dict(task,status='verified')))
+            self.assertIsNone(replay(s={}))
+            self.assertIsNone(replay(t=dict(task,profileHolds=['hold'])))
+            self.assertEqual(task['status'],'queued')
