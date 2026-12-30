@@ -13,6 +13,7 @@ from investment_currency import deal_index, fund_evidence, signals, UNNAMED
 
 # Source statements are descriptive only, never payment, currency, or stage filters.
 _INVESTOR_BACKGROUND = {
+    "e888ec227ec79380069d4c3f": ["礼来亚洲基金", "生物医药风险投资，关注生命科学和医疗健康", "https://cn.lillyasiaventures.com/"],
     "337f1b15a91543a55963e143": [
         "纽尔利资本",
         "母基金、直投、私募股权二手份额 · 医疗健康、半导体与智能制造、新能源与碳中和、消费科技",
