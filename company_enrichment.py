@@ -863,9 +863,22 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
     url='https://m.pedaily.cn/vc/company/32904.html'
     digest='8dc3f7757b3e3548dd8ed8a91537779005e7397fb149b70023cba92f77fe3d44'
     title='混合固液全固态锂电池制造商'
+    solar=k=='a390da8d7c62a29a709f3717'
+    if solar:
+        legal='安吉光翼创新能源科技有限公司'
+        name='光翼创新'
+        url='https://m.pedaily.cn/vc/company/714695.html'
+        digest='af0eba713b162b6d0297efcdf572b4159ade1a8f9add1430225b379ca1cd4d4c'
+        title='新兴能源技术研发商'
+        if (task.get('status')!='queued' or task.get('result',{}).get('status')!='queued'
+                or task.get('lastVerified') or task.get('profileHolds') or row.get('identityWarning')
+                or task.get('company',{}).get('registeredName') not in (None,'',legal)
+                or row.get('primaryId')!='energy-environment'
+                or k in state.get('deferredPublication',{})):
+            return
     check=state.get('subsectorChecks',{}).get(url,{})
     fact=check.get('fact') or {}
-    if (k!='d9a3671499c02c370ed519d7' or row.get('name')!=name or row.get('registeredName')!=legal
+    if ((not solar and k!='d9a3671499c02c370ed519d7') or row.get('name')!=name or row.get('registeredName')!=legal
             or row.get('identityCandidates') or row.get('legalCandidates') or row.get('redirect')
             or not row.get('namesakes') or any(x[1]==legal for x in row['namesakes'])
             or not task.get('active') or task.get('quarantinedClassifications')
@@ -874,11 +887,13 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
             or fact.get('url')!=url or fact.get('source')!=url or fact.get('provider')!='direct'
             or fact.get('brand')!=name or fact.get('row')!=digest or fact.get('headline')!=title
             or sources[url][0]!=title or sources[url][2]!=digest
-            or not product_source_gap(task,row) or (row.get('classification') or {}).get('companyId')!=k):
+            or (not solar and not product_source_gap(task,row)) or (row.get('classification') or {}).get('companyId')!=k):
         return
     if recheck is not None:
         recheck.add(k)
     accepted=(prior or {}).get(k,{})
+    if solar:
+        return dict(accepted,hash=digest) if accepted==dict(title=title,url=url) and not sources[url][1] else None
     if accepted==dict(title=title,url=url,terms=['混合固液电解质锂离子电池','全固态锂电池研发']) and all(
             item in sources[url][1] for item in accepted['terms']):
         return dict(accepted,hash=digest)
@@ -1142,8 +1157,9 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             if retained:
                 yield k,'retained',retained
                 continue
-        if (k=='d9a3671499c02c370ed519d7' and k not in isolated and k not in pending
-                and k not in statements and same_gap and repeated[normalized_name(names[k])]==1):
+        if (k in ('d9a3671499c02c370ed519d7','a390da8d7c62a29a709f3717') and k not in isolated and k not in pending
+                and k not in statements and repeated[normalized_name(names[k])]==1
+                and (same_gap or (k=='a390da8d7c62a29a709f3717' and public.get('status')=='queued'))):
             saved=pinned_existing_intro(k,row,task,sources,state,prior,recheck)
             if saved:
                 yield k,'retained',saved

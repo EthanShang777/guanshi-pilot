@@ -43,3 +43,24 @@ class RetainText(unittest.TestCase):
             self.assertTrue(risk(dict(productName=name,direction=direction,description=text)))
         for direction,text in [('储能系统','发布家庭及户外储能系统'),('光伏','提供光伏组件及光伏储能')]:
             self.assertFalse(risk(dict(direction=direction,description=text)))
+
+    def test_archived_solar_intro_stays_on_original_id(self):
+        from company_enrichment import pinned_existing_intro
+        k='a390da8d7c62a29a709f3717'
+        legal='安吉光翼创新能源科技有限公司'
+        title='新兴能源技术研发商'
+        u='https://m.pedaily.cn/vc/company/714695.html'
+        digest='af0eba713b162b6d0297efcdf572b4159ade1a8f9add1430225b379ca1cd4d4c'
+        c=dict(companyId=k,name='光翼创新')
+        r=dict(name=c['name'],registeredName=legal,primaryId='energy-environment',namesakes=[['new','']],classification=c)
+        t=dict(active=True,status='queued',company=c,result=dict(status='queued'))
+        fact=dict(brand=c['name'],headline=title,url=u,source=u,row=digest,provider='direct')
+        s=dict(subsectorChecks={u:dict(id=k,legal=legal,fact=fact)})
+        def check(row=r,prev={k:dict(url=u,title=title)}):
+            return pinned_existing_intro(k,row,t,{u:(title,[],digest)},s,prev,set())
+        self.assertTrue(check())
+        self.assertIsNone(check(prev={}))
+        self.assertIsNone(check(dict(r,namesakes=[['new',legal]])))
+        self.assertIsNone(check(dict(r,registeredName='其他有限公司')))
+        fact['row']='0'*64
+        self.assertIsNone(check())
