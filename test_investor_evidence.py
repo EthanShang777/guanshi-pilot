@@ -311,3 +311,15 @@ class CompleteIndexTests(unittest.TestCase):
         self.assertEqual(public['items'][0]['kind'], 'source')
         self.assertEqual({item['kind'] for item in updated['signals']}, {'disclosure','source'})
         self.assertIn(signal, {item['signalId'] for item in updated['signals']})
+
+class SupplementalCalendar(unittest.TestCase):
+    def test_distinct_publication_window(self):
+        from investor_evidence import evidence_dates
+        row=deal(day='2026-11-29',dateKind='多来源报道日期',sources=[OLD,OTHER])
+        self.assertEqual(evidence_dates(row),(None,'2026-11-29'))
+        coverage=build(row)[0]['coverage']
+        self.assertEqual(coverage['through'],'2026-11-29')
+        self.assertEqual(coverage['ledgerThrough'],'2026-11-27')
+        for changes in (dict(day='2026-11-30'),dict(sources=[OLD,SAME]),dict(sources=[]),
+                        dict(dateKind='融资日期'),dict(day='2026-11')):
+            self.assertEqual(build(row|changes)[0]['coverage']['through'],'2026-11-27')

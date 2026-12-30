@@ -151,7 +151,7 @@ def dated_cv_url(url):
 
 def evidence_dates(deal):
     stamp, kind = precision(deal.get('day')), deal.get('dateKind') or ''
-    if DISCLOSURE.match(kind):
+    if kind=='多来源报道日期' or DISCLOSURE.match(kind):
         return None, stamp
     event_kind = EVENT_PREFACE.sub('', kind)
     if EVENT.match(event_kind) and not re.search(r'原档|估计|约|待核|报道', kind):
@@ -269,6 +269,16 @@ def evidence_snapshot(deals, *, now, ledger_through=None, historical=None, corre
     for deal in deals:
         key = deal['key']
         event_date, disclosure_date = evidence_dates(deal)
+        # The CV cursor can legitimately trail an accepted multi-source report.
+        # Advance only the public window, never the feed's own cursor.
+        if (deal.get('dateKind')=='多来源报道日期' and disclosure_date
+                and len(disclosure_date)==10 and since<=disclosure_date<=today.isoformat()
+                and parse_day(disclosure_date)==disclosure_date):
+            domains={urlsplit(u).hostname.removeprefix('www.').removeprefix('m.')
+                     for u in deal.get('sources',[]) if isinstance(u,str)
+                     and u.startswith('https://') and urlsplit(u).hostname}
+            if len(domains)>=2:
+                coverage['through']=max(coverage['through'] or '',disclosure_date)
         old_item = prior_items.get(key, {})
         receipt = receipts.get(key)
         reviewed = corrections.get(key)
