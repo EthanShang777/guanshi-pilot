@@ -580,6 +580,22 @@ def links_for(legal, rows, owners, links, manual):
     return {k:v for k,v in result.items() if counts[v[1]]==1}
 
 
+def reviewed_bearing_title(k, row, profile, source, fact):
+    # Group introduction only, not the subsidiary's product certificate:
+    # https://zhejiangmade.zjamr.zj.gov.cn/Portal/Product/Product.aspx?id=425
+    # Automotive applications and supplier identity (paragraphs 1-2):
+    # https://www.sdicfund.com/gtcx/gszx/gsxw/webinfo/2020/11/160637807761755676.htm
+    if (k!='f9c4998a3e41a3dd3e25c44f' or not fact or fact.get('label')!='机械设备'
+            or fact.get('provider')!='direct' or fact.get('objects')!=[]
+            or fact.get('brand')!=row.get('name') or row.get('name')!='慈兴集团'
+            or source[0]!='慈兴集团有限公司' or row.get('registeredName') not in ('',None,source[0])
+            or fact.get('source')!=source[1] or fact.get('url')!=source[1]
+            or any(row.get(f) for f in ('identityCandidates','namesakes','identityWarning','legalCandidates','redirect'))):
+        return False
+    root, raw=current(row,profile)
+    return reviewed_title(k,root,raw,*source,fact.get('row'),fact.get('headline'))==('整车与零部件','球轴承')
+
+
 def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     """Spend a separate, bounded source budget on IDs still lacking detailed evidence."""
     import classification_worker as w
@@ -591,6 +607,8 @@ def lookup(inventory, profiles, sources, state, fetcher, now, limit):
     def usable(fact,k,r):
         from profile_evidence import SECTORS
         if fact and SECTORS.get(fact.get('label'),r)==r and (fact.get('headline') or fact.get('objects')):
+            facts[k]=fact
+        elif k not in priority and reviewed_bearing_title(k,inventory[k],profiles.get(k,{}),sources[k],fact):
             facts[k]=fact
     for k,(legal,url) in sources.items():
         r,raw=current(inventory[k],profiles.get(k,{}))

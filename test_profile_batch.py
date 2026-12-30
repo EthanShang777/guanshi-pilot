@@ -1846,3 +1846,25 @@ class EquipmentScope(unittest.TestCase):
             self.assertEqual(task[key]['evidence'],[proof])
         self.assertFalse(review(task,value,NOW))
         self.assertFalse(review(dict(result=dict(value,products=[car])),value,NOW))
+
+
+class ReviewedBearing(unittest.TestCase):
+    def test_direct_title_reuse_requires_exact_anchor_and_no_other_claims(self):
+        from profile_subsectors import lookup
+        k='f9c4998a3e41a3dd3e25c44f'
+        url='https://m.pedaily.cn/vc/company/11627.html'
+        legal='慈兴集团有限公司'
+        row=dict(name='慈兴集团',rootId='auto-mobility',originalDirection='汽车制造')
+        fact=dict(brand=row['name'],headline='球轴承生产商',objects=[],label='机械设备',
+                  provider='direct',url=url,source=url,row='d9bdb657bbb88f4abe4ca9552737e3a0a1351134ddd854ddc388f45c1e898681')
+        def replay(f=fact,company=row,pending=()):
+            check=dict(id=k,legal=legal,next=w.iso(NOW+timedelta(days=1)),fact=f)
+            flags=dict(subsectorChecks={url:check},primaryReviewPending=pending)
+            return lookup({k:company},{},{k:(legal,url)},flags,None,NOW,0)[0]
+        self.assertEqual(replay(),{k:fact})
+        for change in (dict(row='0'*64),dict(label='医疗健康'),dict(headline='机械设备'),
+                       dict(objects=['其他业务']),dict(source='other'),dict(brand='其他')):
+            self.assertFalse(replay(dict(fact,**change)))
+        for change in (dict(namesakes=['other']),dict(registeredName='其他'),dict(rootId='health')):
+            self.assertFalse(replay(company=dict(row,**change)))
+        self.assertFalse(replay(pending=[k]))
