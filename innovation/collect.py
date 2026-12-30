@@ -166,9 +166,12 @@ def tracked_projects(html,day,old):
     """Read only the dated public table. Never infer original currency from rounded values."""
     doc=soup(html)
     date_match=re.search(r'Updated ([A-Z][a-z]{2} \d{1,2}, \d{4})',doc.get_text(' ',strip=True))
-    if not date_match or datetime.strptime(date_match[1],'%b %d, %Y').date()!=day:
-        raise ValueError('Missing or stale project date')
+    if not date_match:raise ValueError('Missing project date')
+    observed=datetime.strptime(date_match[1],'%b %d, %Y').date()
+    if not 0<=(day-observed).days<=1:
+        raise ValueError(f'Out-of-window project date {observed}')
     table=doc.select_one('table')
+    if not table:raise ValueError('Missing project table')
     headers=[c.get_text(strip=True) for c in table.select('thead th')]
     rows=table.select('tbody tr')
     if len(rows)!=20 or headers[3:7]!=['Project','Creator','Status','Category'] or headers[9:12]!=['Pledged','Funded','Backers']:
@@ -195,7 +198,7 @@ def tracked_projects(html,day,old):
                         ['科技众筹'],metric=f'Kicksonar 选集（约 {raw}） · {n:,} 人支持',
                         state='众筹中',backers=n,reportedPledged=raw,observedFrom=TRACKER)
     if not result:raise ValueError('No eligible projects')
-    return list(result.values())
+    return str(observed),list(result.values())
 
 def update_row(item,prev,day):
     item.update(firstSeen=prev.get('firstSeen',day),seen=day)
@@ -232,7 +235,9 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
         if not force and not boards.due(rule,prev,now):continue
         changed=True
         event=dict(attempt=day,slot='pm' if now.hour>=16 else 'am',asOf=prev.get('asOf'),frequency=rule['frequency'])
+        if 'retryAfterHour' in rule:event['hour']=now.hour
         events[job]=event
+        observed=day
         try:
             if job=='PH Rank':
                 kind,observed=boards.hunt(data,fetch,soup,now)
@@ -250,9 +255,16 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
                     rows=list(feed(src,fetch(URLS[src])))
                     if not rows:raise ValueError('Empty project list')
                 except Exception as exc:
-                    rows=tracked_projects(fetch(TRACKER),now.date(),old)
+                    event.update(primaryError=type(exc).__name__)
+                    try:
+                        observed,rows=tracked_projects(fetch(TRACKER),now.date(),old)
+                        if observed<(data['sources'][src].get('asOf') or ''):
+                            raise ValueError('Project date would roll back the snapshot')
+                    except ValueError as error:
+                        print('Kicksonar validation:',clean(error)[:120],flush=True)
+                        raise
                     stats.update(provider='Kicksonar',direct=False)
-                    event.update(kind='Kicksonar',primaryError=type(exc).__name__)
+                    event.update(kind='Kicksonar')
             elif src=='GitHub':
                 rows=github_rows(data,fetch,now,job=='GitHub Weekly')
             else:
@@ -271,13 +283,13 @@ def run(fetch=get,output=CAT,now=None,force=False,only=None):
                         u=r['url']=u+'#launch-'+post
                 if job=='GitHub Weekly' and u in current:continue
                 if src in ('Kickstarter','Indiegogo') and (r['backers']<0 or r.get('amount',0)<0):raise ValueError('Invalid campaign value')
-                batch[u]=update_row(r,old.get(u,{}),day)
+                batch[u]=update_row(r,old.get(u,{}),observed)
             if src=='CES':
                 current={u:s for u,s in current.items() if s['source']!='CES'}
             current.update(batch)
-            event.update(ok=True,asOf=day,observations=len(rows))
+            event.update(ok=True,asOf=observed,observations=len(rows))
             if job in URLS:
-                data['sources'][src]=dict(ok=True,asOf=day,**stats)
+                data['sources'][src]=dict(ok=True,asOf=observed,**stats)
         except Exception as exc:
             event.update(ok=False,error=type(exc).__name__)
             if job in URLS:
