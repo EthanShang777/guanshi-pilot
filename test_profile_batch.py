@@ -1868,3 +1868,25 @@ class ReviewedBearing(unittest.TestCase):
         for change in (dict(namesakes=['other']),dict(registeredName='其他'),dict(rootId='health')):
             self.assertFalse(replay(company=dict(row,**change)))
         self.assertFalse(replay(pending=[k]))
+
+class HomepageQuotaTests(unittest.TestCase):
+    def test_sites_follow_gap_lanes_but_explicit_leads_and_conflicts_stay(self):
+        from profile_batch import batch_plan, select
+        keys=[f'{i:024x}' for i in range(400)]
+        s=make_state(*keys)
+        leads={k:1 for k in keys[:180]}
+        sites=set(keys[1:180])
+        receipt=dict(run='1',rows={k:([3,3,0] if i%2 else [0,0,0]) for i,k in enumerate(keys)})
+        s['recentFinancing']=[keys[1]]
+        s['companies'][keys[2]]['profileHolds']={'hold':1}
+        s['companies'][keys[3]]['company']['namesakes']=['other']
+        s['companies'][keys[4]]['status']='identity_conflict'
+        before=select(s,NOW,400,leads,coverage=receipt)
+        order,lanes=batch_plan(s,NOW,400,leads,receipt,{},homepages=sites)
+        self.assertCountEqual(order,before)
+        for k in keys[:5]:
+            self.assertNotIn(k,lanes)
+            self.assertEqual(order.index(k),before.index(k))
+        self.assertEqual(lanes[keys[5]],'single')
+        self.assertEqual(lanes[keys[6]],'discovery')
+        self.assertEqual(batch_plan(s,NOW,80,leads,receipt,{},homepages=sites)[0],order[:80])

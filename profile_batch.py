@@ -536,7 +536,7 @@ def flexible_placeholder(key,task,prior):
 
 
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
-               headings=None, published=None, held=(), legal=None):
+               headings=None, published=None, held=(), legal=None, homepages=None):
     if limit<=0:
         return [],{}
     tasks=state['companies']
@@ -549,7 +549,10 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
             or v.get('usingLastVerified') or v.get('status') in ('identity_conflict','source_conflict')}
         order_primary_leads(order,state,now,groups,fixed)
     pending=set(state.get('primaryReviewPending',()))
-    reserved=(set(leads)|set(held)|
+    # Verified homepages are discovery inputs, not dedicated assignments.
+    # Keep the same select() order for controls and all genuine reservations.
+    sites=set(homepages or ()) & set(leads)
+    reserved=((set(leads)-sites)|set(held)|
               set(state.get('recentFinancing',()))|set(state.get('deferredPublication',{})))
     directory=state.get('sourceDirectory',{}).get('links',{})
     business=state.get('businessQueue',{})
@@ -592,8 +595,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                   and not task.get('profileHolds'))
         # A queue reset is not a prior decision. Move only the scheduling
         # position of an exact empty placeholder, never its review state.
-        flexible_pending=(group=='prioritized' and flexible_placeholder(k,task,prior))
-        if (k in reserved or (k in pending and not flexible_pending) or group=='original' or (not group and not find and not retry and not fresh and (k not in archived or status=='queued'))
+        flexible_pending=((group=='prioritized' or k in sites) and flexible_placeholder(k,task,prior))
+        if (k in reserved or (k in pending and not flexible_pending) or group=='original' or (not group and k not in sites and not find and not retry and not fresh and (k not in archived or status=='queued'))
                 or prior.get('status') in ('identity_conflict','source_conflict')
                 or prior.get('usingLastVerified') or prior.get('products')
                 or status not in ('queued','rule_unmatched','fetch_error','evidence_gap')
@@ -609,8 +612,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         complete=row.count(3)
         urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()),*archived_urls(state,k,company),*retry)
         usable=[u for u in urls if safe_lead(u) and not listing_only(u) and not evidence.INVESTOR_PAGE.fullmatch(u)]
-        linked=bool(usable)
-        product_lead=any(not evidence.project_directory(u) for u in usable)
+        linked=k in sites or bool(usable)
+        product_lead=k in sites or any(not evidence.project_directory(u) for u in usable)
         bound=bool(counts.get('boundPages'))
         seen=business.get('seenLinks',{}).get(k)
         # Discovery hints never bypass fresh page retrieval and owner checks.
@@ -629,7 +632,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         lanes[k]=lane
         # Age takes precedence for maintenance so rechecks cannot starve.
         priority=() if lane=='maintenance' else (
-            k not in actionable,not (product_lead or fresh or bound),-complete,not bound,
+            k not in actionable, k not in sites, not (product_lead or fresh or bound),-complete,not bound,
             blocked_retry(result,now,urls),k not in archived,
             not linked,not seen,status=='fetch_error',
             not w.priority_company(company),task.get('attempts',0))
@@ -970,7 +973,8 @@ class ParallelReview(w.Worker):
         homepages=homepages or {}
         headings=heading_signals(self.state,legal,self.now()) if legal and coverage and limit and not self.calibrating else {}
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
-                               calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal)
+                               calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal,
+                               homepages=homepages.keys()-leads.keys())
         self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))
         reasons={}
         pending=set(self.state.get('primaryReviewPending',()))

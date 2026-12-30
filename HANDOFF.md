@@ -162,3 +162,6 @@ reserved 是配额外位置的合计。按 reservedReasons 与 coverage-sample.s
 
 ### 多来源报道日期与正式概览
 投中网游标可能落后于已入库的多来源融资。D1 写入成功后如 recent_company 报 overview 缺失，核实同一事件的交易、公司与搜索索引、sector_atlas 的 today.through 截止日。公开窗口只用有双域证明且未晚于当日的已入库报道推进，保留投中网原游标。恢复时先核对已同步的 ledger 和事件 ID，不重复写入。
+
+### 官网线索与归属冲突
+homepage_leads 只提供复查入口。先保留 select 的对照及专用位置，再让无争议、已绑定的普通官网按实际缺口竞争配额。检查 sourceTrace 和真正单缺数，不能将通道改名算提速。产品来源的 third_party 可能指向投资机构页，不能认领为企业官网。对另有全称绑定的存档目录，可独立核对原文及行业，不得解除产品冲突。美均电子用 https://www.mjecu.com/qyjs 交叉核验底盘业务，华龛生物用 https://www.cytoniche.com/3D_bionics.html 交叉核验微载体业务。行业审批仍绑定原目录逐字标题、网址、主体、原方向及指纹。
