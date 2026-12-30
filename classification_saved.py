@@ -17,7 +17,23 @@ def checked_result(root, state, run):
         return json.loads((folder/name).read_bytes())
     value=read(DATA)
     report=read('publication-report.json')
-    profile=read('profile-report.json')
+    if (folder/'profile-report.json').exists():
+        profile=read('profile-report.json')
+    else:
+        # Only a fresh fixed-review receipt can stand in for a profile run.
+        profile=read('report.json')
+        source=str(profile.get('sourceRun',''))
+        if profile.get('kind')!='fixed-review' or not re.fullmatch('[0-9]{8,14}',source):
+            raise ValueError('Missing fixed review receipt')
+        plan=json.loads((Path('classification-reviews')/(source+'.json')).read_bytes())
+        ids=profile.get('updatedIds',[])
+        if (profile.get('planHash')!=source_hash(plan) or str(plan['sourceRun'])!=source
+                or profile.get('outputHash')!=source_hash(value)
+                or not ids or sorted(set(ids))!=ids or len(ids)!=profile.get('newlyVerified')
+                or not set(ids)<={case['id'] for case in plan['cases']}
+                or any(key not in value['companies'] or profile['reviewed'].get(key)
+                       not in ('verified','reverified_checkpoint') for key in ids)):
+            raise ValueError('Fixed review changed')
     if (profile.get('run')!=run or profile.get('verifyOnly') is not False
             or report.get('status')!='checkpointed' or report.get('expectedSourceHash')!=source_hash(value)):
         raise ValueError('Not a saved, unpublished candidate')

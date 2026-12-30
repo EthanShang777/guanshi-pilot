@@ -400,6 +400,12 @@ def main():
         if os.getenv('CLASSIFICATION_CHECKPOINT_COMMAND'):
             subprocess.run(['python3', 'classification_checkpoint.py'], check=True, timeout=90)
         atomic_json(args.output, output)
+        if os.getenv('GITHUB_RUN_ID') and os.getenv('CLASSIFICATION_CHECKPOINT_COMMAND'):
+            from classification_publish import source_hash
+            report.update(run=os.environ['GITHUB_RUN_ID'], kind='fixed-review',
+                          verifyOnly=False, outputHash=source_hash(output),
+                          planHash=source_hash(plan), updatedIds=sorted(updates))
+            atomic_json(args.report, report)
 
 
 if __name__ == '__main__':

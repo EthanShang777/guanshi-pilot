@@ -155,3 +155,7 @@ The product branch changes three inputs to rule_version. Pin the recomputed vali
 ### 云端执行锁与调度核查
 guanshi_cloud_check.py 是只读预检。执行权以 Actions 实际取得并回读 codex/guanshi-publish-lock 的提交为准。分类写入任务仅从明确标为 Guanshi classification released 的提交快进，释放须核对同一运行、尝试号和作业。未知状态、取消或遗留锁先核对 Actions 和未决交付，禁止凭时间抢锁。桌面退场时使用同一释放格式。审核回放和普通选批分别核算。
 reserved 是配额外位置的合计。按 reservedReasons 与 coverage-sample.sourceTrace 分析原因，并按正式输入计算实际单缺。只有主体与根完全一致的空排队记录可以调整待主类队列的干预位，不清除任何待审状态。对照、历史、已核产品与主体冲突继续隔离。
+
+### 固定复核、融资与产品归属
+历史融资只读预检也会阻止分类发布。先完成分类及验收，再启融资预检。固定产品复核用 report.json，续发须有当次运行号、固定计划摘要、更新 ID 和输出摘要，并核对云端持久状态。缺少上述证明的旧批次只能通过正常复核重验。
+隔离还原了公开分类后，主营渲染仍会读取新的后台任务。检查 isolated-preflight.json 与当前任务、原文指纹及此前正式显示的标题或词项。只有精确匹配才保留，不能从新产品推断原主营。产品官网上的行业新闻不证明产品，进入装备领域的零部件不能归为整机。

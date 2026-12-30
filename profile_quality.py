@@ -19,6 +19,12 @@ def risk(product):
     name=(product.get('productName') or '').strip()
     text=(product.get('description') or '').strip()
     direction=product.get('direction') or ''
+    if name=='新势力' and re.search(r'新势力[”」』"]?崛起|产业变革与未来蓝图',text):
+        return 'modifier_or_headline'
+    if direction=='智能装备' and re.search(r'零部件[,， ]*进入智能装备领域',text):
+        return 'component_not_equipment'
+    if direction=='光伏' and '光伏储能' in text and '光伏' not in text.replace('光伏储能',''):
+        return 'storage_not_generation'
     # Patient education is not a manufacturer's declaration. A publisher
     # may host editorial and user-authored material on its own domain.
     if '疫苗' in direction and re.search(r'接种|预防措施|护身符|免疫规划|防疫建议',text):

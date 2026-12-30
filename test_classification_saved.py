@@ -30,3 +30,30 @@ class SavedOnly(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read()
                 p.write_bytes(original)
+
+    def test_fixed_review_requires_exact_plan_and_output(self):
+        with TemporaryDirectory() as name:
+            root=Path(name)
+            current=root/'company-classification-state/classification-state.json'
+            current.parent.mkdir()
+            current.write_bytes(b'{}')
+            folder=root/'company-classification'
+            folder.mkdir()
+            plan=json.loads(Path('classification-reviews/52677638007.json').read_bytes())
+            key=plan['cases'][0]['id']
+            value={'companies':{key:{}}}
+            (folder/DATA).write_text(json.dumps(value))
+            (folder/'publication-report.json').write_text(json.dumps(dict(
+                status='checkpointed',expectedSourceHash=source_hash(value))))
+            receipt=dict(run='123',kind='fixed-review',verifyOnly=False,sourceRun=52677638007,
+                         outputHash=source_hash(value),planHash=source_hash(plan),newlyVerified=1,
+                         updatedIds=[key],reviewed={key:'verified'})
+            def check(**changes):
+                (folder/'report.json').write_text(json.dumps(receipt|changes))
+                return checked_result(root,current,'123')
+            self.assertEqual(json.loads(check()),value)
+            for change in (dict(run='124'),dict(verifyOnly=True),dict(kind='other'),
+                           dict(updatedIds=[]),dict(reviewed={}),dict(outputHash=''),
+                           dict(planHash=''),dict(sourceRun='../bad'),dict(newlyVerified=2)):
+                with self.assertRaises(ValueError):
+                    check(**change)

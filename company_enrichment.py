@@ -379,6 +379,8 @@ def requeued_display_name(key, row, task, sources, decision):
 # 52437813205. Bind each existing display to its stable ID, both names, full
 # public introduction (including URL and term order), and original source hash.
 _RECHECK_INTROS = {
+    '3680eac948582ce1b22f2608':'54407fb63d1f34bad07a8b7088e892340308383b147eaa1f3af38ab7ae6ef000',
+    '158eb1dee154ba6eb0957123':'7978a4dd22b2050531a379253b2ece6ac68c506b22a0bd75578404eaade0866c',
     '1d053f26d9a3df638bcecf04': '2ac302d7de640560b25188cadc9b23fec6ddd72b7d47f6bd0bd90d8f3796539e',
     '1716690ac447f1b61be4ca98': 'f34192e5b93b5b7d0457fb693de27c0bd9d881146a0f279884a3eaeac5eee081',
     'dbf0c4a7797a4eba614f5b74': 'e7a15b620350ecbb986f7a3ba52436418e66e63704db8bbcd118ada2f04f842a',
@@ -390,6 +392,57 @@ _RECHECK_INTROS = {
     '91df2572e7a2493ade7feecf': 'f5182e1d2822a3de547484094e2ae342daaffacb9550bb22c2a2bd368cc109ec',
     'b6d76b78054aee6b0dee6a19': 'ed537dd0f53b24f8778ea73b3988d88328ee3fad3029cce2cb085edadf1445f9',
 }
+
+
+def retained_h12(k,row,task,state,sources,prior,recheck):
+    """Retain the exact published text independently of a new product scan."""
+    from daily_profile import identity_conflict
+    company=task.get('company') or {}
+    current=task.get('result') or {}
+    public=row.get('classification') or {}
+    if (not task.get('active') or task.get('profileHolds') or task.get('quarantinedClassifications')
+            or company.get('id')!=k or not row.get('registeredName') or identity_conflict(row)
+            or company.get('registeredName') not in ('',None,row['registeredName'])
+            or any(obj.get(f) for obj in (row,company) for f in
+                   ('namesakes','redirect','identityCandidates','legalCandidates','identityWarning'))
+            or any(x.get('companyId')!=k or x.get('name')!=row['name']
+                   or x.get('rootId')!=row.get('primaryId')
+                   or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for x in (company,current,public))):
+        return
+    if k=='3680eac948582ce1b22f2608':
+        entry=public_statements().get(k,{})
+        checks=current.get('sourceAssessments') or []
+        if (sources or task.get('lastVerified') or k in state['primaryReviewPending']
+                or task.get('status')!='identity_conflict' or current.get('status')!='identity_conflict'
+                or public.get('status') not in ('queued','identity_conflict')
+                or row['primaryId']!='robotics-automation' or not product_source_gap(task,row)
+                or public.get('products') or current.get('products') or len(checks)!=1
+                or checks[0].get('companyId')!=k or checks[0].get('kind')!='unresolved'
+                or checks[0].get('url')!='https://www.36kr.com/p/2902650272537473'
+                or entry.get('legal')!=row['registeredName'] or entry.get('name')!=row['name']):
+            return
+        expected=dict(title=entry['title'],url=entry['url'])
+        digest=entry['hash']
+    elif k=='158eb1dee154ba6eb0957123':
+        url=ISSUER.format('688058')
+        codes=state['sourceDirectory']['tickers']
+        if (set(sources)!={url} or codes.get(k)!='688058' or list(codes.values()).count('688058')!=1
+                or row['primaryId']!='software-enterprise' or task.get('status')!='multi_business'
+                or current.get('status')!='multi_business' or not current.get('products')
+                or public.get('status') not in ('rule_unmatched','multi_business')):
+            return
+        _,terms,digest=sources[url]
+        expected=dict(terms=terms,url=url)
+    else:
+        return
+    payload=[k,row['name'],row['registeredName'],expected,digest]
+    if sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!=_RECHECK_INTROS[k]:
+        return
+    if recheck is not None:
+        recheck.add(k)
+    if (prior or {}).get(k)==expected:
+        return dict(expected,hash=digest)
 
 
 def retained_scan_intro(k,row,task,sources,prior,recheck):
@@ -1076,6 +1129,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
                   and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                   and not public.get('products'))
+        if (k in ('3680eac948582ce1b22f2608','158eb1dee154ba6eb0957123')
+                and k not in isolated and k not in statements and k not in state.get('deferredPublication',{})
+                and repeated[normalized_name(names[k])]==1):
+            saved=retained_h12(k,row,task,state,sources,prior,recheck)
+            if saved:
+                yield k,'retained',saved
+                continue
         if (k not in isolated and k not in statements and repeated[normalized_name(names[k])]==1
                 and task.get('status')=='queued'):
             retained=retained_reset(k,row,task,state,sources,prior,recheck)
