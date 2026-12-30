@@ -141,3 +141,10 @@ industry_v2.py 和 profile_subsectors.py 同批推送会同时触发日更与分
 In classification 52619203168 the comparison label in coverage-sample was reserved for 11 of 15 actual single-lane searches. Use sourceTrace.lane (or a same-run batchObservation with no older merged assignments) for dispatch, and attempted for controls. Empty seedSourceUrls and missing fetchErrors do not establish whether a search ran. The alternate Bing query only replaces a future due lookup after a parsed no-candidates response with identical company, legal name and input fingerprint. It does not make a second request or approve a product. Treat absent traces from older runs as unknown.
 
 The product branch changes three inputs to rule_version. Pin the recomputed validator alongside its immediately preceding live version before running test_review16. Do not edit the fixed evidence lock or reset attempts. Both 52591353666 and 52619203168 have three attempts, no acceptedRun and 39 protected IDs. The 42 target products cannot be counted as verified from those snapshots.
+
+## 2026-12-30 批次回放与验收
+
+- 产品规则重排会让任务暂时变为 queued。不能用空任务清除已验主营。只有当前主体、证据池、发布记录及审核摘要都与历史一致时才保留原文。业务标题和产品核验分开计数。库存变化后 batchObservation 可能不存在，空值不代表上一批仍有效。
+- 单缺配额的分母是扣除受保护任务后的可调名额。统计时再用选批输入的逐户评级重算实际单缺。资料重发的 attempted 为零，跨批归因须关联原始 coverage-sample 与前后正式站回执。
+- Dots 的新增融资标签与企业原主分类可能分属不同维度。预检要同时核对 profileDecisions 和 subsectorDecisions。保留融资原始行业，只有主体、来源、历史事件逐项匹配才复用企业分类。
+- Pages 已部署但验收未通过时，先核对正式版本、完整记录、入库回执和历史确认，不能据失败状态重复写入。共同投资方可能因新增事件移到第二页，展开后再按机构、企业和事件链接验收。
