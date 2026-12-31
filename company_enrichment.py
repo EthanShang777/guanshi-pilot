@@ -725,6 +725,224 @@ def reviewed_disclosure(key, row, state, sources, *, retaining=False):
 
 
 @lru_cache(maxsize=1)
+def paired_reviews():
+    return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('pairedReviews', {})
+
+
+def pair_pin(key, review):
+    values = [key,{k:v for k,v in review.items() if k!='pin'}]
+    return sha256(json.dumps(values,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+
+def pair_detail(key):
+    """One reviewed business line shared by both captures, on the existing industry branch."""
+    item = paired_reviews().get(key)
+    if not item or not item.get('direction') or item.get('pin')!=pair_pin(key,item):
+        return
+    term = item['direction']
+    if (not HASH.fullmatch(item.get('original','')) or not HASH.fullmatch(item.get('digest',''))
+            or term not in item['title'] or not clean(term) or not item.get('group')):
+        return
+    return dict(method='issuer_pair',root=item['root'],raw=item['raw'],group=item['group'],
+                direction=term,legal=item['legal'],url=ISSUER.format(item['code']),hash=item['original'])
+
+
+def paired_issuer(key, state, row):
+    """Revalidate the live ID, legal name, unique exchange symbol and any earlier terms."""
+    from business_queue import issuer_statement_current, suitable
+    from profile_sources import identity
+    item = paired_reviews().get(key)
+    if not item or item.get('pin')!=pair_pin(key,item):
+        return
+    code = item['code']
+    task = state['companies'].get(key,{})
+    company = task.get('company') or {}
+    result = task.get('result') or {}
+    legal = item['legal']
+    check = state.get('issuerChecks',{}).get(key,{})
+    fact = check.get('fact') or {}
+    if (not re.fullmatch('[036][0-9]{5}',code) or not LEGAL.fullmatch(legal)
+            or not HASH.fullmatch(item.get('digest','')) or not HASH.fullmatch(item.get('fieldPin',''))
+            or item['name']!=row.get('name') or re.match(r'^\*?ST|^退市',item['name'])
+            or not issuer_statement_current(key,row,state,dict(issuerCode=code))
+            or company.get('id')!=key or company.get('registeredName') not in ('',None,legal)
+            or task.get('profileHolds') or task.get('lastVerified')
+            or task.get('status') not in ('queued','fetch_error','evidence_gap','rule_unmatched')
+            or task.get('status')!=result.get('status')
+            or not clean(item['title'],True) or not suitable(item['title'])
+            or any(x.get('companyId')!=key or x.get('name')!=item['name'] or x.get('rootId')!=item['root']
+                   or any(x.get(f) for f in ('products','evidence','verifiedAt','usingLastVerified',
+                                            'identityWarning','identityCandidates','legalCandidates','namesakes','redirect'))
+                   or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for x in (company,result))):
+        return
+    if item.get('original'):
+        if (check.get('code')!=code or fact.get('url')!=ISSUER.format(code)
+                or check.get('identity')!=identity(legal) or fact.get('hash')!=item['original']
+                or not fact.get('terms') or item['termsPin']!=sha256(json.dumps(fact['terms']).encode()).hexdigest()
+                or (item.get('direction') and not any(item['direction'] in t for t in fact['terms']))):
+            return
+    elif check or item.get('direction'):
+        return
+    return item
+
+
+def paired_statement(key, state, row, sources):
+    item = paired_issuer(key,state,row)
+    if not item or (row.get('registeredName'),row.get('primaryId'),row.get('sub'))!=(
+            item['legal'],item['root'],item['raw']):
+        return
+    code = item['code']
+    anchor = ('https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code
+              if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
+    current = row.get('classification') or {}
+    if (anchor not in (row.get('nameSources') or []) or current.get('name')!=item['name']
+            or current.get('companyId')!=key or current.get('rootId')!=item['root']
+            or current.get('status') not in ('queued','fetch_error','evidence_gap','rule_unmatched')
+            or any(current.get(f) for f in ('products','evidence','verifiedAt','usingLastVerified'))
+            or (current.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
+        return
+    previous = {}
+    if item.get('original'):
+        fact = state['issuerChecks'][key]['fact']
+        previous = {fact['url']:(None,fact['terms'],fact['hash'])}
+    if previous==sources:
+        return dict(title=item['title'],url='https://basic.10jqka.com.cn/'+code+'/company.html',hash=item['digest'])
+
+
+@lru_cache(maxsize=1)
+def original_reviews():
+    return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('originalReviews', {})
+
+
+def original_review_pin(key, row, task, item):
+    """Pin the reviewed evidence, profile, and independent product assessment."""
+    result = task['result']
+    fields = [key,row['name'],row.get('registeredName'),row['primaryId'],row['sub'],
+              {k:v for k,v in item.items() if k!='pin'},result.get('inputFingerprint'),
+              result.get('status'),result.get('checkedAt'),result.get('reason'),result.get('sourceAssessments')]
+    return sha256(json.dumps(fields,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+
+def original_statement(key, row, task):
+    """Review a business statement independently of official product attribution.
+
+    A regulatory filing may cover several companies. Require the reviewed
+    legal-name reference and the exact business page, including for aliases.
+    Never credit a product, promote a website or clear an unresolved task.
+    """
+    from business_queue import suitable, allowed
+    from classification_worker import source_urls
+    item = original_reviews().get(key)
+    legal = row.get('registeredName') or row.get('name')
+    company = task.get('company') or {}
+    result = task.get('result') or {}
+    public = row.get('classification') or {}
+    status = task.get('status')
+    if (not item or task.get('active') is not True or task.get('lastVerified')
+            or task.get('profileHolds') or task.get('quarantinedClassifications')
+            or status not in ('fetch_error','identity_conflict','evidence_gap','queued','rule_unmatched')
+            or company.get('id')!=key or not LEGAL.fullmatch(legal or '')
+            or not row.get('sub') or row.get('primaryId') in (None,'','unknown')
+            or company.get('registeredName') not in (None,'',legal)
+            or item.get('legal')!=legal or not clean(item.get('title'), True) or not suitable(item['title'])
+            or any(x.get(f) for x in (row,company,task,public,result) for f in
+                   ('redirect','namesakes','legalCandidates','identityCandidates','identityWarning'))
+            or any(x.get('name')!=row.get('name') or x.get('companyId')!=key
+                   or x.get('rootId')!=row['primaryId'] for x in (company,public,result))
+            or any(x.get('status')!=status or x.get('products') or x.get('evidence')
+                   or x.get('usingLastVerified') or x.get('verifiedAt')
+                   or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for x in (public,result))
+            or not result.get('checkedAt') or not result.get('inputFingerprint')
+            or any(result.get(f)!=public.get(f) for f in ('checkedAt','inputFingerprint','reason'))):
+        return
+    if status=='identity_conflict':
+        checks = result.get('sourceAssessments') or []
+        if (not checks or not product_source_gap(task,row) or any(
+                check.get('companyId')!=key or check.get('kind') not in ('third_party','unresolved')
+                for check in checks)):
+            return
+    references = item.get('references') or []
+    active = set(source_urls(row))
+    if not references or any(
+            ref.get('url') not in active or not ref['url'].startswith('https://') or not allowed(ref['url'])
+            or not HASH.fullmatch(ref.get('digest','')) or not HASH.fullmatch(ref.get('context',''))
+            or not ref.get('pages') or any(type(v)!=int or not 1<=v<=280 for v in ref['pages'])
+            for ref in references):
+        return
+    if item.get('pin')!=original_review_pin(key,row,task,item):
+        return
+    main = references[0]
+    link = main['url']
+    if link.partition('?')[0].lower().endswith('.pdf'):
+        link += '#page='+str(main['pages'][0])
+    return dict(title=item['title'],url=link,hash=main['digest'])
+
+
+@lru_cache(maxsize=1)
+def product_statements():
+    return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('productStatements', {})
+
+
+def product_statement_pin(key, row, task, check, entry):
+    result = task['result']
+    fields = [key, row['name'], row['registeredName'], row['primaryId'], row['sub'],
+              check['code'], check['identity'], check['fact'], entry['title'], entry['url'],
+              result['evidence'], result['products'], result['sourceAssessments']]
+    return sha256(json.dumps(fields, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def product_statement(key, row, state, sources):
+    """A signed official portfolio can explain an issuer's terms without choosing a SKU."""
+    from business_queue import allowed, issuer_statement_current, suitable
+    from profile_sources import identity
+    entry = product_statements().get(key)
+    task = state['companies'].get(key, {})
+    company = task.get('company') or {}
+    result = task.get('result') or {}
+    public = row.get('classification') or {}
+    check = state['issuerChecks'].get(key, {})
+    fact = check.get('fact') or {}
+    code = check.get('code') or ''
+    legal = row.get('registeredName')
+    root = row.get('primaryId')
+    if (not entry or not LEGAL.fullmatch(legal or '') or not root or root=='unknown' or not row.get('sub')
+            or not re.fullmatch('[036][0-9]{5}', code) or check.get('identity') != identity(legal)
+            or not issuer_statement_current(key, row, state, dict(issuerCode=code))
+            or company.get('registeredName') not in ('', None, legal)
+            or task.get('profileHolds') or task.get('lastVerified') != result
+            or task.get('status') != result.get('status') or task['status'] not in ('multi_business','verified')
+            or public.get('status') not in ('queued',task['status']) or public.get('usingLastVerified')
+            or any(x.get('name')!=row['name'] or x.get('companyId')!=key or x.get('rootId')!=root
+                   or x.get('identityWarning') or x.get('legalCandidates')
+                   or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for x in (public,result,company))
+            or fact.get('url') != ISSUER.format(code) or not HASH.fullmatch(fact.get('hash',''))
+            or not fact.get('terms') or sources != {fact['url']:(None,fact['terms'],fact['hash'])}):
+        return
+    url, title = entry['url'], entry['title']
+    proofs = result.get('evidence') or []
+    products = result.get('products') or []
+    if (not clean(title,True) or not suitable(title) or not allowed(url) or not url.startswith('https://')
+            or not any(t in title for t in fact['terms']) or len(proofs)!=1 or not products):
+        return
+    proof = proofs[0]
+    owner = proof.get('subjectQuote') or ''
+    if (not proof.get('id') or not proof.get('quote') or proof.get('url')!=url
+            or proof.get('sourceKind')!='official_product' or legal not in owner
+            or not HASH.fullmatch(proof.get('contentHash',''))
+            or not any(x.get('companyId')==key and x.get('url')==x.get('sourceUrl')==url
+                       and x.get('kind')=='official' and x.get('method')=='copyright'
+                       and x.get('ownerQuote')==owner for x in result.get('sourceAssessments',[]))
+            or any(not p.get('factsVerified') or not p.get('pathVerified') or p.get('rootId')!=root
+                   or p.get('evidenceRefs')!=[proof['id']] for p in products)
+            or product_statement_pin(key,row,task,check,entry)!=entry.get('pin')):
+        return
+    return dict(title=title, url=url, hash=proof['contentHash'])
+
+
+@lru_cache(maxsize=1)
 def approved_issuer_fields():
     return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('completeFields', {})
 
@@ -1574,7 +1792,7 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             continue
         statements[k]=entry
         pool.setdefault(k,{})
-    for key in (public_statements().keys() | exchange_originals().keys() | _EXCHANGE_PRIOR.keys()) & rows.keys():
+    for key in (paired_reviews().keys() | original_reviews().keys() | public_statements().keys() | exchange_originals().keys() | _EXCHANGE_PRIOR.keys()) & rows.keys():
         if key not in pool and key not in state.get('deferredPublication',{}):
             pool[key]={}
     pending = set(state['primaryReviewPending'])
@@ -1635,6 +1853,18 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 or task.get('active') is False):
             yield k,'identity',None
             continue
+        if (k in paired_reviews() and k not in statements and k not in pending
+                and k not in state.get('deferredPublication',{})):
+            supported = paired_statement(k,state,row,sources)
+            if supported:
+                yield k,'headline',supported
+                continue
+        if (k in original_reviews() and not sources and k not in statements and k not in pending
+                and k not in state.get('deferredPublication',{})):
+            original = original_statement(k, row, task)
+            if original:
+                yield k,'headline',original
+                continue
         reviewed=public_statements().get(k,{})
         if reviewed.get('cachedTicker'):
             if k not in statements and k not in pending and k not in state.get('deferredPublication',{}):
@@ -1790,6 +2020,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                     if (old.get('title'),old.get('url'))==(saved['title'],saved['url']):
                         yield k,'retained',saved
                         continue
+        if not headlines and k not in statements and k in product_statements():
+            reviewed_product = product_statement(k, row, state, sources)
+            if reviewed_product:
+                yield k, 'headline', reviewed_product
+                continue
         if not headlines and k not in statements and k in approved_issuer_fields():
             field = complete_issuer_field(k, row, state, sources)
             previous = (prior or {}).get(k, {})

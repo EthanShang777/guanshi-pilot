@@ -1969,9 +1969,21 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if decisions:
         value['profileDecisions']=decisions
     from company_classification import public_index
+    # Independent issuer summaries can refine one missing level only when
+    # both original captures agree. Never resolve a competing product here.
+    from company_enrichment import paired_reviews, pair_detail, paired_issuer
+    paired = {}
+    for k in paired_reviews().keys() & stocks.keys() & inventory.keys():
+        detail = pair_detail(k)
+        if (detail and k not in frozen and k not in conflicts and k not in extra
+                and k not in sources and k not in facts and k not in ambiguous
+                and not inventory[k].get('identityWarning')
+                and paired_issuer(k,state,inventory[k])
+                and stocks[k]==state['issuerChecks'][k].get('fact')):
+            paired[k] = detail
     details,missing,progress,level_report=levels.decide(inventory,live,decisions,public_index(value),
         sources,facts,frozen,state.get('subsectorProgress',{}),extra,conflicts,legal,
-        retained=old_details,bindings=bindings)
+        retained=old_details,bindings=bindings,paired_details=paired)
     if details:
         value['subsectorDecisions']=details
     retained_paths=retain_reviewed_paths(value,prior,state,inventory,live,bindings,frozen|set(conflicts),now)
@@ -1996,7 +2008,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                 level_report[tag]['newVsCheckpoint']+=1
     applied={k for k,d in details.items() if d.get('url')}
     direct_ids={k for k in applied if details[k].get('method','header') in ('header','intro')}
-    listed_ids={k for k in applied if details[k].get('method')=='listed'}
+    listed_ids={k for k in applied if details[k].get('method') in ('listed','issuer_pair')}
     checks.update(appliedNew=len(direct_ids & attempted_ids),appliedReused=len(direct_ids-attempted_ids))
     market.update(appliedNew=len(listed_ids & new_stocks),appliedReused=len(listed_ids-new_stocks))
     upstream=set(sources)-discovery['added']

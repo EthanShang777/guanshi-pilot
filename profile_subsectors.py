@@ -773,7 +773,7 @@ REVIEWED_BUSINESS = {
 
 
 def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
-           supplemental=None, conflicts=(), legal_names=None, *, retained=None, bindings=None):
+           supplemental=None, conflicts=(), legal_names=None, *, retained=None, bindings=None, paired_details=None):
     live_counts, projected, decisions, missing = {}, {}, {}, {}
     changes = Counter()
     for key,row in inventory.items():
@@ -826,6 +826,14 @@ def decide(inventory, live, profiles, entries, sources, facts, frozen, previous,
                     hold=heading_hold(key,r,label,sources[key][0],fact)
                     if hold:
                         reason='reviewHeading:'+hold
+            paired = (paired_details or {}).get(key)
+            if (paired and key not in conflicts and not extra and not proof and not fact
+                    and reason == 'needsEvidence' and not paths and depth(r, group, direction)<3
+                    and (legal_names or {}).get(key)==paired['legal']
+                    and (r,label,group)==(paired['root'],paired['raw'],paired['group'])):
+                validate(paired,key)
+                direction = paired['direction']
+                proof = {field:paired[field] for field in ('method','legal','url','hash')}
             reviewed = REVIEWED_BUSINESS.get(key)
             if key in directory_paths.STATEMENTS and key not in conflicts:
                 reviewed = directory_paths.statement_path(key, row, profiles.get(key, {}), entries.get(key, {}))
@@ -878,7 +886,12 @@ def validate(d, key=None):
     group,direction=d['group'],d['direction']
     if depth(root,group,direction)<=depth(root,base['group'],base['direction']):
         raise ValueError('No additional company detail')
-    if d.get('method') == 'reviewed':
+    if d.get('method') == 'issuer_pair':
+        from company_enrichment import pair_detail
+        if (not key or pair_detail(key)!=d or group!=base['group']
+                or depth(root,*source_path(root,raw))>=3):
+            raise ValueError('Issuer detail differs from the reviewed pair')
+    elif d.get('method') == 'reviewed':
         if d != REVIEWED_BUSINESS.get(key) and d != directory_paths.STATEMENTS.get(key, (None, None))[1]:
             raise ValueError('Reviewed business evidence does not match this company')
     elif d.get('method'):
