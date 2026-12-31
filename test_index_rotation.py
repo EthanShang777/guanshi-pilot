@@ -74,3 +74,29 @@ class SnippetRouting(TestCase):
         audit={}
         self.assertEqual(destinations(f,owner,'星河互联',time.monotonic()+10,audit),['https://example.org/'])
         self.assertEqual(audit['bingItems'],dict(read=4,unrelated=1,filtered=1,duplicate=1,accepted=1,byDescription=3))
+
+class IssuerRoute(TestCase):
+    def test_issuer_field_is_only_a_lead(self):
+        from profile_batch import issuer_destination
+        import profile_sources as ps
+        from unittest.mock import Mock
+        legal='北京星河互联科技股份有限公司'
+        code='600001'
+        ref=ps.SINA.format(code)
+        text='星河(600001) 新浪财经 公司名称: '+legal+' 公司英文名称: X 公司网址: www.example.org 主营业务: 软件研发'
+        row=dict(name='星河',registeredName=legal,nameSources=[
+            'https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code])
+        task=dict(active=True,company=dict(id=A,companyId=A,name='星河'))
+        f=Mock(pending={ref:None})
+        def check(r=row,t=task,body=text):
+            f.page.return_value=dict(text=body,finalUrl=ref,contentHash='a'*64)
+            return issuer_destination(A,code,legal,r,t,f,NOW,{})
+        self.assertEqual(check(),dict(row,nameSources=['https://www.example.org/',*row['nameSources']]))
+        for r in (dict(row,namesakes=['X']),dict(row,nameSources=[]),dict(row,registeredName='他公司')):
+            self.assertIs(check(r),r)
+        for t in (dict(task,profileHolds=['x']),dict(task,result=dict(fetchErrors=[dict(reason='HTTP 403')]))):
+            self.assertIs(check(t=t),row)
+        self.assertEqual(f.page.call_count,1)
+        for body in (text.replace(legal,'其他有限公司'),text.replace(code,'600002'),
+                     text+' 公司网址: www.other.org ',text.replace('example.org','qcc.com')):
+            self.assertIs(check(body=body),row)

@@ -594,6 +594,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     buckets=defaultdict(list)
     slots=[]
     actionable=set()
+    tickers=state.get('sourceDirectory',{}).get('tickers',{})
+    unique=Counter(tickers.values())
     for i,k in enumerate(order):
         task=tasks[k]
         company=task['company']
@@ -641,7 +643,10 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         complete=row.count(3)
         urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()),*archived_urls(state,k,company),*retry)
         usable=[u for u in urls if safe_lead(u) and not listing_only(u) and not evidence.INVESTOR_PAGE.fullmatch(u)]
-        linked=k in sites or bool(usable)
+        named_issuer=bool(registered and LEGAL.fullmatch(registered)
+                          and re.fullmatch('[036][0-9]{5}',tickers.get(k,''))
+                          and unique[tickers[k]]==1 and not blocked_retry(result,now,urls))
+        linked=k in sites or bool(usable) or named_issuer
         product_lead=k in sites or any(not evidence.project_directory(u) for u in usable)
         bound=bool(counts.get('boundPages'))
         seen=business.get('seenLinks',{}).get(k)
@@ -661,7 +666,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         lanes[k]=lane
         # Age takes precedence for maintenance so rechecks cannot starve.
         priority=() if lane=='maintenance' else (
-            k not in actionable, k not in sites, not (product_lead or fresh or bound),-complete,not bound,
+            k not in actionable, k not in sites, not (product_lead or fresh or bound),not named_issuer,-complete,not bound,
             blocked_retry(result,now,urls),k not in archived,
             not linked,not seen,status=='fetch_error',
             not w.priority_company(company),task.get('attempts',0))
@@ -1009,6 +1014,43 @@ class ProductReview(w.Worker):
         return pages,errors
 
 
+def issuer_destination(k,code,legal,row,task,fetcher,now,report):
+    """Route via a named issuer field. The worker still checks the site independently."""
+    from website_index import declared_site, allowed
+    from recent_company import safe_lead
+    co=task.get('company') or {}
+    prev=task.get('result') or {}
+    anchor=('https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code
+            if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
+    if (not re.fullmatch('[036][0-9]{5}',code) or anchor not in row.get('nameSources',[])
+            or row.get('registeredName')!=legal or not LEGAL.fullmatch(legal or '')
+            or co.get('registeredName') not in (None,'',legal)
+            or co.get('name')!=row.get('name') or co.get('companyId')!=k or co.get('id')!=k
+            or row.get('id',k)!=k or row.get('companyId',k)!=k or not allowed(row)
+            or any(o.get(f) for o in (co,row) for f in ('namesakes','redirect','identityWarning',
+                   'legalCandidates','identityCandidates','websiteUrl','website','officialWebsite'))
+            or any(task.get(f) for f in ('profileHolds','lastVerified','quarantinedClassifications'))
+            or prev.get('products') or prev.get('evidence') or task.get('active') is not True
+            or (prev.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+            or any(a.get('kind') not in ('regulatory','third_party') for a in prev.get('sourceAssessments',[]))
+            or any(re.search('403|429|paused',e.get('reason','')) for e in prev.get('fetchErrors',[]))):
+        return row
+    ref=evidence.SINA.format(code)
+    report['issuerRoute']='cached' if ref in fetcher.pending else 'read'
+    try:
+        page=fetcher.page(ref,now)
+        url=declared_site(legal,code,page)
+        if (not url or safe_lead(url)!=url or url in co.get('seedSourceUrls',[])
+                or url in {e.get('url') for e in prev.get('fetchErrors',[])}):
+            report['issuerRoute']='no_new_site'
+            return row
+    except (w.FetchError,ValueError,KeyError,OSError):
+        report['issuerRoute']='unavailable'
+        return row
+    report['issuerRoute']+='_lead'
+    return dict(row,nameSources=[url,*row['nameSources']])
+
+
 def pause_unavailable_indexes(fetcher, providers, audit, failures):
     """Under the search lock, count transport failures per host for this pass only."""
     from urllib.parse import urlsplit
@@ -1067,6 +1109,20 @@ class ParallelReview(w.Worker):
         search_lock=Lock()
         search_failures=Counter()
         searches=0
+        import business_queue
+        codes=self.state.get('sourceDirectory',{}).get('tickers',{})
+        frequency=Counter(codes.values())
+        # SharedFetcher rate limits, coalesces identical issuer reads and pauses on access limits.
+        issuer_keys=set()
+        if coverage and isinstance(self.fetcher,business_queue.SharedFetcher):
+            for key in batch:
+                if (lanes.get(key) in ('single','double','discovery') and key not in homepages and key not in leads and key in (legal or {})
+                        and key in codes and frequency[codes[key]]==1 and key not in held
+                        and key not in self.state.get('deferredPublication',{})
+                        and self.state['companies'][key]['status'] in ('queued','fetch_error','identity_conflict','evidence_gap')):
+                    issuer_keys.add(key)
+                    if len(issuer_keys)>=48:
+                        break
         def one(k):
             if self.monotonic()>=self.deadline-30:
                 return
@@ -1142,6 +1198,13 @@ class ParallelReview(w.Worker):
                             return dict(source,nameSources=[u,*source.get('nameSources',[])])
                     return source
                 local.profile=discover_profile
+            if k in issuer_keys:
+                def issuer_profile(t):
+                    row=ProductReview.profile(local,t)
+                    if not local.identity_row or self.monotonic()>=self.deadline-60:
+                        return row
+                    return issuer_destination(k,codes[k],legal[k],row,t,self.fetcher,self.now(),local.report)
+                local.profile=issuer_profile
             original_company=task['company']
             if hints:
                 seeds=list(dict.fromkeys([*original_company.get('seedSourceUrls',[]),*hints]))
@@ -1172,7 +1235,7 @@ class ParallelReview(w.Worker):
                     if coverage and report['attempted']:
                         lane=lanes.get(k,'reserved')
                         self.coverage_sample.setdefault('sourceTrace',{})[k]=dict(
-                            lane=lane, reservation=reasons.get(k),
+                            lane=lane, reservation=reasons.get(k), issuerRoute=report.get('issuerRoute'),
                             homepageCandidate=k in homepages, homepageBound=bool(report.get('homepageBound')),
                             index=report.get('indexSkip') or
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
