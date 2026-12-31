@@ -1,6 +1,6 @@
 """Read original websites cited in financing and investor records for review.
 
-Only direct public references pinned by the repository are eligible. An excerpt
+Only reviewed identities and public source channels are eligible. An excerpt
 is a lead, never an ownership decision or an input to the publication worker.
 """
 from collections import defaultdict
@@ -21,7 +21,7 @@ BUSINESS = re.compile(r'主营业务|主要业务|主要从事|核心产品|主�
 DENIED = re.compile(r'access denied|captcha|just a moment|请完成验证|访问过于频繁', re.I)
 
 
-def links(k, identity, row, plan):
+def eligible(k, identity, row, plan):
     name, legal, sites = identity
     cur = row.get('classification') or {}
     if (sites or cur.get('companyId') != k or row.get('name') != name
@@ -29,7 +29,7 @@ def links(k, identity, row, plan):
             or re.match(r'^\*?ST|^退市', name)
             or cur.get('status') == 'source_conflict'
             or any(row.get(x) for x in ('redirect','namesakes','identityCandidates','legalCandidates','identityWarning'))):
-        return []
+        return False
     if 'unboundProduct' in plan:
         # Additional original references for independent inspection only.
         # Keep the product attribution conflict and its original version intact.
@@ -41,8 +41,16 @@ def links(k, identity, row, plan):
                 or cur.get('reason') not in (
                     '当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。',
                     '已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。')):
-            return []
+            return False
     elif cur.get('status') == 'identity_conflict':
+        return False
+    if plan.get('anchor') and plan['anchor'] not in (row.get('nameSources') or ()):
+        return False
+    return True
+
+
+def links(k, identity, row, plan):
+    if not eligible(k,identity,row,plan):
         return []
     direct = {u for u in w.source_urls(row) if sha256(u.encode()).hexdigest() in plan['allowed']}
     return sorted(u for u in direct.union(plan['links']) if u.startswith('https://') and allowed(u))
@@ -94,24 +102,74 @@ def fetch(reader, url):
     return page['contentHash'], [page['text']]
 
 
+# Only established direct project, press and disclosure pages. Results of
+# discovery are private leads, never parsed as ownership evidence themselves.
+PUBLISHERS = ('pedaily.cn','36kr.com','chinaventure.com.cn','itjuzi.com','iyiou.com',
+              'lieyunwang.com','stcn.com','yicai.com','jiemian.com','huxiu.com',
+              'cyzone.cn','eeo.com.cn','cninfo.com.cn','sse.com.cn','szse.cn',
+              'hkexnews.hk','cnstock.com','news.cn','people.com.cn','prnasia.com',
+              'thepaper.cn','cs.com.cn','caixin.com','vbdata.cn',
+              'leiphone.com','qimingvc.com','matrixpartners.com.cn','gov.cn',
+              'finance.sina.com.cn','jjckb.cn','eastmoney.com','tmtpost.com')
+
+
+def discover(names, plan, until, excluded):
+    from site_cloud import Channel
+    channel = Channel('naver')
+    result = {}
+    for k, (name,legal,_) in names.items():
+        stamp = sha256(json.dumps([k,name,legal],ensure_ascii=False).encode()).hexdigest()
+        if plan[k].get('discovery') != stamp or len(legal)>45 or len(name)<3:
+            continue
+        found = channel.lookup(dict(name=legal,legal=legal),until)
+        docs = []
+        for title,url,context,_ in found['pages']:
+            if (not url.startswith('https://') or not allowed(url) or not urlsplit(url).path.strip('/')
+                    or (legal not in context and name not in title) or url in docs):
+                continue
+            host = urlsplit(url).hostname
+            if host in excluded or not any(host==h or host.endswith('.'+h) for h in PUBLISHERS):
+                continue
+            docs.append(url)
+            if len(docs)>=3:
+                break
+        result[k]=dict(status=found['status'], documents=docs)
+    return result
+
+
 def collect(data):
     reader = SharedFetcher()
     plan = json.loads(Path('site-reference-review.json').read_bytes())
     if not data.keys() <= plan.keys() or len(data) > 160:
         raise ValueError('unreviewed batch')
+    discovery = {}
     def check(k):
         shard = urljoin(w.DEFAULT_BASE,'records/company-'+k[:2]+'.json')
-        return k, links(k, data[k], reader.json(shard).get(k,{}), plan[k])
+        row = reader.json(shard).get(k,{})
+        if 'discovery' in plan[k]:
+            # Verify that this exact profile is still qualified before searching.
+            if eligible(k,data[k],row,plan[k]):
+                return k, None
+            return k, []
+        return k, links(k, data[k], row, plan[k])
     citations = defaultdict(set)
     lanes = defaultdict(lambda: defaultdict(set))
     with ThreadPoolExecutor(max_workers=4) as pool:
         for k, urls in pool.map(check, data):
+            if urls is None:
+                discovery[k] = data[k]
+                continue
             for url in urls:
                 doc, _, page = url.partition('#')
                 lanes[urlsplit(url).hostname][doc].add(k)
                 if re.fullmatch(r'page=[1-9][0-9]{0,3}',page):
                     citations[doc,k].add(int(page[5:]))
-    until = time.monotonic()+750
+    excluded = set(plan.get('_pausedHosts',[]))
+    leads = discover(discovery,plan,time.monotonic()+440,excluded) if discovery else {}
+    for k, result in leads.items():
+        for url in result['documents']:
+            lanes[urlsplit(url).hostname][url.partition('#')[0]].add(k)
+    until = time.monotonic()+700
     def lane(host):
         paused = False
         output = {}
@@ -135,4 +193,4 @@ def collect(data):
         return output
     with ThreadPoolExecutor(max_workers=6) as pool:
         documents = {u:v for results in pool.map(lane,lanes) for u,v in results.items()}
-    return dict(documents=documents, parser=bool(shutil.which('pdftotext')), requested=sorted(data))
+    return dict(documents=documents, discoveries=leads, parser=bool(shutil.which('pdftotext')), requested=sorted(data))

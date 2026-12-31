@@ -44,3 +44,20 @@ class References(unittest.TestCase):
         for change in [dict(status='queued'),dict(checkedAt='now'),dict(reason='other'),dict(products=[1])]:
             row = dict(self.row,classification=dict(cur,**change))
             self.assertEqual([],r.links('x',self.identity,row,self.plan))
+
+    def test_discovery_rejects_weak_or_unapproved_links(self):
+        k = 'x'
+        n,l = '甲乙丙','甲乙丙有限公司'
+        stamp = sha256(r.json.dumps([k,n,l],ensure_ascii=False).encode()).hexdigest()
+        data = {k:[n,l,[]]}
+        plan = {k:dict(discovery=stamp)}
+        ok = 'https://36kr.com/p/123'
+        with patch('site_cloud.Channel') as ch:
+            ch.return_value.lookup.return_value=dict(status='ok',pages=[
+              [n,ok,'',[]],['无关','https://36kr.com/p/222','',[]],
+              [n,'https://36kr.com.other.org/p/3',l,[]],
+              [n,'https://www.qcc.com/1',l,[]],[n,'https://x.pedaily.cn/y',l,[]]])
+            found = r.discover(data,plan,1,{'x.pedaily.cn'})
+            self.assertEqual([ok],found[k]['documents'])
+            self.assertEqual({},r.discover({k:[n,'其他有限公司',[]]},plan,1,set()))
+            self.assertEqual(1,ch.return_value.lookup.call_count)
