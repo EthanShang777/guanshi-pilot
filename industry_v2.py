@@ -239,6 +239,9 @@ def resolve(key,name,root,raw,paths=(),proofs=None,*,translate=False):
     if key in REVIEW and key in (proofs or {}) and name==REVIEW[key][0]:
         _,code,leaf=REVIEW[key]
         return (*PATHS[code][:2],leaf,'产品依据')
+    if (root=='agriculture-food' and '复合调味品' in raw
+            and list(paths)==[('食品加工与检测','复合调味品')]):
+        return (*PATHS['14.03'][:2],'复合调味品','档案产品线')
     hits=set()
     for group,leaf in paths:
         match=term_path(leaf) if leaf else None

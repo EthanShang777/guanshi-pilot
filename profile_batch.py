@@ -1783,6 +1783,73 @@ def retain_reviewed_paths(value, prior, state, inventory, live, bindings, frozen
     return held
 
 
+def offering_path(product, root, raw):
+    """Distinguish a named output from its delivery service or constituent material."""
+    old = (product.get('rootId'), product.get('group'), product.get('direction'))
+    description = product.get('description') or ''
+    if (root=='agriculture-food' and '复合调味品' in raw
+            and old==('logistics','运输与履约','物流运输')
+            and re.match(r'^(?:定制)?复合酱料包[：:]',description)
+            and re.search(r'风味研发到定制化酱料包、物流运输配送',description)):
+        return root, '食品加工与检测', '复合调味品'
+    if (root=='chips-computing' and raw in ('半导体','芯片半导体')
+            and old==(root,'设备与材料','半导体材料')
+            and re.fullmatch(r'SiC MOSFETs?',product.get('productName',''))
+            and description.startswith(product['productName'] + ' ')
+            and '半导体材料功率器件' in description and '高性能功率器件' in description):
+        return root, '芯片设计', '功率器件'
+
+
+def offering_pin(key, entry, legal, raw):
+    product, = entry['products']
+    documents = [[e['id'],e['sourceKind'],e['url'],e['contentHash'],e['subjectQuote'],e['quote']]
+                 for e in entry['evidence']]
+    return sha256(json.dumps([key,entry['name'],entry['rootId'],legal,raw,entry['inputFingerprint'],
+                              product,documents],sort_keys=True).encode()).hexdigest()
+
+
+def refine_offerings(value, inventory, blocked, reviews=None, manual=None):
+    """Project a human-reviewed label without mutating facts, product IDs or the worker state."""
+    if reviews is None:
+        reviews = read(Path(__file__).with_name('offering-reviews.json'))
+    if manual is None:
+        manual = reviewed_names()
+    changed = {}
+    for key, pin in reviews.items():
+        row = inventory.get(key,{})
+        entry = value.get('companies',{}).get(key,{})
+        owner = manual.get(key,{})
+        legal = owner.get('registeredName','')
+        raw = row.get('originalDirection','')
+        if (key in blocked or not LEGAL.fullmatch(legal) or not raw or not owner.get('sources')
+                or owner.get('name')!=entry.get('name') or entry.get('companyId')!=key
+                or row.get('name')!=entry.get('name') or row.get('rootId')!=entry.get('rootId')
+                or row.get('registeredName') not in (None,'',legal)
+                or any(row.get(f) for f in ('identityWarning','namesakes','identityCandidates','legalCandidates','redirect'))
+                or entry.get('usingLastVerified') or entry.get('status')!='verified'
+                or not entry.get('inputFingerprint') or len(entry.get('products') or [])!=1):
+            continue
+        p = entry['products'][0]
+        new = offering_path(p,entry['rootId'],raw)
+        docs = entry.get('evidence') or []
+        if (not new or not p.get('factsVerified') or not p.get('pathVerified') or not docs
+                or p.get('usingLastVerified') or p.get('factQuotes')!=[p['description']]
+                or [e.get('id') for e in docs]!=p.get('evidenceRefs')
+                or any(e.get('sourceKind')!='official_product' or legal not in e.get('subjectQuote','')
+                       or e.get('quote')!=p['description'] or not e.get('url','').startswith('https://')
+                       or not re.fullmatch('[a-f0-9]{64}',e.get('contentHash','')) for e in docs)
+                or offering_pin(key,entry,legal,raw)!=pin):
+            continue
+        copy = deepcopy(entry)
+        product = copy['products'][0]
+        product.update(rootId=new[0],group=new[1],direction=new[2])
+        if new[2]=='复合调味品':
+            product['scenarios']=[s for s in product.get('scenarios',[]) if s!='物流']
+        value['companies'][key]=copy
+        changed[key]=dict(product=p['id'],before=p['direction'],after=new[2],pin=pin)
+    return changed
+
+
 def hold_ambiguous_lines(value, prior, frozen):
     """Keep unattributed offerings in the checkpoint until the subject is clear."""
     from classification_scope import refresh_coverage
@@ -1962,6 +2029,12 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     value=w.public_output(state,prior['companies'])
     w.atomic_json(output/'published-attribution-review.json', attribution_reviews(prior['companies']))
     ambiguous=hold_ambiguous_lines(value,prior,frozen)
+    offering_holds={k for k,t in state['companies'].items()
+                    if t.get('profileHolds') or t.get('quarantinedClassifications')}
+    offering_holds.update(state.get('primaryReviewPending',{}))
+    offering_holds.update(state.get('deferredPublication',{}))
+    corrected=refine_offerings(value,inventory,frozen|set(ambiguous)|set(conflicts)|set(held)|offering_holds)
+    w.atomic_json(output/'offering-path-review.json',corrected)
     # Some compact rows omit the legal name. Only an unambiguous alias
     # already bound to this ID may confirm an earlier source.
     old_details=prior.get('subsectorDecisions',{})
