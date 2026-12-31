@@ -114,6 +114,28 @@ def decode(s):
             if not isinstance(h,str) or host('https://'+h+'/')!=h:raise ValueError('invalid origin')
     return data
 
+def statement_reviews(data, facts, reader):
+    """Reuse only the exact, completed response. No new read or fallback host."""
+    from business_queue import official_statement
+    from collections import Counter
+    hosts = Counter(key(f['url']) for f in facts.values() if f)
+    reviews = {}
+    for k, fact in facts.items():
+        if not fact or fact.get('basis') != 'legal_owner' or k not in data:
+            continue
+        row = identity(data[k])
+        url = fact['source']
+        if (fact.get('name') != row['name'] or fact['url'] != url or hosts[key(url)] != 1):
+            continue
+        future = reader.pending.get(url)
+        if not future or not future.done() or future.cancelled() or future.exception():
+            continue
+        candidate = official_statement(k, row, future.result(), url, fact['digest'])
+        if candidate:
+            reviews[k] = candidate
+    return reviews
+
+
 def run(data,mode):
     reader=Reader()
     until=time.monotonic()+800
@@ -126,7 +148,9 @@ def run(data,mode):
         return k,dict(fact=fact,info=info)
     if mode=='spaced':
         from site_cloud import spaced
-        return spaced({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,time.monotonic()+1300)
+        result = spaced({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,time.monotonic()+1300)
+        result['statementReviews'] = statement_reviews(data, result['facts'], reader)
+        return result
     if mode=='cloud':
         from site_cloud import discover
         return discover({k:dict(name=x[0],legal=x[1]) for k,x in data.items()},reader,until)

@@ -262,6 +262,91 @@ def statement(company,page,url):
     return named_business(company,page,url,official)
 
 
+def official_statement(key, row, page, url, digest):
+    """A verbatim, attributable sentence for private review. Never an approval."""
+    from website_index import confirm
+    legal = row.get('registeredName') or ''
+    text = page.get('text') or ''
+    if (not LEGAL.fullmatch(legal) or not row.get('name') or row.get('identityWarning')
+            or not url.startswith('https://') or page.get('finalUrl') != url
+            or not allowed(url) or page.get('sourceOwnership')
+            or sha256(text.encode()).hexdigest() != digest or not confirm(key, row, page, url)):
+        return
+    company = dict(companyId=key, name=row['name'], registeredName=legal)
+    owner = w.source_ownership(company, page, url)
+    if (owner.get('companyId') != key or owner.get('kind') != 'official'
+            or legal not in owner.get('ownerQuote', '')):
+        return
+    line = statement(company, dict(page, sourceOwnership=owner), url)
+    if (not line or not line.startswith(legal) or not suitable(line)
+            or re.search('旗下|分公司|子公司|母公司|代理商|合作方|经销商|曾经|不再|不涉及|原为|已停止|拟开展', line)):
+        return
+    # Match a complete original sentence. Do not save a clipped paragraph.
+    parts = re.split(r'[。；\n]', text)
+    if line not in [p.strip() for p in parts[:-1]]:
+        return
+    return dict(id=key, name=row['name'], legal=legal, title=line, url=url, hash=digest)
+
+
+def review_homepages(state, coverage, inventory, fetcher, now, frozen, sites, *, budget=18):
+    """One private check per published legal-owner page revision, capped per run."""
+    from website_index import allowed as eligible, keyhash
+    if not sites or not coverage or coverage['rows'].keys() != inventory.keys():
+        return {}
+    history = state['businessQueue'].setdefault('officialStatementReviews', {})
+    stop = time.monotonic() + budget
+    skip = set(frozen) | set(state.get('deferredPublication', {})) | set(state.get('primaryReviewPending', ()))
+    result = {}
+    reads = 0
+    for key, fact in sorted(sites.items()):
+        if key in skip or coverage['rows'].get(key) != [3, 3, 0]:
+            continue
+        task = state['companies'].get(key, {})
+        company = task.get('company') or {}
+        url, digest = fact['url'], fact['digest']
+        if (not re.fullmatch('[0-9a-f]{24}', key) or not task.get('active')
+                or task.get('profileHolds') or task.get('quarantinedClassifications')
+                or task.get('lastVerified') or task.get('requeueReason')
+                or task.get('status') not in ('queued','rule_unmatched','fetch_error','evidence_gap')
+                or (task.get('result') or {}).get('status') in ('source_conflict','identity_conflict')
+                or fact.get('basis') != 'legal_owner' or fact.get('source') != url or not allowed(url)
+                or any(not eligible(x) or x.get('identityWarning') or x.get('name') != fact.get('name')
+                       or x.get('companyId') != key or x.get('id') != key for x in (company, inventory[key]))):
+            continue
+        stamp = sha256(json.dumps([key, fact['name'], fact['identity'], url, digest]).encode()).hexdigest()
+        if history.get(key, {}).get('stamp') == stamp:
+            result[key] = history[key]
+            continue
+        # A product recheck date must not cause a previously attempted URL
+        # to be fetched early. A new site can have its first independent read.
+        seen = any(src.get('url') == url for field in ('sourceAssessments','fetchErrors')
+                   for src in (task.get('result') or {}).get(field, []))
+        if ((seen and url not in fetcher.pending) or urlsplit(url).hostname in fetcher.paused
+                or reads >= 6 or time.monotonic() >= stop):
+            continue
+        reads += 1
+        try:
+            shard = fetcher.json(urljoin(w.DEFAULT_BASE, 'records/company-'+key[:2]+'.json'))
+            row = shard.get(key, {})
+            legal = row.get('registeredName') or ''
+            if (row.get('id', key) != key or row.get('name') != fact['name'] or not eligible(row)
+                    or (row.get('classification') or {}).get('companyId', key) != key
+                    or not LEGAL.fullmatch(legal) or keyhash(row) != fact['identity']
+                    or row.get('identityWarning') or (row.get('classification') or {}).get('status')
+                    in ('identity_conflict', 'source_conflict')
+                    or any(x.get('registeredName') not in (None, '', legal) for x in (company, inventory[key]))):
+                continue
+            page = fetcher.page(url, now)
+            claim = official_statement(key, row, page, url, digest)
+            item = dict(stamp=stamp, reason='no_bound_statement')
+            if claim:
+                item.update(reason='review', **claim)
+        except w.FetchError:
+            item = dict(stamp=stamp, reason='unavailable')
+        history[key] = result[key] = item
+    return result
+
+
 def reviewed_source(k,row):
     """Bind the approved summary to its exact public profile and original reference.
     This fingerprint covers the reviewed record, not the contents of a remote page.
@@ -800,7 +885,7 @@ def listed_gaps(state,inventory,manual,issuer_names,targets):
     return result
 
 
-def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=(),projects=None):
+def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=(),projects=None,business_sites=None):
     queue=state.setdefault('businessQueue',{})
     base=cohort()
     # Stable baseline independent of later coverage and redirects.
@@ -1146,6 +1231,8 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     if coverage and isinstance(fetcher,SharedFetcher):
         review=independent_reviews(state,coverage,inventory,fetcher,now,frozen,rows)
         review['issuerFields']=recover_issuer_fields(state,coverage,inventory,manual,fetcher,now,frozen)
+        review['officialStatements']=review_homepages(
+            state, coverage, inventory, fetcher, now, frozen, business_sites or {})
         review['archivedForReview']=archived_review_queue(state,coverage,inventory,now,frozen)
         w.atomic_json(output/'independent-review.json',review)
     queue['report']=report

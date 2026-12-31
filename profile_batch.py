@@ -229,7 +229,7 @@ def untried_official_site(key,company,task,url):
         return False
 
 
-def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
+def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads, *, business_sites=None):
     """Use a verified homepage only as a URL to check again, never as product evidence."""
     from website_index import home, keyhash, allowed
     if not receipt:
@@ -255,11 +255,21 @@ def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
         counts=Counter(home(f.get('url','')).removeprefix('https://').removeprefix('www.')
                        for f in facts.values())
         found={}
+        originals={}
         held=set(state.get('deferredPublication',{})) | set(frozen)
         for key,fact in facts.items():
             task=state['companies'].get(key,{})
             co=inventory[key]
             url=fact.get('url','')
+            # Retain the public source revision separately. This cannot change
+            # product task dates, requeue failed work or approve a statement.
+            if (business_sites is not None and key not in held and receipt['rows'][key]==[3,3,0]
+                    and fact.get('basis')=='legal_owner' and fact.get('name')==co.get('name')
+                    and fact.get('source')==url and url.startswith('https://') and home(url)==url
+                    and counts[url.removeprefix('https://').removeprefix('www.')]==1
+                    and re.fullmatch('[0-9a-f]{64}',fact.get('digest',''))
+                    and re.fullmatch('[0-9a-f]{20}',fact.get('identity',''))):
+                originals[key]=fact
             if (key in leads or key in held or receipt['rows'][key]==[3,3,3]
                     or not task.get('active') or task.get('lastVerified') or task.get('quarantinedClassifications')
                     or (task.get('status') not in ('queued','rule_unmatched','fetch_error','evidence_gap')
@@ -275,6 +285,8 @@ def homepage_leads(fetch, receipt, inventory, state, now, frozen, leads):
                 found[key]=(w.source_document(url),fact['identity'])
             except w.FetchError:
                 continue
+        if business_sites is not None:
+            business_sites.update(originals)
         return found
     except (w.FetchError,OSError,ValueError,TypeError,KeyError,IndexError,AttributeError):
         return {}
@@ -1892,7 +1904,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
             w.atomic_json(statefile,value)
             checkpoint(statefile.parent)
     receipt=coverage_snapshot(fetcher.json,inventory,recent) if not verify and not gate_changed else None
-    homepages=homepage_leads(fetcher.json,receipt,inventory,state,now,frozen,leads)
+    business_sites={}
+    homepages=homepage_leads(fetcher.json,receipt,inventory,state,now,frozen,leads,business_sites=business_sites)
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
         # Drop only old ranking hints. Do not requeue tasks or invalidate evidence.
         stored=state.get('productSignals',{}) if state.get('signalPolicy')==evidence.SIGNAL_POLICY else {}
@@ -2021,7 +2034,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):
         # Industry completeness must not exclude a due issuer from business checks.
         # Only use today's unique exchange matches and independently checked aliases.
-        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,projects=projects,
+        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,projects=projects,business_sites=business_sites,
                            issuer_names=legal if refresh.get('rosterRefreshed') else None,
                            attempted_now=worker.coverage_sample['attempted'])
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
