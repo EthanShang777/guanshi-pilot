@@ -25,6 +25,10 @@ def risk(product):
     # Pending independent evidence of ownership or product scope. The
     # reviewed IDs cover a battery list, article titles and customer use cases.
     if product.get('id') in {
+            # News headline, affiliate or general company descriptions,
+            # and overlapping API / monitoring descriptions pending review.
+            'c9e1599cf1eab20b','a16369498f0218e0','6a1ec37c483714c1',
+            'e2fd33492a2804a3','bc141b8a8f6f2e80','e180423a3190e415',
             '77f2e9c195ba1e65','f92c19e9b4035cb8','923aa3b3dcfd5756',
             'f4c00b641257b6d3','12e5cfe44302e85f','a7156615d932171c',
             '22171f5fea5df1bc','1b1692411cc6f4c9','19a169ca68960254'}:

@@ -159,10 +159,48 @@ def reviewed_body(key,row,state,url,error,digest):
         return dict(title=title,url=url,hash=fresh)
 
 
-def reviewed_introduction(key,row,state,sources):
+@lru_cache(maxsize=1)
+def independent_heading_reviews():
+    path=Path(__file__).with_name('profile-intro-reviews.json')
+    return json.loads(path.read_bytes()).get('queuedHeadings',{}) if path.is_file() else {}
+
+
+def independent_heading(key,row,state,sources):
+    """An explicitly reviewed profile heading authenticates no product or taxonomy."""
+    signature=independent_heading_reviews().get(key)
+    if not signature or not HASH.fullmatch(signature) or len(sources)!=1:
+        return
+    task=state['companies'].get(key,{})
+    company=task.get('company') or {}
+    result=task.get('result') or {}
+    public=row.get('classification') or {}
+    legal=row.get('registeredName')
+    if (not legal or task.get('active') is not True or task.get('profileHolds')
+            or task.get('lastVerified') or task.get('quarantinedClassifications')
+            or key in state.get('deferredPublication',{})
+            or key in state.get('businessQueue',{}).get('facts',{})
+            or key in state.get('issuerChecks',{})
+            or key in introduction_reviews()
+            or key in public_statements() or key in exchange_originals()
+            or task.get('status') not in ('queued','evidence_gap','rule_unmatched','fetch_error')
+            or not bound_headline(key,row,task,sources)
+            or result.get('status')!=task['status'] or public.get('status')!=task['status']
+            or company.get('registeredName') not in (None,'',legal)
+            or any(x.get(f) for x in (company,row,result,public,task)
+                   for f in ('namesakes','identityWarning','identityCandidates','legalCandidates','redirect',
+                             'products','usingLastVerified','sourceConflict','identityConflict'))
+            or not all(x.get('companyId')==key and x.get('name')==row['name']
+                        for x in (company,result,public))
+            or any((x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   for x in (result,public))):
+        return
+    return reviewed_introduction(key,row,state,sources,independent=True)
+
+
+def reviewed_introduction(key,row,state,sources,*,independent=False):
     """A direct issuer header with its own listing evidence does not resolve a product."""
     from profile_evidence import PE,LISTING
-    pin=introduction_reviews().get(key)
+    pin=(independent_heading_reviews() if independent else introduction_reviews()).get(key)
     if not pin or len(sources)!=1 or key in state.get('deferredPublication',{}):
         return
     url,(title,_,fingerprint)=next(iter(sources.items()))
@@ -443,6 +481,52 @@ def retained_h12(k,row,task,state,sources,prior,recheck):
         recheck.add(k)
     if (prior or {}).get(k)==expected:
         return dict(expected,hash=digest)
+
+
+def retain_directory_title(k,row,task,state,sources,prior,recheck):
+    """Only keep a previously displayed, signed title after a product-only hold."""
+    import directory_paths as paths
+    public=row.get('classification') or {}
+    result=task.get('result') or {}
+    company=task.get('company') or {}
+    checks=result.get('sourceAssessments') or []
+    counts=(result.get('diagnostics') or {}).get('counts') or {}
+    if (len(sources)!=1 or not bound_headline(k,row,task,sources)
+            or task.get('status')!='identity_conflict' or result.get('status')!='identity_conflict'
+            or public.get('status')!='queued' or not product_source_gap(task,row)
+            or task.get('lastVerified') or task.get('profileHolds') or task.get('quarantinedClassifications')
+            or k in state.get('deferredPublication',{}) or not checks
+            or any(x.get('companyId')!=k or x.get('kind') not in ('unresolved','third_party') for x in checks)
+            or any(counts.get(f)!=0 for f in ('boundPages','matchedProducts','ambiguousMatches'))
+            or any(x.get('companyId')!=k or x.get('name')!=row['name']
+                   or x.get('rootId')!=row.get('primaryId') for x in (company,public,result))
+            or any(o.get(f) for o in (row,task,company,result,public) for f in
+                   ('namesakes','redirect','identityWarning','identityCandidates','legalCandidates',
+                    'products','usingLastVerified','evidence','sourceConflict','identityConflict'))):
+        return
+    url,(title,_,fingerprint)=next(iter(sources.items()))
+    pin=paths.reviews().get(k)
+    legal=row['registeredName']
+    if (not pin or pin[0]!=row['name'] or not paths.literal(k,row['primaryId'],row.get('sub'),
+            legal,url,fingerprint,title)):
+        return
+    matched=False
+    for field in ('profileChecks','subsectorChecks'):
+        check=state.get(field,{}).get(url)
+        if not check:
+            continue
+        fact=check.get('fact') or {}
+        if (check.get('id')!=k or check.get('legal')!=legal or fact.get('provider')!='direct'
+                or fact.get('url')!=url or fact.get('source')!=url or fact.get('brand')!=row['name']
+                or fact.get('headline')!=title or fact.get('row')!=fingerprint):
+            return
+        matched=True
+    if not matched:
+        return
+    if recheck is not None:
+        recheck.add(k)
+    if (prior or {}).get(k)==dict(title=title,url=url):
+        return dict(title=title,url=url,hash=fingerprint)
 
 
 def retained_scan_intro(k,row,task,sources,prior,recheck):
@@ -935,7 +1019,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='384a7d75b552b1460ef2221655bf997d4b1f68a010e8ee51a579a5ef3d2d99ce':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='fdf8b70cff25b309ce6bbcc316566e58a962dd1d4fd63953abbf78367a89ce62':
         raise ValueError('Public business review changed')
     return entries
 
@@ -1033,8 +1117,11 @@ def reviewed_filing_matches(key, row, decision, entry):
 
 
 def bound_public_statement(key,row,task,decision=None):
+    return _check_statement(key,row,task,decision,public_statements().get(key))
+
+
+def _check_statement(key,row,task,decision,entry):
     from business_queue import allowed
-    entry=public_statements().get(key)
     if not entry or task.get('active') is not True or task.get('quarantinedClassifications'):
         return
     legal=entry['legal']
@@ -1430,6 +1517,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             if url in sources:
                 sources = {url: sources[url]}
                 same_gap = True
+        if k in pending and k not in statements and k not in isolated:
+            saved=retain_directory_title(k,row,task,state,sources,prior,recheck)
+            if saved:
+                yield k,'retained',saved
+                continue
         if k in _RECHECK_INTROS and k not in statements and (public.get('status')=='identity_conflict' or k in pending):
             saved=retained_scan_intro(k,row,task,sources,prior,recheck)
             if saved:
@@ -1466,6 +1558,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 task.get('status') in ('verified','multi_business')
                 and task.get('status')==task.get('result',{}).get('status')
                 and bound_headline(k,row,task,sources)):
+            if k not in statements and k not in isolated:
+                approved=independent_heading(k,row,state,sources)
+                if approved:
+                    yield k,'headline',approved
+                    continue
             if pending_profile_recheck(k, row, task, sources):
                 if task.get('status')=='evidence_gap':
                     approved=reviewed_introduction(k,row,state,sources)

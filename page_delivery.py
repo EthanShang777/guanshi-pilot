@@ -250,6 +250,10 @@ def build(root):
     sector = small_filter(root, out)
     from fast_views import build as fast_views, names, directory, week
     fast = fast_views(root / 'records', out, revision)
+    if revision and fast and (root/'records'/'company-coverage.json').is_file():
+        from portfolio_audit import inspect_site
+        report = inspect_site(root, fast['institution']['chunks'])
+        print('Investor projection verified', report['stats'], flush=True)
     begin = Path(__file__).with_name('view_start.js').read_text()
     records = root / 'records'
     picks = names(records, out)
