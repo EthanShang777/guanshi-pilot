@@ -1,0 +1,46 @@
+import unittest
+from hashlib import sha256
+from unittest.mock import patch
+import site_references as r
+
+
+class References(unittest.TestCase):
+    def setUp(self):
+        self.url = 'https://example.org/deal/1'
+        self.row = dict(name='甲', registeredName='甲乙丙有限公司', nameSources=[self.url, 'https://example.org/extra'],
+                        classification=dict(companyId='x', status='queued'))
+        self.plan = dict(allowed=[sha256(self.url.encode()).hexdigest()], links=[
+            'https://www.qcc.com/profile','http://example.org/unsafe','https://localhost/'])
+        self.identity = ['甲','甲乙丙有限公司',[]]
+
+    def test_requires_exact_identity_and_direct_document(self):
+        for change in [dict(registeredName='乙丙丁有限公司'),dict(namesakes=['甲']),dict(redirect=True),
+                       dict(classification=dict(companyId='x',status='identity_conflict'))]:
+            self.assertEqual([], r.links('x',self.identity,dict(self.row,**change),self.plan))
+        self.assertEqual([], r.links('y',self.identity,self.row,self.plan))
+        self.assertEqual([self.url], r.links('x',self.identity,self.row,self.plan))
+
+    def test_reuse_and_pause(self):
+        with (patch.object(r,'SharedFetcher') as f, patch.object(r,'fetch') as fetch,
+              patch.object(r.time,'sleep'), patch.object(r.Path,'read_bytes') as manifest):
+            manifest.return_value = r.json.dumps({'x':dict(self.plan,links=[self.url+'#page=8',self.url+'b'])})
+            f.return_value.json.return_value = {'x': self.row}
+            fetch.side_effect = r.w.FetchError('source HTTP 403')
+            docs = r.collect({'x':self.identity})['documents']
+            self.assertEqual(1,fetch.call_count)
+            self.assertEqual(['403','paused'],[v['reason'] for v in docs.values()])
+
+    def test_page_context(self):
+        pages = ['封面','甲 乙丙有限公司主营业务为特种设备研发','电话：010-00000000']
+        rows = r.excerpts(pages,*self.identity[:2])
+        self.assertEqual([dict(page=2,context='甲乙丙有限公司主营业务为特种设备研发')],rows)
+
+    def test_only_exact_unbound_product_version_can_be_investigated(self):
+        cur = self.row['classification']
+        cur.update(status='identity_conflict', checkedAt='then', inputFingerprint='a'*64,
+                   reason='当前可读资料为第三方报道或资料目录，尚无该公司的官方产品归属依据。')
+        self.plan['unboundProduct']=['then','a'*64]
+        self.assertEqual([self.url],r.links('x',self.identity,self.row,self.plan))
+        for change in [dict(status='queued'),dict(checkedAt='now'),dict(reason='other'),dict(products=[1])]:
+            row = dict(self.row,classification=dict(cur,**change))
+            self.assertEqual([],r.links('x',self.identity,row,self.plan))

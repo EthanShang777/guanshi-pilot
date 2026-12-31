@@ -137,6 +137,9 @@ def statement_reviews(data, facts, reader):
 
 
 def run(data,mode):
+    if mode=='references':
+        from site_references import collect
+        return collect(data)
     reader=Reader()
     until=time.monotonic()+800
     def job(k):
@@ -178,7 +181,7 @@ def run(data,mode):
 if __name__=='__main__':
     data=decode(os.environ['BATCH'])
     mode=os.environ['PROBE_MODE']
-    if mode not in ('check','baseline','engines','cloud','spaced'):raise ValueError('unknown mode')
+    if mode not in ('check','baseline','engines','cloud','spaced','references'):raise ValueError('unknown mode')
     if mode!='check' and any(x[2] for x in data.values()):raise ValueError('name-only mode')
     output=run(data,mode)
     Path('probe.json').write_text(json.dumps(output,ensure_ascii=False))
