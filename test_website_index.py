@@ -161,3 +161,11 @@ class ExactWebsiteReadback(TestCase):
             get.side_effect=[old]*4
             with self.assertRaises(ValueError):
                 w.verify(Path('.'),'123')
+
+
+class TenantOwnership(TestCase):
+    def test_copyright_inside_directory_is_not_domain_ownership(self):
+        self.assertEqual(confirm(K,ROW,dict(text=TEXT),URL),URL)
+        for title in ('商铺首页','企业黄页','展商名录','共享展台'):
+            self.assertIsNone(confirm(K,ROW,dict(text=title+' '+TEXT),URL,True))
+        self.assertIsNone(confirm(K,ROW,dict(text=TEXT),'https://www.ne21.com/'))

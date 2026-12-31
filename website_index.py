@@ -98,6 +98,10 @@ def confirm(k,row,page,url,directory=False):
     if not home(final) or host(final).removeprefix('www.')!=host(url).removeprefix('www.'):
         return
     text = page.get('text','')
+    # A marketplace may display the tenant's own copyright in its footer.
+    if (host(final).removeprefix('www.') in ('ne21.com','made-in-china.com','biomart.cn')
+            or re.search('商铺首页|旺铺首页|商家店铺|店铺首页|企业黄页|展商名录|共享展台|卖家店铺', text[:520])):
+        return
     if not allowed(row) or len(text)<60 or re.search(
             '域名出售|网站已过期|域名停靠|域名已过期|domain (is )?for sale|buy this domain|just a moment|captcha',text[:700],re.I):
         return
