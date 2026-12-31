@@ -711,6 +711,35 @@ def route_rank(rates,lane,source):
     return -(p+z*z/(2*n)-z*((p*(1-p)+z*z/(4*n))/n)**0.5)/(1+z*z/n)
 
 
+def issuer_limit(state, coverage):
+    """One additional 32-company block only after observed, material issuer wins."""
+    model=state.get('profileRoutingV1',{})
+    if not coverage or model.get('run')!=str(coverage['run']):
+        return ISSUER_BUDGET
+    rates=model.get('rates',{})
+    n,wins=rates.get('discovery/issuer',(0,0))
+    controls,hits=rates.get('discovery/signal',(0,0))
+    if (min(n,controls)>=96 and wins>=5 and wins*controls>2*hits*n
+            and route_rank(rates,'discovery','issuer')<route_rank(rates,'discovery','signal')):
+        return ISSUER_BUDGET+32
+    return ISSUER_BUDGET
+
+
+def record_name_attempt(state, key, task, legal, trace):
+    # A skipped search must not be recorded as a failed provider query.
+    # Rotate unchanged names to the back of the unseeded pool only.
+    model=state.get('profileRoutingV1')
+    if not model or trace['lane']=='reserved':
+        return
+    dry=model.setdefault('dryNames',{})
+    if (trace['plannedSource']=='name' and legal and trace['index']!='lead'
+            and task['status'] in ('evidence_gap','fetch_error')
+            and not (task.get('result') or {}).get('evidence')):
+        dry[key]=index_key(task,legal)
+    else:
+        dry.pop(key,None)
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                headings=None, published=None, held=(), legal=None, homepages=None, routes=None, directory_sites=()):
     if limit<=0:
@@ -822,7 +851,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                             and not result.get('evidence') and lane!='maintenance' else
                 other)
         route[k]=source
-        if source=='name' and task.get('emptyBingQuery')==index_key(task,registered):
+        if source=='name' and index_key(task,registered) in (
+                task.get('emptyBingQuery'),state.get('profileRoutingV1',{}).get('dryNames',{}).get(k)):
             exhausted_names.add(k)
         if source=='issuer':
             fallback[k]=other
@@ -838,7 +868,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         return order[:limit],{}
     # Reserve at most one batch budget for issuer lookups. Overflow retains
     # its ordinary link eligibility, without consuming another issuer slot.
-    for _,_,k in sorted(issuer_candidates)[ISSUER_BUDGET:]:
+    for _,_,k in sorted(issuer_candidates)[issuer_limit(state,coverage):]:
         route[k]=fallback[k]
         if route[k] not in ('link','original','signal'):
             actionable.discard(k)
@@ -1383,7 +1413,7 @@ class ParallelReview(w.Worker):
                         and key not in self.state.get('deferredPublication',{})
                         and self.state['companies'][key]['status'] in ('queued','fetch_error','identity_conflict','evidence_gap')):
                     issuer_keys.add(key)
-                    if len(issuer_keys)>=ISSUER_BUDGET:
+                    if len(issuer_keys)>=issuer_limit(self.state,coverage):
                         break
         def one(k):
             if self.monotonic()>=self.deadline-30:
@@ -1514,6 +1544,8 @@ class ParallelReview(w.Worker):
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
                             providers=report.get('indexProviders',{}), bingItems=report.get('bingItems',{}),
                             alternate=bool(report.get('alternateQuery')))
+                        record_name_attempt(self.state,k,task,(legal or {}).get(k),
+                                            self.coverage_sample['sourceTrace'][k])
                         metrics=self.report.setdefault('sourceByLane',{}).setdefault(lane,Counter())
                         counts=(task.get('result') or {}).get('diagnostics',{}).get('counts',{})
                         metrics.update({f:int(bool(counts.get(f))) for f in ('readablePages','boundPages','productStatements')})

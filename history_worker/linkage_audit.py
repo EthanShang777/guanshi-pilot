@@ -99,5 +99,12 @@ def check_indexes(root):
 
 if __name__=='__main__':
     import snapshot_readonly
-    snapshot_readonly.main(inspect_rows=lambda rows:qcc_replay(rows,Path('queue')))
+    from history_worker.event_readback import reconcile, pins
+    def inspect(rows):
+        report = reconcile(rows, pins())
+        print('Public event check', json.dumps(report['counts']), flush=True)
+        for event, check in report['events'].items():
+            print('Public event digest', event, json.dumps(check), flush=True)
+        qcc_replay(rows, Path('queue'))
+    snapshot_readonly.main(inspect_rows=inspect)
     check_indexes(Path('public/records'))

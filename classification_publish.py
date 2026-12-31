@@ -309,7 +309,7 @@ def publish(output, repository):
             raise
     elif old and old != value and already_published(old):
         from classification_preflight import preflight_session, checked_increment, isolate
-        from classification_repeat import previous
+        from classification_repeat import previous, save_holds, projection_version
         reserved = set(ledger) | held
         cached = previous(repository,api,old,value,run_id,scope['fingerprint'],reserved,directory) if directory else []
         repeated = []
@@ -324,6 +324,10 @@ def publish(output, repository):
         with preflight_session(repository,api,run_id,scope) as check:
             value, isolated = checked_increment(check,old,value,path,run_id,
                                                os.environ['GITHUB_RUN_ID'],reserved | set(repeated))
+            if repeated or isolated:
+                path.with_name('preflight-version.json').write_text(json.dumps(projection_version()))
+            if repeated:
+                save_holds(path,cached,repeated,os.environ['GITHUB_RUN_ID'],scope_details)
             isolated = sorted(repeated + isolated)
             if isolated:
                 scope_details['isolatedCompanies'] = isolated

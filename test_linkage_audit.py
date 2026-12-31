@@ -80,3 +80,30 @@ class LinkageAuditTest(unittest.TestCase):
         self.assertIn('!inputs.linkage_only',other.splitlines()[0])
         for forbidden in ('contents: write','git push','publish_master.py','sync_financing.py','enqueue.py'):
             self.assertNotIn(forbidden,probe)
+
+
+class EventReadbackTest(unittest.TestCase):
+    def test_public_review_set_includes_unmatched_alias_and_shared_event(self):
+        from history_worker.event_readback import pins, reconcile
+        report=reconcile([],pins())
+        self.assertEqual(report['counts']['expected'],31)
+        self.assertIn('f0d3a59baa04fc43f92b7101',report['events'])
+        self.assertTrue(all(r['missing'] for r in report['events'].values()))
+
+    def test_comparison_never_joins_on_signature_or_exposes_raw_keys(self):
+        from history_worker.event_readback import reconcile, stable_id, token
+        event=stable_id('event','sensitive-key')
+        owner=stable_id('company','internal-company')
+        member=[owner,event,token([]),0]
+        groups=[['2011-01-01','B','1万美元',[member,['other',*member[1:]]]]]
+        row=dict(event_id='sensitive-key',company_id='internal-company',date_key='2011-01-01',
+                 round='B',amount='1万美元',sources_json='[]',investors_json='[]')
+        result=reconcile([row,dict(row,event_id='unrelated')],groups)
+        self.assertEqual(result['counts']['exactFields'],1)
+        self.assertEqual(result['events'][event]['differed'],[[],['company']])
+        self.assertNotIn('internal-company',str(result))
+        self.assertNotIn('sensitive-key',str(result))
+        wrong=reconcile([dict(row,amount='2万美元',sources_json='["article"]')],groups)
+        self.assertEqual(wrong['events'][event]['differed'][0],['amount','sources'])
+        with self.assertRaises(ValueError):
+            reconcile([row,row],groups)

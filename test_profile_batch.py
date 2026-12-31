@@ -2086,6 +2086,30 @@ class AdaptiveDispatchTests(unittest.TestCase):
         owners[k]='北京星蓝测试有限公司'
         self.assertEqual(k,pick())
 
+    def test_incremental_issuer_budget_requires_two_observed_routes(self):
+        from profile_batch import issuer_limit,ISSUER_BUDGET
+        rates={'discovery/issuer':[270,10],'discovery/signal':[242,1]}
+        state={'profileRoutingV1':dict(run='12',rates=rates)}
+        self.assertEqual(issuer_limit(state,dict(run='11')),ISSUER_BUDGET)
+        self.assertEqual(issuer_limit(state,dict(run='12')),ISSUER_BUDGET+32)
+        for comparison in ([10,0],[242,9],[242,5]):
+            rates['discovery/signal']=comparison
+            self.assertEqual(issuer_limit(state,dict(run='12')),ISSUER_BUDGET)
+
+    def test_rotate_paused_names_without_recording_provider_failure(self):
+        from profile_batch import record_name_attempt,index_key
+        state=dict(profileRoutingV1=dict(run='12'))
+        task=dict(status='evidence_gap',company=dict(companyId=A,name='星蓝'))
+        trace=dict(lane='single',plannedSource='name',index='paused')
+        record_name_attempt(state,A,task,LEGAL,trace)
+        self.assertNotIn('emptyBingQuery',task)
+        dry=state['profileRoutingV1']['dryNames']
+        self.assertEqual(dry[A],index_key(task,LEGAL))
+        task['company']['inputSourceHash']='new'
+        self.assertNotEqual(dry[A],index_key(task,LEGAL))
+        record_name_attempt(state,A,task,LEGAL,dict(trace,plannedSource='issuer'))
+        self.assertFalse(dry)
+
 class H17DiscoveryTests(unittest.TestCase):
     def test_shared_domains_cannot_be_unique_product_hints(self):
         import profile_sources as ps
