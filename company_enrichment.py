@@ -724,6 +724,71 @@ def reviewed_disclosure(key, row, state, sources, *, retaining=False):
     return dict(title=title,url=url,hash=digest)
 
 
+@lru_cache(maxsize=1)
+def approved_issuer_fields():
+    return json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes()).get('completeFields', {})
+
+
+def issuer_field_pin(key, row, code, fact, entry):
+    binding = [key, row['name'], row['registeredName'], code, fact['url'], fact['hash'],
+               fact['terms'], entry['text'], entry['stamp']]
+    return sha256(json.dumps(binding, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+
+
+def complete_issuer_field(key, row, state, sources):
+    """A complete, delimited 主营业务 field has its own statement schema.
+
+    Recheck the extraction receipt and the separate review against the current
+    issuer and the page behind the visible terms. No expansion from terms.
+    """
+    from business_queue import issuer_line, issuer_statement_current
+    from profile_business import objects
+    from profile_sources import identity
+    pin = approved_issuer_fields().get(key)
+    if not pin or len(sources) != 1:
+        return
+    task = state['companies'].get(key, {})
+    company = task.get('company') or {}
+    check = state['issuerChecks'].get(key, {})
+    fact = check.get('fact') or {}
+    queue = state.get('businessQueue', {})
+    entry = queue.get('issuerFieldReviews', {}).get(key, {})
+    legal = row.get('registeredName') or ''
+    name = row.get('name') or ''
+    code = check.get('code') or ''
+    url = ISSUER.format(code)
+    line = entry.get('text')
+    digest = fact.get('hash') or ''
+    terms = fact.get('terms')
+    anchor = ('https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code
+              if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
+    if (not LEGAL.fullmatch(legal) or not name or re.match(r'^(?:\*?ST|退市)', name.strip(), re.I)
+            or not re.fullmatch('[036][0-9]{5}', code) or anchor not in row.get('nameSources', [])
+            or check.get('identity') != identity(legal) or not HASH.fullmatch(digest)
+            or entry.get('reason') != 'review' or entry.get('hash') != digest or entry.get('code') != code
+            or fact.get('url') != url or not terms or sources.get(url) != (None, terms, digest)
+            or (row.get('subsector') or {}).get('url') not in (None, '', url)
+            or key in queue.get('facts', {}) or key in issuer_reviews() or key in disclosure_reviews()
+            or key in public_statements() or task.get('profileHolds') or task.get('lastVerified')
+            or company.get('id') != key or company.get('registeredName') not in (None, '', legal)
+            or not issuer_statement_current(key, row, state, dict(issuerCode=code))
+            or any(obj.get('status') in ('identity_conflict','source_conflict','multi_business','verified')
+                   or any(obj.get(f) for f in ('products','evidence','redirect','identityWarning',
+                                               'namesakes','legalCandidates','identityCandidates'))
+                   for obj in (row, company, task, task.get('result') or {}, row.get('classification') or {}))
+            or not line or issuer_line(line) != line or NOISE.search(line) or UNAVAILABLE.search(line)
+            or re.search('布局|筹备|预期|有意|拟开展|未披露|成立于|有限公司', line)
+            or fact.get('businessCandidate', line) != line or objects(line, True) != terms
+            or any(t not in line for t in terms)):
+        return
+    stamp = sha256(json.dumps([key, legal, code, fact], sort_keys=True).encode()).hexdigest()
+    if entry.get('stamp') != stamp or pin != issuer_field_pin(key, row, code, fact, entry):
+        return
+    claim = dict(text=line, url=url, hash=digest, method='original')
+    if statement_matches_sources(key, legal, task, claim, sources):
+        return dict(title=line, url=url, hash=digest)
+
+
 def _issuer_line(key, row, state, sources):
     """Expand keywords only from the same approved issuer and page revision."""
     from business_queue import suitable
@@ -1725,6 +1790,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                     if (old.get('title'),old.get('url'))==(saved['title'],saved['url']):
                         yield k,'retained',saved
                         continue
+        if not headlines and k not in statements and k in approved_issuer_fields():
+            field = complete_issuer_field(k, row, state, sources)
+            previous = (prior or {}).get(k, {})
+            if field and (not previous.get('title') or
+                          (previous['title'], previous.get('url')) == (field['title'], field['url'])):
+                yield k, 'headline', field
+                continue
         if not headlines and k not in statements and k in issuer_reviews():
             expansion=reviewed_issuer(k,row,state,sources)
             if expansion:
