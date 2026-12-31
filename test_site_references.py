@@ -61,3 +61,12 @@ class References(unittest.TestCase):
             self.assertEqual([ok],found[k]['documents'])
             self.assertEqual({},r.discover({k:[n,'其他有限公司',[]]},plan,1,set()))
             self.assertEqual(1,ch.return_value.lookup.call_count)
+
+    def test_delimited_issuer_fields(self):
+        text='公司名称：甲乙丙有限公司 所属地域：浙江 主营业务：风机制造和销售。 产品名称：工业风机 控股股东：甲'
+        self.assertEqual({'field':'风机制造和销售','products':'工业风机'},r.issuer_field('甲乙丙有限公司',text))
+        self.assertFalse(r.issuer_field('另一家公司',text))
+        self.assertFalse(r.issuer_field('甲乙丙有限公司',text+text))
+        self.assertFalse(r.issuer_field('甲乙丙有限公司',text.split('产品名称')[0]))
+        self.assertFalse(r.links('x',self.identity,self.row,dict(disclosureCode='600111')))
+        self.assertFalse(r.issuer_page('../unsafe'))

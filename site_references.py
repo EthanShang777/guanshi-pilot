@@ -49,8 +49,36 @@ def eligible(k, identity, row, plan):
     return True
 
 
+def issuer_page(code):
+    if re.fullmatch('[036][0-9]{5}',code):
+        return 'https://basic.10jqka.com.cn/'+code+'/company.html'
+
+
+def issuer_field(legal, text):
+    """Store only explicitly delimited business and products, never contact data."""
+    from unicodedata import normalize
+    text=normalize('NFKC',' '.join(text.split()))
+    matches=re.findall(r'公司名称: *(.{3,100}?) *所属地域:',text)
+    fields=re.findall(r'主营业务: *(.{3,260}?) *产品名称:',text)
+    products=re.findall(r'产品名称: *(.{1,500}?) *控股股东:',text)
+    if matches!=[normalize('NFKC',legal)] or len(fields)!=1:
+        return {}
+    def clean(s):
+        if not re.search(r'电话|地址|邮箱|董事|股东|注册资本|证件|https?://|[@<>]|\d{8}',s):
+            return s.strip().rstrip('。')
+    return dict(field=clean(fields[0]),products=clean(products[0]) if len(products)==1 else None)
+
+
 def links(k, identity, row, plan):
     if not eligible(k,identity,row,plan):
+        return []
+    if 'disclosureCode' in plan:
+        code = plan['disclosureCode']
+        url = issuer_page(code)
+        anchor = ('https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code
+                  if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
+        if url and row.get('registeredName')==identity[1] and anchor in (row.get('nameSources') or ()):
+            return [url]
         return []
     direct = {u for u in w.source_urls(row) if sha256(u.encode()).hexdigest() in plan['allowed']}
     return sorted(u for u in direct.union(plan['links']) if u.startswith('https://') and allowed(u))
@@ -140,7 +168,8 @@ def discover(names, plan, until, excluded):
 def collect(data):
     reader = SharedFetcher()
     plan = json.loads(Path('site-reference-review.json').read_bytes())
-    if not data.keys() <= plan.keys() or len(data) > 160:
+    if not data.keys() <= plan.keys() or len(data) > 280 or (
+            len(data)>160 and not all('disclosureCode' in plan[k] for k in data)):
         raise ValueError('unreviewed batch')
     discovery = {}
     def check(k):
@@ -185,7 +214,10 @@ def collect(data):
                 row.update(digest=digest, reviews={})
                 for k in keys:
                     name, legal, _ = data[k]
-                    row['reviews'][k] = excerpts(pages,name,legal,citations[url,k])
+                    if 'disclosureCode' in plan[k]:
+                        row['reviews'][k] = issuer_field(legal,pages[0])
+                    else:
+                        row['reviews'][k] = excerpts(pages,name,legal,citations[url,k])
             except (OSError, ValueError, w.FetchError, subprocess.SubprocessError) as exc:
                 paused = any(reason in str(exc) for reason in ('403','429','challenge','paused'))
                 row['reason'] = next((tag for tag in ('403','429','404','challenge','size limit','redirect','time limit','unreadable PDF','connection failed') if tag in str(exc)), type(exc).__name__)
