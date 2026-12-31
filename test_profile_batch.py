@@ -1695,10 +1695,16 @@ class IndustryInbox(unittest.TestCase):
         c=dict(name='示例',registeredName=LEGAL,rootId='health',originalDirection='医疗器械')
         f=dict(brand=c['name'],provider='direct',url=LINK,source=LINK,row='a'*64,
                label='医疗器械',headline='蓝光术中影像仪研发商')
-        def inbox(row=c,fact=f):
+        def inbox(row=c,fact=f,bindings=None):
             return unclassified_headings(receipt,{A:[2,'unmappedHeader']},
-                {A:row},{},{A:(LEGAL,LINK)},{A:fact},set(),set())
+                {A:row},{},{A:(LEGAL,LINK)},{A:fact},set(),set(),bindings=bindings)
         row=inbox()[A]
+        compact=dict(c,registeredName='')
+        self.assertFalse(inbox(compact))
+        self.assertEqual(inbox(compact,bindings={A:LEGAL})[A],row)
+        self.assertFalse(inbox(compact,bindings={B:LEGAL}))
+        self.assertFalse(inbox(bindings={A:'其他股份有限公司'}))
+        self.assertFalse(inbox(dict(c,registeredName='其他股份有限公司'),bindings={A:LEGAL}))
         self.assertFalse(inbox(dict(c,registeredName='另一家公司')))
         self.assertFalse(inbox(fact=dict(f,label='其他')))
         self.assertFalse(inbox(dict(c,identityWarning=True)))

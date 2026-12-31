@@ -1014,7 +1014,7 @@ def batch_outcomes(previous, coverage):
                 netComplete=sum(v['newComplete']-v['lostComplete'] for v in totals.values()))
 
 
-def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,protected,conflicts):
+def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,protected,conflicts,*,bindings=None):
     """Private triage only. Never generate an approval or change a task here."""
     if not receipt:
         return {}
@@ -1038,8 +1038,13 @@ def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,prote
             continue
         root,label=levels.current(c,profiles.get(k,{}))
         family=levels.classify(root,label)['group']
+        # The compact inventory can omit the issuer name. Only accept the
+        # unique legal owner from the same snapshot's validated alias index.
+        owner=(bindings or {}).get(k)
         if receipt['rows'][k][1]<3 and (
-                (c.get('registeredName') or c['name'])!=legal or fact.get('label')!=label
+                (c.get('registeredName') or owner or c['name'])!=legal
+                or owner not in (None,legal) or (profiles.get(k) or {}).get('legal',legal)!=legal
+                or fact.get('label')!=label
                 or c.get('identityWarning') or levels.heading_hold(k,root,label,legal,fact)):
             continue
         if family and levels.depth(root,family)==2 and not levels.headline_path(root,title):
@@ -2130,7 +2135,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     w.atomic_json(output/'subsector-backlog.json',missing)
     if receipt:
         scope=frozen|set(state.get('deferredPublication',{}))|set(prior.get('publicationScope',{}).get('heldCompanies',()))
-        headings=unclassified_headings(receipt,missing,inventory,decisions,sources,facts,scope,conflicts)
+        headings=unclassified_headings(receipt,missing,inventory,decisions,sources,facts,scope,conflicts,bindings=legal)
         w.atomic_json(output/'industry-review-inbox.json',dict(run=receipt['run'],reviewOnly=headings,
             pairedReview=heading_groups(receipt,headings)))
     print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)

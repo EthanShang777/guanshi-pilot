@@ -793,6 +793,49 @@ class IndependentBusinessTest(TestCase):
         self.co['registeredName']='其他股份有限公司'
         self.assertEqual(self.read(),[])
 
+    def test_cached_review_expires_and_never_confirms_a_product(self):
+        self.read()
+        def check(now):
+            with patch.object(b,'reviewed_names',return_value={}),patch.object(
+                    self.fetcher,'page',return_value=PAGE) as fetch:
+                result=b.independent_reviews(self.state,self.coverage,INV,self.fetcher,now,set(),{})
+                return result['cachedReviewOnly'],fetch.call_count
+        cached,calls=check(NOW)
+        self.assertEqual(calls,0)
+        self.assertEqual(cached[0]['title'],'光通信芯片研发商')
+        self.task['profileHolds']=['hold']
+        self.assertEqual(check(NOW),([],0))
+        self.task.pop('profileHolds')
+        self.assertEqual(check(NOW),([],0))
+        self.assertEqual(check(NOW+b.timedelta(days=22)),([],1))
+        self.assertNotIn('facts',self.state['businessQueue'])
+
+    def test_project_reuses_only_same_bound_page_already_requested(self):
+        self.co['seedSourceUrls']=[]
+        self.task.update(status='evidence_gap',result={})
+        def check(legal):
+            with patch.object(b,'reviewed_names',return_value={}),patch.object(
+                    self.fetcher,'page',return_value=PAGE):
+                return b.independent_reviews(self.state,self.coverage,INV,self.fetcher,NOW,set(),{},
+                    projects={K:(ROW['name'],legal,URL)})['decisions']
+        self.assertFalse(check(LEGAL))
+        self.fetcher.pending[URL]=object()
+        self.assertFalse(check('其他股份有限公司'))
+        self.assertTrue(check(LEGAL)[0]['shared'])
+        self.assertNotIn('facts',self.state['businessQueue'])
+
+    def test_financing_rounds_share_one_press_review_and_skip_unsupported_links(self):
+        press='https://www.chinaventure.com.cn/news/2025/01/123.html'
+        event=['id','time','round','amount',[],[press,press+'.pdf','https://qcc.com/a']]
+        public={K:dict(ROW,events=[event,event])}
+        self.co['seedSourceUrls']=[]
+        with patch.object(b,'reviewed_names',return_value={}),patch.object(
+                self.fetcher,'page',return_value=dict(PAGE,finalUrl=press)) as fetch:
+            report=b.independent_reviews(self.state,self.coverage,INV,self.fetcher,NOW,set(),public)
+            fetch.assert_called_once_with(press,NOW)
+            self.assertEqual(len(report['decisions']),1)
+            self.assertNotIn('facts',self.state['businessQueue'])
+
     def test_hold_and_real_conflict_never_pass(self):
         self.task['profileHolds']=['hold']
         self.assertEqual(self.read(),[])

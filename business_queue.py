@@ -674,7 +674,7 @@ def recover_issuer_fields(state, coverage, inventory, manual, fetcher, now, froz
     return result
 
 
-def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, *, budget=45):
+def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, *, budget=45, projects=None):
     """Private review only. Never change profile decisions, approvals or product status."""
     from company_enrichment import product_source_gap
     from profile_sources import direct_links
@@ -682,6 +682,11 @@ def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, 
         return {}
     queue=state['businessQueue']
     history=queue.setdefault('independentReads',{})
+    # Read-only leads. Recheck eligibility and unique ownership below before
+    # surfacing a cached quote. Never import this cache into business facts.
+    previous=queue.get('independentQuotesV1',{})
+    quotes={}
+    cached=[]
     skip=set(frozen)|set(state.get('deferredPublication',{}))|set(state.get('primaryReviewPending',()))
     now_s=w.iso(now)
     for stamp,until in list(history.items()):
@@ -714,6 +719,23 @@ def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, 
         links.update(direct_links(dict(nameSources=co.get('seedSourceUrls',[]))))
         originals=set(binding.get('sources',[]))|set(co.get('seedSourceUrls',[]))
         links.update(direct_links(dict(nameSources=list(originals))))
+        name=co['name']
+        # The project discovery pass owns scheduling and backoff. Reuse its
+        # exact page only when it was already read, never issue a new request.
+        project=(projects or {}).get(k)
+        if (not conflict and project and project[:2]==(name,legal)
+                and PE.fullmatch(project[2]) and project[2] in fetcher.pending):
+            links.add(project[2])
+        # Public event pages can outlive the original seed list. Use the
+        # same allowlist and statement extraction for both, deduplicating
+        # repeated financing rounds before checking distinct owners.
+        public=rows.get(k) or {}
+        if (public.get('name')==name and public.get('registeredName') in (None,'',legal)
+                and not any(public.get(f) for f in ('redirect','namesakes','identityCandidates',
+                                                       'identityWarning','legalCandidates'))):
+            for event in public.get('events') or ():
+                if isinstance(event,list) and len(event)>5 and isinstance(event[5],list):
+                    originals.update(u for u in event[5] if isinstance(u,str))
         for url in originals:
             if (allowed(url) and re.fullmatch(r'https://(?:www\.36kr\.com|www\.chinaventure\.com\.cn|'
                                                r'finance\.sina\.com\.cn|news\.pedaily\.cn)/[a-zA-Z0-9_./-]+',url)
@@ -729,7 +751,14 @@ def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, 
         ordinary,k,legal,name=owners[0]
         stamp=sha256(json.dumps([k,legal,name,url]).encode()).hexdigest()
         if stamp in history:
-            continue
+            prior=previous.get(stamp) or {}
+            if (prior.get('id')==k and prior.get('url')==url and prior.get('until')==history[stamp]
+                    and prior.get('title') and re.fullmatch('[a-f0-9]{64}',prior.get('hash',''))
+                    and url not in fetcher.pending):
+                quotes[stamp]=prior
+                cached.append(prior)
+            if url not in fetcher.pending:
+                continue
         if any((state.get(f,{}).get(url) or {}).get('next','')>now_s
                for f in ('profileChecks','subsectorChecks')) and url not in fetcher.pending:
             continue
@@ -763,8 +792,12 @@ def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, 
             days=cooldown_days(kind)
             failures[host]+=1
         history[stamp]=w.iso(now+timedelta(days=days))
+        if item['reason']=='review':
+            quotes[stamp]=dict(id=k,url=url,hash=item['hash'],title=item['title'],until=history[stamp])
         results.append(item)
-    return dict(coverageRun=coverage.get('run'),decisions=results)
+    queue['independentQuotesV1']=quotes
+    return dict(coverageRun=coverage.get('run'),decisions=results,
+                cachedReviewOnly=sorted(cached,key=lambda v:(v['id'],v['url'])))
 
 
 def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats, *, issuers=None, attempted_now=(), projects=None):
@@ -1229,7 +1262,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 newRecords=len(((set(proofs)-start_facts)|(cache-previous_cache))&base),
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     if coverage and isinstance(fetcher,SharedFetcher):
-        review=independent_reviews(state,coverage,inventory,fetcher,now,frozen,rows)
+        review=independent_reviews(state,coverage,inventory,fetcher,now,frozen,rows,projects=projects)
         review['issuerFields']=recover_issuer_fields(state,coverage,inventory,manual,fetcher,now,frozen)
         review['officialStatements']=review_homepages(
             state, coverage, inventory, fetcher, now, frozen, business_sites or {})
