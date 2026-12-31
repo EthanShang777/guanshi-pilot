@@ -505,14 +505,6 @@ def retain_directory_title(k,row,task,state,sources,prior,recheck):
                     'products','usingLastVerified','evidence','sourceConflict','identityConflict'))):
         return
     url,(title,_,fingerprint)=next(iter(sources.items()))
-    accepted=(prior or {}).get(k) or {}
-    if (accepted.get('title')!=title or accepted.get('url')!=url
-            or set(accepted)-{'title','url','terms'}):
-        return
-    terms=accepted.get('terms',[])
-    if not isinstance(terms,list) or any(not isinstance(t,str) or not clean(t)
-                                         or t not in sources[url][1] for t in terms):
-        return
     pin=paths.reviews().get(k)
     legal=row['registeredName']
     if not pin:
@@ -539,6 +531,16 @@ def retain_directory_title(k,row,task,state,sources,prior,recheck):
         return
     if recheck is not None:
         recheck.add(k)
+    # The first pass has no approved introductions. Request the guarded
+    # baseline only after binding the source, then compare it on pass two.
+    accepted=(prior or {}).get(k) or {}
+    if (accepted.get('title')!=title or accepted.get('url')!=url
+            or set(accepted)-{'title','url','terms'}):
+        return
+    terms=accepted.get('terms',[])
+    if not isinstance(terms,list) or any(not isinstance(t,str) or not clean(t)
+                                         or t not in sources[url][1] for t in terms):
+        return
     return dict(accepted,hash=fingerprint)
 
 

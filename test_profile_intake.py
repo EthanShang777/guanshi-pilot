@@ -88,6 +88,10 @@ class Intake(unittest.TestCase):
             return retain_directory_title(k,row,task,state,{url:(title,[],fact['row'])},prior,set())
         prior={k:dict(title=title,url=url)}
         with patch.object(dp,'reviews',return_value={k:pin}):
+            needed=set()
+            self.assertIsNone(retain_directory_title(k,row,task,state,{url:(title,[],fact['row'])},None,needed))
+            self.assertEqual(needed,{k})
+            self.assertTrue(attempt({i:prior[i] for i in needed}))
             self.assertTrue(attempt(prior))
             self.assertFalse(attempt({k:dict(prior[k],title='不同的标题')}))
             self.assertFalse(attempt({k:dict(prior[k],terms=['未证实的词项'])}))
