@@ -52,6 +52,26 @@ def coverage_check(root, state, audit):
         raise ValueError('Read-only publication comparison failed')
 
 
+def subsector_mismatch(key, decision, row, inventory, tax):
+    """Describe a blocked projection without exporting any new business fields."""
+    from industry_disclosures import company_direction
+    from profile_subsectors import public_path, verified
+    if not inventory or not row or row.get('redirect'):
+        return dict(missing=not row,redirect=bool(row.get('redirect')),inDirectory=bool(inventory))
+    expected=(decision['root'],decision['group'],decision['direction'])
+    current=public_path(tax,key,*inventory[:2])
+    legal=(row['name'] if decision.get('method')=='press' else
+           row.get('registeredName') or row['name'])
+    return dict(rootMatches=row.get('primaryId')==decision['root'],
+                rawMatches=company_direction(key,row.get('sub') or '')==decision['raw'],
+                legalMatches='url' not in decision or legal==decision['legal'],
+                hasName=bool(row.get('registeredName')),
+                disputed=any(row.get(f) for f in ('namesakes','identityWarning','identityCandidates','legalCandidates')),
+                verifiedProducts=bool(verified(row.get('classification') or {})),
+                projected=bool(row.get('subsector')),indexMatches=inventory[:2]==[decision['root'],decision['raw']],
+                pathMatches=[a==b for a,b in zip(current,expected)])
+
+
 def verify_links(root):
     import profile_subsectors
     import recent_company
@@ -76,6 +96,11 @@ def verify_links(root):
         raise ValueError('Seed event missing from company overview or terms changed')
     print('Seed event, seven participants and overview confirmed',eid,'through',read('today.json')['through'])
     if failed:
+        tax=read('industry-taxonomy.json')
+        for k in failed[:12]:
+            row=read('company-'+k[:2]+'.json').get(k,{})
+            inventory=read('industry-company-'+k[0]+'.json').get(k)
+            print('Blocked sector binding',k,subsector_mismatch(k,decisions[k],row,inventory,tax),flush=True)
         raise ValueError('Unconfirmed subsector decisions')
 
 

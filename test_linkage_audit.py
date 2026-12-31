@@ -107,3 +107,16 @@ class EventReadbackTest(unittest.TestCase):
         self.assertEqual(wrong['events'][event]['differed'][0],['amount','sources'])
         with self.assertRaises(ValueError):
             reconcile([row,row],groups)
+
+    def test_blocked_sector_diagnostics_do_not_disclose_fields(self):
+        from history_worker.linkage_audit import subsector_mismatch
+        decision=dict(root='ai',raw='AI',group='x',direction='y',url='url',legal='internal')
+        row=dict(name='private',primaryId='ai',sub='AI',identityWarning=True)
+        with patch('profile_subsectors.public_path',return_value=('ai','x','z')):
+            flags=subsector_mismatch('a'*24,decision,row,['ai','AI'],{})
+        self.assertTrue(flags['disputed'])
+        self.assertFalse(flags['legalMatches'])
+        self.assertEqual(flags['pathMatches'],[True,True,False])
+        self.assertNotIn('private',str(flags))
+        self.assertNotIn('internal',str(flags))
+        self.assertTrue(subsector_mismatch('a'*24,decision,{},None,{})['missing'])

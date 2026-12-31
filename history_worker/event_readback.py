@@ -50,5 +50,8 @@ def reconcile(rows, groups):
             summary['exactFields'] += int(all(flags.values()))
         summary['withoutSources'] += int(not sources)
         result[event] = dict(rowDigest=token(row), sourceCount=len(sources),
+                             hasCompanyKey=bool(key),
+                             eventDerivedLink=not key and any(stable_id('company',row['event_id'])==r[0]
+                                                            for r in records),
                              differed=checks, shared=len(records)>1)
     return dict(counts=dict(summary), events=result)
