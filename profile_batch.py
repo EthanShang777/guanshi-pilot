@@ -564,8 +564,15 @@ def pace_quarantined_rechecks(order, lanes, state, published, fixed, groups):
         order[i]=(backlog if backlog and (j%20==0 or not flexible) else flexible).popleft()
 
 
+ISSUER_BUDGET = 48
+# H15 receipts 52897885790 -> 52903501084: 1/30 published sites,
+# 1/48 issuer routes, 0/117 other links, 0/203 without seed links.
+# These are ordering hints only. Never treat a lead as ownership.
+SOURCE_ORDER = ('homepage', 'bound', 'issuer', 'original', 'signal', 'link', 'heading', 'directory', 'name', 'empty')
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
-               headings=None, published=None, held=(), legal=None, homepages=None):
+               headings=None, published=None, held=(), legal=None, homepages=None, routes=None):
     if limit<=0:
         return [],{}
     tasks=state['companies']
@@ -594,6 +601,9 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     buckets=defaultdict(list)
     slots=[]
     actionable=set()
+    route={}
+    issuer_candidates=[]
+    fallback={}
     tickers=state.get('sourceDirectory',{}).get('tickers',{})
     unique=Counter(tickers.values())
     for i,k in enumerate(order):
@@ -641,7 +651,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
             continue
         row=rows[k]
         complete=row.count(3)
-        urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()),*archived_urls(state,k,company),*retry)
+        original=archived_urls(state,k,company)
+        urls=(*company.get('seedSourceUrls',()),*directory.get(k,()),*business.get('directory',{}).get(k,()),*original,*retry)
         usable=[u for u in urls if safe_lead(u) and not listing_only(u) and not evidence.INVESTOR_PAGE.fullmatch(u)]
         named_issuer=bool(registered and LEGAL.fullmatch(registered)
                           and re.fullmatch('[036][0-9]{5}',tickers.get(k,''))
@@ -660,22 +671,40 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
             lane='double'
         else:
             lane='discovery'
-        # A legal name can seed a search, but cannot consume a linked slot
-        # ahead of a company with an actual source. Keep unlinked fallback
-        # ordering when all three flexible queues lack usable evidence.
-        if bound or fresh or k in archived or (linked and not blocked_retry(result,now,urls)):
+        blocked=blocked_retry(result,now,urls)
+        other=('original' if original and not blocked else
+               'signal' if fresh else 'link' if product_lead and not blocked else
+               'heading' if k in archived else 'directory' if usable and not blocked else 'name' if find else 'empty')
+        source=('homepage' if k in sites else
+                'bound' if bound and (retry or usable) and not blocked else
+                'issuer' if named_issuer and status in ('queued','fetch_error','evidence_gap')
+                            and not result.get('evidence') and lane!='maintenance' else
+                other)
+        route[k]=source
+        if source=='issuer':
+            fallback[k]=other
+            issuer_candidates.append((-complete,i,k))
+        if source not in ('empty','name','directory','heading'):
             actionable.add(k)
         slots.append(i)
         lanes[k]=lane
-        # Age takes precedence for maintenance so rechecks cannot starve.
-        priority=() if lane=='maintenance' else (
-            k not in actionable, k not in sites, not (product_lead or fresh or bound),not named_issuer,-complete,not bound,
-            blocked_retry(result,now,urls),k not in archived,
-            not linked,not seen,status=='fetch_error',
-            not w.priority_company(company),task.get('attempts',0))
+        priority=(-complete,not seen,status=='fetch_error',
+                  not w.priority_company(company),task.get('attempts',0))
         buckets[lane].append((priority,task.get('nextCheckAt',''),i,k))
     if len(slots)<len(BATCH_CYCLE):
         return order[:limit],{}
+    # Reserve at most one batch budget for issuer lookups. Overflow retains
+    # its ordinary link eligibility, without consuming another issuer slot.
+    for _,_,k in sorted(issuer_candidates)[ISSUER_BUDGET:]:
+        route[k]=fallback[k]
+        if route[k] not in ('link','original','signal'):
+            actionable.discard(k)
+    for lane,items in buckets.items():
+        for n,(priority,due,i,k) in enumerate(items):
+            rank=() if lane=='maintenance' else (k not in actionable,SOURCE_ORDER.index(route[k]),*priority)
+            items[n]=(rank,due,i,k)
+    if routes is not None:
+        routes.update(route)
     queues={lane:deque(x[-1] for x in sorted(buckets[lane])) for lane in dict.fromkeys(BATCH_CYCLE)}
     name_probes = 0
     for j,i in enumerate(slots):
@@ -691,11 +720,13 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                                       if queues[n]),queues['maintenance'])
         # Only lend an unproductive slot when another lane has a source.
         # Maintenance remains FIFO, including old companies with no URLs.
-        if queue is queues['single'] and queue[0] not in actionable and name_probes < 8:
+        if queue is queues['single'] and route[queue[0]]=='name' and name_probes < 8:
             name_probes += 1
         elif queue is not queues['maintenance'] and queue[0] not in actionable:
-            queue=next((queues[name] for name in ('single','double','discovery')
-                        if queues[name] and queues[name][0] in actionable),queue)
+            choices=[queues[n] for n in ('single','double','discovery') if queues[n]]
+            best=min(choices,key=lambda q:SOURCE_ORDER.index(route[q[0]]))
+            if best[0] in actionable or (route[best[0]] in ('directory','heading') and route[queue[0]] in ('empty','name')):
+                queue=best
         order[i]=queue.popleft()
     if published:
         pace_quarantined_rechecks(order,lanes,state,published,reserved|set(leads),groups)
@@ -1114,9 +1145,10 @@ class ParallelReview(w.Worker):
         groups={}
         homepages=homepages or {}
         headings=heading_signals(self.state,legal,self.now()) if legal and coverage and limit and not self.calibrating else {}
+        routes={}
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
                                calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal,
-                               homepages=homepages.keys()-leads.keys())
+                               homepages=homepages.keys()-leads.keys(), routes=routes)
         self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))
         reasons={}
         pending=set(self.state.get('primaryReviewPending',()))
@@ -1147,13 +1179,13 @@ class ParallelReview(w.Worker):
         # SharedFetcher rate limits, coalesces identical issuer reads and pauses on access limits.
         issuer_keys=set()
         if coverage and isinstance(self.fetcher,business_queue.SharedFetcher):
-            for key in batch:
+            for key in sorted(batch,key=lambda k: routes.get(k)!='issuer'):
                 if (lanes.get(key) in ('single','double','discovery') and key not in homepages and key not in leads and key in (legal or {})
                         and key in codes and frequency[codes[key]]==1 and key not in held
                         and key not in self.state.get('deferredPublication',{})
                         and self.state['companies'][key]['status'] in ('queued','fetch_error','identity_conflict','evidence_gap')):
                     issuer_keys.add(key)
-                    if len(issuer_keys)>=48:
+                    if len(issuer_keys)>=ISSUER_BUDGET:
                         break
         def one(k):
             if self.monotonic()>=self.deadline-30:
@@ -1273,7 +1305,9 @@ class ParallelReview(w.Worker):
                     if coverage and report['attempted']:
                         lane=lanes.get(k,'reserved')
                         self.coverage_sample.setdefault('sourceTrace',{})[k]=dict(
-                            lane=lane, reservation=reasons.get(k), issuerRoute=report.get('issuerRoute'),
+                            lane=lane, reservation=reasons.get(k),
+                            plannedSource=routes.get(k,'reserved'), issuerSelected=k in issuer_keys,
+                            issuerRoute=report.get('issuerRoute'),
                             homepageCandidate=k in homepages, homepageBound=bool(report.get('homepageBound')),
                             index=report.get('indexSkip') or
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),

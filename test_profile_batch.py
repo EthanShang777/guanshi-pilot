@@ -1960,3 +1960,29 @@ class FeedYieldTests(__import__('unittest').TestCase):
                 task['company']['seedSourceUrls']=[f'https://www.example.com/products/{i}']
         order,lanes=batch_plan(state,NOW,80,{},dict(run='1',rows=rows),{},legal=owners)
         self.assertGreater(sum(lanes.get(k)=='double' for k in order),55)
+
+    def test_route_budget_and_original_owner_signal(self):
+        from profile_batch import batch_plan, ISSUER_BUDGET
+        keys=[f'{i:024x}' for i in range(500)]
+        state=make_state(*keys)
+        codes={k:str(600000+i) for i,k in enumerate(keys)}
+        codes[keys[0]]=codes[keys[1]]
+        state['sourceDirectory']={'tickers':codes}
+        owners={k:f'北京企业{i}科技有限公司' for i,k in enumerate(keys)}
+        for k,t in state['companies'].items():
+            t['company'].update(id=k,companyId=k,registeredName='',seedSourceUrls=[LINK])
+            t.update(status='evidence_gap',result=dict(companyId=k,status='evidence_gap'))
+        routes={}
+        receipt=dict(run='1',rows=dict.fromkeys(keys,[3,3,0]))
+        order,lanes=batch_plan(state,NOW,len(keys),{},receipt,{},legal=owners,routes=routes)
+        self.assertCountEqual(order,keys)
+        self.assertEqual(list(routes.values()).count('issuer'),ISSUER_BUDGET)
+        self.assertFalse(any(routes.get(k)=='issuer' for k in keys[:2]))
+        ranked=[k for k in order if k in lanes]
+        self.assertTrue(all(routes[k]=='issuer' for k in ranked[:ISSUER_BUDGET]))
+        k=ranked[-1]
+        state['companies'][k]['result'].update(diagnostics={'counts':{'boundPages':3}})
+        routes={}
+        order,lanes=batch_plan(state,NOW,100,{},receipt,{},legal=owners,routes=routes)
+        self.assertEqual(routes[k],'bound')
+        self.assertEqual(next(j for j in order if j in lanes),k)
