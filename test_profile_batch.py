@@ -1995,3 +1995,52 @@ class FeedYieldTests(__import__('unittest').TestCase):
                    'https://justraised.io/startup','https://ne21.com/store']
         self.assertFalse(product_signal(dict(c,nameSources=documents),c))
         self.assertTrue(product_signal(dict(c,nameSources=documents+['https://chips.example/products?id=8']),c))
+
+
+class AdaptiveDispatchTests(unittest.TestCase):
+    def test_verified_newer_receipt_only_and_no_double_count(self):
+        from profile_batch import learn_routes, track_routes
+        s={}
+        r=dict(run='11',rows={i:[2,3,3] for i in range(10)})
+        learn_routes(s,r)
+        trace={i:dict(lane='single' if i!=9 else 'reserved',plannedSource='heading') for i in r['rows']}
+        track_routes(s,r,trace)
+        track_routes(s,r,{k:dict(v,plannedSource='link') for k,v in trace.items()})
+        self.assertEqual(learn_routes(s,r)['status'],'same')
+        self.assertEqual(learn_routes(s,dict(r,run='10'))['status'],'stale')
+        newer=dict(run='12',rows={i:[3,3,3] if i==0 else [1,3,3] if i==1 else [2,3,3] for i in range(8)})
+        report=learn_routes(s,newer)
+        self.assertEqual((report['compared'],report['excluded'],report['newComplete']),(7,2,1))
+        learn_routes(s,newer)
+        self.assertEqual(s['profileRoutingV1']['rates'],{'single/heading':[7,1]})
+        self.assertFalse(s['profileRoutingV1']['pending'])
+
+    def test_rank_changes_only_movable_positions(self):
+        from profile_batch import batch_plan
+        keys=[f'{i:024x}' for i in range(140)]
+        s=make_state(*keys)
+        for i,k in enumerate(keys):
+            s['companies'][k]['company']['seedSourceUrls']=[LINK if i%2 else 'https://chips.example/products']
+        r=dict(run='11',rows={k:[2,3,3] for k in keys})
+        def plan():
+            routes={}
+            batch,lanes=batch_plan(s,NOW,140,{},r,{},held=keys[:2],routes=routes)
+            return batch,lanes,routes
+        a,la,ra=plan()
+        s['profileRoutingV1']=dict(run='11',rates={'single/link':[18,0],'single/directory':[20,9]})
+        b,lb,rb=plan()
+        self.assertEqual(la,lb)
+        self.assertEqual(ra,rb)
+        self.assertEqual(set(a),set(b))
+        self.assertEqual([(i,k) for i,k in enumerate(a) if k not in la],
+                         [(i,k) for i,k in enumerate(b) if k not in lb])
+        # A directory cannot displace an actionable link, even after a win.
+        self.assertEqual(a,b)
+        sites={k:'https://chips.example/' for k in keys[:70] if k not in keys[:2]}
+        def mix():
+            return batch_plan(s,NOW,140,sites,r,{},homepages=set(sites))[0]
+        before=mix()
+        s['profileRoutingV1']['rates']={'single/link':[20,9],'single/homepage':[18,0]}
+        after=mix()
+        self.assertNotEqual(before,after)
+        self.assertEqual(set(before),set(after))

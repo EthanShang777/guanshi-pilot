@@ -35,7 +35,7 @@ def literal(key, root, raw, legal, url, digest, headline):
             or not re.fullmatch('[a-f0-9]{64}', digest or '')
             or not re.fullmatch(r'[一-龥A-Za-z0-9-]{3,24}', leaf)
             or not (headline or '').startswith(leaf)
-            or not re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研制|运营|产销|经营|制作){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商|开发服务|运营服务商)', headline[len(leaf):])
+            or not re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研制|运营|产销|经营|制作){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商|开发服务|运营服务商|研产销服务商|开发和服务商)', headline[len(leaf):])
             or binding(key, name, root, raw, legal, url, digest, headline, group, leaf, code) != pin):
         return
     return group, leaf

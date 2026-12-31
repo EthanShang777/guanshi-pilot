@@ -505,10 +505,24 @@ def retain_directory_title(k,row,task,state,sources,prior,recheck):
                     'products','usingLastVerified','evidence','sourceConflict','identityConflict'))):
         return
     url,(title,_,fingerprint)=next(iter(sources.items()))
+    accepted=(prior or {}).get(k) or {}
+    if (accepted.get('title')!=title or accepted.get('url')!=url
+            or set(accepted)-{'title','url','terms'}):
+        return
+    terms=accepted.get('terms',[])
+    if not isinstance(terms,list) or any(not isinstance(t,str) or not clean(t)
+                                         or t not in sources[url][1] for t in terms):
+        return
     pin=paths.reviews().get(k)
     legal=row['registeredName']
-    if (not pin or pin[0]!=row['name'] or not paths.literal(k,row['primaryId'],row.get('sub'),
-            legal,url,fingerprint,title)):
+    if not pin:
+        # A signed standalone title can retain an identical published introduction only.
+        if (k in state.get('businessQueue',{}).get('facts',{}) or k in state.get('issuerChecks',{})
+                or k in introduction_reviews() or k in public_statements() or k in exchange_originals()
+                or not reviewed_introduction(k,row,state,sources,independent=True)):
+            return
+    elif pin[0]!=row['name'] or not paths.literal(k,row['primaryId'],row.get('sub'),
+            legal,url,fingerprint,title):
         return
     matched=False
     for field in ('profileChecks','subsectorChecks'):
@@ -525,8 +539,7 @@ def retain_directory_title(k,row,task,state,sources,prior,recheck):
         return
     if recheck is not None:
         recheck.add(k)
-    if (prior or {}).get(k)==dict(title=title,url=url):
-        return dict(title=title,url=url,hash=fingerprint)
+    return dict(accepted,hash=fingerprint)
 
 
 def retained_scan_intro(k,row,task,sources,prior,recheck):

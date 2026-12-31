@@ -247,7 +247,7 @@ const industryLayout = (() => {
       panel.setAttribute('aria-label',r.name+'详情');panel.append(close,node('h3',r.name));
       const reviewedBusiness=r.topicClassification?.status==='产品资料已核'?r.topicClassification.basis:'';
       const description=node('p',reviewedBusiness||[r.group,r.direction].filter(Boolean).join(' · ')||'业务资料待补','industry-description');panel.append(description);
-      Promise.all([load('company-'+r.id.slice(0,2)),load('answer-briefs')]).then(([shard,briefs])=>{
+      if(!r.members)Promise.all([load('company-'+r.id.slice(0,2)),load('answer-briefs')]).then(([shard,briefs])=>{
         const archive=shard[r.id],business=archive?.research?.fields?.business?.[0]?.text||briefs[r.id]?.business;
         if(business)description.textContent=business.split(/(?<=[。！？])\s*/u)[0];
         else if(archive&&!reviewedBusiness)description.textContent=[archive.sub||archive.primary,archive.location].filter(Boolean).join(' · ')||'业务资料待补';

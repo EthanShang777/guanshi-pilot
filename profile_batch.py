@@ -571,6 +571,63 @@ ISSUER_BUDGET = 48
 SOURCE_ORDER = ('homepage', 'bound', 'issuer', 'original', 'signal', 'link', 'heading', 'directory', 'name', 'empty')
 
 
+def learn_routes(state, coverage):
+    """Observe first attempts across strictly newer, guarded Pages receipts.
+
+    These are cohort observations, not attribution. Never feed candidate
+    projections, partial gains, reservations or lost records into successes.
+    """
+    model=state.setdefault('profileRoutingV1',dict(run='0',rates={},pending={}))
+    run=str(coverage['run'])
+    if not run.isdigit() or int(run)<int(model['run']):
+        return dict(status='stale')
+    if int(run)==int(model['run']):
+        return dict(status='same',run=run)
+    report=dict(status='observed',before=model['run'],run=run,compared=0,newComplete=0,excluded=0)
+    changes=defaultdict(Counter)
+    for key,(arm,old) in model['pending'].items():
+        new=coverage['rows'].get(key)
+        if new is None or any(a<b for a,b in zip(new,old)):
+            report['excluded']+=1
+            continue
+        changes[arm].update(n=1,won=int(new==[3,3,3]))
+    for arm,delta in changes.items():
+        n,won=model['rates'].get(arm,[0,0])
+        # Decay on new observations only, even when many releases were manual.
+        if n>=128:
+            n,won=n//2,won//2
+        model['rates'][arm]=[n+delta['n'],won+delta['won']]
+        report['compared']+=delta['n']
+        report['newComplete']+=delta['won']
+    model.update(run=run,pending={})
+    report['byRoute']=dict(changes)
+    return report
+
+
+def track_routes(state, coverage, trace):
+    model=state.get('profileRoutingV1')
+    if not model or model['run']!=str(coverage['run']):
+        return
+    for key,entry in trace.items():
+        lane,source=entry['lane'],entry['plannedSource']
+        if (lane in ('single','double','discovery') and source in SOURCE_ORDER
+                and coverage['rows'][key].count(3)<3):
+            model['pending'].setdefault(key,[lane+'/'+source,coverage['rows'][key]])
+
+
+def route_rank(rates,lane,source):
+    # After enough trials favor a higher Wilson lower bound. New sources
+    # stay ahead of repeated zeroes. Ties retain the original source order.
+    n,won=rates.get(lane+'/'+source,(0,0))
+    if n<8:
+        return 0
+    if not won:
+        return 1
+    p=won/n
+    z=1.96
+    return -(p+z*z/(2*n)-z*((p*(1-p)+z*z/(4*n))/n)**0.5)/(1+z*z/n)
+
+
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                headings=None, published=None, held=(), legal=None, homepages=None, routes=None):
     if limit<=0:
@@ -699,10 +756,24 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         route[k]=fallback[k]
         if route[k] not in ('link','original','signal'):
             actionable.discard(k)
+    model=state.get('profileRoutingV1',{})
+    rates=model.get('rates',{}) if model.get('run')==str(coverage['run']) else {}
     for lane,items in buckets.items():
         for n,(priority,due,i,k) in enumerate(items):
             rank=() if lane=='maintenance' else (k not in actionable,SOURCE_ORDER.index(route[k]),*priority)
             items[n]=(rank,due,i,k)
+        if rates and lane!='maintenance' and len(items)>1:
+            # Keep one in ten original assignments for exploration within each
+            # actionable tier. Never move reserved slots or change lane quotas.
+            original=sorted(items)
+            for active in (True,False):
+                indices=[j for j,x in enumerate(original) if (x[-1] in actionable)==active]
+                movable=[j for i,j in enumerate(indices) if i%10!=9]
+                ranked=sorted((original[j] for j in movable),
+                              key=lambda x:route_rank(rates,lane,route[x[-1]]))
+                for j,item in zip(movable,ranked):
+                    original[j]=item
+            items[:]=[(j,x[-1]) for j,x in enumerate(original)]
     if routes is not None:
         routes.update(route)
     queues={lane:deque(x[-1] for x in sorted(buckets[lane])) for lane in dict.fromkeys(BATCH_CYCLE)}
@@ -1146,6 +1217,8 @@ class ParallelReview(w.Worker):
         homepages=homepages or {}
         headings=heading_signals(self.state,legal,self.now()) if legal and coverage and limit and not self.calibrating else {}
         routes={}
+        if coverage and not self.calibrating:
+            self.report['routeFeedback']=learn_routes(self.state,coverage)
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
                                calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal,
                                homepages=homepages.keys()-leads.keys(), routes=routes)
@@ -1357,6 +1430,7 @@ class ParallelReview(w.Worker):
         self.report['attemptedByLane']=dict(outcomes)
         self.report['followupCounts']={k:len(v) for k,v in self.coverage_sample['followup'].items()}
         if coverage and not self.calibrating:
+            track_routes(self.state,coverage,self.coverage_sample.get('sourceTrace',{}))
             last=self.state.get('batchObservation') or {}
             observed=batch_outcomes(last,coverage)
             if observed:

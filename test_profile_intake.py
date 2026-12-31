@@ -89,6 +89,13 @@ class Intake(unittest.TestCase):
         prior={k:dict(title=title,url=url)}
         with patch.object(dp,'reviews',return_value={k:pin}):
             self.assertTrue(attempt(prior))
+            self.assertFalse(attempt({k:dict(prior[k],title='不同的标题')}))
+            self.assertFalse(attempt({k:dict(prior[k],terms=['未证实的词项'])}))
+            existing=dict(prior[k],terms=['智能决策'])
+            accepted=retain_directory_title(k,row,task,state,{url:(title,['智能决策'],fact['row'])},{k:existing},set())
+            self.assertEqual(accepted,dict(existing,hash=fact['row']))
+            with patch.object(dp,'reviews',return_value={}):
+                self.assertFalse(attempt(prior))
             self.assertFalse(attempt())
             for obj,changes in [(fact,dict(row='b'*64)),(task,dict(identityWarning=True)),
                                 (counts,dict(boundPages=1)),(row,dict(namesakes=['other'])),

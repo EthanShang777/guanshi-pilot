@@ -115,6 +115,7 @@ const institutionPortfolio = (() => {
         if(paths.size>1){row.root=new Set(row.events.map(e=>e.root)).size===1?row.root:'待归类';row.group='主方向待定位';row.direction='';}
       }
     }
+    if(mode==='company'&&!historic&&!productAxis)await confirmGroupNames(rows,version);
     return {funds,selected,legalId,hasCoInvestors:raw?.hasCoInvestors,legalName:fund?.name||archive?.name||roles.name,unsupported,missingFund:!!fund&&!raw,
       requested,historic,productAxis,range,start,end,today,mode,stage,roots:[...roots].sort(),all,scoped,rows:[...rows.values()],fund};
   }
@@ -173,5 +174,63 @@ const institutionPortfolio = (() => {
     return results;
   }
   const peersFor = s=>s.hasCoInvestors?load('co-investors-'+s.legalId.slice(0,2)):Promise.resolve({});
-  return {scope,filters,details,signals,peersFor,formatAllocation,keyOf,legalRows};
+  // Reviewed control relationships only. Never rewrite company IDs or deal ownership.
+  const controlGroups=[
+    ['Sand.ai', 'https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-10-19/a2baa593-b66e-4bd9-b92b-fd9c6ef7729a.PDF#page=4',
+      [['a1ca10cbe90ea103401d3c83','Sand.ai','Sandai Holdings Limited'],['f6f858a17e7c5ccdf501a2ce','Sand AI','北京三呆科技有限公司'],
+       ['f9d0a3641200475b9c54efff','上海三呆科技有限公司','上海三呆科技有限公司']]],
+    ['中国石化集团','https://ssc.sinopec.com/sosc/content_file/tzzgx/lsbg/2026/6/1519987152111271936_file_2.pdf#page=7',
+      [['343fa4d3e45c01321619abc0','中国石油化工集团有限公司','中国石油化工集团有限公司'],['675afa1763b7fbd2807f33c1','中国石化','中国石油化工股份有限公司']]]
+  ];
+  function matchingGroup(keys,rows){
+    const paths=new Map();
+    for(const key of keys){
+      const [id,name,legal]=key,r=rows.get(id);
+      if(!r||r.name!==name||keyOf(r.href)!==id||(r.registeredName&&r.registeredName!==legal))continue;
+      const path=JSON.stringify([r.root,r.group]);
+      if(!paths.has(path))paths.set(path,[]);
+      paths.get(path).push(key);
+    }
+    return [...paths.values()].find(group=>group.length>=2)||[];
+  }
+  async function confirmGroupNames(rows,version){
+    const checks=[];
+    for(const [,,keys] of controlGroups){
+      for(const [id,name,legal] of matchingGroup(keys,rows)){
+        const row=rows.get(id);
+        if(row.registeredName)continue;
+        checks.push((async()=>{
+          try{
+            const response=await fetch('records/company-'+id.slice(0,2)+'.json?v='+encodeURIComponent(version||''),{signal:AbortSignal.timeout(4000)});
+            if(!response.ok)return;
+            const co=(await response.json())[id];
+            if(co&&!co.redirect&&!co.identityWarning&&co.name===name&&(co.registeredName||co.name)===legal)row.registeredName=legal;
+          }catch{/* Preserve separate company rows when ownership cannot be checked. */}
+        })());
+      }
+    }
+    await Promise.all(checks);
+  }
+  function layoutRows(scope,selected){
+    const {rows,mode,historic,productAxis,end}=scope;
+    if(mode!=='company'||historic||productAxis||rows.length<2)return rows;
+    const byId=new Map(rows.map(r=>[r.id,r]));
+    for(const [label,source,keys] of controlGroups){
+      const members=matchingGroup(keys,byId).map(([id,name,legal])=>{
+        const r=byId.get(id);
+        return r&&r.name===name&&r.registeredName===legal&&keyOf(r.href)===id?{...r,legal}:null;
+      }).filter(Boolean);
+      if(members.length<2||members.some(r=>r.root!==members[0].root||r.group!==members[0].group))continue;
+      const history=members.flatMap(r=>r.history),events=members.flatMap(r=>r.events);
+      if(new Set(history.map(e=>e.id)).size!==history.length)continue;
+      const first=firstParticipation(history,end);
+      const leader=members.find(r=>r.id===selected)||members[0];
+      for(const m of members)byId.delete(m.id);
+      byId.set(leader.id,{...leader,...first,history,events,members,source,name:label+'（集团）',
+        latest:members.map(m=>m.latest).sort().at(-1),registeredName:'',location:'',
+        direction:members.every(r=>r.direction===leader.direction)?leader.direction:''});
+    }
+    return [...byId.values()];
+  }
+  return {layoutRows,scope,filters,details,signals,peersFor,formatAllocation,keyOf,legalRows};
 })();
