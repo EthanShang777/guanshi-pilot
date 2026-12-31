@@ -180,3 +180,15 @@ test('Investment themes preserve the product axis and reject incidental AI text'
   const pending=Object.freeze(['unknown','待归类','待细分','']);
   strict.equal(theme(pending,'ai','AI伴侣'),pending);
 });
+
+test('AI investment requires coherent software purpose without conflicting scope',()=>{
+  const classify=require('./industry-layout.js').investmentPath;
+  const eq=require('node:assert/strict').equal;
+  const x=['software-enterprise','软件与信息服务','企业应用','聊天机器人'];
+  eq(classify(x,'ai','AI')[2],'AI应用');
+  eq(classify(x,'software-enterprise','AI'),x);
+  const y=[...x.slice(0,3),'智能坐席软件'];
+  eq(classify(y,'ai','金融智能坐席')[2],'AI应用');
+  eq(classify(y,'ai','人工坐席'),y);
+  eq(classify(y,'ai','文档识别'),y);
+});

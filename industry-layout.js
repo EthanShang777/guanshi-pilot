@@ -68,6 +68,23 @@ const industryLayout = (() => {
     if (infra.test(term+' '+leaf)) return v;
     const strong=t=>app.test(t)&&business.test(t)&&!/^人工智能应用软件开发$/.test(t);
     const confirmed=['行业软件','个人应用','企业应用'].includes(v[2]);
+    // Require the same user task in the industry description and the product form.
+    const aligned = industry==='ai' && leaf && [
+      [/代码生成|辅助编程/,/代码生成|编程助[手理]/],
+      [/坐席|客服/,/坐席软件|客服机器人/],
+      [/供应链决策|工业决策|运营决策/,/决策(软件|系统|整体方案)/],
+      [/声纹/,/声纹.*识别系统/],
+      [/文档识别|文档解析/,/文本结构化|文档解析/],
+      [/内容审核|风险治理/,/内容安全风险识别/],
+      [/内容真实性/,/真实性检测/],
+      [/化学合成/,/合成路线工具/],
+      [/电力系统/,/电力系统/],
+      [/机器人应用软件/,/机器人交互/]
+    ].some(([purpose,form])=>purpose.test(term)&&form.test(leaf));
+    const dialogue = industry==='ai' && v[2]==='企业应用' && /^(?:聊天机器人|智能语音交互技术)$/.test(leaf) && /^(?:AI|人工智能)$/.test(term);
+    if ((aligned || dialogue) && ['企业应用','行业软件','安全与网络软件'].includes(v[2]) &&
+        !/人工坐席|传统软件|非智能|规则引擎|基础平台|仅供参考|不支持|不包含|未涉及|代销|经销|不提供|停用|非主营|曾用|拟开发|计划|不涉及|培训|代工|未上线|拟推出/.test(term+leaf))
+      return ['ai','人工智能','AI应用',dialogue ? leaf : term];
     // A broad industry code alone cannot move a company into AI.
     if (!(strong(leaf) && (industry==='ai'||confirmed) ||
         (industry==='ai' && strong(term) && (!leaf||confirmed)))) return v;
