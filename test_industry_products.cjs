@@ -165,3 +165,18 @@ test('二三级只用于相同公司、主赛道及原标签的现行筛选，�
   map.companyClassifications={a:{products:[{pathVerified:true,rootId:'health',group:'药品与生物制品',direction:'疫苗'}]}};
   assert.equal(companyClassification(map,'a',base).direction,'疫苗');
 });
+
+test('Investment themes preserve the product axis and reject incidental AI text',()=>{
+  const theme=require('./industry-layout.js').investmentPath;
+  const personal=leaf=>Object.freeze(['software-enterprise','软件与信息服务','个人应用',leaf]);
+  const product=personal('AI伴侣产品');
+  const strict=require('node:assert/strict');
+  strict.deepEqual(theme(product,'ai','AI伴侣'),['ai','人工智能','AI应用','情感陪伴']);
+  strict.equal(theme(personal('AIGC应用软件'),'ai','AIGC应用软件')[2],'AI应用');
+  for(const label of ['Email营销平台','Retail营销系统','AI训练数据','AI服务器','非AI陪伴','AI伴侣机器人整机','AI基础软件','AI系统集成']){
+    const original=personal(label);
+    strict.equal(theme(original,'ai',label),original,label);
+  }
+  const pending=Object.freeze(['unknown','待归类','待细分','']);
+  strict.equal(theme(pending,'ai','AI伴侣'),pending);
+});

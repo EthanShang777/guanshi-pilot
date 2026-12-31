@@ -284,7 +284,7 @@ const institutionWork = (() => {
       }
       metrics(layout,[[uniq(scoped.map(e=>e.companyId)).length,'被投公司'],[scoped.length,'具名参与事件']]);
       const range=scope.start?' · '+scope.start+' 至 '+scope.end:'';
-      layout.append(node('p',(scope.historic?'事件发生时分类':'当前业务分类')+(scope.legalName&&scope.legalName!==name?' · '+scope.legalName:'')+range,'iw-scope-note'));
+      layout.append(node('p',(scope.historic?'事件发生时分类':scope.productAxis?'产品形态':'投资赛道')+(scope.legalName&&scope.legalName!==name?' · '+scope.legalName:'')+range,'iw-scope-note'));
       if(scope.requested.sub)layout.append(anchor(scope.requested.sub+' ×',local({sub:null})));
       const host=node('div','','iw-grouped');layout.append(host);
       if(scope.mode==='event' && scoped.length){

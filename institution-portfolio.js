@@ -52,6 +52,7 @@ const institutionPortfolio = (() => {
     const raw=unsupported?null:fund?(await load('institution-'+legalId.slice(0,2)))[legalId]:archive;
     const all=legalRows(raw), ids=[...new Set(all.map(e=>e.companyId))];
     const historic=params.get('classification')==='historical';
+    const productAxis=params.get('classification')==='product';
     // Published views contain only the companies referenced by this institution shard.
     // Old snapshots, mixed caches and incomplete views use the full archive.
     const version=document.querySelector('meta[name="portfolio-version"]')?.content;
@@ -71,7 +72,7 @@ const institutionPortfolio = (() => {
         }
       }catch{/* Network failure: fall back to the complete classification. */}
     }
-    const [paths,map]=all.length?await Promise.all([industryLayout.companyPaths(ids,projection),projection?.map||industryLayout.mapping()]):[new Map(),null];
+    const [paths,map]=all.length?await Promise.all([industryLayout.companyPaths(ids,projection,productAxis?'product':'investment'),projection?.map||industryLayout.mapping()]):[new Map(),null];
     const today=currentShanghaiDay();
     const mode=params.get('mode')==='event'?'event':'company';
     const end=validDate(params.get('end'))&&params.get('end')<today?params.get('end'):today;
@@ -115,12 +116,12 @@ const institutionPortfolio = (() => {
       }
     }
     return {funds,selected,legalId,hasCoInvestors:raw?.hasCoInvestors,legalName:fund?.name||archive?.name||roles.name,unsupported,missingFund:!!fund&&!raw,
-      requested,historic,range,start,end,today,mode,stage,roots:[...roots].sort(),all,scoped,rows:[...rows.values()],fund};
+      requested,historic,productAxis,range,start,end,today,mode,stage,roots:[...roots].sort(),all,scoped,rows:[...rows.values()],fund};
   }
   function filters(host,s,local){
     const fields=document.createElement('div');fields.className='iw-portfolio-filters';
     const advanced=document.createElement('details'),summary=document.createElement('summary');
-    summary.textContent='更多筛选'+([s.historic?'事件发生时':'',s.selected?s.legalName:''].filter(Boolean).map(v=>' · '+v).join(''));advanced.append(summary);
+    summary.textContent='更多筛选'+([s.historic?'事件发生时':s.productAxis?'产品形态':'',s.selected?s.legalName:''].filter(Boolean).map(v=>' · '+v).join(''));advanced.append(summary);
     function select(label,key,items,selected,clear={},parent=fields){
       const box=document.createElement('label');box.textContent=label;
       const input=document.createElement('select');input.setAttribute('aria-label',label);
@@ -129,7 +130,7 @@ const institutionPortfolio = (() => {
       input.value=selected;input.onchange=()=>location.assign(local({...clear,[key]:input.value,companyEvents:null,showEvent:null}));
       box.append(input);parent.append(box);
     }
-    select('分类口径','classification',[['','当前业务'],['historical','事件发生时']],s.historic?'historical':'',{sub:null,sector:null},advanced);
+    select('分类口径','classification',[['','投资赛道'],['product','产品形态'],['historical','事件发生时']],s.historic?'historical':s.productAxis?'product':'',{sub:null,sector:null},advanced);
     select('投资时间','time',[['','全部时间'],['90','近90天'],['365','近一年'],['730','近两年']],s.range==='近两年'?'730':s.range,{start:null,end:null});
     if(s.funds.length||s.selected)select('参与主体','vehicle',[['','本机构具名'],...s.funds.map(f=>[f.id,f.name])],s.selected,{},advanced);
     select('赛道','sector',[['','全部赛道'],...s.roots.map(n=>[n,n])],s.requested.sector,{sub:null});

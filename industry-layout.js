@@ -55,16 +55,38 @@ const industryLayout = (() => {
       (!filters.form||path.forms?.includes(filters.form))&&
       (!filters.model||path.models?.includes(filters.model)));
   }
-  async function companyPaths(ids,projection){
+  // Investment theme and product form are separate axes. Never change historical events.
+  function investmentPath(product, industry, raw) {
+    const v=product;
+    if (!v || v[0]==='unknown') return v;
+    if (v[0]==='ai') return ['ai','人工智能',v[2],v[3]];
+    if (v[0]!=='software-enterprise') return v;
+    const leaf=v[3]||'', term=String(raw||'');
+    const app=/(?:(?:^|[^A-Za-z])AI(?:GC)?(?![A-Za-z])|人工智能|生成式|大模型|智能体|数字员工|\bAgent(?:ic|s)?\b|Copilot)/i;
+    const business=/(?:效率.*工具|写作工具|协作工具|AI代理|AI软件$|AI开发工具|AI药物研发软件|图像视频处理|AI鉴定|AI主播|AI教评|伴侣|陪伴|客服|助理|助手|员工|生成|智能体|Agent|Copilot|创作|编辑|营销|销售|设计|编码|编程|搜索|翻译|办公|个人应用|企业应用|应用软件|AI应用|诊断|预测|科研|问答|招聘|投研|培训|内容创作|图像增强|绘画)/i;
+    const infra=/(?:训练数据|语料|模型训练|模型开发|智能体开发|开发框架|智能体构建|推理引擎|算力|服务器|芯片(?!设计智能体)|操作系统|数据库|基础软件|数据标注|系统集成|集成服务|外包|硬件(?!研发智能体)|网关|一体机|零部件|机器人整机|非AI|非人工智能)/i;
+    if (infra.test(term+' '+leaf)) return v;
+    const strong=t=>app.test(t)&&business.test(t)&&!/^人工智能应用软件开发$/.test(t);
+    const confirmed=['行业软件','个人应用','企业应用'].includes(v[2]);
+    // A broad industry code alone cannot move a company into AI.
+    if (!(strong(leaf) && (industry==='ai'||confirmed) ||
+        (industry==='ai' && strong(term) && (!leaf||confirmed)))) return v;
+    const focus=strong(leaf)?leaf:term;
+    const direction=/(?:情感陪伴|AI伴侣|AI陪伴|陪伴应用)/i.test(focus)?'情感陪伴':focus;
+    return ['ai','人工智能','AI应用',direction];
+  }
+  async function companyPaths(ids,projection,axis="investment"){
     const groups=new Map();for(const id of new Set(ids)){if(!/^[a-f0-9]{24}$/.test(id))continue;
       if(!groups.has(id[0]))groups.set(id[0],[]);groups.get(id[0]).push(id);}
     const output=new Map(),map=projection?.map||await mapping();
     await Promise.all([...groups].map(async ([prefix,keys])=>{
       const [shard,primary]=projection?[projection.companies,projection.primary]:
         await Promise.all([load('industry-company-'+prefix),map.primaryVersion?load('primary-'+prefix):{}]);
-      for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name,registeredName,location]=tuple;const old=classify(map,root,raw),v=primary[key];
+      for(const key of keys){const tuple=shard[key];if(tuple){const [root,raw,name,registeredName,location]=tuple;const old=classify(map,root,raw),product=primary[key];
+        const v=axis==='product'?product:investmentPath(product,root,raw);
         const current=v?{...old,rootId:'v2-'+v[0],root:v[1],group:v[2],direction:v[3],raw:v[2],legacyGroup:''}:companyClassification(map,key,old);
-        output.set(key,{...current,name,registeredName,location});}}
+        output.set(key,{...current,name,registeredName,location,
+          productForm:product?{root:product[1],group:product[2],direction:product[3]}:null});}}
     }));return output;
   }
   const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
@@ -566,7 +588,7 @@ const industryLayout = (() => {
     window.addEventListener('pagehide',remember,{once:true,signal});
     const ready=draw();return {ready};
   }
-  return {mapping,classify,companyClassification,classificationLabel,businessPaths,summarizePaths,matchingPaths,companyPaths,render,renderProducts,stageColumn,prepare,columns,identityHints,productSources,productDirection,productFacts};
+  return {mapping,classify,investmentPath,companyClassification,classificationLabel,businessPaths,summarizePaths,matchingPaths,companyPaths,render,renderProducts,stageColumn,prepare,columns,identityHints,productSources,productDirection,productFacts};
 })();
 if(typeof window!=='undefined')window.industryLayout=industryLayout;
 if(typeof module!=='undefined')module.exports=industryLayout;

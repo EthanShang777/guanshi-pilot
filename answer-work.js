@@ -800,7 +800,7 @@
     }
     if(sites.size===1)return sites.values().next().value;
   }
-  function companyHeader(bar,row,primary,info,financing){
+  function companyHeader(bar,row,primary,info,financing,investment){
     const head=bar.parentElement, identity=head.querySelector('.object-identity');
     const path=make('nav',null,'co-path');
     path.setAttribute('aria-label','赛道定位');
@@ -812,7 +812,13 @@
         if(leaf)path.append(anchor(leaf,route('sector',row.primaryId,{group,dir:leaf})+'#players'));
       }
     }else path.append(make('span',primary?'主业待核':row.primary||'公司档案'));
-    identity.prepend(path);
+    if(investment && investment[1]!==primary?.[1]){
+      // Keep product links in the product taxonomy. A theme is not a product route.
+      const theme=make('p',['投资赛道',...investment.slice(1,4)].filter(x=>x&&x!=='待细分').join(' · '),'co-legal');
+      path.setAttribute('aria-label','产品形态');
+      path.prepend(make('span','产品形态'));
+      identity.prepend(theme,path);
+    }else identity.prepend(path);
     const legal=info?.financingProfile?.disclosedLegal||(!info?.recentBusiness?.eventOnly&&info?.recentBusiness?.declaredName);
     const disclosedName=!row.registeredName&&legal&&legal!==row.name?'融资披露主体 '+legal:'';
     const meta=[row.registeredName!==row.name&&row.registeredName,disclosedName,row.location&&info?.financingProfile?.area===row.location&&info.financingProfile.basis!=='公开披露'?row.location+'（'+info.financingProfile.basis+'）':row.location].filter(Boolean);
@@ -1128,6 +1134,7 @@
     const classification=row.classification,productEvidence=new Map((classification?.evidence||[]).map(e=>[e.id,e]));
     const verifiedProducts=(classification?.products||[]).filter(p=>p.factsVerified&&p.description&&p.evidenceRefs?.some(id=>productEvidence.has(id)));
     const primary=paths[id];
+    const investment=industryLayout.investmentPath?.(primary,row.primaryId,row.sub);
     if(primary){
       const [slug,title,group,leaf,basis]=primary;
       row.sourceIndustry=[row.primary,row.sub].filter(Boolean).join(' / ');
@@ -1141,7 +1148,7 @@
     const other=new Set(['股权转让','拟增资','介绍上市','股改折股','资产作价','多轮汇总','母公司上市','架构调整','持股披露']);
     const financing=events.filter(e=>info?included.has(e[0].split('=')[1]):!other.has(e[2]));
     const fundingIds=new Set(financing.map(e=>e[0]));
-    companyHeader(bar,row,primary,info,financing);
+    companyHeader(bar,row,primary,info,financing,investment);
     bar.parentElement.classList.add('company-heading');
     globalThis.researchUpdates?.show(bar.parentElement,'company',id);
     const more=actions(bar,'company',id,display,route('company',id));
