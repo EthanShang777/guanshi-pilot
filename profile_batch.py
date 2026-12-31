@@ -1131,6 +1131,7 @@ class ParallelReview(w.Worker):
                             t.pop('emptyBingQuery',None)
                         pause_unavailable_indexes(self.fetcher,PROVIDERS,audit,search_failures)
                     local.report['indexProviders']=audit.get('providers',{})
+                    local.report['bingItems']=audit.get('bingItems',{})
                     local.report['indexQueries']=1
                     tried={e.get('url') for e in (t.get('result') or {}).get('fetchErrors',[])}
                     for u in urls:
@@ -1175,7 +1176,8 @@ class ParallelReview(w.Worker):
                             homepageCandidate=k in homepages, homepageBound=bool(report.get('homepageBound')),
                             index=report.get('indexSkip') or
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
-                            providers=report.get('indexProviders',{}), alternate=bool(report.get('alternateQuery')))
+                            providers=report.get('indexProviders',{}), bingItems=report.get('bingItems',{}),
+                            alternate=bool(report.get('alternateQuery')))
                         metrics=self.report.setdefault('sourceByLane',{}).setdefault(lane,Counter())
                         counts=(task.get('result') or {}).get('diagnostics',{}).get('counts',{})
                         metrics.update({f:int(bool(counts.get(f))) for f in ('readablePages','boundPages','productStatements')})

@@ -168,3 +168,9 @@ homepage_leads 只提供复查入口。先保留 select 的对照及专用位置
 
 ### 已绑定官网与搜索回退
 普通官网进入配额后，要防止 discover_profile 覆盖已选 homepage_profile。先检查 sourceTrace.homepageCandidate 与 homepageBound，再核 URL 是否实读。两者均不能当作产品证据。product-funnel 的 recoveryReviewOnly 只供复核，不能回写任务。旧双目录正文审核必须校验两个独立网址、主体、全部原始记录指纹及原文短句，任一变化退回原审核流程。
+
+### H14 复核要点
+
+- 复查产品时，交易所目录页只能确认证券线索。单独校验上版主营、主体、唯一代码和独立存档，不能用目录页创建主营。产品仍隔离时，保留词项需要精确匹配隔离指纹。
+- 搜索返回 no-candidates 只表示没有可检查链接。结合 coverage-sample 的 sourceTrace.bingItems 区分无关、被过滤、重复与候选。摘要中的工商全称只用于发现链接，官网归属仍须独立核验。
+- 分类检查点成功后仍要核对上线版本。先查预检隔离后剩余的逐户损失，再核对融资重建是否也受影响。

@@ -19,6 +19,13 @@ def risk(product):
     name=(product.get('productName') or '').strip()
     text=(product.get('description') or '').strip()
     direction=product.get('direction') or ''
+    if (name=='十二五' or '百强表彰大会' in text or '公司非公开发行股票' in text
+            or '药企-流通-保险' in text or '金融数据智能运维创新优秀解决方案' in text
+            or (direction=='游戏' and re.search('海外市场实际销售收入|自研移动游戏海外市场收入',text))):
+        return 'industry_news_not_product'
+    if (name=='HubSpot GoHighLevel Salesforce' or (name=='Modal-Bench' and 'bench' in text.lower())
+            or (direction in ('CRM','ERP') and re.search(r'integrations? ourselves|after years of maintain',text,re.I))):
+        return 'reference_not_product'
     if re.fullmatch(r'ISO\s*(?:9001|14001|45001)',name,re.I) and re.search(
             r'ISO\s*(?:9001|14001|45001)\s*[:：]\s*20\d\d',text,re.I):
         return 'certification_not_product'

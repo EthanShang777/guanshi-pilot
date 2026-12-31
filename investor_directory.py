@@ -13,6 +13,24 @@ from investment_currency import deal_index, fund_evidence, signals, UNNAMED
 
 # Source statements are descriptive only, never payment, currency, or stage filters.
 _INVESTOR_BACKGROUND = {
+    "0d9e5148a761b6ea37549fea": ["大钲资本", "医疗健康、硬科技、消费与企业服务，覆盖早期、成长和并购投资", "https://www.centurium.com/about/"],
+    "11803ebab5bcae355255f6fb": ["架桥资本", "聚焦消费与智能装备，参与私募股权投资和并购重组", "https://pitchhub.36kr.com/organization/1678236986749958"],
+    "140aebdabeeedeaab8ceb3cb": ["源来资本", "关注前沿科技、企业服务、生物医药与创新消费的早期投资", "https://pitchhub.36kr.com/organization/1678209061434377"],
+    "174a1184b67fad9cb2188d9e": ["明势资本", "2014年创立，关注企业服务、智能制造等科技领域的风险投资", "https://www.mingshivc.com/index/article?id=265"],
+    "17d07f8ebafca1186a283b0c": ["博将资本", "聚焦一级股权投资，覆盖初创和成长期企业", "https://pitchhub.36kr.com/organization/1678216408691712"],
+    "3916338e4aa5d765c3def3a8": ["XVC", "为创业者提供风险投资及业务支持", "https://www.xvc.com/en/"],
+    "576105744279244749060e11": ["昆仲资本", "关注早期及成长期的技术创新、消费和企业服务项目", "https://pitchhub.36kr.com/organization/1678210987422729"],
+    "815c2bccec655a70126ba5ea": ["清控银杏", "2015年成立，重点投资早期科技创新企业", "https://www.th-vc.com/index.php?a=lists&c=index&catid=9&m=content"],
+    "8207dd9372a25f550a396b4e": ["小苗朗程", "以科技企业早期和中期投资为主", "https://pitchhub.36kr.com/organization/1713077992237318"],
+    "8283128539d1c480254c2e1d": ["方源资本", "私募股权投资，关注中国企业", "https://pitchhub.36kr.com/organization/1678286925116419"],
+    "84808b9bff4d568b196728a4": ["青山资本", "消费及消费科技领域的种子期、天使轮和Pre-A轮投资", "https://pitchhub.36kr.com/organization/1678207655244803"],
+    "89b881e2389839a223fa8e17": ["齐济投资", "医疗健康早期投资，关注生物制药、医疗器械及体外诊断", "https://pitchhub.36kr.com/organization/2082169371109120"],
+    "8a2f5c76294d40fc60d5aa2e": ["华创资本", "关注金融、工业和消费领域的早期风险投资", "https://pitchhub.36kr.com/organization/1678202890089474"],
+    "8e80929e1d10c8c5b6f96f52": ["和高资本", "股权投资管理，重视行业研究和长期价值", "https://pitchhub.36kr.com/organization/1846898877752198"],
+    "a4b6d7e0ff0109829e759216": ["险峰K2VC", "早期投资，涉及硬科技、新能源、医疗与消费等方向", "https://pitchhub.36kr.com/organization/1686615965517317"],
+    "ba27d3364afe7038b6b1a50e": ["DCM", "重点领投早期创业企业", "https://www.dcm.com/about"],
+    "c843684f2e91548011b7b3df": ["稼沃资本", "关注智能技术，涉及云计算、数据、软件及智能硬件", "https://pitchhub.36kr.com/organization/1678208951137282"],
+    "f7643abfb0849949a339ec38": ["麦星投资", "2004年成立，从事私募股权投资，关注消费、医疗和科技", "https://www.maisoncapital.com/about/info/"],
     "e888ec227ec79380069d4c3f": ["礼来亚洲基金", "生物医药风险投资，关注生命科学和医疗健康", "https://cn.lillyasiaventures.com/"],
     "337f1b15a91543a55963e143": [
         "纽尔利资本",

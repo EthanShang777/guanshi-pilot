@@ -82,13 +82,27 @@ def destinations(fetcher,legal,name,until,audit,*,alternate=False):
                 if re.search(br'<!\s*(DOCTYPE|ENTITY)',body,re.I):
                     raise ValueError('unsupported feed')
                 feed=ET.fromstring(body)
+                from html import unescape
+                counts=audit['bingItems']=dict(read=0,unrelated=0,filtered=0,duplicate=0,accepted=0,byDescription=0)
                 for item in feed.findall('./channel/item'):
+                    counts['read']+=1
                     result.matched=True
                     title=item.findtext('title') or ''
                     brand=re.sub(r'(?i)[, ]+(inc\.?|corp\.?|ltd\.?|limited|llc|gmbh|sas|ab)$','',name)
-                    if (name.casefold() in title.casefold() or legal.casefold() in title.casefold()
-                            or (len(brand)>=4 and brand.casefold() in title.casefold())):
-                        result.add(item.findtext('link') or '')
+                    title_match=any(term and term.casefold() in title.casefold()
+                                    for term in (name,legal,brand if len(brand)>=4 else ''))
+                    # A snippet is only a routing hint. Never copy it to a company record.
+                    description=re.sub(r'<[^>]{1,200}>','',unescape(item.findtext('description') or ''))
+                    if not title_match:
+                        if len(legal)<6 or legal.casefold() not in description.casefold():
+                            counts['unrelated']+=1
+                            continue
+                        counts['byDescription']+=1
+                    link=item.findtext('link') or ''
+                    n=len(result.urls)
+                    result.add(link)
+                    counts['accepted' if len(result.urls)>n else
+                           'duplicate' if link in result.urls else 'filtered']+=1
             elif b'anomaly-modal' not in body:
                 result.feed(body.decode('utf-8','replace'))
             if not result.matched:

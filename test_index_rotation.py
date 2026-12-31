@@ -59,3 +59,18 @@ class Rotation(TestCase):
         self.assertFalse(self.queries)
         self.assertIn(lead[0],self.fetch.page_calls)
         self.assertTrue(worker.coverage_sample['sourceTrace'][A]['homepageBound'])
+
+class SnippetRouting(TestCase):
+    def test_full_legal_snippet_only_routes_to_candidate(self):
+        import time
+        from official_discovery import destinations
+        from unittest.mock import Mock
+        owner='北京星河互联科技有限公司'
+        f=Mock(paused={'html.duckduckgo.com','www.sogou.com','www.so.com'})
+        items=''.join(f'<item><title>首页</title><description>{d}</description><link>{u}</link></item>'
+                      for d,u in [(owner,'https://example.org/'),(owner,'https://example.org/'),
+                                  (owner,'https://example.org/?q=1'),('星河互联','https://wrong.org/')])
+        f.raw.return_value=(None,None,('<rss><channel>'+items+'</channel></rss>').encode())
+        audit={}
+        self.assertEqual(destinations(f,owner,'星河互联',time.monotonic()+10,audit),['https://example.org/'])
+        self.assertEqual(audit['bingItems'],dict(read=4,unrelated=1,filtered=1,duplicate=1,accepted=1,byDescription=3))

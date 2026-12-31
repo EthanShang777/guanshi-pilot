@@ -457,11 +457,13 @@ def retained_scan_intro(k,row,task,sources,prior,recheck):
         url=ISSUER.format(held_codes[k])
         holds=task.get('quarantinedClassifications') or []
         # The same archived lastVerified is still isolated after requeue.
-        requeued=(k=='1716690ac447f1b61be4ca98' and public.get('status')=='queued'
+        expected_hold={'002129':'cbdd309b350a0d32bb420f19c62a1d3f80bcc071f276fc61e6765b071f164fba',
+                       '300260':'925bde4db572e56f2212fe680a184b2076148e4a951353df45bcfa80aa773a46'}
+        requeued=(public.get('status')=='queued'
                   and task.get('lastVerified')==current and not task.get('profileHolds')
                   and isinstance(holds,list) and len(holds)==1 and isinstance(holds[0],dict)
                   and holds[0].get('sourceField')=='lastVerified'
-                  and holds[0].get('fingerprint')=='cbdd309b350a0d32bb420f19c62a1d3f80bcc071f276fc61e6765b071f164fba')
+                  and holds[0].get('fingerprint')==expected_hold[held_codes[k]])
         if (set(sources)!={url} or task.get('active') is not True
                 or task.get('status')!='multi_business' or current.get('status')!='multi_business'
                 or (not requeued and (public.get('status')!='fetch_error' or holds))
@@ -910,7 +912,7 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
 def public_statements():
     """Manually verified, literal statements and hashes of public originals only."""
     entries=json.loads(Path(__file__).with_name('issuer-business-reviews.json').read_bytes())['publicStatements']
-    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='f586318d1cf2ee10388316c27b908c2607b55165220c261f6a62cdf81c05a759':
+    if sha256(json.dumps(entries,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!='01f96e9c08f087df8fc1d7522adef6030a504f9f18e1d1f3b3557103da35d4b9':
         raise ValueError('Public business review changed')
     return entries
 
@@ -926,6 +928,22 @@ def projected_sector_matches(key,row,task,decision,entry):
             and not task.get('lastVerified') and not result.get('evidence')
             and not result.get('sourceAssessments'))
     statuses=('fetch_error','evidence_gap','queued') if queued else ('fetch_error','evidence_gap')
+    # An exact reviewed company statement does not assert that a SKU was found.
+    # Only an independent decision with the same official page may bridge a
+    # still-unclassified product snapshot. Keep all ordinary conflict checks.
+    if entry.get('officialPageHash') and not queued:
+        current=row.get('classification') or {}
+        checks=result.get('sourceAssessments') or []
+        if (task.get('status')!=result.get('status') or result.get('status')!='rule_unmatched'
+                or current.get('status')!='rule_unmatched' or task.get('lastVerified')
+                or result.get('rootId')!=row.get('primaryId') or not checks
+                or any(c.get('companyId')!=key or c.get('kind') not in ('official','third_party') for c in checks)
+                or not any(c.get('kind')=='official' and c.get('method')=='copyright'
+                           and c.get('sourceUrl')==c.get('url')==entry['url']
+                           and entry['legal'] in (c.get('ownerQuote') or '') for c in checks)
+                or sha256(entry['title'].encode()).hexdigest()!=entry['hash']):
+            return False
+        statuses=('rule_unmatched',)
     if (not decision or task.get('profileHolds') or not same_profile_proof(applied,decision)
             or entry['legal']!=decision.get('legal')
             or entry['name']!=applied.get('name') or entry['name']!=decision.get('name')
@@ -938,6 +956,10 @@ def projected_sector_matches(key,row,task,decision,entry):
     if not review:
         return False
     label,capture,ref,pin=review
+    if entry.get('officialPageHash') and (
+            not HASH.fullmatch(entry['officialPageHash'])
+            or not ref[1].endswith('原文SHA256 '+entry['officialPageHash'])):
+        return False
     return (pin==entry['sectorPin'] and ref[0]==entry['url'] and label==decision.get('label')
             and SECTORS.get(label)==decision.get('root')
             and any(proof.get('provider')=='qcc' and all(proof.get(f) for f in ('source','url','row'))
@@ -1189,6 +1211,51 @@ def reviewed_pair_matches(key, row, state, sources, entry):
             ensure_ascii=False).encode()).hexdigest()==pin and sha256(entry['title'].encode()).hexdigest()==entry['hash'])
 
 
+# Exact previously published issuer statements. A generic exchange listing
+# is not a product source and cannot authorize a replacement statement.
+_EXCHANGE_PRIOR={
+    '2eb0aebc816abf6962991a76':('688787','caca25d99db8d92e64580a9b98492772b7483f2b24dc8cce108870aa8df2e793','f9a26432e8500ca351a4f6b2758361746b15b0a4a297f1210b1396e1e365a022'),
+    '91af828d1ae18dbea5a15e16':('688218','9aaa112b12d7c080c8b40113ae35cc67d50bd0a8fb5bbf121fafa3f6681cb1f1','2844d058857ed5434921fdc02ea98cee3481f3af0b6170e5ba43e5d542d6ef6d'),
+}
+
+
+def retained_listing(k,row,task,state,prior,recheck):
+    code,digest,binding=_EXCHANGE_PRIOR[k]
+    tickers=state.get('sourceDirectory',{}).get('tickers',{})
+    anchor='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE='+code
+    result=task.get('result') or {}
+    public=row.get('classification') or {}
+    company=task.get('company') or {}
+    if (tickers.get(k)!=code or list(tickers.values()).count(code)!=1
+            or row.get('nameSources')!=[anchor] or task.get('active') is not True
+            or task.get('status')!='identity_conflict' or not product_source_gap(task,row)
+            or any(task.get(f) for f in ('profileHolds','lastVerified','quarantinedClassifications'))
+            or any(obj.get(f) for obj in (row,company) for f in
+                   ('namesakes','identityCandidates','legalCandidates','identityWarning','redirect'))
+            or company.get('registeredName') not in (None,'',row.get('registeredName'))
+            or company.get('id')!=k or public.get('status') not in ('queued','identity_conflict')
+            or any(o.get('companyId')!=k or o.get('name')!=row['name'] for o in (company,result,public))
+            or any(o.get('products') or o.get('evidence') or
+                   (o.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches') for o in (result,public))
+            or [a.get('kind') for a in result.get('sourceAssessments',[])]!=['regulatory']):
+        return
+    fact=state.get('businessQueue',{}).get('facts',{}).get(k) or {}
+    if code=='688787':
+        if fact or reset_reviews().get(k,{}).get('hash')!=digest:
+            return
+    elif (fact.get('hash')!=digest or fact.get('issuerCode')!=code or fact.get('method')!='issuer'
+          or fact.get('id')!=k or fact.get('name')!=row['name']):
+        return
+    if recheck is not None:
+        recheck.add(k)
+    intro=(prior or {}).get(k)
+    payload=[k,row['name'],row.get('registeredName'),intro]
+    if (intro and intro.get('url')==ISSUER.format(code)
+            and (not fact or (fact.get('url'),fact.get('text'))==(intro['url'],intro.get('title')))
+            and sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()==binding):
+        return dict(intro,hash=digest)
+
+
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
     if isolated is None:
         isolated = isolated_issuers(rows, {})
@@ -1224,7 +1291,7 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             continue
         statements[k]=entry
         pool.setdefault(k,{})
-    for key in (public_statements().keys() | exchange_originals().keys()) & rows.keys():
+    for key in (public_statements().keys() | exchange_originals().keys() | _EXCHANGE_PRIOR.keys()) & rows.keys():
         if key not in pool and key not in state.get('deferredPublication',{}):
             pool[key]={}
     pending = set(state['primaryReviewPending'])
@@ -1240,6 +1307,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         same_gap=(product_gap and public.get('reason')==task['result'].get('reason')
                   and not (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
                   and not public.get('products'))
+        if (k in _EXCHANGE_PRIOR and not sources and k not in statements and k not in pending
+                and k not in isolated and k not in state.get('deferredPublication',{})
+                and repeated[normalized_name(names[k])]==1):
+            saved=retained_listing(k,row,task,state,prior,recheck)
+            if saved:
+                yield k,'retained',saved
+                continue
         if (k=='3f4638e3fe20c5366b291739' and k not in isolated and k not in pending
                 and k not in statements and k not in state.get('deferredPublication',{})
                 and repeated[normalized_name(names[k])]==1):

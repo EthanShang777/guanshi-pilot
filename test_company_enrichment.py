@@ -639,6 +639,11 @@ class HeldIssuerTerms(unittest.TestCase):
             self.assertFalse(run(scan=dict(task,profileHolds=['blocked'])))
         else:
             self.assertFalse(run())
+        if code=='300260':
+            held['fingerprint']='925bde4db572e56f2212fe680a184b2076148e4a951353df45bcfa80aa773a46'
+            self.assertEqual(run(),dict(intro,hash=digest))
+            self.assertFalse(run(old=None))
+            self.assertFalse(run(scan=dict(task,profileHolds=['blocked'])))
         held['fingerprint']='0'*64
         self.assertFalse(run())
 
@@ -931,3 +936,25 @@ class PairedHeadlines(unittest.TestCase):
         self.assertFalse(check(st=dict(state,subsectorChecks={pe:dict(state['profileChecks'][pe],id='other')})))
         records[pe]['row']='a'*64
         self.assertFalse(check())
+
+class ExchangeListingRegression(unittest.TestCase):
+    def test_listing_cannot_supply_or_replace_an_intro(self):
+        import company_enrichment as m
+        k='2eb0aebc816abf6962991a76'
+        a=dict(companyId=k,name='海天瑞声')
+        r=dict(a,status='identity_conflict',sourceAssessments=[dict(kind='regulatory')],
+               reason='已读取来源，但尚不能将其可靠绑定为该公司的官方产品资料。')
+        task=dict(company=dict(a,id=k),status=r['status'],result=r,active=True)
+        row=dict(name=a['name'],classification=r,registeredName='北京海天瑞声科技股份有限公司',
+                 nameSources=['https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=688787'])
+        intro=dict(title='AI训练数据的研发设计、生产及销售业务',url=m.ISSUER.format('688787'))
+        def check(old=intro,t=task,co=row,codes=None):
+            state=dict(sourceDirectory=dict(tickers=codes or {k:'688787'}))
+            return m.retained_listing(k,co,t,state,{k:old},set())
+        self.assertEqual(check()['title'],intro['title'])
+        self.assertFalse(check(None))
+        self.assertFalse(check(dict(intro,title='替换')))
+        self.assertFalse(check(t=dict(task,profileHolds=['hold'])))
+        self.assertFalse(check(co=dict(row,namesakes=['other'])))
+        self.assertFalse(check(codes={k:'688787','other':'688787'}))
+        self.assertFalse(check(t=dict(task,result=dict(r,sourceAssessments=[dict(kind='third_party')]))))
