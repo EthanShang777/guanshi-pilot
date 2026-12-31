@@ -537,6 +537,58 @@ def archived_review_queue(state, coverage, inventory, now, frozen):
                   key=lambda x:(x['grades'].count(3)!=2,x['id']))
 
 
+def recover_issuer_fields(state, coverage, inventory, manual, fetcher, now, frozen, budget=32):
+    """One-time review of old keyword-only captures. Never replace the source.
+
+    A fresh delimited field is usable for review only if the issuer, original
+    fingerprint and every extracted object are identical. Store failed review
+    keys too, so the same revision cannot occupy the queue again.
+    """
+    if not coverage or coverage['rows'].keys()!=inventory.keys():
+        return {}
+    from profile_business import objects
+    history = state['businessQueue'].setdefault('issuerFieldReviews', {})
+    result = {}
+    deadline = time.monotonic()+budget
+    for k,check in sorted(state.get('issuerChecks',{}).items()):
+        if k in frozen or coverage['rows'].get(k)!=[3,3,2]:
+            continue
+        fact=check.get('fact') or {}
+        legal=manual.get(k,{}).get('registeredName','')
+        code=check.get('code','')
+        url=SINA.format(code)
+        task=state['companies'].get(k,{})
+        if (not LEGAL.fullmatch(legal or '') or manual[k].get('name')!=inventory[k].get('name')
+                or manual[k].get('legalCandidates') or not re.fullmatch('[036][0-9]{5}',code)
+                or check.get('identity')!=identity(legal) or fact.get('url')!=url
+                or not fact.get('terms') or fact.get('businessCandidate')
+                or not re.fullmatch('[a-f0-9]{64}',fact.get('hash',''))
+                or any(x.get('status') in ('identity_conflict','source_conflict')
+                       for x in (task,task.get('result') or {}))
+                or not issuer_statement_current(k,inventory[k],state,dict(issuerCode=code))):
+            continue
+        stamp=sha256(json.dumps([k,legal,code,fact],sort_keys=True).encode()).hexdigest()
+        if history.get(k,{}).get('stamp')==stamp:
+            result[k]=history[k]
+            continue
+        if time.monotonic()>=deadline or urlsplit(url).hostname in fetcher.paused:
+            break
+        item=dict(stamp=stamp,code=code,hash=fact['hash'],reason='changed_or_unbound')
+        try:
+            page=fetcher.page(url,now)
+        except w.FetchError:
+            # The shared fetcher controls host backoff. Do not poll a blocked site.
+            history[k]=result[k]=dict(item,reason='unavailable')
+            break
+        if issuer(legal,code,page)==fact:
+            text=issuer_statement(page,fact['terms'])
+            item['reason']='no_complete_statement'
+            if text and objects(text,True)==fact['terms']:
+                item.update(text=text,reason='review')
+        history[k]=result[k]=item
+    return result
+
+
 def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, *, budget=45):
     """Private review only. Never change profile decisions, approvals or product status."""
     from company_enrichment import product_source_gap
@@ -630,7 +682,7 @@ def independent_reviews(state, coverage, inventory, fetcher, now, frozen, rows, 
     return dict(coverageRun=coverage.get('run'),decisions=results)
 
 
-def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats, *, issuers=None, attempted_now=()):
+def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverage, stats, *, issuers=None, attempted_now=(), projects=None):
     """Check one already-linked publisher profile for a due, one-gap company.
 
     A coverage ID permits scheduling only. Do not broaden discovery, change
@@ -643,6 +695,17 @@ def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverag
     skip=frozen|set(state.get('deferredPublication',{}))|pending
     by_shard=defaultdict(list)
     cache_only=set()
+    projects=projects or {}
+    fresh={}
+    for k,(brand,legal,url) in projects.items():
+        # Discovery is independent of product refresh. Only an unseen page is
+        # eligible here. Never reset a failed attempt, hold or host cooldown.
+        if (k in inventory and inventory[k]['name']==brand and PE.fullmatch(url)
+                and LEGAL.fullmatch(legal) and not state['businessQueue'].get('tried',{}).get(k)
+                and not any(url in state.get(field,{}) for field in ('profileChecks','subsectorChecks'))
+                and not any(src.get('url')==url for field in ('sourceAssessments','fetchErrors')
+                            for src in (tasks.get(k,{}).get('result') or {}).get(field,[]))):
+            fresh[k]=(brand,legal,url)
     for key,levels in coverage['rows'].items():
         if key in skip or levels!=[3,3,0] or not re.fullmatch('[a-f0-9]{24}',key):
             continue
@@ -658,7 +721,7 @@ def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverag
         # Product review advances nextCheckAt before this pass. Only the
         # same run's actual attempts may reuse already loaded, successful
         # pages. Never fetch a shard or URL to fill this exception.
-        if w.date_value(t['nextCheckAt'])>now:
+        if w.date_value(t['nextCheckAt'])>now and key not in fresh:
             if key not in attempted_now or key not in rows:
                 continue
             cache_only.add(key)
@@ -688,6 +751,13 @@ def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverag
                     or inventory[k].get('registeredName') not in (None,'',legal)):
                 continue
             urls={u for u in w.source_urls(row) if PE.fullmatch(u) or KR.fullmatch(u)}
+            if k in fresh:
+                brand,owner,url=fresh[k]
+                if (owner!=legal or row.get('registeredName')!=legal or row['name']!=brand
+                        or row.get('identityWarning') or (urls and urls!={url})):
+                    continue
+                urls.add(url)
+                stats['newPortfolioProjects']+=1
             issuer_name,code=(issuers or {}).get(k,(None,None))
             if (issuer_name==legal==row.get('registeredName')
                     and (not urls or all(urlsplit(u).hostname in fetcher.paused for u in urls))):
@@ -730,7 +800,7 @@ def listed_gaps(state,inventory,manual,issuer_names,targets):
     return result
 
 
-def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=()):
+def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=(),projects=None):
     queue=state.setdefault('businessQueue',{})
     base=cohort()
     # Stable baseline independent of later coverage and redirects.
@@ -748,7 +818,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     frozen=set(protected)
     listed=listed_gaps(state,inventory,manual,issuer_names,target_ids) if coverage else {}
     gap_links=published_profile_gaps(state,inventory,rows,fetcher,now,frozen,coverage,stats,issuers=listed,
-                                     attempted_now=attempted_now)
+                                     attempted_now=attempted_now,projects=projects)
     additional=gap_links.keys()-target_ids
     target_ids=target_ids|additional
     # Reviewed alternatives must not depend on which profiles a product scan
@@ -1003,7 +1073,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             elif PE.fullmatch(u) or KR.fullmatch(u):
                 if LEGAL.fullmatch(names[k]):
                     fact=direct_page(names[k],u,page)
-                    if k in additional and fact:
+                    if (k in additional or k in (projects or {})) and fact:
                         from company_enrichment import clean
                         title=fact.get('headline') or ''
                         if (fact.get('brand')!=row['name'] or not clean(title,True)
@@ -1075,6 +1145,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 stats=dict(stats),recent=dict(total=len(recent),evidence=len(recent & (set(proofs)|cache)),identityHold=len(recent & blocked)))
     if coverage and isinstance(fetcher,SharedFetcher):
         review=independent_reviews(state,coverage,inventory,fetcher,now,frozen,rows)
+        review['issuerFields']=recover_issuer_fields(state,coverage,inventory,manual,fetcher,now,frozen)
         review['archivedForReview']=archived_review_queue(state,coverage,inventory,now,frozen)
         w.atomic_json(output/'independent-review.json',review)
     queue['report']=report

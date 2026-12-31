@@ -119,6 +119,53 @@ def index(groups):
 
 FAMILY = index(GROUPS)
 PRODUCT = index(DETAILS)
+# A complete archived activity may describe both indexes. Keep its literal
+# wording and require agreement with the independently assigned product code.
+# Never apply this crosswalk to a headline, investor name or incidental mention.
+_ARCHIVE_PRODUCTS = {
+    'chips-computing': {
+        '01.01': ('半导体', '全功能GPU 数据中心安全与管理芯片 模拟及混合信号芯片'),
+        '01.02': ('制造与封测', '车规芯片测试 模拟芯片制造'),
+        '01.03': ('设备与材料', 'MEMS晶圆测试探针卡'),
+        '02.01': ('算力系统', '企业级磁盘阵列与存储设备'),
+        '02.02': ('算力系统', '数据中心建设与运营 政企数据中心运营 算力基础设施浸没式液冷'),
+        '02.03': ('算力系统', 'GPU云计算 算力运营与云计算平台 GPU云与算力基础设施'),
+    },
+    'communications-electronics': {
+        '03.01': ('通信设备与网络', '通信网络配套设备 量子通信网络 光纤接入无源器件 通信网络规划与工程设计 融合通信与指挥调度系统'),
+        '03.04': ('通信设备与网络', '北斗导航通信模块'),
+        '04.01': ('消费与智能终端', '智能穿戴与语音交互硬件'),
+        '04.02': ('消费与智能终端', '智能音箱与家庭交互终端'),
+        '04.03': ('消费与智能终端', '身份认证终端'),
+    },
+    'internet-it': {
+        '03.01': ('网络与系统基础设施', '互联网接入服务 教育科研网络运营'),
+        '16.03': ('开发与应用服务', '社交媒体平台'),
+    },
+    'education-talent': {'18.04': ('人才服务', '人力资源服务与劳务派遣')},
+    'software-enterprise': {
+        '06.01': ('开发工具与基础设施', '开发运维平台'),
+        '06.02': ('网络与信息安全', '身份安全 身份与密码管理 声纹识别与身份认证 企业内容与文件安全'),
+        '06.03': ('管理与行业软件', '人力资源SaaS与协同办公 会计与税务软件 企业费控与财务流程自动化 企业资源计划与在线管理软件 客服工单与服务流程自动化SaaS'),
+        '06.04': ('管理与行业软件', '广电与运营商视频软件 产业园区数据与招商软件 智慧城市系统与软件 电商搜索与营销软件 摄影测量与三维测绘软件 金融行业软件与数字化服务 工业仿真与注塑CAE软件 工业研发与管理软件'),
+    },
+}
+
+
+def archive_products():
+    codes = json.loads(Path(__file__).with_name('industry-terms.json').read_bytes())
+    table = {}
+    for root, families in _ARCHIVE_PRODUCTS.items():
+        for code, (group, terms) in families.items():
+            for term in terms.split():
+                if (codes.get(term) != code or (root, term) in table
+                        or PRODUCT.get((root, term), group) != group):
+                    raise ValueError('Conflicting archive term ' + term)
+                table[root, term] = group
+    return table
+
+
+ARCHIVE_PRODUCTS = archive_products()
 PENDING = re.compile('待归类|待细分|待核|待确认|待定位|未知|未分类|^其他$')
 
 
@@ -217,6 +264,10 @@ def source_path(root, raw, allow_typed=True):
     label = ALIASES.get(raw,raw)
     if depth(root,group,direction)==3 or root in ('ai','unknown'):
         return group,direction
+    if allow_typed and (root,raw) in ARCHIVE_PRODUCTS:
+        destination = ARCHIVE_PRODUCTS[root,raw]
+        if depth(root,group)<2 or group==destination:
+            return destination,raw
     if (root,label) in PRODUCT:
         return PRODUCT[root,label],label
     path=specialty(root,label)
@@ -489,6 +540,33 @@ REVIEWED_TITLE_FORMS = frozenset({
 })
 
 
+# A whole title and a previously checked family are both required. These rules
+# are used to prepare reviews, never to classify an unreviewed company. The
+# title, legal name, URL, source digest and destination remain pinned below.
+_SPECIALTIES = {
+    ('media', '内容制作与发行'): (
+        r'(?:一家)?(VR游戏)开发商', r'(社交游戏)开发及代理运营发布商'),
+    ('media', '活动与互动平台'): (r'(女性时尚图片分享社交)',),
+    ('health', '药品与生物制品'): (
+        r'(?:一家|一站式)?(生物药品|生物药)(?:制造|研发)商',
+        r'[一-龥]{2,8}是一家(抗癌新药)研发商',),
+    ('health', '医疗器械与诊断'): (r'一家(肺癌内镜介入诊疗)研发商',),
+    ('property-construction', '开发与工程'): (
+        r'(地基与基础工程)施工',),
+    ('auto-mobility', '整车与零部件'): (
+        r'(智能房车)制造商', r'一家(汽车零部件及配件)研发制造商'),
+    ('consumer-retail', '零售与交易平台'): (
+        r'(户外用品)代理分销商', r'(化妆品)品牌代理商', r'主要经营(化妆品类的B2C电商)'),
+}
+
+
+def review_specialty(root, group, title):
+    for pattern in _SPECIALTIES.get((root, group), ()):
+        match = re.fullmatch(pattern, title or '')
+        if match:
+            return match[1]
+
+
 def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
     """A reviewed literal specialty belongs to one exact publisher record only."""
     approval=title_reviews().get(key)
@@ -509,9 +587,13 @@ def reviewed_title(key, root, raw, legal, url, fingerprint, headline):
                 and re.fullmatch(r'(?:(?:研发|制造|生产|设计|销售|开发|研产销|研制|制作|发行|运营|产销){1,3}(?:服务)?商?|厂商|服务商|服务提供商|供应商|提供商|'
                                  r'研发(?:及产业化|推广商|经营商|生产供应|、生产提供商|制备商|及临床应用|转化商)|生产(?:经销商|经营商|销售及精密加工))',
                                  headline[boundary:]))
-    if (not headline.startswith(direction)
+    specialty = review_specialty(root, group, headline)
+    if (specialty and specialty == direction and '是一家' in headline
+            and headline.split('是一家')[0] not in (legal or '')):
+        return
+    if ((specialty != direction and not headline.startswith(direction))
             or direction.endswith(('与','及','和','的','第三方'))
-            or not (ordinary or (root, group, direction, headline[len(direction):]) in REVIEWED_TITLE_FORMS)
+            or not (ordinary or specialty == direction or (root, group, direction, headline[len(direction):]) in REVIEWED_TITLE_FORMS)
             or depth(root,group,direction)!=3 or depth(root,*source_path(root,raw))>=3
             or not (LEGAL.fullmatch(legal or '') and (PE.fullmatch(url or '') or KR.fullmatch(url or '')))
             or not re.fullmatch('[0-9a-f]{64}',fingerprint or '')
@@ -815,12 +897,61 @@ def validate(d, key=None):
         raise ValueError('Unsupported company detail')
 
 
+# Only a reviewed description of the delivered product can narrow the current
+# industry. A financing label, customer, enabling technology or investor cannot.
+# The path in the parallel primary index must agree with the existing root.
+_FINANCING_FAMILIES = {
+    '06.01': ('开发工具与基础设施', r'形式化验证', r'形式化验证工具'),
+    '06.02': ('网络与信息安全', r'网络安全', r'网络安全防护'),
+    '07.02': ('核心零部件', r'(?:一体化)?伺服执行器', r'机器人.*伺服执行器'),
+    '07.03': ('感知与控制系统', r'(?:服务)?机器人(?:运动控制模型|控制软件|集群调度)',
+              r'机器人(?:运动控制|控制|调度)'),
+    '10.01': ('飞行器与整机', r'(?:消防|救援|巡检)无人机', r'无人机系统'),
+    '13.01': ('药品与生物制品', r'肿瘤小分子靶向药物', r'肿瘤治疗.*小分子靶向药物'),
+    '13.02': ('医疗器械与诊断', r'超声检查机器人', r'超声检查的机器人'),
+    '14.02': ('农资与装备', r'水产养殖机器人', r'水产养殖的智能机器人'),
+}
+
+
+def financing_specialty(key, row, profile, reviews):
+    from industry_v2 import PATHS
+    code = profile.get('code')
+    rule = _FINANCING_FAMILIES.get(code)
+    event = profile.get('codeEvent')
+    review = reviews.get(event)
+    root = row.get('primaryId')
+    leaf = profile.get('leaf') or ''
+    business = profile.get('business') or ''
+    sources = profile.get('sources') or []
+    entry = row.get('classification') or {}
+    if (not rule or not review or not event or event != profile.get('businessEvent')
+            or root != PATHS[code][0] or row.get('sub') or profile.get('pending')
+            or review.get('company') != key or review.get('name') != row.get('name')
+            or not review.get('day') or review.get('pending')
+            or any(review.get(f) != profile.get(f) for f in ('code','business','leaf','sources'))
+            or any(obj.get(f) for obj in (row, entry) for f in
+                   ('redirect','namesakes','identityCandidates','identityWarning','legalCandidates'))
+            or verified(entry) or entry.get('status') in ('identity_conflict','source_conflict','multi_business')
+            or not sources or not profile.get('businessSource') or profile['businessSource'] != sources[0]
+            or not all(re.fullmatch(r'https://[^\s]+', u) for u in sources)
+            or sum(e[:2] == ['deal.html?id='+event,review['day']] for e in row.get('events',[])) != 1
+            or not re.fullmatch(rule[1], leaf) or not re.search(rule[2], business)
+            or re.search('计划|拟|将要|曾经|代理|投资|代销|外包|子公司|不再|并非', business)
+            or depth(root, rule[0], leaf) != 3):
+        return
+    return dict(group=rule[0], direction=leaf, url=profile['businessSource'])
+
+
 def project(records, source=Path('company-classifications.json')):
     """Recheck the root, raw label, ID and any issuer evidence at snapshot time."""
     from industry_disclosures import company_direction
     doc=json.loads(source.read_bytes()) if source.exists() else {}
     decisions=doc.get('subsectorDecisions',{})
     source_profiles=doc.get('profileDecisions',{})
+    link = records/'financing-profiles.json'
+    financing = json.loads(link.read_bytes()) if link.is_file() else {}
+    reviews = json.loads(Path(__file__).with_name('daily-profile-review.json').read_bytes()) if financing else {}
+    held = set(doc.get('publicationScope',{}).get('heldCompanies',()))
     for path in records.glob('company-??.json'):
         rows=json.loads(path.read_bytes())
         changed=False
@@ -837,6 +968,10 @@ def project(records, source=Path('company-classifications.json')):
                             row.get('registeredName') or row['name'])==d['legal'])):
                 validate(d,key)
                 row['subsector']={f:d[f] for f in ('group','direction','url') if f in d}
+            elif key not in decisions and key not in held and key in financing and not company_direction(key,row.get('sub') or ''):
+                supplement = financing_specialty(key, row, financing[key], reviews)
+                if supplement:
+                    row['subsector'] = supplement
             changed |= old!=row.get('subsector')
         if changed:
             path.write_text(json.dumps(rows,ensure_ascii=False,separators=(',',':')))

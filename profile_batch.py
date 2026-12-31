@@ -39,6 +39,36 @@ def protected(state):
     return set(read(LOCK)['companies'])
 
 
+def portfolio_projects(archive, sources, inventory, state):
+    """Reverse the already validated investor captures, for discovery only.
+
+    links_for has checked the unique legal owner and URL. Require
+    the same project and brand in the exact company-ID capture. Never send a
+    registry link, institution landing page or inferred ownership downstream.
+    """
+    projects = {}
+    forbidden = set(state.get('deferredPublication', {}))
+    for key, (legal, url) in sources.items():
+        if key in forbidden or not PE.fullmatch(url) or not LEGAL.fullmatch(legal):
+            continue
+        label = inventory[key]['name']
+        matches = [r for r in archive.get(key, ()) if r.get('provider') == 'pedaily'
+                   and r.get('url') == url]
+        if not matches or any(r.get('brand') != label for r in matches):
+            continue
+        task = state.get('companies', {}).get(key, {})
+        if (task.get('quarantinedClassifications') or task.get('profileHolds')
+                or any(x.get('status') in ('identity_conflict', 'source_conflict') or
+                       any(x.get(f) for f in ('identityCandidates','identityWarning','namesakes',
+                                              'legalCandidates','redirect'))
+                       for x in (inventory[key],task,task.get('company') or {},task.get('result') or {}))):
+            continue
+        if any(url in state.get(field, {}) for field in ('profileChecks','subsectorChecks')):
+            continue
+        projects[key] = (label, legal, url)
+    return projects
+
+
 def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, limit, level_sources=None, discovery=None):
     aliases = {r[0]:r[2] for r in alias_rows}
     if set(inventory) != set(aliases) or len(aliases)!=len(alias_rows) or any(
@@ -63,6 +93,7 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
         level_sources.update(levels.links_for(names,archive,owners,all_links,manual))
     if discovery is not None:
         discovery['legal']=names
+        discovery['projects']=portfolio_projects(archive,level_sources,inventory,state)
         discovery['added']=evidence.expand(discovery['directory'],names,owners,all_links,level_sources)
     records=defaultdict(list,{k:v for k,v in archive.items() if k in targets})
     links={k:v for k,v in all_links.items() if k in targets}
@@ -91,7 +122,12 @@ def decide_profiles(inventory, alias_rows, state, prior, folder, fetcher, now, l
     start=time.monotonic()
     attempted, failures = 0,0
     missing=set(state.get('recentProfileGaps',[]))
-    for _,_,_,k,url in sorted(pending,key=lambda x:(x[3] not in missing,x[3] not in state.get('recentFinancing',[]),*x))[:limit]:
+    projects=(discovery or {}).get('projects',{})
+    def priority(item):
+        key,url=item[3:]
+        new_project=(key in projects and projects[key][2]==url and inventory[key]['rootId']=='unknown')
+        return (key not in missing,key not in state.get('recentFinancing',[]),not new_project,*item)
+    for _,_,_,k,url in sorted(pending,key=priority)[:limit]:
         if time.monotonic()-start > (25 if limit<10 else 100):
             break
         attempted+=1
@@ -1839,6 +1875,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     discovery={'directory':directory}
     decisions,leads,summary=decide_profiles(inventory,aliases,state,prior,folder,fetcher,now,4 if verify else 48,sources,discovery)
     legal=discovery['legal']
+    projects=discovery['projects']
+    w.atomic_json(output/'portfolio-projects.json', dict(
+        run=os.getenv('GITHUB_RUN_ID',''), archive=os.getenv('PROFILE_SOURCE_REF',''),
+        leads={k:v[2] for k,v in projects.items()}))
     roots={k:r for k in inventory if k not in frozen and not inventory[k].get('identityCandidates') for r,x in [levels.current(inventory[k],decisions.get(k,{}))]
            if r!='unknown' and levels.depth(r,*levels.source_path(r,x))<3}
     summary.update(verifyOnly=verify,inventory=len(inventory),run=os.getenv('GITHUB_RUN_ID',''),
@@ -1981,7 +2021,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):
         # Industry completeness must not exclude a due issuer from business checks.
         # Only use today's unique exchange matches and independently checked aliases.
-        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,
+        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,projects=projects,
                            issuer_names=legal if refresh.get('rosterRefreshed') else None,
                            attempted_now=worker.coverage_sample['attempted'])
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
