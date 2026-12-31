@@ -295,20 +295,13 @@ def publish(output, repository):
             publication_report(output,value,'unlock_blocked',snapshotRun=run_id,**scope_details)
             raise
     elif old and old != value and already_published(old):
-        from classification_preflight import preflight_session, isolate
-        report = path.with_name('candidate-preflight.json')
-        report.unlink(missing_ok=True)
+        from classification_preflight import preflight_session, checked_increment
         with preflight_session(repository,api,run_id,scope) as check:
-            try:
-                check(value,report)
-            except subprocess.CalledProcessError:
-                if not report.exists():
-                    raise
-                value, isolated = isolate(old,value,json.loads(report.read_bytes()),run_id,
-                                          os.environ['GITHUB_RUN_ID'],set(ledger)|held)
+            value, isolated = checked_increment(check,old,value,path,run_id,
+                                               os.environ['GITHUB_RUN_ID'],set(ledger)|held)
+            if isolated:
                 scope_details['isolatedCompanies'] = isolated
                 print('Retaining published companies pending review', isolated, flush=True)
-                check(value,path.with_name('isolated-preflight.json'))
                 path.with_name('publication-value.json').write_text(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')))
         if checkpoint_if_busy(repository,run_id,old,candidate,output,scope_details):
             return

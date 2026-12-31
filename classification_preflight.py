@@ -172,3 +172,27 @@ def isolate(old, value, report, snapshot, run, reserved):
     if 'publicationScope' in value:
         result['publicationScope'] = value['publicationScope']
     return result, sorted(ids)
+
+
+def checked_increment(check, old, candidate, path, snapshot, run, reserved):
+    """Retry only disjoint, attributable local failures, never a failed global check."""
+    from classification_scope import MAPS
+    value = candidate
+    restored = set()
+    for attempt in range(4):
+        name = ('candidate-preflight' if not attempt else
+                'isolated-preflight' if attempt == 1 else f'isolated-preflight-{attempt}')
+        report = path.with_name(name+'.json')
+        report.unlink(missing_ok=True)
+        try:
+            check(value, report)
+        except subprocess.CalledProcessError:
+            if not report.exists() or attempt == 3:
+                raise
+            value, keys = isolate(old, value, load(report), snapshot, run, set(reserved) | restored)
+            restored.update(keys)
+            # Never keep retrying a state-only regression or an empty candidate.
+            if all(old.get(field,{}) == value.get(field,{}) for field in MAPS):
+                raise ValueError('No independent changes after isolation')
+            continue
+        return value, sorted(restored)
