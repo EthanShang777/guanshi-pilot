@@ -348,6 +348,25 @@ def press_batch(state,directory,inventory,roots,fetcher,now,limit):
 INVESTOR_PAGE=re.compile(r'https?://m\.pedaily\.cn/vc/(?:vc/\d+\.html|invest/v\d+)(?:[/?#].*)?')
 
 
+SIGNAL_POLICY = 'product-hosts-v2'
+
+
+def first_party_hint(url):
+    """Rank probable product hosts. This is not an ownership determination."""
+    from website_index import BLOCK
+    from company_classification import REGULATORY_DOMAINS
+    from urllib.parse import urlsplit
+    try:
+        parsed=urlsplit(url)
+        hostname=parsed.hostname
+    except (ValueError,TypeError):
+        return False
+    if not hostname or parsed.scheme!='https' or parsed.username or parsed.password:
+        return False
+    excluded=BLOCK+REGULATORY_DOMAINS+('justraised.io','ifeng.com','ne21.com')
+    return not any(hostname==d or hostname.endswith('.'+d) for d in excluded)
+
+
 def product_signal(row,company):
     """Rank only. A current public profile must still be opened by the worker."""
     from recent_company import safe_lead
@@ -356,7 +375,7 @@ def product_signal(row,company):
             or any(row.get(field) for field in ('redirect','namesakes','identityCandidates','legalCandidates'))):
         return False
     for url in w.source_urls(row):
-        if (safe_lead(url) and not listing_only(url) and not PE.fullmatch(url)
+        if (safe_lead(url) and first_party_hint(url) and not listing_only(url) and not PE.fullmatch(url)
                 and not KR.fullmatch(url) and not INVESTOR_PAGE.fullmatch(url)):
             return True
     return False
@@ -370,7 +389,7 @@ def public_product_index(rows,run):
                 and not (row.get('classification') or {}).get('products')
                 and product_signal(row,row)):
             hits[k]=w.digest([k,row['name']])[:24]
-    return dict(run=run,total=len(rows),hints=hits,checksum=w.digest(hits))
+    return dict(run=run,total=len(rows),policy=SIGNAL_POLICY,hints=hits,checksum=w.digest([SIGNAL_POLICY,hits]))
 
 
 def projected_product_signals(fetch,receipt,inventory,now):
@@ -382,7 +401,7 @@ def projected_product_signals(fetch,receipt,inventory,now):
         hints=value['hints']
         if (value['run']!=run or value['total']!=len(inventory)
                 or not isinstance(hints,dict) or not hints.keys()<=inventory.keys()
-                or value['checksum']!=w.digest(hints)
+                or value.get('policy')!=SIGNAL_POLICY or value['checksum']!=w.digest([SIGNAL_POLICY,hints])
                 or fetch(root+'company-coverage.json')['run']!=run):
             return {}
         found={}

@@ -1560,7 +1560,7 @@ class ProjectionTests(unittest.TestCase):
                                              dict(run='17'),inv,NOW)
         self.assertEqual(set(read()),{k})
         self.assertNotIn('vendor',str(index).lower())
-        for mutated in (dict(index,run='12'),dict(index,total=2),dict(index,hints={k:'changed'})):
+        for mutated in (dict(index,policy='legacy'),dict(index,run='12'),dict(index,total=2),dict(index,hints={k:'changed'})):
             self.assertFalse(read(mutated))
         self.assertFalse(read(run='18'))
         with patch.dict(inv[k],name='other'):
@@ -1986,3 +1986,12 @@ class FeedYieldTests(__import__('unittest').TestCase):
         order,lanes=batch_plan(state,NOW,100,{},receipt,{},legal=owners,routes=routes)
         self.assertEqual(routes[k],'bound')
         self.assertEqual(next(j for j in order if j in lanes),k)
+
+    def test_do_not_rank_news_or_filings_as_product_hosts(self):
+        from profile_sources import product_signal
+        c={'name':'Chip Lab'}
+        documents=['https://finance.sina.com.cn/a','https://www.sse.com.cn/b',
+                   'https://36kr.com/p/123','https://news.pedaily.cn/article/1',
+                   'https://justraised.io/startup','https://ne21.com/store']
+        self.assertFalse(product_signal(dict(c,nameSources=documents),c))
+        self.assertTrue(product_signal(dict(c,nameSources=documents+['https://chips.example/products?id=8']),c))

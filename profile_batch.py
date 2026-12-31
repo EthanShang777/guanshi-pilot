@@ -1620,7 +1620,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     receipt=coverage_snapshot(fetcher.json,inventory,recent) if not verify and not gate_changed else None
     homepages=homepage_leads(fetcher.json,receipt,inventory,state,now,frozen,leads)
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
-        signals={k:v for k,v in state.get('productSignals',{}).items() if k in inventory and v[1]>w.iso(now)}
+        # Drop only old ranking hints. Do not requeue tasks or invalidate evidence.
+        stored=state.get('productSignals',{}) if state.get('signalPolicy')==evidence.SIGNAL_POLICY else {}
+        signals={k:v for k,v in stored.items() if k in inventory and v[1]>w.iso(now)}
+        state['signalPolicy']=evidence.SIGNAL_POLICY
         signals.update(evidence.remember_product_signals(fetcher.shards,inventory,now))
         projected_leads=evidence.projected_product_signals(fetcher.json,receipt,inventory,now)
         signals.update(projected_leads)
