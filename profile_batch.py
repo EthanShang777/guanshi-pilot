@@ -741,6 +741,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     buckets=defaultdict(list)
     slots=[]
     actionable=set()
+    exhausted_names=set()
     route={}
     issuer_candidates=[]
     fallback={}
@@ -821,6 +822,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                             and not result.get('evidence') and lane!='maintenance' else
                 other)
         route[k]=source
+        if source=='name' and task.get('emptyBingQuery')==index_key(task,registered):
+            exhausted_names.add(k)
         if source=='issuer':
             fallback[k]=other
             issuer_candidates.append((-complete,i,k))
@@ -849,11 +852,12 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     rates=model.get('rates',{}) if model.get('run')==str(coverage['run']) else {}
     for lane,items in buckets.items():
         for n,(priority,due,i,k) in enumerate(items):
-            rank=() if lane=='maintenance' else (k not in actionable,SOURCE_ORDER.index(route[k]),*priority)
+            rank=() if lane=='maintenance' else (k not in actionable,SOURCE_ORDER.index(route[k]),
+                                                  k in exhausted_names,*priority)
             items[n]=(rank,due,i,k)
         if rates and lane!='maintenance' and len(items)>1:
             # Keep one in ten original assignments for exploration within each
-            # actionable tier. Never move reserved slots or change lane quotas.
+            # actionable tier. Reservations never enter these queues.
             original=sorted(items)
             for active in (True,False):
                 indices=[j for j,x in enumerate(original) if (x[-1] in actionable)==active]
@@ -880,13 +884,25 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                                       if queues[n]),queues['maintenance'])
         # Only lend an unproductive slot when another lane has a source.
         # Maintenance remains FIFO, including old companies with no URLs.
-        if queue is queues['single'] and route[queue[0]]=='name' and name_probes < 8:
+        if (queue is queues['single'] and route[queue[0]]=='name'
+                and queue[0] not in exhausted_names and name_probes < 8):
             name_probes += 1
         elif queue is not queues['maintenance'] and queue[0] not in actionable:
             choices=[queues[n] for n in ('single','double','discovery') if queues[n]]
             best=min(choices,key=lambda q:SOURCE_ORDER.index(route[q[0]]))
             if best[0] in actionable or (route[best[0]] in ('directory','heading') and route[queue[0]] in ('empty','name')):
                 queue=best
+        # Lend at most one in five flexible positions across lanes. Keep the
+        # tenth position, cold starts, actual reservations and maintenance.
+        # A donor needs repeated misses and a recipient needs live completions.
+        if (rates and j%5==2 and wanted!='maintenance' and queue is queues[wanted]
+                and route_rank(rates,wanted,route[queue[0]])>0):
+            alternatives=[(route_rank(rates,n,route[q[0]]),n) for n,q in queues.items()
+                          if n!='maintenance' and q and q[0] in actionable]
+            if alternatives:
+                score,lane=min(alternatives)
+                if score<0:
+                    queue=queues[lane]
         order[i]=queue.popleft()
     if published:
         pace_quarantined_rechecks(order,lanes,state,published,reserved|set(leads),groups)

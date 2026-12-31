@@ -2045,6 +2045,47 @@ class AdaptiveDispatchTests(unittest.TestCase):
         self.assertNotEqual(before,after)
         self.assertEqual(set(before),set(after))
 
+    def test_only_newer_live_winners_borrow_across_lanes(self):
+        from profile_batch import batch_plan
+        keys=[f'{i:024x}' for i in range(800)]
+        state=make_state(*keys)
+        rows={}
+        for i,k in enumerate(keys):
+            state['companies'][k]['company']['seedSourceUrls']=[f'https://chips.example/product/{i}']
+            rows[k]=([3,3,0],[1,1,3],[1,0,0],[3,3,3])[i%4]
+        def count(run,observations):
+            state['profileRoutingV1']=dict(run=run,rates={'single/link':observations,'double/link':[20,2]})
+            order,lanes=batch_plan(state,NOW,160,{},dict(run='12',rows=rows),{},held=keys[:4])
+            self.assertEqual(len(set(order)),160)
+            return [lanes.get(k) for k in order]
+        start=count('11',[20,0])
+        self.assertEqual(count('12',[7,0]),start)
+        self.assertEqual(count('12',[20,1]),start)
+        live=count('12',[20,0])
+        self.assertGreater(live.count('double'),start.count('double'))
+        self.assertLessEqual(live.count('double')-start.count('double'),32)
+        for i,lane in enumerate(start):
+            if lane!='single':
+                self.assertEqual(live[i],lane)
+
+    def test_identical_empty_search_loses_priority_until_input_changes(self):
+        from profile_batch import batch_plan,index_key
+        keys=[f'{i:024x}' for i in range(200)]
+        state=make_state(*keys)
+        owners={k:f'北京测试{i}科技有限公司' for i,k in enumerate(keys)}
+        for k,t in state['companies'].items():
+            t['company'].update(id=k,companyId=k,seedSourceUrls=[],registeredName='')
+            t.update(status='evidence_gap',attempts=1,result=dict(companyId=k,status='evidence_gap'))
+        def pick():
+            order,lanes=batch_plan(state,NOW,200,{},dict(run='12',rows={k:[3,3,0] for k in keys}),{},legal=owners)
+            return next(k for k in order if k in lanes)
+        k=pick()
+        t=state['companies'][k]
+        t['emptyBingQuery']=index_key(t,owners[k])
+        self.assertNotEqual(k,pick())
+        owners[k]='北京星蓝测试有限公司'
+        self.assertEqual(k,pick())
+
 class H17DiscoveryTests(unittest.TestCase):
     def test_shared_domains_cannot_be_unique_product_hints(self):
         import profile_sources as ps
