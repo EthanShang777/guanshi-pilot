@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
+CODE = ('pages_recheck.py', 'pages-recovery.json', '.github/workflows/pages-recheck.yml', 'main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
         'directory_paths.py', 'directory-path-reviews.json', 'reviewed-archive-sectors.json',
         'profile-path-reviews.json', 'profile-industry-reviews.json', 'business_queue.py', 'business-reviewed.json',
         'profile-intro-reviews.json', 'issuer-business-reviews.json', 'website_index.py', 'official_discovery.py',
@@ -126,6 +126,19 @@ def snapshot_run(repository, get=api, recovered=None):
 def accepted_snapshot(repository, get=api):
     """Allow an independently accepted deployment while its manifest is still live."""
     base = 'repos/' + repository
+    pages = Path('pages-recovery.json')
+    if pages.exists():
+        from pages_recheck import recovered
+        receipt = json.loads(pages.read_text())
+        import rsi_delivery as delivery
+        marker = delivery.parse(delivery.read_site(delivery.MARK))
+        if marker['run'] == str(receipt['source']):
+            original = recovered(get,repository,receipt)
+            if (sha256(delivery.read_site('records/manifest.json')).hexdigest() != receipt['manifestSha256']
+                    or delivery.parse(delivery.read_site(delivery.MARK)) != marker
+                    or snapshot_run(repository,get,recovered=original) != marker['run']):
+                raise RuntimeError('Recovery receipt does not match current deployed artifact')
+            return marker['run']
     proof = Path('history-recovery.json')
     if not proof.exists():
         return snapshot_run(repository,get)

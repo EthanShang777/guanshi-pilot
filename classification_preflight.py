@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import shutil
 
 from classification_scope import snapshots, queue_scope
 from history_queue import digest, load, save
@@ -25,14 +27,18 @@ def check_result(before, after, redirects, report):
     return diff
 
 
-def render(state, run, report):
-    # This subprocess runs in an isolated copy, never in the publishing checkout.
+def prepare_base():
+    # Fail closed if a future base renderer starts consulting candidate data.
+    candidate = Path('company-classifications.json').absolute()
+    def check(event, args):
+        if event == 'open' and isinstance(args[0], (str, bytes)) and os.path.basename(args[0]) in (candidate.name, candidate.name.encode()):
+            if Path(os.fsdecode(args[0])).resolve() == candidate:
+                raise RuntimeError('Candidate dependency in shared preflight stage')
+    sys.addaudithook(check)
     root = Path('public/records')
     before = load(root / guard.INDEX)
     from company_enrichment import accepted_intros
     save(Path('approved-intros.json'),accepted_intros(before['rows'],lambda name:load(root/name)))
-    frozen = load(Path('frozen.json'))
-    code = sys.executable
     evidence = load(root / 'recent-company-evidence.json')
     seed = Path('recent-company-reviewed.json')
     if seed.exists():
@@ -40,9 +46,20 @@ def render(state, run, report):
         for key in ('facts', 'attempts'):
             evidence[key] = {**reviewed.get(key, {}), **evidence.get(key, {})}
     save(Path('prior.json'), evidence)
-    for args in (['refresh_public_views.py'], ['company_enrichment.py', state],
+    import runpy
+    sys.argv = ['refresh_public_views.py','--base-only']
+    runpy.run_path(sys.argv[0],run_name='__main__')
+
+
+def render(state, run, report):
+    root = Path('public/records')
+    before = load(root / guard.INDEX)
+    frozen = load(Path('frozen.json'))
+    for args in (['refresh_public_views.py','--project-only'], ['company_enrichment.py', state],
                  ['recent_company.py', '--prior', 'prior.json', '--limit', '0']):
-        subprocess.run([code, '-B', *args], check=True, timeout=480, stdout=subprocess.DEVNULL)
+        start = time.monotonic()
+        subprocess.run([sys.executable, '-B', *args], check=True, timeout=480, stdout=subprocess.DEVNULL)
+        print('preflight seconds',args[0],round(time.monotonic()-start,2),flush=True)
     if snapshots(frozen['scope'], Path('public')) != frozen['records']:
         raise ValueError('Deferred release changes frozen historical records')
     recent = load(root / 'recent-financing-company-audit.json')
@@ -59,10 +76,35 @@ def render(state, run, report):
 
 
 def preview(folder, archive, state, value, scope, marker, run, report):
+    env = {k:os.environ[k] for k in ('PATH','HOME','LANG','TMPDIR') if k in os.environ}
+    env.update(GITHUB_RUN_ID=run, ACCOUNT='offline', TZ='Asia/Shanghai', GIT_ALLOW_PROTOCOL='file')
+    # Cache lifetime is exactly one private preflight_session. No hard links.
+    start = time.monotonic()
+    base = archive.parent / 'prepared'
+    if not base.exists():
+        staging = archive.parent / 'staging'
+        staging.mkdir()
+        prepare_template(staging, archive, scope, marker)
+        subprocess.run([sys.executable,'-B','classification_preflight.py','--prepare-base'],
+                       cwd=staging, env=env, check=True, timeout=480)
+        staging.rename(base)
+        print('preflight base seconds',round(time.monotonic()-start,2),flush=True)
+    start = time.monotonic()
+    shutil.copytree(base, folder, dirs_exist_ok=True, copy_function=shutil.copyfile)
+    print('preflight copy seconds',round(time.monotonic()-start,2),flush=True)
+    baseline = load(folder / 'public' / 'records' / guard.INDEX)
+    save(folder / 'company-classifications.json', value)
+    subprocess.run([sys.executable,'-B','classification_preflight.py',str(state.resolve()),run,
+                    str(report.resolve())], cwd=folder, env=env, check=True, timeout=900)
+    return baseline
+
+
+def prepare_template(folder, archive, scope, marker):
     # Use tracked files only. Never copy the Git credentials, worker state or prior public/.
     files = subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
-    import shutil
     for name in filter(None, files):
+        if name == 'company-classifications.json':
+            continue
         dst = folder / name
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, dst)
@@ -76,17 +118,10 @@ def preview(folder, archive, state, value, scope, marker, run, report):
             or baseline['run'] != marker['run'] or len(baseline['rows']) != marker['companies']):
         raise ValueError('Snapshot does not match current Pages baseline')
     save(folder / 'frozen.json', dict(scope=scope, records=snapshots(scope, root)))
-    save(folder / 'company-classifications.json', value)
-    env = {k:os.environ[k] for k in ('PATH','HOME','LANG','TMPDIR') if k in os.environ}
-    env.update(GITHUB_RUN_ID=run, ACCOUNT='offline', TZ='Asia/Shanghai', GIT_ALLOW_PROTOCOL='file')
-    subprocess.run([sys.executable,'-B','classification_preflight.py',str(state.resolve()),run,
-                    str(report.resolve())], cwd=folder, env=env, check=True, timeout=900)
-    return baseline
-
 
 @contextmanager
 def preflight_session(repository, get, snapshot, scope):
-    """Share only the original Pages download across isolated renders."""
+    """Reuse the immutable candidate-free base across isolated renders."""
     run = os.environ['GITHUB_RUN_ID']
     marker = guard.live('company-coverage.json',run)
     state = Path(os.environ['CLASSIFICATION_STATE_DIR']) / 'classification-state.json'
@@ -113,7 +148,10 @@ def preflight(repository, get, snapshot, value, scope, report):
 
 
 if __name__ == '__main__':
-    render(*sys.argv[1:])
+    if sys.argv[1:] == ['--prepare-base']:
+        prepare_base()
+    else:
+        render(*sys.argv[1:])
 
 
 def _reviewed_only_loss(key, old, value, report):

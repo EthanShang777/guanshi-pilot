@@ -75,6 +75,96 @@ def refine(result, key, name, root, raw, paths, decision, families):
 
 # Only approved disclosures whose title and URL were also read back on the site.
 STATEMENTS = {
+  "9c8e421f32b29de715108426": [
+    "首药控股",
+    {
+      "method": "reviewed",
+      "legal": "首药控股（北京）股份有限公司",
+      "url": "https://paper.cnstock.com/html/2026-04/18/content_2201507.htm",
+      "hash": "8fd4289352d9fd6312dd5b08f8a2857527ead43a3ecdeee4fe8b29ab44ee0499",
+      "root": "health",
+      "raw": "创新药",
+      "group": "药品与生物制品",
+      "direction": "肿瘤领域创新小分子疗法"
+    },
+    "13.01",
+    "38cc670f34a677432f04c4e9807caf9c157b1da514fafa40745fb3a1a143f41a"
+  ],
+  "a0f7264d3cd56b2aace99e17": [
+    "瑞芯微",
+    {
+      "method": "reviewed",
+      "legal": "瑞芯微电子股份有限公司",
+      "url": "https://paper.cnstock.com/html/2026-04/15/content_2199974.htm",
+      "hash": "5706c188b2002d822fb2ea8e5afadf17ecb4547aedda51ebc615a28171387bed",
+      "root": "chips-computing",
+      "raw": "芯片设计",
+      "group": "芯片设计",
+      "direction": "智能应用处理器SoC"
+    },
+    "01.01",
+    "0b5d0f0df85f858cf1988daebddb56d26f19dc01bf8b20732620a71035c7b5c8"
+  ],
+  "a4a9c1b61bb57ca58ff1202f": [
+    "逸飞激光",
+    {
+      "method": "reviewed",
+      "legal": "武汉逸飞激光股份有限公司",
+      "url": "https://paper.cnstock.com/html/2026-04/18/content_2201359.htm",
+      "hash": "dfa6b84bf72f4ca2d31023b01d6bb237f64d4414e6f19a13a0018ec629526d06",
+      "root": "industrial",
+      "raw": "智能装备",
+      "group": "生产装备",
+      "direction": "精密激光加工智能装备"
+    },
+    "08.01",
+    "c69dcbdf6a3532bb1e7198f5a9c3f83b9585701b5dba9bc961cbfcde911bae4c"
+  ],
+  "d19afe435186a14778e45498": [
+    "卓胜微",
+    {
+      "method": "reviewed",
+      "legal": "江苏卓胜微电子股份有限公司",
+      "url": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-04-28/bcc527b6-aecc-4448-ac66-9a0d68963341.PDF",
+      "hash": "5d4c1c65cfe6a551c84e0a224350efb552bcb0a74b3794e3958c7a8db5a174ca",
+      "root": "chips-computing",
+      "raw": "集成电路",
+      "group": "半导体",
+      "direction": "射频集成电路"
+    },
+    "01.01",
+    "99f193a9d8a0b739205f4d8c072196eeaeb9591bac4065a51e77d61dae9bc4d5"
+  ],
+  "d367c24fb346c23d8aa50b08": [
+    "建工修复",
+    {
+      "method": "reviewed",
+      "legal": "北京建工环境修复股份有限公司",
+      "url": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-04-25/7671653a-6048-474d-bec6-5365dec30e09.PDF",
+      "hash": "4b8fa6d15f59a7432f0854233cf29d5068a1e23c86b70aee840d3a81529cdb3c",
+      "root": "energy-environment",
+      "raw": "环保",
+      "group": "环境保护",
+      "direction": "环境修复解决方案"
+    },
+    "11.04",
+    "f043275072760997c3fc7fee3e878eaebce4a6a1677e914d3c2083ce20dc706b"
+  ],
+  "e3f0478e5c619b77da836011": [
+    "汇纳科技",
+    {
+      "method": "reviewed",
+      "legal": "汇纳科技股份有限公司",
+      "url": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-04-25/e072024e-8d19-4f15-a40a-e95efc09c26f.PDF",
+      "hash": "88a7cdeb38d5b8aaa2cb2d582ec662a4eb469741728e8431c548abf243504367",
+      "root": "software-enterprise",
+      "raw": "大数据服务",
+      "group": "数据与云服务",
+      "direction": "人工智能和大数据应用方案"
+    },
+    "06.06",
+    "893a6279c0ebaa8c13ecb8732933176574c619a1a2ff22ad1e7899c555e62215"
+  ],
   "6d0433651767e749dda31cc7": [
     "海柔创新",
     {

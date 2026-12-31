@@ -10,6 +10,20 @@ const probe = probePath ? JSON.parse(require('node:fs').readFileSync(probePath, 
 
 // The directory loads results and fonts independently. Measure a stable layout,
 // including the final frame, without clipping content or changing the width limit.
+async function overview(request, cid, wait = ms => new Promise(resolve => setTimeout(resolve,ms))) {
+  assert.match(cid,/^[a-f0-9]{24}$/);
+  const shard='records/company-overview-'+cid.slice(0,2)+'.json';
+  for (const delay of [0,1000,3000]) {
+    if (delay) await wait(delay);
+    const response=await request.get(base+shard,{timeout:30000});
+    if (response.ok()) return response;
+    const status=response.status();
+    console.error('Overview GET',shard,status);
+    if (![500,502,503,504].includes(status) || delay===3000)
+      throw new Error(shard+' HTTP '+status);
+  }
+}
+
 async function checkWidth(page, url, width) {
   if (url === 'institutions.html') {
     await page.waitForFunction(() => document.fonts.status === 'loaded', null, {timeout: 5000});
@@ -109,8 +123,7 @@ async function verify(browser, width) {
   const candidates=Object.entries(recent.items).filter(([,x])=>x.status==='verified'||x.status==='event-only');
   const latest=candidates.sort((a,b)=>b[1].latest.localeCompare(a[1].latest)).slice(0,1);
   for(const [cid,entry] of latest){
-    const response=await page.request.get(base+'records/company-overview-'+cid.slice(0,2)+'.json');
-    assert(response.ok());
+    const response=await overview(page.request,cid);
     const fact=(await response.json())[cid].recentBusiness;
     assert(fact?.text&&fact.eventId===entry.evidenceEvent);
     await visit('deal.html?id='+fact.eventId,'.deal-company-context');
