@@ -958,3 +958,11 @@ class ExchangeListingRegression(unittest.TestCase):
         self.assertFalse(check(co=dict(row,namesakes=['other'])))
         self.assertFalse(check(codes={k:'688787','other':'688787'}))
         self.assertFalse(check(t=dict(task,result=dict(r,sourceAssessments=[dict(kind='third_party')]))))
+
+class H14ProductScope(unittest.TestCase):
+    def test_non_products(self):
+        from profile_quality import risk
+        for text in ('人形机器人商业落地先锋奖','FerrDB数据库实操','研发目标相对创新药更加明确',
+                     'In the next few years, we’d like to build a code editor'):
+            self.assertEqual(risk(dict(description=text)),'reference_not_product')
+        self.assertFalse(risk(dict(productName='Mech-Hand',description='Mech-Hand灵巧手')))

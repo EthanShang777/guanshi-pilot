@@ -19,6 +19,16 @@ def risk(product):
     name=(product.get('productName') or '').strip()
     text=(product.get('description') or '').strip()
     direction=product.get('direction') or ''
+    if ('先锋奖' in text or '数据库实操' in text or '研发目标相对创新药' in text
+            or re.search(r"we[’']d like to build",text,re.I)):
+        return 'reference_not_product'
+    # Pending independent evidence of ownership or product scope. The
+    # reviewed IDs cover a battery list, article titles and customer use cases.
+    if product.get('id') in {
+            '77f2e9c195ba1e65','f92c19e9b4035cb8','923aa3b3dcfd5756',
+            'f4c00b641257b6d3','12e5cfe44302e85f','a7156615d932171c',
+            '22171f5fea5df1bc','1b1692411cc6f4c9','19a169ca68960254'}:
+        return 'product_scope_review'
     if (name=='十二五' or '百强表彰大会' in text or '公司非公开发行股票' in text
             or '药企-流通-保险' in text or '金融数据智能运维创新优秀解决方案' in text
             or (direction=='游戏' and re.search('海外市场实际销售收入|自研移动游戏海外市场收入',text))):

@@ -75,6 +75,81 @@ def refine(result, key, name, root, raw, paths, decision, families):
 
 # Only approved disclosures whose title and URL were also read back on the site.
 STATEMENTS = {
+  "251997db0cbcb3c13ab6a386": [
+    "通灵生物",
+    {
+      "method": "reviewed",
+      "legal": "厦门通灵生物医药科技股份有限公司",
+      "url": "https://www.talentbiomedical.com/",
+      "hash": "7dad798795a60cb76118419429012f28126f691a703b362b64d1cd1c81b4aad1",
+      "root": "health",
+      "raw": "医疗技术",
+      "group": "医疗器械与诊断",
+      "direction": "病理诊断"
+    },
+    "13.02",
+    "79865c4ed05bf11e66ea342388795a567615160dd3254ad3e7ae8d056388d342"
+  ],
+  "6a500b8188055a462d9f6763": [
+    "海尔施基因",
+    {
+      "method": "reviewed",
+      "legal": "宁波海尔施基因科技股份有限公司",
+      "url": "https://healthgenetech.com/",
+      "hash": "1e9f4b522573593d1cb2e4bbdc0d2bf3fdc0602ca541043d05e860b5c1c727d2",
+      "root": "health",
+      "raw": "医疗技术",
+      "group": "医疗器械与诊断",
+      "direction": "分子核酸分析与鉴定"
+    },
+    "13.02",
+    "42b59bda8cef0533f8c3a5f922e9bc161fbff2e6ab29e5fcc08490219d431afb"
+  ],
+  "76cd56b1a666c018fd636bcc": [
+    "瑞科生物",
+    {
+      "method": "reviewed",
+      "legal": "江苏瑞科生物技术股份有限公司",
+      "url": "https://www.recbio.cn/",
+      "hash": "cb12250111e45cd6ee3f41498a8c3927979410f4aa7696d43f0c87fe07cf5ce6",
+      "root": "health",
+      "raw": "生物技术",
+      "group": "生物技术",
+      "direction": "创新型疫苗"
+    },
+    "13.01",
+    "497e0efec12dfb5127b0e0db5104e24c09891a851fc5ee42bc04cdca62e56a83"
+  ],
+  "a484ac05600a079cd683dabc": [
+    "诚芯微科技",
+    {
+      "method": "reviewed",
+      "legal": "深圳市诚芯微科技有限公司",
+      "url": "https://www.cxwic.com/",
+      "hash": "cea931940d5643cd626102417659fcb4a31da6da58aba262ab35a12d0c742584",
+      "root": "chips-computing",
+      "raw": "集成电路",
+      "group": "半导体",
+      "direction": "高性能模拟及数模混合集成电路"
+    },
+    "01.01",
+    "4f4813f5bc61b740ec56f26a74e6062ace144ff628bb05378ecd6ca64568f20d"
+  ],
+  "c586bbea30b957a585b9acda": [
+    "启明医疗",
+    {
+      "method": "reviewed",
+      "legal": "杭州启明医疗器械股份有限公司",
+      "url": "https://www.venusmedtech.com/",
+      "hash": "4109efd829ea1d3f45ae507b9729b387d5283ef1ff966b8eea5c2808e9da969c",
+      "root": "health",
+      "raw": "医疗器械",
+      "group": "医疗器械与诊断",
+      "direction": "结构性心脏病经导管治疗产品"
+    },
+    "13.02",
+    "bbef9404333a1e052b831ee2bfdbd89bd589663e64f9cf00cc03c64dee59125d"
+  ],
   "3fefd5d33a6ab9658df5e057": [
     "药明巨诺",
     {

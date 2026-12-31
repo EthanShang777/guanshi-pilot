@@ -797,6 +797,29 @@ def retained_issuer(key, row, state, sources, prior, recheck):
     registry = 'https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'
     code = state['issuerChecks'][key]['code']
     checks = result.get('sourceAssessments') or []
+    # An unresolved homepage is not an issuer correction. Preserve only
+    # the previously accepted sentence on the independently bound filing.
+    if key=='aec7b1613ff7746a815f70cd' and code=='001239':
+        tickers=state.get('sourceDirectory',{}).get('tickers',{})
+        site='https://www.xtydjx.com/'
+        if (public.get('status')!='queued' or public.get('evidence') or task.get('profileHolds')
+                or task.get('lastVerified') or tickers.get(key)!=code or list(tickers.values()).count(code)!=1
+                or row.get('nameSources')!=['https://www.szse.cn/market/product/stock/list/index.html']
+                or any(obj.get(f) for obj in (row,task['company'],public,result) for f in
+                       ('identityWarning','redirect','legalCandidates','identityCandidates','namesakes'))
+                or row.get('primaryId')!='industrial' or row.get('name')!='永达股份'
+                or row['subsector'].get('direction')!='大型专用设备金属结构件'
+                or len(checks)!=1 or checks[0].get('kind')!='unresolved'
+                or checks[0].get('companyId')!=key or checks[0].get('url')!=site
+                or checks[0].get('sourceUrl')!=site or result['diagnostics']['counts'].get('boundPages')!=0
+                or any(obj.get('companyId')!=key or obj.get('name')!=row['name']
+                       or obj.get('rootId')!=row['primaryId'] for obj in (task['company'],public,result))):
+            return
+        if recheck is not None:
+            recheck.add(key)
+        if (prior or {}).get(key)==dict(title=proof['title'],url=proof['url']):
+            return proof
+        return
     if key in _EXCHANGE_RECHECK and public.get('status')=='fetch_error':
         registry=(registry if code.startswith('6') else 'https://www.szse.cn/market/product/stock/list/index.html')
         counts=(public.get('diagnostics') or {}).get('counts',{})
