@@ -98,6 +98,9 @@ class Unified(unittest.TestCase):
         from industry_v2 import documented_product, approved_product, PATHS
         for family, leaf, code, role in [
             ('半导体', '半导体存储器', '01.01', '研发商'),
+            ('半导体', 'RISC-V处理器核IP', '01.04', '研发商'),
+            ('新材料', '调光膜原膜', '12.03', '制造商'),
+            ('生物技术', '数字PCR诊断系统', '13.02', '研发商'),
             ('设备与材料', '半导体射频电源', '01.03', '制造商'),
             ('生物技术', '生物芯片', '13.03', '研发商'),
             ('零部件与材料加工', '电线电缆', '08.03', '生产商'),

@@ -1021,7 +1021,7 @@ def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,prote
     rows={}
     excluded=set(protected)|set(conflicts)
     for k,(_,reason) in missing.items():
-        if (reason!='unmappedHeader' or k in excluded or receipt['rows'].get(k)!=[2,3,3]
+        if (reason!='unmappedHeader' or k in excluded or receipt['rows'].get(k) not in ([2,3,3],[2,1,3],[2,2,3])
                 or k not in sources or k in levels.title_reviews()):
             continue
         legal,url=sources[k]
@@ -1038,9 +1038,27 @@ def unclassified_headings(receipt,missing,inventory,profiles,sources,facts,prote
             continue
         root,label=levels.current(c,profiles.get(k,{}))
         family=levels.classify(root,label)['group']
+        if receipt['rows'][k][1]<3 and (
+                (c.get('registeredName') or c['name'])!=legal or fact.get('label')!=label
+                or c.get('identityWarning') or levels.heading_hold(k,root,label,legal,fact)):
+            continue
         if family and levels.depth(root,family)==2 and not levels.headline_path(root,title):
             rows[k]=dict(family=family,headline=title,hash=fact['row'],url=url)
     return rows
+
+
+def heading_groups(receipt, headings):
+    """Group identical source language for review. Each owner keeps its own URL and digest."""
+    grouped={}
+    for k,h in headings.items():
+        key=h['family'],h['headline']
+        grouped.setdefault(key,[]).append(k)
+    rows=[]
+    for (family,title),keys in grouped.items():
+        paired=sorted(k for k in keys if receipt['rows'][k][1]<3)
+        if paired:
+            rows.append(dict(family=family,headline=title,companies=sorted(keys),bothMissing=paired))
+    return sorted(rows,key=lambda row:(-len(row['bothMissing']),row['family'],row['headline']))
 
 
 def recovery_candidates(tasks, attempted, documents):
@@ -2113,7 +2131,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if receipt:
         scope=frozen|set(state.get('deferredPublication',{}))|set(prior.get('publicationScope',{}).get('heldCompanies',()))
         headings=unclassified_headings(receipt,missing,inventory,decisions,sources,facts,scope,conflicts)
-        w.atomic_json(output/'industry-review-inbox.json',dict(run=receipt['run'],reviewOnly=headings))
+        w.atomic_json(output/'industry-review-inbox.json',dict(run=receipt['run'],reviewOnly=headings,
+            pairedReview=heading_groups(receipt,headings)))
     print('Company levels',json.dumps(level_report,ensure_ascii=False),flush=True)
     state.update(subsectorProgress=progress,subsectorVersion=levels.VERSION,subsectorReport=level_report)
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):
