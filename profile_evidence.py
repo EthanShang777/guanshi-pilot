@@ -41,6 +41,8 @@ GROUPS = {
     'tourism-hospitality': '旅游户外',
 }
 SECTORS = {label: root for root, labels in GROUPS.items() for label in labels.split()}
+# These labels apply only to a confirmed pair of archived project records.
+PROJECT_SECTORS = {'教育与培训服务': 'education-talent', '房屋租赁与交易': 'property-construction'}
 GENERIC = set(SECTORS) | set(ROOTS.values()) | set(
     '科技 科技公司 智能 智能科技 生物 生物医药 生物科技 创新 投资 控股 集团 电子 通信 虚拟现实 增强现实 生命科学 医疗 软件 新能源科技 未披露 不详 未知 暂无 中国 半导体设备'.split())
 
@@ -355,7 +357,8 @@ def resolve(inventory, aliases, manual, frozen, records, owners, links, prior):
                 reviewed = archived_sector(k, co, prior.get(k, {}), rows, reviews)
                 if reviewed:
                     labels.add(reviewed)
-            from directory_paths import OWNER_TITLES, header_label
+            from directory_paths import OWNER_TITLES, PROJECT_TITLES, confirmed_project, header_label
+            project_root = None
             if (k in OWNER_TITLES and k not in manual and not prior.get(k, {}).get('root')
                     and not co.get('originalDirection') and co.get('registeredName') in (None, '', legal)
                     and not any(co.get(f) for f in ('identityWarning', 'redirect', 'legalCandidates', 'namesakes'))):
@@ -365,14 +368,28 @@ def resolve(inventory, aliases, manual, frozen, records, owners, links, prior):
                     name = co['name']
                     brand_key = key_name(fact['brand'])
                     label = header_label(k, name, legal, fact)
+                    if label and k in PROJECT_TITLES:
+                        expected = SECTORS.get(label) or PROJECT_SECTORS.get(label)
+                        # The original legal/brand binding and both proofs must survive
+                        # the merge. Never borrow the old name after a new ambiguity.
+                        if (not expected or not decision.get('name') or decision['name'] != prior.get(k, {}).get('name')
+                                or not confirmed_project(k, name, legal, expected, label, valid)
+                                or not confirmed_project(k, name, legal, expected, label, prior[k].get('proof', []))):
+                            label = None
                     if (label and len(urls) == 1 and not (names[brand_key] | candidates[brand_key]) - {k}
                             and all(x.get('brand') in (legal, fact['brand'])
                                     and x.get('label') in ('', '-', fact['label'])
                                     and (x['provider'] == 'qcc' or x['url'] == fact['url']) for x in rows)):
                         labels = {label}
+                        if k in PROJECT_TITLES:
+                            project_root = expected
                         if name == legal:
                             decision.pop('name', None)
-            roots = {SECTORS.get(v) for v in labels}
+            if k in PROJECT_TITLES and not project_root and not prior.get(k, {}).get('root'):
+                # A changed publisher tag cannot substitute for a lost anchor.
+                labels.clear()
+                holds['unconfirmedProject'] += 1
+            roots = {project_root} if project_root else {SECTORS.get(v) for v in labels}
             existing = co.get('originalDirection','')
             if (len(roots)==1 and None not in roots and
                     (not existing or SECTORS.get(existing) in roots)):

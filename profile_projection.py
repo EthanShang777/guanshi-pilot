@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 import re
 from company_names import reviewed_names, refresh_snapshot, name_strings
-from profile_evidence import SECTORS, PE, KR, QCC, LISTING, distinctive
+from profile_evidence import SECTORS, PROJECT_SECTORS, PE, KR, QCC, LISTING, distinctive
 from sector_taxonomy import ROOTS, classify_sector, has_fine_direction
 
 
@@ -21,8 +21,15 @@ def validate(key,d):
         raise ValueError('Invalid profile decision')
     if 'name' in d and not distinctive(d['name'],d['legal']):
         raise ValueError('Invalid public name '+key)
-    if 'root' in d and (d['root'] not in ROOTS or SECTORS.get(d['label'])!=d['root']):
-        raise ValueError('Invalid sector '+key)
+    if 'root' in d:
+        from directory_paths import PROJECT_TITLES, confirmed_project
+        expected = SECTORS.get(d['label'])
+        if key in PROJECT_TITLES:
+            expected = expected or PROJECT_SECTORS.get(d['label'])
+            if not confirmed_project(key, d.get('name'), d['legal'], d['root'], d['label'], d['proof']):
+                raise ValueError('Unbound investor project '+key)
+        if d['root'] not in ROOTS or expected != d['root']:
+            raise ValueError('Invalid sector '+key)
     for item in d['proof']:
         src,url=item['source'],item['url']
         if item['provider']=='pedaily' and LISTING.fullmatch(src) and PE.fullmatch(url) and re.fullmatch(r'\d+',item['row']):

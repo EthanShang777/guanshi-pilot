@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
 CODE = ('classification_repeat.py', 'pages_recheck.py', 'pages-recovery.json', '.github/workflows/pages-recheck.yml', 'main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
-        'directory_paths.py', 'directory-path-reviews.json', 'reviewed-archive-sectors.json',
+        'directory_paths.py', 'directory-path-reviews.json', 'directory-sector-reviews.json', 'reviewed-archive-sectors.json',
         'profile-path-reviews.json', 'profile-industry-reviews.json', 'business_queue.py', 'business-reviewed.json',
         'profile-intro-reviews.json', 'issuer-business-reviews.json', 'website_index.py', 'official_discovery.py',
         'record_identity.py', 'issuer_review.py', 'issuer_quarantine.py', 'issuer-reviews.json', 'financing_review.py', 'company-display-names.json', 'company-archive-groups.json', 'disclosure_linkage.py', 'recent_company.py',

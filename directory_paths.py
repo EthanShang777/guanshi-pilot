@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from profile_evidence import LEGAL, PE, KR
+from profile_evidence import LEGAL, PE, KR, LISTING
 
 
 @lru_cache(maxsize=1)
@@ -1187,6 +1187,57 @@ OWNER_TITLES = {
   "1ae71e0bc8f7f6b58fc35ff1f66bd50cfba54b6451aa6fcade3c0672a1d34e8b"
  ]
 }
+
+
+def load_project_reviews(path, existing):
+    """Group reviewed product phrases by both taxonomy destinations.
+
+    Each approval additionally pins an investor listing to the direct page.
+    Neither the sector name nor a phrase alone authorizes a new subject.
+    """
+    titles, anchors = {}, {}
+    for family in json.loads(path.read_bytes()):
+        label, group, code = (family[k] for k in ('label', 'group', 'path'))
+        if not label or not group or not re.fullmatch(r'[0-9]{2}\.[0-9]{2}', code):
+            raise ValueError('Incomplete project family')
+        for key, name, leaf, phrase, heading, anchor in family['approvals']:
+            if (not re.fullmatch('[0-9a-f]{24}', key) or key in existing or key in titles
+                    or not name or not leaf
+                    or any(not re.fullmatch('[0-9a-f]{64}', x) for x in (phrase, heading, anchor))):
+                raise ValueError('Invalid or duplicate project approval')
+            titles[key] = [label, [name, group, leaf, code, phrase], heading]
+            anchors[key] = anchor
+    return titles, anchors
+
+
+PROJECT_TITLES, PROJECT_ANCHORS = load_project_reviews(
+    Path(__file__).with_name('directory-sector-reviews.json'), OWNER_TITLES)
+OWNER_TITLES.update(PROJECT_TITLES)
+
+
+def confirmed_project(key, name, legal, root, label, evidence):
+    """Require matching investor and project captures, including the listing row."""
+    if key not in PROJECT_TITLES or not LEGAL.fullmatch(legal or ''):
+        return False
+    expected, record, heading = PROJECT_TITLES[key]
+    if (name, label) != (record[0], expected):
+        return False
+    for fact in evidence:
+        url = fact.get('url', '')
+        if (fact.get('provider') != 'direct' or url != fact.get('source') or not PE.fullmatch(url)
+                or not re.fullmatch('[0-9a-f]{64}', fact.get('row', ''))):
+            continue
+        for other in evidence:
+            if (other.get('provider') != 'pedaily' or other.get('url') != url
+                    or not LISTING.fullmatch(other.get('source', ''))
+                    or not re.fullmatch(r'\d+', other.get('row', ''))):
+                continue
+            fields = [key, name, legal, root, label, url, fact['row'], other['source'],
+                      other['row'], record, heading]
+            data = json.dumps(fields, ensure_ascii=False, separators=(',', ':')).encode()
+            if sha256(data).hexdigest() == PROJECT_ANCHORS[key]:
+                return True
+    return False
 
 
 def header_label(key, name, legal, fact):
