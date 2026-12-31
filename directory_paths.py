@@ -75,6 +75,81 @@ def refine(result, key, name, root, raw, paths, decision, families):
 
 # Only approved disclosures whose title and URL were also read back on the site.
 STATEMENTS = {
+  "6d0433651767e749dda31cc7": [
+    "海柔创新",
+    {
+      "direction": "箱式仓储机器人系统",
+      "group": "机器人整机",
+      "hash": "cd6e0e321f1a2f8855e49be6fd0319cdb454d0c9960af5cd5081d852df5f0399",
+      "legal": "深圳市海柔创新科技有限公司",
+      "method": "reviewed",
+      "raw": "",
+      "root": "robotics-automation",
+      "url": "https://sourcecodecap.com/companies/"
+    },
+    "07.01",
+    "609a04c0f854198adb23c9650591bc1d3f2db67fb15ed4f026b2cb81d1c9ebe1"
+  ],
+  "90cad1b04a42a86eb9489f59": [
+    "方泰电子",
+    {
+      "direction": "模拟及混合信号的设计、开发",
+      "group": "半导体",
+      "hash": "fb81da162357d890b04160fa6bccb19aaa4859c42277f5c3190557fe6b2683a9",
+      "legal": "上海方泰电子科技有限公司",
+      "method": "reviewed",
+      "raw": "集成电路",
+      "root": "chips-computing",
+      "url": "https://www.qimingvc.com/cn/portfolio"
+    },
+    "01.01",
+    "5e764d3de4a81ed5d2c2b4e344e81b2b9c43cf45718399df045e8739f92acda1"
+  ],
+  "18b1a41d521d0b2bb544f870": [
+    "赞荣医药",
+    {
+      "method": "reviewed",
+      "legal": "苏州赞荣医药科技有限公司",
+      "url": "https://www.qimingvc.com/cn/portfolio",
+      "hash": "8963ab01fcc644ebc20b1604abf4e207ac81ccbc9cf0e3dba149bed03218ff19",
+      "root": "health",
+      "raw": "创新药",
+      "group": "药品与生物制品",
+      "direction": "小分子创新药研发"
+    },
+    "13.01",
+    "18386db9325c53beda6c13abdef0e2b5a524d7b093fc86a8cb6b98cc031f8e01"
+  ],
+  "7629068cae1a8d345df0fdc0": [
+    "中海储能",
+    {
+      "method": "reviewed",
+      "legal": "中海储能科技（北京）有限公司",
+      "url": "https://sourcecodecap.com/companies/",
+      "hash": "a8f4a3ce954bd96564ae70fb78ea696538f354e1d84833ac036125d46f7b94b9",
+      "root": "energy-environment",
+      "raw": "储能",
+      "group": "储能与电池",
+      "direction": "铁铬液流电池储能系统"
+    },
+    "11.02",
+    "7423fe5622deaa04df44ac998eafb7fab13f52a6732b42333e20750c3520ce3d"
+  ],
+  "debc1924d46981759a627c3d": [
+    "天辰生物",
+    {
+      "method": "reviewed",
+      "legal": "天辰生物医药（苏州）股份有限公司",
+      "url": "https://www.qimingvc.com/cn/portfolio",
+      "hash": "f9944ef6337dccdcac6a4afff59ab6491eb01940d55c8d4fbca0a2793a51d239",
+      "root": "health",
+      "raw": "创新药",
+      "group": "药品与生物制品",
+      "direction": "过敏和补体领域创新抗体药开发"
+    },
+    "13.01",
+    "09b5789492a89d4c26a6122af68264fbfa51a8947b41d0c80f8da19b34d69a2a"
+  ],
   "251997db0cbcb3c13ab6a386": [
     "通灵生物",
     {
