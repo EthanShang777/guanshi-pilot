@@ -564,7 +564,90 @@ def pace_quarantined_rechecks(order, lanes, state, published, fixed, groups):
         order[i]=(backlog if backlog and (j%20==0 or not flexible) else flexible).popleft()
 
 
-ISSUER_BUDGET = 48
+def linked_sites(state, legal, now, coverage, held=()):
+    """Locate one unused, unexpired first-party lead per legal entity.
+    The canonical Pages identity must match again in homepage_profile.
+    No text, ownership claim or classification is transferred.
+    """
+    from website_index import allowed, home, keyhash
+    from recent_company import safe_lead
+    if not coverage or not legal:
+        return {}
+    blocked=set(held)|set(state.get('deferredPublication',{}))
+    owners=defaultdict(set)
+    candidates=defaultdict(set)
+    unique=Counter(legal.values())
+    for ref,(k,norm,digest,url) in evidence.directory_index(state,now).items():
+        if not url or not isinstance(url,str):
+            continue
+        # Old directories often give a plain HTTP root. Only probe HTTPS.
+        site=home('https://'+url[7:] if url.startswith('http://') else url)
+        if not site:
+            continue
+        host=site.removeprefix('https://').removeprefix('www.').rstrip('/')
+        owners[host].add(k)
+        t=state['companies'].get(k,{})
+        c=t.get('company') or {}
+        name=legal.get(k)
+        if (not name or unique[name]!=1 or evidence.normalized_name(name)!=norm
+                or not LEGAL.fullmatch(name) or k in blocked or not t.get('active')
+                or t.get('status')!='queued' or t.get('lastVerified')
+                or t.get('quarantinedClassifications') or t.get('profileHolds') or t.get('requeueReason')
+                or c.get('companyId')!=k or c.get('id')!=k or not c.get('name')
+                or not allowed(c) or c.get('identityWarning') or c.get('registeredName') not in ('',None,name)
+                or coverage['rows'].get(k,[3,3,3])==[3,3,3]
+                or not evidence.first_party_hint(site) or safe_lead(site)!=site):
+            continue
+        if host in ('jd.com','mall.jd.com','tmall.com','taobao.com','1688.com','weixin.qq.com'):
+            continue
+        if state.get('profileSiteAttempts',{}).get(k)==w.digest([name,site]):
+            continue
+        records=[state[b][ref] for b in ('profileChecks','subsectorChecks') if ref in state.get(b,{})]
+        if not records or any(r.get('legal')!=name or r.get('id')!=k or
+                (r.get('fact') or {}).get('brand')!=c['name'] or
+                (r.get('fact') or {}).get('row')!=digest or
+                (r.get('fact') or {}).get('website')!=url for r in records):
+            continue
+        candidates[k].add((site,host,keyhash(dict(registeredName=name))))
+    result={}
+    for k,entries in candidates.items():
+        if len(entries)==1:
+            site,host,label=next(iter(entries))
+            if owners[host]=={k}:
+                result[k]=(site,label)
+    return result
+
+
+def disclosed_homepage(row,company,pages):
+    """Only a unique external destination on a full-name disclosure may be probed."""
+    from website_index import article_sites, allowed, home
+    from recent_company import safe_lead
+    name=evidence.legal_owner(row)
+    k=company.get('companyId')
+    if (not k or not name or row.get('registeredName')!=name or company.get('registeredName')!=name
+            or row.get('name')!=company.get('name') or row.get('id',k)!=k
+            or row.get('companyId',k)!=k or company.get('id')!=k
+            or not allowed(row) or not allowed(company) or not pages):
+        return
+    sites=set()
+    seen={home(u) for u in pages}
+    for u,p in pages.items():
+        if (p.get('sourceOwnership') or {}).get('kind')=='official':
+            return
+        if u not in company.get('sourceUrls',[]) or name not in (p.get('text') or ''):
+            continue
+        for target in article_sites(row,p):
+            candidate=home(target)
+            if (candidate and candidate not in seen and evidence.first_party_hint(candidate)
+                    and safe_lead(candidate)==candidate):
+                sites.add(candidate)
+    if len(sites)==1:
+        return next(iter(sites))
+
+
+# Borrow capacity from speculative signal-only jobs. The shared fetcher
+# still enforces the original per-host delay, deadline and access stops.
+ISSUER_BUDGET = 144
 # H15 receipts 52897885790 -> 52903501084: 1/30 published sites,
 # 1/48 issuer routes, 0/117 other links, 0/203 without seed links.
 # These are ordering hints only. Never treat a lead as ownership.
@@ -629,7 +712,7 @@ def route_rank(rates,lane,source):
 
 
 def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
-               headings=None, published=None, held=(), legal=None, homepages=None, routes=None):
+               headings=None, published=None, held=(), legal=None, homepages=None, routes=None, directory_sites=()):
     if limit<=0:
         return [],{}
     tasks=state['companies']
@@ -644,7 +727,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     pending=set(state.get('primaryReviewPending',()))
     # Verified homepages are discovery inputs, not dedicated assignments.
     # Keep the same select() order for controls and all genuine reservations.
-    sites=set(homepages or ()) & set(leads)
+    sites=(set(homepages or ()) & set(leads)) | set(directory_sites)
     reserved=((set(leads)-sites)|set(held)|
               set(state.get('recentFinancing',()))|set(state.get('deferredPublication',{})))
     directory=state.get('sourceDirectory',{}).get('links',{})
@@ -756,6 +839,12 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
         route[k]=fallback[k]
         if route[k] not in ('link','original','signal'):
             actionable.discard(k)
+    # A signal means an event contains a URL. Do not treat press links
+    # without a legal identity as actionable when named alternatives exist.
+    if legal:
+        for k,source in route.items():
+            if source=='signal' and not LEGAL.fullmatch(legal.get(k) or ''):
+                actionable.discard(k)
     model=state.get('profileRoutingV1',{})
     rates=model.get('rates',{}) if model.get('run')==str(coverage['run']) else {}
     for lane,items in buckets.items():
@@ -1118,6 +1207,19 @@ class ProductReview(w.Worker):
         if (not task.get('lastVerified') and not task.get('quarantinedClassifications')
                 and self.identity_row.get('name')==company.get('name')
                 and evidence.normalized_name(legal)==evidence.normalized_name(evidence.legal_owner(company))):
+            if (not errors and not discovered and not task.get('profileHolds')
+                    and task.get('status')=='queued' and task.get('attempts',0)<=1
+                    and self.monotonic()<self.deadline-60):
+                target=disclosed_homepage(row,company,pages)
+                if target:
+                    from website_index import confirm
+                    self.report['disclosureProbe']='unbound'
+                    extra,failed=super().pages(company,[target])
+                    doc=extra.get(target)
+                    if doc and confirm(key,row,doc,target)==target and (doc.get('sourceOwnership') or {}).get('kind')=='official':
+                        self.report['disclosureProbe']='bound'
+                        pages.update(extra)
+                    errors.update(failed)
             self.add_announcements(company,pages,errors)
         return pages,errors
 
@@ -1214,6 +1316,11 @@ class ParallelReview(w.Worker):
                 raise ValueError('Product calibration requires a normal scan')
             limit=min(limit,self.calibration_limit)
         groups={}
+        linked={}
+        if limit and not self.calibrating:
+            linked=linked_sites(self.state,legal,self.now(),coverage,held)
+            for k in set(homepages or {})|set(leads):
+                linked.pop(k,None)
         homepages=homepages or {}
         headings=heading_signals(self.state,legal,self.now()) if legal and coverage and limit and not self.calibrating else {}
         routes={}
@@ -1221,7 +1328,9 @@ class ParallelReview(w.Worker):
             self.report['routeFeedback']=learn_routes(self.state,coverage)
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
                                calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal,
-                               homepages=homepages.keys()-leads.keys(), routes=routes)
+                               homepages=homepages.keys()-leads.keys(), routes=routes, directory_sites=linked)
+        linked={k:v for k,v in linked.items() if k in lanes}
+        homepages={**linked,**homepages}
         self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))
         reasons={}
         pending=set(self.state.get('primaryReviewPending',()))
@@ -1376,11 +1485,14 @@ class ParallelReview(w.Worker):
                     for field in ('announcementReads','announcementBound','indexQueries','indexLeads'):
                         self.report[field]=self.report.get(field,0)+report.get(field,0)
                     if coverage and report['attempted']:
+                        if k in linked and report.get('homepageBound'):
+                            self.state.setdefault('profileSiteAttempts',{})[k]=w.digest([legal[k],linked[k][0]])
                         lane=lanes.get(k,'reserved')
                         self.coverage_sample.setdefault('sourceTrace',{})[k]=dict(
                             lane=lane, reservation=reasons.get(k),
                             plannedSource=routes.get(k,'reserved'), issuerSelected=k in issuer_keys,
                             issuerRoute=report.get('issuerRoute'),
+                            fromDirectorySite=k in linked, disclosureProbe=report.get('disclosureProbe'),
                             homepageCandidate=k in homepages, homepageBound=bool(report.get('homepageBound')),
                             index=report.get('indexSkip') or
                             ('lead' if report.get('indexLeads') else 'searched' if report.get('indexQueries') else 'not_requested'),
@@ -1700,7 +1812,10 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         state['signalPolicy']=evidence.SIGNAL_POLICY
         signals.update(evidence.remember_product_signals(fetcher.shards,inventory,now))
         projected_leads=evidence.projected_product_signals(fetcher.json,receipt,inventory,now)
-        signals.update(projected_leads)
+        # A complete current index supersedes hints from isolated shards.
+        # Otherwise previously shared publisher hosts immediately return.
+        if projected_leads:
+            signals=projected_leads
         state['productSignals']=signals
     worker=ParallelReview(state,fetcher,save,max_seconds=150 if verify else 180 if gate_changed else 900)
     if gate_changed and not worker.calibrating:
@@ -1822,7 +1937,8 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                            issuer_names=legal if refresh.get('rosterRefreshed') else None,
                            attempted_now=worker.coverage_sample['attempted'])
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):
-        state['productSignals'].update(evidence.remember_product_signals(fetcher.shards,inventory,now))
+        if not projected_leads:
+            state['productSignals'].update(evidence.remember_product_signals(fetcher.shards,inventory,now))
         worker.report['indexedSourceHints']=len(state['productSignals'])
         worker.report['projectedHints']=len(projected_leads)
         worker.report['projectedAttempts']=len(projected_leads.keys() & worker.coverage_sample['attempted'].keys())

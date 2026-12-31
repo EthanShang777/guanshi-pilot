@@ -367,27 +367,35 @@ def first_party_hint(url):
     return not any(hostname==d or hostname.endswith('.'+d) for d in excluded)
 
 
-def product_signal(row,company):
+def product_hosts(row,company):
     """Rank only. A current public profile must still be opened by the worker."""
     from recent_company import safe_lead
     from business_queue import listing_only
     if (not company.get('name') or company['name']!=row.get('name')
             or any(row.get(field) for field in ('redirect','namesakes','identityCandidates','legalCandidates'))):
-        return False
+        return
+    from urllib.parse import urlsplit
     for url in w.source_urls(row):
         if (safe_lead(url) and first_party_hint(url) and not listing_only(url) and not PE.fullmatch(url)
                 and not KR.fullmatch(url) and not INVESTOR_PAGE.fullmatch(url)):
-            return True
-    return False
+            yield urlsplit(url).hostname.removeprefix('www.')
+
+
+def product_signal(row,company):
+    return any(product_hosts(row,company))
 
 
 def public_product_index(rows,run):
     """A compact release-local list of scheduling hints. No text or URLs."""
+    # Repeated news outlets, fund pages and directories are not unique
+    # product leads. Do not modify the underlying company or event URLs.
+    domains={k:set(product_hosts(r,r)) for k,r in rows.items()}
+    owners=Counter(h for hosts in domains.values() for h in hosts)
     hits={}
     for k,row in rows.items():
         if (re.fullmatch('[0-9a-f]{24}',k) and row.get('name')
                 and not (row.get('classification') or {}).get('products')
-                and product_signal(row,row)):
+                and any(owners[h]==1 for h in domains[k])):
             hits[k]=w.digest([k,row['name']])[:24]
     return dict(run=run,total=len(rows),policy=SIGNAL_POLICY,hints=hits,checksum=w.digest([SIGNAL_POLICY,hits]))
 

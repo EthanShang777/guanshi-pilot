@@ -2044,3 +2044,46 @@ class AdaptiveDispatchTests(unittest.TestCase):
         after=mix()
         self.assertNotEqual(before,after)
         self.assertEqual(set(before),set(after))
+
+class H17DiscoveryTests(unittest.TestCase):
+    def test_shared_domains_cannot_be_unique_product_hints(self):
+        import profile_sources as ps
+        rows={k:dict(name=k,nameSources=[url]) for k,url in (
+            ('1'*24,'https://www.press.test/item/1'),('2'*24,'https://press.test/item/2'))}
+        self.assertFalse(ps.public_product_index(rows,'17')['hints'])
+        rows['1'*24]['nameSources'].append('https://industrial.test/product')
+        self.assertEqual(list(ps.public_product_index(rows,'17')['hints']),['1'*24])
+
+    def test_legal_site_discovery_and_no_replay(self):
+        import profile_batch as pb
+        st=make_state(A)
+        co=st['companies'][A]['company']
+        co.update(id=A,name='星蓝芯片',registeredName=LEGAL,companyId=A)
+        url='http://www.vendor.test/'
+        fact=dict(url=LINK,source=LINK,provider='direct',row='1'*64,brand=co['name'],website=url)
+        record=dict(id=A,legal=LEGAL,fact=fact,next=w.iso(NOW+timedelta(days=1)))
+        st['profileChecks']={LINK:record}
+        def run(**opts):
+            return pb.linked_sites(st,{A:LEGAL},NOW,dict(rows={A:[1,1,3]}),**opts)
+        self.assertEqual(run()[A][0],'https://www.vendor.test/')
+        self.assertFalse(run(held={A}))
+        for field,value in [('brand','其他'),('website','https://mall.jd.com/'),('row','bad')]:
+            with patch.dict(fact,{field:value}):
+                self.assertFalse(run())
+        with patch.dict(co,identityWarning=True):
+            self.assertFalse(run())
+        st['profileSiteAttempts']={A:w.digest([LEGAL,run()[A][0]])}
+        self.assertFalse(run())
+
+    def test_disclosure_only_yields_single_site_for_matched_legal_owner(self):
+        import profile_batch as pb
+        co=dict(id=A,companyId=A,registeredName=LEGAL,name='星蓝芯片',sourceUrls=[LINK])
+        page=dict(text=LEGAL+' 公司网址：www.vendor.test',sourceOwnership=dict(kind='third_party'))
+        def target():
+            return pb.disclosed_homepage(co,co,{LINK:page})
+        self.assertEqual(target(),'https://www.vendor.test/')
+        for text in ('星蓝芯片 官网：www.vendor.test',page['text']+' 官网：other.test'):
+            with patch.dict(page,text=text):
+                self.assertIsNone(target())
+        with patch.dict(co,namesakes=['其他公司']):
+            self.assertIsNone(target())
