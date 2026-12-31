@@ -966,3 +966,52 @@ class H14ProductScope(unittest.TestCase):
                      'In the next few years, we’d like to build a code editor'):
             self.assertEqual(risk(dict(description=text)),'reference_not_product')
         self.assertFalse(risk(dict(productName='Mech-Hand',description='Mech-Hand灵巧手')))
+
+
+class OriginalAfterIsolation(unittest.TestCase):
+    def test_only_accepted_identical_titles_survive_rejected_scans(self):
+        import company_enrichment as m
+        for k in ('a200894486ac48abf8cb1663', '04e4e3c328ac9c4a67cfb7e6'):
+            entry = m.public_statements()[k]
+            old = {field: entry[field] for field in ('title', 'url')}
+            identity = dict(companyId=k, name=entry['name'], rootId='health')
+            public = dict(identity, status='queued', checkedAt='2026-12-29T10:11:40Z')
+            row = dict(name=identity['name'], registeredName=entry['legal'], primaryId='health', classification=public)
+            page = dict(companyId=k, kind='third_party', method='copyright', url='https://www.ueworld.com/')
+            result = dict(identity, status='identity_conflict', sourceAssessments=[page])
+            task = dict(active=True, company=dict(identity, id=k), result=result, status=result['status'])
+            state = dict(companies={k: task}, profileChecks={}, subsectorChecks={}, issuerChecks={}, primaryReviewPending=[])
+            if 'cachedTicker' in entry:
+                code = entry['cachedTicker']
+                page['url'] = 'https://www.xuerong.com/'
+                row['nameSources'] = [entry['anchor']]
+                state['sourceDirectory'] = dict(tickers={k: code})
+                fact = dict(url=entry['url'], hash=entry['hash'], terms=entry['terms'])
+                state['issuerChecks'][k] = dict(code=code, fact=fact,
+                    identity=m.sha256(m.normalized_name(entry['legal']).encode()).hexdigest())
+            def restored(prior=old):
+                return [o for _, r, o in m.evidence(state, {k: row}, {k: prior}) if r == 'retained']
+            pin = m.original_digest(k, entry, public, task)
+            self.assertFalse(restored())
+            with unittest.mock.patch.dict(m._ORIGINAL_REVIEWS, {k: pin}):
+                needed = set()
+                list(m.evidence(state, {k: row}, recheck=needed))
+                self.assertEqual(needed, {k})
+                self.assertEqual(restored(), [dict(old, hash=entry['hash'])])
+                self.assertFalse(restored(None))
+                for f in ('title', 'url'):
+                    self.assertFalse(restored(dict(old, **{f: 'changed'})))
+                for obj in (row, task, task['company'], public, result):
+                    for field in ('identityCandidates', 'namesakes', 'legalCandidates', 'identityWarning', 'redirect'):
+                        with unittest.mock.patch.dict(obj, {field: True}):
+                            self.assertFalse(restored())
+                for obj, change in [(page, dict(ownerQuote='other')), (public, dict(status='verified')),
+                                    (task, dict(profileHolds=['hold'])), (row, dict(registeredName='other')),
+                                    (entry, dict(hash='a'*64)), (state, dict(deferredPublication={k: {}}))]:
+                    with unittest.mock.patch.dict(obj, change):
+                        self.assertFalse(restored())
+                if 'cachedTicker' in entry:
+                    with unittest.mock.patch.dict(state['sourceDirectory']['tickers'], {'duplicate': code}):
+                        self.assertFalse(restored())
+                    with unittest.mock.patch.dict(fact, hash='b'*64):
+                        self.assertFalse(restored())

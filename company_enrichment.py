@@ -1399,6 +1399,81 @@ def retained_listing(k,row,task,state,prior,recheck):
         return dict(intro,hash=digest)
 
 
+# Each digest binds the reviewed original, frozen public product row and exact
+# conflicting scan. It authorizes no change to either classification or product.
+_ORIGINAL_REVIEWS = {
+    'a200894486ac48abf8cb1663': 'a42a8b69958d0a0d8077c579d51c728157804c9da44fa86e10977928fd99bd8a',
+    '04e4e3c328ac9c4a67cfb7e6': '745a6e29c964fec5bcc2dab06f87903bb7d5ee317b46dd4d138b09db3d15182d',
+    'a75628bc9d6d12bf6e6e3a0e': 'f727b7b644bae296faf8d7e22615574fe19d3170492d78e56a2add175cf236d0',
+    'b0bfb10d69e6480cbabb6a7b': 'a24c908a8a0e3759d7c187f9959eb910530503385c8195a8f4e211bb989b6d1c',
+}
+
+
+def original_digest(key, entry, public, task):
+    payload = [key, entry, public, task['company'], task['result']]
+    return sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def retained_public_original(key, row, task, state, sources, prior, recheck):
+    """Recover only an identical accepted title after product isolation."""
+    from business_queue import allowed, issuer_line, issuer_review_current
+    from urllib.parse import urlsplit
+    entry = public_statements().get(key)
+    company = task.get('company') or {}
+    result = task.get('result') or {}
+    public = row.get('classification') or {}
+    flags = ('identityWarning', 'redirect', 'legalCandidates', 'identityCandidates', 'namesakes')
+    if (not entry or key not in _ORIGINAL_REVIEWS or key in state.get('deferredPublication', {})
+            or task.get('active') is not True or task.get('profileHolds') or task.get('quarantinedClassifications')
+            or public.get('status') != 'queued' or not public.get('checkedAt')
+            or public.get('products') or public.get('evidence') or public.get('usingLastVerified')
+            or not LEGAL.fullmatch(entry['legal']) or not allowed(entry['url']) or not clean(entry['title'], True)
+            or row.get('registeredName') != entry['legal'] or row.get('name') != entry['name']
+            or row.get('primaryId') in (None, '', 'unknown') or company.get('id') != key
+            or any(obj.get(f) for obj in (row, task, company, public, result) for f in flags)
+            or any(obj.get('id', key) != key or obj.get('companyId', key) != key
+                   or obj.get('registeredName') not in (None, '', entry['legal']) for obj in (row, task, company, public, result))
+            or any(obj.get('companyId') != key or obj.get('name') != entry['name']
+                   or obj.get('rootId') != row['primaryId']
+                   or (obj.get('diagnostics') or {}).get('counts', {}).get('ambiguousMatches')
+                   for obj in (company, public, result))
+            or original_digest(key, entry, public, task) != _ORIGINAL_REVIEWS[key]):
+        return
+    checks = result.get('sourceAssessments') or []
+    if (not checks or task.get('status') != result.get('status')
+            or any(c.get('companyId') != key or c.get('method') != 'copyright' for c in checks)):
+        return
+    if task['status'] == 'identity_conflict':
+        if (task.get('lastVerified') or result.get('products') or result.get('evidence')
+                or len(checks) != 1 or checks[0].get('kind') != 'third_party'):
+            return
+    elif (task['status'] != 'multi_business' or not result.get('products')
+          or task.get('lastVerified') != result or any(c.get('kind') != 'official' for c in checks)
+          or not bound_public_statement(key, row, task)):
+        return
+    url, title, digest = entry['url'], entry['title'], entry['hash']
+    if 'cachedTicker' in entry:
+        code, terms = entry['cachedTicker'], entry['terms']
+        check = state.get('issuerChecks', {}).get(key, {})
+        fact = check.get('fact') or {}
+        if (key in state.get('primaryReviewPending', ()) or not issuer_review_current(key, state, dict(issuerCode=code))
+                or row.get('nameSources') != [entry['anchor']] or check.get('code') != code
+                or check.get('identity') != sha256(normalized_name(entry['legal']).encode()).hexdigest()
+                or url != ISSUER.format(code) or fact.get('hash') != digest or fact.get('url') != url
+                or not terms or fact.get('terms') != terms or sources != {url: (None, terms, digest)}
+                or any(t not in title for t in terms) or fact.get('businessCandidate', title) != title
+                or issuer_line(title) != title or (row.get('subsector') or {}).get('url') not in (None, '', url)):
+            return
+    elif (sources or not all(HASH.fullmatch(entry.get(f, '')) for f in ('originalHash', 'rawHash'))
+          or sha256(title.encode()).hexdigest() != digest
+          or any(urlsplit(c['url']).netloc != urlsplit(url).netloc for c in checks)):
+        return
+    if recheck is not None:
+        recheck.add(key)
+    if (prior or {}).get(key) == dict(title=title, url=url):
+        return dict(title=title, url=url, hash=digest)
+
+
 def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
     if isolated is None:
         isolated = isolated_issuers(rows, {})
@@ -1483,6 +1558,12 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             saved=pinned_existing_intro(k,row,task,sources,state,prior,recheck)
             if saved:
                 yield k,'retained',saved
+                continue
+        if (k in _ORIGINAL_REVIEWS and k not in isolated and k not in statements
+                and repeated[normalized_name(names[k])] == 1):
+            saved = retained_public_original(k, row, task, state, sources, prior, recheck)
+            if saved:
+                yield k, 'retained', saved
                 continue
         if (k in isolated or row.get('namesakes') or row.get('legalCandidates') or repeated[normalized_name(names[k])] > 1
                 or (task.get('status') == 'identity_conflict' and not product_gap)
