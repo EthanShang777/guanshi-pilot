@@ -1,0 +1,79 @@
+"""Reuse only a single previous, independently accepted loss report as a hold.
+Never approve a field here. All changes still require the full current preflight.
+"""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+from classification_scope import MAPS, ID
+from history_queue import digest
+
+
+def repeated(old, candidate, snapshot, history, reserved, receipt, raw, failed, clean, after, run):
+    ids = set(receipt['isolatedCompanies'])
+    losses = failed['losses']
+    if (not ids or receipt.get('repeatedLosses') or receipt['status'] != 'published'
+            or after['run'] != str(snapshot) or receipt['historyScope'] != history
+            or not digest(old) == receipt['expectedSourceHash'] == receipt['confirmedSourceHash'] == after['sourceHash']
+            or digest(raw) != receipt['candidateSourceHash']
+            or receipt['snapshotRun'] == after['run']
+            or ids & set(receipt['heldCompanies'])
+            or {x['id'] for x in losses} != ids or len(losses) != len(ids)
+            or clean['losses'] or clean['reducedTotals']):
+        return []
+    for report in (failed, clean):
+        if (report['baseline'] != receipt['snapshotRun'] or report['run'] != str(run)
+                or report['checked'] != len(after['rows'])
+                or report['financingErrors'] or report.get('financing') or report.get('conflicts')):
+            return []
+    def signature(v,k):
+        return [(k in v[m],v[m].get(k)) for m in MAPS]
+    keep = []
+    for loss in losses:
+        k = loss['id']
+        if (not ID.fullmatch(k) or k != loss['target'] or loss['before'] != after['rows'].get(k)
+                or not any(a>b for a,b in zip(loss['before'],loss['after']))):
+            return []
+        if k not in reserved and signature(old,k) != signature(candidate,k) == signature(raw,k):
+            keep.append(loss)
+    return keep
+
+
+def previous(repository, get, old, candidate, snapshot, history, reserved, directory):
+    """Optional optimization. Never fall back to an older or untrusted batch."""
+    try:
+        url = f'repos/{repository}/actions/workflows/company-classification.yml/runs?branch=main&status=success&per_page=1'
+        run = get(url)['workflow_runs'][0]
+        if (run['path'] != '.github/workflows/company-classification.yml'
+                or run['repository']['full_name'] != repository or run['head_branch'] != 'main'
+                or run['head_repository']['full_name'] != repository
+                or run['event'] not in ('workflow_dispatch','schedule')
+                or run['status'] != 'completed' or run['conclusion'] != 'success'
+                or run['run_attempt'] != 1 or not str(run['id']).isdigit()):
+            return []
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['gh','run','download',str(run['id']),'-R',repository,
+                            '-n','company-classification-1','-D',tmp],check=True,timeout=45)
+            def read(name):
+                return json.loads((Path(tmp)/'company-classification'/(name+'.json')).read_bytes())
+            receipt = read('publication-report')
+            if not receipt.get('isolatedCompanies') or receipt.get('repeatedLosses'):
+                return []
+            failure = read('candidate-preflight')
+            losses = repeated(old,candidate,snapshot,history,reserved,receipt,read('company-classifications'),
+                              failure,read('isolated-preflight'),read('efficiency-after'),run['id'])
+            if not losses:
+                return []
+            def tasks(root):
+                data=json.loads((Path(root)/'classification-state.json').read_bytes())
+                return {x['id']: (data['companies'][x['id']], x['id'] in data.get('primaryReviewPending',{}))
+                        for x in losses}
+            before=tasks(Path(tmp)/'company-classification-state')
+            current=tasks(directory)
+            losses=[x for x in losses if current[x['id']]==before[x['id']]]
+            if losses:
+                return dict(failure, losses=losses)
+            return []
+    except (OSError, KeyError, IndexError, TypeError, ValueError, subprocess.SubprocessError) as err:
+        print('Using uncached full preflight:', type(err).__name__)
+        return []

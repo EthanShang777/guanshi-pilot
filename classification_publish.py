@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('pages_recheck.py', 'pages-recovery.json', '.github/workflows/pages-recheck.yml', 'main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
+CODE = ('classification_repeat.py', 'pages_recheck.py', 'pages-recovery.json', '.github/workflows/pages-recheck.yml', 'main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
         'directory_paths.py', 'directory-path-reviews.json', 'reviewed-archive-sectors.json',
         'profile-path-reviews.json', 'profile-industry-reviews.json', 'business_queue.py', 'business-reviewed.json',
         'profile-intro-reviews.json', 'issuer-business-reviews.json', 'website_index.py', 'official_discovery.py',
@@ -308,10 +308,23 @@ def publish(output, repository):
             publication_report(output,value,'unlock_blocked',snapshotRun=run_id,**scope_details)
             raise
     elif old and old != value and already_published(old):
-        from classification_preflight import preflight_session, checked_increment
+        from classification_preflight import preflight_session, checked_increment, isolate
+        from classification_repeat import previous
+        reserved = set(ledger) | held
+        cached = previous(repository,api,old,value,run_id,scope['fingerprint'],reserved,directory) if directory else []
+        repeated = []
+        if cached:
+            # Reapply only the old hold, never an old approval. Always render
+            # the result from scratch against the current live baseline.
+            proposed, keys = isolate(old,value,cached,cached['baseline'],cached['run'],reserved)
+            if any(old.get(f,{}) != proposed.get(f,{}) for f in MAPS):
+                value, repeated = proposed, keys
+                scope_details['repeatedLosses'] = len(keys)
+                print('Matched previous isolated proposals',len(keys),flush=True)
         with preflight_session(repository,api,run_id,scope) as check:
             value, isolated = checked_increment(check,old,value,path,run_id,
-                                               os.environ['GITHUB_RUN_ID'],set(ledger)|held)
+                                               os.environ['GITHUB_RUN_ID'],reserved | set(repeated))
+            isolated = sorted(repeated + isolated)
             if isolated:
                 scope_details['isolatedCompanies'] = isolated
                 print('Retaining published companies pending review', isolated, flush=True)

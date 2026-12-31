@@ -1924,3 +1924,39 @@ class RecheckPacing(unittest.TestCase):
         self.assertEqual([k for k in order if k in lanes],keys[60:])
         self.assertEqual(sum(k not in lanes for k in order[5:105]),5)
         self.assertEqual(state,before)
+
+
+class FeedYieldTests(__import__('unittest').TestCase):
+    def test_two_independent_forms_and_reset(self):
+        from profile_batch import SearchYield
+        q=SearchYield()
+        noise=dict(providers={'bing':'no-candidates'},bingItems={'read':10,'unrelated':10})
+        for i in range(8):
+            alternate=q.alternate(False)
+            self.assertEqual(alternate,i>=4)
+            self.assertEqual(q.observe(noise,alternate),i==7)
+        self.assertFalse(SearchYield().alternate(False))
+        self.assertFalse(q.observe(dict(noise,bingItems={'read':10,'unrelated':9,'filtered':1}),True))
+        self.assertFalse(q.alternate(False))
+        for i in range(10):
+            self.assertFalse(q.observe(dict(noise,bingItems={'read':1,'unrelated':1}),False))
+        self.assertFalse(q.sampled(False))
+        self.assertFalse(q.observe({'providers':{'bing':'candidates'}},True))
+        self.assertFalse(q.queries)
+
+    def test_name_only_singles_lend_to_available_sources(self):
+        from profile_batch import batch_plan
+        keys=[f'{i:024x}' for i in range(500)]
+        state=make_state(*keys)
+        owners={}
+        rows={}
+        for i,k in enumerate(keys):
+            task=state['companies'][k]
+            task['company'].update(companyId=k,id=k,registeredName='',seedSourceUrls=[])
+            task.update(status='evidence_gap',attempts=1,result=dict(companyId=k,status='evidence_gap'))
+            owners[k]=f'北京测试{i}科技有限公司'
+            rows[k]=[3,3,0] if i<250 else [1,1,3]
+            if i>=250:
+                task['company']['seedSourceUrls']=[f'https://www.example.com/products/{i}']
+        order,lanes=batch_plan(state,NOW,80,{},dict(run='1',rows=rows),{},legal=owners)
+        self.assertGreater(sum(lanes.get(k)=='double' for k in order),55)

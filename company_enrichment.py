@@ -945,8 +945,24 @@ def projected_sector_matches(key,row,task,decision,entry):
     from profile_evidence import sector_review_key, SECTORS
     applied=row.get('profileEvidence') or {}
     result=task.get('result') or {}
+    # An independently approved headline can predate product assignment.
+    # Match all three empty placeholders and the exact signed archive reference.
+    company = task.get('company') or {}
+    public = row.get('classification') or {}
+    unassigned = (
+        row.get('primaryId') not in (None,'','unknown')
+        and company.get('rootId') == result.get('rootId') == public.get('rootId') == 'unknown'
+        and public.get('reason') == '资料或分类规则更新，等待本地规则核查。'
+        and public.get('inputFingerprint') == ''
+        and not any(o.get(f) for o in (task,company,result,public,row) for f in
+                    ('identityWarning','redirect','legalCandidates','identityCandidates','namesakes',
+                     'usingLastVerified','verifiedAt','sourceAssessments','products','evidence'))
+        and HASH.fullmatch(entry.get('originalHash',''))
+        and entry.get('hash') == sha256(entry['title'].encode()).hexdigest()
+        and any(x.get('url')==entry['url'] and x.get('sha256')==entry['originalHash']
+                for x in entry.get('support',[])))
     queued=(task.get('status')==result.get('status')=='queued'
-            and task.get('company',{}).get('rootId')==result.get('rootId')==row.get('primaryId')
+            and (company.get('rootId')==result.get('rootId')==row.get('primaryId') or unassigned)
             and result.get('reason')=='资料或分类规则更新，等待核查'
             and not task.get('lastVerified') and not result.get('evidence')
             and not result.get('sourceAssessments'))
@@ -979,6 +995,8 @@ def projected_sector_matches(key,row,task,decision,entry):
     if not review:
         return False
     label,capture,ref,pin=review
+    if unassigned and (ref[2]!=entry['title'] or not ref[1].endswith('SHA256 '+entry['originalHash'])):
+        return False
     if entry.get('officialPageHash') and (
             not HASH.fullmatch(entry['officialPageHash'])
             or not ref[1].endswith('原文SHA256 '+entry['officialPageHash'])):

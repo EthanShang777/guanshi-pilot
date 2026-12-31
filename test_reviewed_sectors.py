@@ -105,3 +105,27 @@ class TestReviewedArchive(unittest.TestCase):
             self.assertTrue(m.bound_public_statement(k,row,task,d))
             for change in [dict(reason='其他'),dict(rootId='unknown'),dict(evidence=['new']),dict(products=['x'])]:
                 self.assertIsNone(m.bound_public_statement(k,row,task|dict(result=q|change),d))
+
+    def test_empty_unassigned_product_requires_exact_archive_and_support(self):
+        import company_enrichment as m
+        import hashlib
+        k=self.key
+        d=self.run_case()
+        title=self.ref[2]='模拟与嵌入式芯片设计企业'
+        self.ref[1]='公开原文 SHA256 '+'a'*64
+        pin=pe.sector_review_key(k,self.name,self.legal,'芯片设计',self.p,self.h,self.ref)
+        self.map[k][-1]=pin
+        url=self.ref[0]
+        e=dict(name=self.name,legal=self.legal,url=url,hash=hashlib.sha256(title.encode()).hexdigest(),
+               sectorPin=pin,title=title,originalHash='a'*64,support=[dict(url=url,sha256='a'*64)])
+        c=dict(companyId=k,id=k,name=self.name,rootId='unknown')
+        q=dict(c,status='queued',reason='资料或分类规则更新，等待核查')
+        task=dict(active=True,company=c,result=q,status='queued')
+        current=dict(q,inputFingerprint='',reason='资料或分类规则更新，等待本地规则核查。')
+        row=dict(name=self.name,registeredName=self.legal,classification=current,primaryId=d['root'],profileEvidence=d)
+        with patch.object(m,'public_statements',return_value={k:e}),patch.object(Path,'read_bytes',return_value=json.dumps(self.map).encode()):
+            self.assertTrue(m.bound_public_statement(k,row,task,d))
+            for field in ['identityWarning','legalCandidates','namesakes','redirect','sourceAssessments','verifiedAt','inputFingerprint','products','evidence']:
+                self.assertFalse(m.bound_public_statement(k,dict(row,classification=current|{field:'x'}),task,d))
+            e['support']=[]
+            self.assertFalse(m.bound_public_statement(k,row,task,d))

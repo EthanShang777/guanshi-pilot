@@ -75,6 +75,126 @@ def refine(result, key, name, root, raw, paths, decision, families):
 
 # Only approved disclosures whose title and URL were also read back on the site.
 STATEMENTS = {
+  "a7bb576cb4af7bd0d081bac5": [
+    "玻芯成",
+    {
+      "method": "reviewed",
+      "legal": "玻芯成（重庆）半导体科技有限公司",
+      "url": "https://www.glassmicro.com/",
+      "hash": "a9cc77d9cd712bb1266866371d720c9d39c1abfe3ab9be52de33b22f9ee26674",
+      "root": "chips-computing",
+      "raw": "半导体",
+      "group": "半导体",
+      "direction": "玻璃基半导体与先进封装"
+    },
+    "01.02",
+    "304007e8c6b5429702f8635164e4101330f713d65a03c3f858e7b5155390235d"
+  ],
+  "afe5f8f2c842c74f1ed5ebd5": [
+    "赛基生物",
+    {
+      "method": "reviewed",
+      "legal": "杭州赛基生物科技股份有限公司",
+      "url": "https://www.cell-genebio.com/fazhanlicheng",
+      "hash": "8fe6caeb8078174a93eb60465b25f7fe908184760abc6bd5fd0f7f772848dc02",
+      "root": "health",
+      "raw": "生物技术",
+      "group": "生物技术",
+      "direction": "新型流式细胞免疫平台"
+    },
+    "13.03",
+    "77ba4d946a7d2be7435fa053415af4e4a328283d9391fbb2572a0d45db1d7ccc"
+  ],
+  "5a5ff316cba7e20efcdc790c": [
+    "建科智能",
+    {
+      "method": "reviewed",
+      "legal": "建科智能装备制造（天津）股份有限公司",
+      "url": "https://paper.cnstock.com/html/2026-04/29/content_2209470.htm",
+      "hash": "2d91cf835271ccac0d04af38e44d9a3bce3c3418d5efa1bd7a39c12108fc4562",
+      "root": "industrial",
+      "raw": "智能装备",
+      "group": "生产装备",
+      "direction": "智能化钢筋加工机器人装备及配套软件"
+    },
+    "08.01",
+    "15cb625f8cb2738f5ebacab84f414c5683a26cfde7575ccfcb15300f26be48e0"
+  ],
+  "a2fe2ea8ecb6900c6e253c3c": [
+    "威达智",
+    {
+      "method": "reviewed",
+      "legal": "苏州威达智科技股份有限公司",
+      "url": "https://winrobs.com/",
+      "hash": "8c6c25214cc6b92bd017c919b5cc4761689055ec120564cd4a13768ba979b627",
+      "root": "industrial",
+      "raw": "智能装备",
+      "group": "生产装备",
+      "direction": "智能检测设备和精密组装设备"
+    },
+    "08.01",
+    "b9bae476182d91f44eb5d118dac30857749f486e6bab5663c307241264de9128"
+  ],
+  "153d5bd0b90c212a94415308": [
+    "基石药业",
+    {
+      "method": "reviewed",
+      "legal": "基石药业（苏州）有限公司",
+      "url": "https://kjj.suzhou.gov.cn/szkj/sxdt/202112/884b2824b81f40ee8e54c0d9df737d15.shtml",
+      "hash": "6270cae96f47daf886297a39177c8ac10c69dc22e4d1a92286bf6491ec62fd43",
+      "root": "health",
+      "raw": "创新药",
+      "group": "药品与生物制品",
+      "direction": "创新肿瘤免疫治疗及精准治疗药物"
+    },
+    "13.01",
+    "77d46f0b2c708c13162f82c884306ef4038f8f354692b09d6f340b23557e9524"
+  ],
+  "1d39a69711328afe97f43290": [
+    "圆木智能",
+    {
+      "method": "reviewed",
+      "legal": "圆木智能科技（北京）有限公司",
+      "url": "https://www.linkxcap.com/zh/portfolio/yuanmu-ai.html",
+      "hash": "03e2e4026bc8bed428e244702f64daa71d568d6d9c826986b92b18ea0ade2a33",
+      "root": "software-enterprise",
+      "raw": "行业信息化",
+      "group": "管理与行业软件",
+      "direction": "智能排程与生产运营平台"
+    },
+    "06.04",
+    "1d62d32bb979378cab6b88db6bf3d3601b7640041d07b6d2fced8636d659ab02"
+  ],
+  "40376947131eb2ff6fecbe67": [
+    "方润医疗",
+    {
+      "method": "reviewed",
+      "legal": "上海方润医疗科技股份有限公司",
+      "url": "https://www.forerunnermed.com.cn/Index/index",
+      "hash": "47aae276b41d498fbae880ffc77eb74a99c0f294a5cf6b4d5af855c126eb5f47",
+      "root": "health",
+      "raw": "医疗器械",
+      "group": "医疗器械与诊断",
+      "direction": "微创医疗器械"
+    },
+    "13.02",
+    "71b06d952262a001f2e4c49ff7a63d1677d9a3aa6090b1ea6181bf82579281d0"
+  ],
+  "78f608a03e412a8777723213": [
+    "沛嘉医疗",
+    {
+      "method": "reviewed",
+      "legal": "沛嘉医疗科技（苏州）有限公司",
+      "url": "https://www.peijiamedical.com/",
+      "hash": "e04f79a4f731011045a82ddf5db3a101b78534e3e62e230ac39a505f619813e5",
+      "root": "health",
+      "raw": "医疗器械",
+      "group": "医疗器械与诊断",
+      "direction": "结构性心脏病和脑血管介入领域高端医疗器械"
+    },
+    "13.02",
+    "42f97087bda0feb3c2800829efdc3441deb915fd1378fd9f131283127d73c112"
+  ],
   "9c8e421f32b29de715108426": [
     "首药控股",
     {

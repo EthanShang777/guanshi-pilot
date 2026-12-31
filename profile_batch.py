@@ -660,7 +660,10 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
             lane='double'
         else:
             lane='discovery'
-        if bound or fresh or find or (linked and not blocked_retry(result,now,urls)):
+        # A legal name can seed a search, but cannot consume a linked slot
+        # ahead of a company with an actual source. Keep unlinked fallback
+        # ordering when all three flexible queues lack usable evidence.
+        if bound or fresh or k in archived or (linked and not blocked_retry(result,now,urls)):
             actionable.add(k)
         slots.append(i)
         lanes[k]=lane
@@ -674,6 +677,7 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
     if len(slots)<len(BATCH_CYCLE):
         return order[:limit],{}
     queues={lane:deque(x[-1] for x in sorted(buckets[lane])) for lane in dict.fromkeys(BATCH_CYCLE)}
+    name_probes = 0
     for j,i in enumerate(slots):
         wanted=BATCH_CYCLE[j%len(BATCH_CYCLE)]
         # When linked singles run out, find sources for the other singles
@@ -687,7 +691,9 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                                       if queues[n]),queues['maintenance'])
         # Only lend an unproductive slot when another lane has a source.
         # Maintenance remains FIFO, including old companies with no URLs.
-        if queue is not queues['maintenance'] and queue[0] not in actionable:
+        if queue is queues['single'] and queue[0] not in actionable and name_probes < 8:
+            name_probes += 1
+        elif queue is not queues['maintenance'] and queue[0] not in actionable:
             queue=next((queues[name] for name in ('single','double','discovery')
                         if queues[name] and queues[name][0] in actionable),queue)
         order[i]=queue.popleft()
@@ -1067,6 +1073,31 @@ def pause_unavailable_indexes(fetcher, providers, audit, failures):
             failures.pop(host,None)
 
 
+class SearchYield:
+    """Within one locked pass, sample both query forms before retiring a noisy feed."""
+    def __init__(self):
+        self.counts = Counter()
+        self.queries = Counter()
+
+    def sampled(self, alternate):
+        return self.queries[alternate] >= 4 and self.counts[alternate] >= 24
+
+    def alternate(self, previously_empty):
+        return self.sampled(False) or (previously_empty and not self.sampled(True))
+
+    def observe(self, audit, alternate):
+        status = audit.get('providers', {}).get('bing')
+        items = audit.get('bingItems', {})
+        n = items.get('read', 0)
+        if status == 'no-candidates' and n > 0 and items.get('unrelated') == n:
+            self.counts[alternate] += n
+            self.queries[alternate] += 1
+        elif status and status != 'paused':
+            self.counts.clear()
+            self.queries.clear()
+        return self.sampled(False) and self.sampled(True)
+
+
 def index_key(task,legal):
     company=task['company']
     return sha256(json.dumps([company.get(k) for k in ('companyId','name','inputSourceHash')]+[legal]).encode()).hexdigest()
@@ -1108,6 +1139,7 @@ class ParallelReview(w.Worker):
         from threading import Lock
         search_lock=Lock()
         search_failures=Counter()
+        yield_check=SearchYield()
         searches=0
         import business_queue
         codes=self.state.get('sourceDirectory',{}).get('tickers',{})
@@ -1176,9 +1208,15 @@ class ParallelReview(w.Worker):
                         searches+=1
                         audit={}
                         key=index_key(t,legal[k])
-                        alternate=t.get('emptyBingQuery')==key
+                        alternate=yield_check.alternate(t.get('emptyBingQuery')==key)
                         urls=destinations(self.fetcher,legal[k],source['name'],time.monotonic()+10,audit,
                                           alternate=alternate)
+                        if yield_check.observe(audit,alternate):
+                            for provider, endpoint, _ in PROVIDERS:
+                                if provider == 'bing':
+                                    self.fetcher.paused.add(urlsplit(endpoint).hostname)
+                            self.report['unrelatedSearchStop'] = dict(queries=sum(yield_check.queries.values()),
+                                                                      items=sum(yield_check.counts.values()))
                         local.report['alternateQuery']=alternate
                         outcome=audit.get('providers',{}).get('bing')
                         if outcome=='no-candidates' and not alternate:
