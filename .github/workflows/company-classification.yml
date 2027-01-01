@@ -56,10 +56,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: company-classification-auto
-  # A rule update supersedes obsolete code immediately. Ordinary scheduled
-  # scans remain serial; coalesced triggers resume the same durable task queue.
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # A skipped/failed upstream can never pass eligibility. Let those notifications
+  # expire outside the writer queue, so they cannot evict a real pending scan.
+  group: >-
+    ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' &&
+        format('classification-skipped-{0}', github.run_id) || 'company-classification-auto' }}
+  cancel-in-progress: false
+  queue: max
 jobs:
   eligibility:
     if: >-
@@ -107,7 +110,11 @@ jobs:
           if [[ -n "$PARENT_RUN" || -n "$PARENT_PAGES" ]]; then
             [[ "$CONTINUOUS" == true && "$PROFILES_ONLY" != true && -z "$SAVED_RUN" && "$DEFERRED_ONLY" != true ]]
             [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
-            python3 -B classification_continue.py resume
+            python3 -B classification_continue.py resume || {
+              rc=$?
+              if [[ "$rc" == 20 ]]; then exit 0; fi
+              exit "$rc"
+            }
           fi
           if [[ "$PROFILES_ONLY" == true ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$SAVED_RUN" && "$DEFERRED_ONLY" != true ]]

@@ -302,6 +302,52 @@ DEFERRED_HEADLINES = {
 }
 
 
+# The live queue entry is frozen by a pending history version. Its separately
+# sourced introduction must be read from the accepted site, never the proposal.
+QUEUED_INTROS = {
+    '00c2ecf595c2efe8417cbc2f': 'debbbb187f92fee04f950ac38beab8f84e2c639ac2f1a921f1103bf26f4e9876',
+}
+
+
+def retained_queued_intro(key, row, task, sources, state, prior, recheck):
+    from history_queue import digest
+    if key not in QUEUED_INTROS or len(sources)!=1 or task.get('active') is not True:
+        return
+    url,(title,terms,fingerprint)=next(iter(sources.items()))
+    legal=row.get('registeredName')
+    old=row.get('classification') or {}
+    applied=row.get('profileEvidence') or {}
+    company=task.get('company') or {}
+    result=task.get('result') or {}
+    check=state.get('profileChecks',{}).get(url) or {}
+    fact=check.get('fact') or {}
+    counts=(result.get('diagnostics') or {}).get('counts') or {}
+    if (task.get('status')!='evidence_gap' or result.get('status')!='evidence_gap'
+            or not result.get('inputFingerprint') or not result.get('checkedAt')
+            or old.get('status')!='queued' or task.get('lastVerified') or task.get('profileHolds')
+            or task.get('quarantinedClassifications') or company.get('id')!=key
+            or company.get('registeredName') not in (legal,None,'')
+            or any(counts.get(f)!=0 for f in ('ambiguousMatches','readablePages','boundPages'))
+            or any(v.get('companyId')!=key or v.get('name')!=row['name']
+                   or v.get('rootId')!=row.get('primaryId') for v in (company,result,old))
+            or any(v.get(f) for v in (row,company,task,result,old) for f in
+                   ('redirect','identityWarning','namesakes','legalCandidates','identityCandidates'))
+            or any(v.get(f) for v in (result,old) for f in
+                   ('products','evidence','sourceAssessments','usingLastVerified','verifiedAt'))
+            or state.get('profileDecisions',{}).get(key)!=dict(applied,legal=legal)
+            or check.get('legal')!=legal or check.get('id')!=key or not legal
+            or not LEGAL.fullmatch(legal) or not PROFILE.fullmatch(url) or not clean(title,True)
+            or url not in row.get('nameSources',[]) or fact.get('brand')!=row['name']
+            or fact.get('url')!=url or fact.get('source')!=url or fact.get('provider')!='direct'
+            or (fact.get('headline'),fact.get('objects'),fact.get('row'))!=(title,terms,fingerprint)
+            or digest([key,legal,applied,old,fact])!=QUEUED_INTROS[key]):
+        return
+    if recheck is not None:
+        recheck.add(key)
+    if (prior or {}).get(key)==dict(title=title,url=url):
+        return dict(title=title,url=url,hash=fingerprint)
+
+
 def deferred_headline(key, row, task, sources, state, prior, recheck):
     """Preserve a frozen introduction when a product-only recheck was rate-limited."""
     from history_queue import digest
@@ -1985,6 +2031,11 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 approved=independent_heading(k,row,state,sources)
                 if approved:
                     yield k,'headline',approved
+                    continue
+            if k in QUEUED_INTROS and k not in statements and k not in isolated:
+                saved=retained_queued_intro(k,row,task,sources,state,prior,recheck)
+                if saved:
+                    yield k,'retained',saved
                     continue
             if pending_profile_recheck(k, row, task, sources):
                 if task.get('status')=='evidence_gap':

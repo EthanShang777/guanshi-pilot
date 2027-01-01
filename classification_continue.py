@@ -72,7 +72,11 @@ def advance(repo, parent, run, resume):
             return False
         if not resume:
             pending = api(workflow+'/runs?branch=main&per_page=30')['workflow_runs']
-            if any(str(r['id']) != parent and r['status'] != 'completed' for r in pending):
+            # FIFO callbacks may be read-only or skipped. Preserve them and
+            # enqueue behind them. The child rechecks the exact lease and site
+            # so an intervening writer always supersedes this continuation.
+            if any(str(r['id']) != parent and r['status'] != 'completed'
+                   and r.get('event') != 'workflow_run' for r in pending):
                 return False
             # Never retry an ambiguous POST. A scheduled wakeup is the fallback.
             api(workflow+'/dispatches', dict(ref='main', inputs=dict(
@@ -129,7 +133,12 @@ def main():
                 ready = advance(repo, os.environ['GITHUB_RUN_ID'], run, False)
     print('Continuation',sys.argv[1],ready)
     if resume and not ready:
-        raise SystemExit('Continuation is paused, superseded or unconfirmed')
+        # A stale continuation is a deliberate no-op, never an eligible scan.
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+            print('eligible=false', file=out)
+            print('deliver=false', file=out)
+        print('Continuation was superseded, paused or unconfirmed')
+        raise SystemExit(20)
 
 
 if __name__ == '__main__':
