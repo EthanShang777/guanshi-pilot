@@ -437,3 +437,36 @@ class CandidatePreflightTests(unittest.TestCase):
             self.assertEqual(len(render_folders),3)
             self.assertTrue(all(not f.exists() for f in render_folders))
             fetch.assert_called_once()
+
+
+class DeferredRegressionTests(unittest.TestCase):
+    def test_preserve_exact_rejected_product_only_and_release_disjoint_keys(self):
+        from classification_deferred import (field_value, unchanged_losses,
+                                              record_deferred, digest)
+        from classification_scope import partial_result
+        from classification_recovery import delivery_plan
+        from copy import deepcopy
+        old = {'companies': {k: {'companyId': k, 'status': 'queued'} for k in ('a','b')}}
+        new = deepcopy(old)
+        for k in new['companies']:
+            new['companies'][k]['status'] = 'evidence_gap'
+        deps = {k: [dict(entry='00220'+k,version=k*64,batches=[1])] for k in old['companies']}
+        ledger = record_deferred(old,new,set(deps),deps)
+        with patch('classification_deferred._BLOCKED_PRODUCTS',{'a':digest(ledger['a'])}):
+            holds = unchanged_losses(ledger,old,new)
+            self.assertEqual(holds,{'a':deps['a']})
+            self.assertEqual(unchanged_losses(ledger,old,old),holds)
+            candidate,keys=partial_result(old,new,set(holds))
+            self.assertEqual(candidate['companies']['a'],old['companies']['a'])
+            self.assertEqual(candidate['companies']['b'],new['companies']['b'])
+            keep = record_deferred(candidate,new,keys,holds)
+            self.assertEqual(keep,{'a':ledger['a']})
+            self.assertEqual(delivery_plan(ledger,keep,candidate,'123','s')['keep'],['a'])
+            with patch.dict(new['companies']['a'],status='verified'):
+                self.assertEqual(unchanged_losses(ledger,old,new),{})
+            with patch.dict(new,profileDecisions={'a':{'name':'new'}}):
+                self.assertEqual(unchanged_losses(ledger,old,new),{})
+            with patch.dict(old['companies']['a'],status='other'), self.assertRaises(ValueError):
+                unchanged_losses(ledger,old,new)
+            deps['a'][0]['version']='z'*64
+            self.assertEqual(unchanged_losses(ledger,old,new),{})

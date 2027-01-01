@@ -75,6 +75,34 @@ def field_value(value,field,cid):
     return {'present':cid in mapping,'value':mapping.get(cid)}
 
 
+# The full replay 53098650462 lost two published introductions and one
+# company path. Only defer the same product-only proposals. An accepted
+# history receipt is not evidence that a product change is publishable.
+_BLOCKED_PRODUCTS = {
+    "00c2ecf595c2efe8417cbc2f": "e25dae173da9ff405c0be8b3453790ef35e2b9828d3f60da468aa61e2677cd7d",
+    "a75628bc9d6d12bf6e6e3a0e": "374053d27e441c65397e17ec71d0103c5c6c0c0f2b01e1bc8e9be2fa630ffe4c",
+    "d8362a6fefe1376a86e9d62b": "9a2181fbad0e32802eb06c1c6430afa1e69325628a0fce544908bc57b41b5baf"
+}
+
+
+def unchanged_losses(ledger, old, candidate):
+    """Retain exact dependencies without blocking a new proposal or evidence."""
+    retain = {}
+    for key in _BLOCKED_PRODUCTS.keys() & ledger.keys():
+        item = ledger[key]
+        if digest(item) != _BLOCKED_PRODUCTS[key]:
+            continue
+        change = item['changes']['companies']
+        if digest(field_value(old, 'companies', key)) != change['base']:
+            raise ValueError('Changed deferred baseline: '+key)
+        if (field_value(candidate, 'companies', key) in (
+                change['target'], field_value(old, 'companies', key))
+                and all(field_value(candidate, m, key) == field_value(old, m, key)
+                        for m in MAPS if m != 'companies')):
+            retain[key] = item['dependencies']
+    return retain
+
+
 def record_deferred(partial,candidate,held,dependencies):
     ledger={}
     for cid in sorted(held):

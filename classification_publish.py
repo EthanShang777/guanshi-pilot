@@ -257,7 +257,10 @@ def publish(output, repository):
     candidate=value
     held = set()
     candidate_hash = source_hash(value)
+    from classification_deferred import unchanged_losses
     waiting=unresolved(ledger,repository,api)
+    if ledger and old:
+        waiting=merge_dependencies(waiting,unchanged_losses(ledger,old,value))
     dependencies={}
     if scope['versions'] or waiting:
         if not old or not already_published(old):
