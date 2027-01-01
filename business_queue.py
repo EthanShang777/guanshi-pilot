@@ -847,9 +847,17 @@ def published_profile_gaps(state, inventory, rows, fetcher, now, frozen, coverag
     queue=state['businessQueue']
     # Reuse loaded shards, rotating the bounded extra reads over the remainder.
     prefixes=sorted(p for p,keys in by_shard.items() if any(k not in rows for k in keys))
-    cut=sum(p<=queue.get('coverageCursor','') for p in prefixes)
-    for prefix in (prefixes[cut:]+prefixes[:cut])[:16]:
-        queue['coverageCursor']=prefix
+    # Revisit newly linked investor projects before the generic sweep can
+    # spend all 16 reads. Separate cursors keep both queues moving on errors.
+    hot={k[:2] for k in fresh if k not in rows and k in by_shard.get(k[:2],())}
+    def rotate(cursor, candidates, limit):
+        cut=sum(p<=queue.get(cursor,'') for p in candidates)
+        return [(cursor,p) for p in (candidates[cut:]+candidates[:cut])[:limit]]
+    ordinary=[p for p in prefixes if p not in hot]
+    selected=rotate('portfolioCursor',sorted(hot),max(8,16-len(ordinary)))
+    selected+=rotate('coverageCursor',ordinary,16-len(selected))
+    for cursor,prefix in selected:
+        queue[cursor]=prefix
         try:
             shard=fetcher.json(urljoin(w.DEFAULT_BASE,'records/company-'+prefix+'.json'))
         except w.FetchError:

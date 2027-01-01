@@ -28,6 +28,19 @@ class DailyProfileTests(TestCase):
                 cards.prepare(root,{}, {})
                 self.assertEqual([call.args[1] for call in discover.call_args_list],[keys[1]])
 
+    def test_signed_product_is_not_a_fresh_name_search(self):
+        from unittest.mock import patch
+        import daily_source_profiles as cards
+        key='1e4096a02254d0a0599854bd'
+        reviewed=cards.read(Path('reviewed-company-sectors.json'))
+        proof=reviewed[key]['decision']
+        for claim, expected in [(proof,True),(dict(proof,hash='f'*64),False)]:
+            ledger=dict(subsectorDecisions={key:claim},publicationScope=dict(heldCompanies=['held']))
+            with patch.object(cards,'read',side_effect=[ledger,reviewed]):
+                held=cards.held_companies()
+                self.assertIn('held',held)
+                self.assertEqual(key in held,expected)
+
     def test_names_and_scope(self):
         self.assertEqual(legal_area('浙江甲乙机器人有限公司'),'浙江省')
         self.assertEqual(legal_area('甲乙（成都）科技有限公司'),'成都市')

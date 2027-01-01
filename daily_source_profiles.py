@@ -38,7 +38,20 @@ def eligible(company):
 def held_companies():
     from pathlib import Path
     result=Path(__file__).with_name('company-classifications.json')
-    return set(read(result).get('publicationScope',{}).get('heldCompanies',[]))
+    ledger=read(result)
+    held=set(ledger.get('publicationScope',{}).get('heldCompanies',[]))
+    # A live search card has no authority to replace a manually reviewed
+    # sector and product. Keep existing reviews and normal replay checks.
+    # A change to either evidence binding reopens discovery.
+    from directory_paths import literal, reviews
+    for key, review in read(result.with_name('reviewed-company-sectors.json')).items():
+        detail=ledger.get('subsectorDecisions',{}).get(key)
+        if (detail and detail==review.get('decision') and key in reviews()
+                and reviews()[key][0]==review.get('name')
+                and literal(key,detail['root'],detail['raw'],detail['legal'],detail['url'],
+                            detail['hash'],detail['headline'])==(detail['group'],detail['direction'])):
+            held.add(key)
+    return held
 
 
 def prepare(records, reviews, checks):

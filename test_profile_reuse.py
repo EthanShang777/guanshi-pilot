@@ -110,3 +110,28 @@ class ProductEvidence(TestCase):
         with patch('business_queue.issuer',return_value=fact|dict(hash='5'*64)):
             state['businessQueue']={}
             self.assertNotIn('text',collect()[k])
+
+
+class PortfolioReadPriority(TestCase):
+    def test_unseen_investor_pages_share_the_same_bounded_reads_with_ordinary_gaps(self):
+        from unittest.mock import Mock
+        keys = [format(i, '02x') + '0'*22 for i in range(40)]
+        inventory = {k: dict(name='示例'+k[:2]) for k in keys}
+        tasks = {k: dict(active=True,nextCheckAt='2025-01-01T00:00:00Z') for k in keys}
+        state = dict(companies=tasks,businessQueue={})
+        projects = {k:(inventory[k]['name'],'深圳示例科技有限公司',
+                       'https://m.pedaily.cn/vc/company/4412'+str(int(k[:2],16))+'.html') for k in keys[-12:]}
+        loader = Mock()
+        loader.json.return_value = {}
+        def load():
+            loader.reset_mock()
+            published_profile_gaps(state,inventory,{},loader,datetime(2026,12,1,tzinfo=timezone.utc),
+                    set(),dict(rows={k:[3,3,0] for k in keys}),Counter(),projects=projects)
+            self.assertEqual(loader.json.call_count,16)
+            return {call.args[0].split('-')[-1][:2] for call in loader.json.call_args_list}
+        first = load()
+        hot = {k[:2] for k in projects}
+        self.assertEqual(len(first & hot),8)
+        second = load()
+        self.assertTrue(hot <= (first|second))
+        self.assertEqual(len((first|second)-hot),16)

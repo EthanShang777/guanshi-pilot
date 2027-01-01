@@ -41,6 +41,9 @@ def verify_blocked_daily(meta, jobs, ledger, saved):
         53096125990: ('c8ff1f0cc9dca32fa03f03affec954bd000cc9d8',
                       'f856a6d46ac19cabe62732b036c4af79ad2c6ba2e5b7a1983d36a403045ba022',
                       '603555d325e33799093a0eeea1d422d6d6dd634a'),
+        53102328407: ('3a9ab2f644496a297d392b52a0d9e0544e668c13',
+                      'f856a6d46ac19cabe62732b036c4af79ad2c6ba2e5b7a1983d36a403045ba022',
+                      '0ee926abe6eb952ae8273fa48fd77643e0c04ba1'),
     }
     manual=(meta.get('id') in reviewed and meta.get('event')=='workflow_dispatch'
             and meta.get('display_title')=='Daily financing update'
