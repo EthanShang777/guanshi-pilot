@@ -14,6 +14,18 @@ on:
     - cron: '55 * * * *'
   workflow_dispatch:
     inputs:
+      continuous:
+        description: Resume ordinary batches after accepted gains
+        type: boolean
+        default: false
+      parent_run:
+        description: Prior classification receipt for automatic resumption
+        type: string
+        default: ''
+      parent_pages:
+        description: Confirmed Pages receipt for automatic resumption
+        type: string
+        default: ''
       saved_run:
         description: Publish only an exact saved cloud result, with current history and identity checks
         type: string
@@ -76,6 +88,10 @@ jobs:
           persist-credentials: false
       - id: check
         env:
+          PARENT_RUN: ${{ inputs.parent_run }}
+          PARENT_PAGES: ${{ inputs.parent_pages }}
+          CONTINUOUS: ${{ inputs.continuous }}
+          PAUSED: ${{ vars.GUANSHI_PAUSE_CONTINUATION }}
           EXTRA_SCAN: ${{ github.event.schedule == '55 * * * *' }}
           SOURCE_RUN: ${{ github.event.workflow_run.id }}
           GH_TOKEN: ${{ github.token }}
@@ -88,6 +104,11 @@ jobs:
           VERIFY_ONLY: ${{ inputs.verify_only }}
           REVIEW_BATCH: ${{ inputs.review_batch }}
         run: |
+          if [[ -n "$PARENT_RUN" || -n "$PARENT_PAGES" ]]; then
+            [[ "$CONTINUOUS" == true && "$PROFILES_ONLY" != true && -z "$SAVED_RUN" && "$DEFERRED_ONLY" != true ]]
+            [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
+            python3 -B classification_continue.py resume
+          fi
           if [[ "$PROFILES_ONLY" == true ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$SAVED_RUN" && "$DEFERRED_ONLY" != true ]]
             [[ "$BUSINESS_ONLY" != true && "$VERIFY_ONLY" != true && -z "$REVIEW_BATCH" ]]
@@ -235,7 +256,7 @@ jobs:
           python-version: '3.12'
       - name: Validate classification and publication boundaries
         run: |
-          python3 -m unittest test_classification_lease test_guanshi_efficiency test_disclosure_business test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
+          python3 -m unittest test_classification_lease test_classification_continue test_original_statements test_guanshi_efficiency test_disclosure_business test_business_queue test_company_enrichment test_profile_batch test_review16 test_release_order test_company_classification test_classification_rules test_classification_acceptance test_classification_delivery test_classification_worker test_classification_publication test_classification_recovery test_industry_taxonomy test_embodied_taxonomy test_research_flow test_company_names
           node --test test_industry_products.cjs test_industry_matrix.cjs answer-work.test.cjs
       - name: Acquire and read back exclusive cloud writer
         if: inputs.verify_only != true
@@ -370,3 +391,14 @@ jobs:
       - name: Release only this run's lease
         if: always() && inputs.verify_only != true
         run: python3 -B classification_lease.py release
+
+      - name: Queue one ordinary batch after verified progress
+        if: >-
+          success() && github.run_attempt == 1 &&
+          (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.continuous)) &&
+          !inputs.verify_only && !inputs.business_only && !inputs.review_batch && !inputs.saved_run && !inputs.deferred_only
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAUSED: ${{ vars.GUANSHI_PAUSE_CONTINUATION }}
+        run: python3 -B classification_continue.py queue

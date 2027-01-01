@@ -27,6 +27,21 @@ class OriginalReview(TestCase):
         view=patch.object(ce,'original_reviews',return_value={key:self.entry})
         view.start()
         self.addCleanup(view.stop)
+    def test_separate_issuer_statement_is_bound_to_existing_product_gap(self):
+        k=self.key
+        self.state['sourceDirectory']={'tickers':{k:'603001'}}
+        z=dict(legal=self.legal,code='603001',productReview=ce.original_review_pin(k,self.row,self.task,{}),run='123')
+        def allowed():
+            return ce.product_gap_statement(k,self.state,self.row,z)
+        self.assertTrue(allowed())
+        for obj,change in [(self.task['result'],dict(products=[{}])),
+                           (self.row['classification'],dict(checkedAt='changed')),
+                           (self.task['result']['sourceAssessments'][0],dict(kind='official')),
+                           (self.state['sourceDirectory']['tickers'],dict(peer='603001')),
+                           (z,dict(direction='其他')), (self.row,dict(namesakes=['x']))]:
+            with self.subTest(change=change),patch.dict(obj,change):
+                self.assertFalse(allowed())
+
 
     def test_reference_reuse_never_promotes_product_or_changes_status(self):
         baseline=deepcopy(self.state)

@@ -747,6 +747,35 @@ def pair_detail(key):
                 direction=term,legal=item['legal'],url=ISSUER.format(item['code']),hash=item['original'])
 
 
+def product_gap_statement(key, state, row, item):
+    """Allow only the reviewed issuer statement, never the disputed product or a path."""
+    from business_queue import issuer_review_current
+    task=state.get('companies',{}).get(key,{})
+    public=row.get('classification') or {}
+    result=task.get('result') or {}
+    checks=result.get('sourceAssessments') or []
+    if (not item.get('productReview') or item.get('direction') or item.get('group')
+            or not item.get('run') or not checks or not task.get('active')
+            or task.get('status')!='identity_conflict' or not product_source_gap(task,row)
+            or not issuer_review_current(key,state,dict(issuerCode=item['code']))
+            or key in state.get('deferredPublication',{}) or key in state.get('primaryReviewPending',())
+            or task.get('profileHolds') or task.get('quarantinedClassifications') or task.get('lastVerified')
+            or row.get('registeredName')!=item['legal'] or not result.get('inputFingerprint')
+            or not result.get('checkedAt') or not row.get('sub')
+            or any(x.get('companyId')!=key or (x.get('kind')!='third_party' and not (x.get('kind')=='regulatory'
+                    and x.get('url')==x.get('sourceUrl')=='https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml'))
+                   for x in checks)
+            or any(x.get(f) for x in (task,row,public,result,task.get('company') or {}) for f in
+                   ('redirect','identityCandidates','identityWarning','namesakes','legalCandidates'))
+            or any(x.get('status')!='identity_conflict' or x.get('usingLastVerified')
+                   or x.get('verifiedAt') or x.get('products') or x.get('evidence')
+                   or (x.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')
+                   or any(x.get(f)!=result.get(f) for f in ('reason','checkedAt','inputFingerprint'))
+                   for x in (public,result))):
+        return False
+    return item['productReview']==original_review_pin(key,row,task,{})
+
+
 def paired_issuer(key, state, row):
     """Revalidate the live ID, legal name, unique exchange symbol and any earlier terms."""
     from business_queue import issuer_statement_current, suitable
@@ -761,13 +790,16 @@ def paired_issuer(key, state, row):
     legal = item['legal']
     check = state.get('issuerChecks',{}).get(key,{})
     fact = check.get('fact') or {}
+    gap=bool(item.get('productReview'))
+    if gap and not product_gap_statement(key,state,row,item):
+        return
     if (not re.fullmatch('[036][0-9]{5}',code) or not LEGAL.fullmatch(legal)
             or not HASH.fullmatch(item.get('digest','')) or not HASH.fullmatch(item.get('fieldPin',''))
             or item['name']!=row.get('name') or re.match(r'^\*?ST|^退市',item['name'])
-            or not issuer_statement_current(key,row,state,dict(issuerCode=code))
+            or (not gap and not issuer_statement_current(key,row,state,dict(issuerCode=code)))
             or company.get('id')!=key or company.get('registeredName') not in ('',None,legal)
             or task.get('profileHolds') or task.get('lastVerified')
-            or task.get('status') not in ('queued','fetch_error','evidence_gap','rule_unmatched')
+            or (not gap and task.get('status') not in ('queued','fetch_error','evidence_gap','rule_unmatched'))
             or task.get('status')!=result.get('status')
             or not clean(item['title'],True) or not suitable(item['title'])
             or any(x.get('companyId')!=key or x.get('name')!=item['name'] or x.get('rootId')!=item['root']
@@ -798,7 +830,7 @@ def paired_statement(key, state, row, sources):
     current = row.get('classification') or {}
     if (anchor not in (row.get('nameSources') or []) or current.get('name')!=item['name']
             or current.get('companyId')!=key or current.get('rootId')!=item['root']
-            or current.get('status') not in ('queued','fetch_error','evidence_gap','rule_unmatched')
+            or (not item.get('productReview') and current.get('status') not in ('queued','fetch_error','evidence_gap','rule_unmatched'))
             or any(current.get(f) for f in ('products','evidence','verifiedAt','usingLastVerified'))
             or (current.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
         return

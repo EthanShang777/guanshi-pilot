@@ -76,6 +76,13 @@ SOURCES={
  '054301664619216863cf1bd4':('智元机器人','07.01','人形机器人','https://www.agibot.com/file/ueditor/php/upload/file/20260918/1789725798615894.pdf'),
  'f5fec91189854cd8ecb54f10':('优必选','07.01','人形机器人','https://www.ubtrobot.com/cn/humanoid/solutions/industry')}
 # No company name substring, investor, report or website keyword votes.
+def product_root(root, group):
+    # This archive family splits from communications only on the terminal branch.
+    if (root, group)==('communications-electronics','消费与智能终端'):
+        return 'devices'
+    return root
+
+
 def documented_product(root, group, leaf):
     """Translate a single established product into the parallel product index."""
     if not re.fullmatch(r'[A-Za-z0-9一-龥-]{3,21}',leaf or ''):
@@ -84,6 +91,7 @@ def documented_product(root, group, leaf):
         return
     if re.search('与|及|方案|客户|服务于|用于|专注|从事|涵盖|代工|封装芯片|制造芯片|研发芯片|相关|面向|平台商|供应商|^于',leaf):
         return
+    root=product_root(root,group)
     for parent,code,pattern in PRODUCT_EQUIVALENTS.get(root,()):
         if group==parent and re.fullmatch(pattern,leaf):
             slug,family,_=PATHS[code]
@@ -95,6 +103,11 @@ def documented_product(root, group, leaf):
 # Preserve the original leaf verbatim. A client industry, process, channel
 # or generic technology is insufficient to choose a specific product.
 PRODUCT_EQUIVALENTS={
+    'devices':(
+        ('消费与智能终端','04.04',r'(?:纯激光显示产品)'),
+        ('消费与智能终端','04.02',r'(?:家用电器)'),
+        ('消费与智能终端','04.01',r'(?:手机产品|智能可穿戴手腕投影设备|磁吸式电子纸阅读器)'),
+    ),
     'agriculture-food':(
         ('农业科技','14.02',r'(?:农作物种子选育|农林业自动化设备)'),
     ),
@@ -132,6 +145,7 @@ PRODUCT_EQUIVALENTS={
         ('设备与材料','01.03',r'(?:半导体|集成电路|晶圆|存储产品|内存存储产品|芯片)(?:光学)?(?:量检测|检测|测试|工艺检测|刻蚀|薄膜沉积|晶圆刻蚀清洗|封装|清洗|量测|先进封装|光刻|等离子)设备'),
     ),
     'materials':(
+        ('基础材料与化工','12.02',r'(?:PE管材管件|橡塑制品)'),
         ('新材料','12.03',r'(?:光伏组件复合材料边框|新型玻璃材料|气凝胶新材料|汽车内饰新材料|稀土永磁钕铁硼|纳米晶带材磁芯制品|聚醚醚酮产品|调光膜原膜|连续纤维增强热塑复合材料|高精度零缺陷匀胶铬版)'),
         ('新材料','12.02',r'(?:FDCA)'),
         ('基础材料与化工','12.04',r'(?:化学试剂产品|半导体用电子特种气体|涂料油墨化工产品|锂电池水性粘合剂)'),
@@ -196,6 +210,7 @@ PRODUCT_EQUIVALENTS={
         ('生活商品与服务','15.02',r'声波牙刷'),
     ),
     'health':(
+        ('医疗软件与研发服务','13.04',r'(?:医院影像科信息化产品)'),
         ('生物技术','13.03',r'(?:DNA合成定制产品|三代DNA合成技术|靶点蛋白抗体)'),
         ('生物技术','13.02',r'(?:数字PCR诊断系统)'),
         ('生物技术','13.03',r'生物芯片'),
@@ -213,6 +228,8 @@ PRODUCT_EQUIVALENTS={
         ('生物技术','13.03',r'(?:生物制药无血清)?细胞培养基'),
     ),
     'industrial':(
+        ('生产装备','08.03',r'(?:3D打印传动元件|压电驱动精密智能机械器件|各类轴承|工厂自动化设备标准件|晶圆制造超纯管路|纳米级精密部件|船用电力驱动系统|高端液压伺服元件|高精密减速机产品|高精度人形机器人编码器)'),
+        ('生产装备','08.02',r'(?:光学测量设备|工业视觉检测装备|激光干涉仪|激光超声检测装备|高效液相色谱产品)'),
         ('零部件与材料加工','08.03',r'电线电缆'),
         ('先进制造','08.03',r'(?:电机组件)'),
         ('先进制造','08.04',r'(?:精密铸造)'),
@@ -262,9 +279,16 @@ def resolve(key,name,root,raw,paths=(),proofs=None,*,translate=False):
             root2,group2,_=PATHS[GROUPS[group]]
             hits.add((root2,group2,leaf if group2!='待细分' and leaf not in (group,group2) else ''))
     exact=term_path(raw)
-    if translate and len(paths)==1 and (not exact or exact==(current,'待细分','')):
-        mapped=documented_product(current,*paths[0])
-        if mapped and not any(other[0]!=current or other[2] for other in hits):
+    if translate and len(paths)==1:
+        group,leaf=paths[0]
+        target=product_root(current,group)
+        mapped=documented_product(current,group,leaf)
+        # A reviewed instrument or component is more specific than the
+        # generic equipment fallback. Never displace a classified term.
+        generic=(current=='industrial' and group=='生产装备' and not exact
+                 and not term_path(leaf) and hits=={('industrial','生产设备',leaf)})
+        if (mapped and (not exact or exact==(target,'待细分',''))
+                and (generic or not any(other[0]!=target or other[2] for other in hits))):
             return *mapped,'档案产品线'
     if exact and len(paths)<=1:
         if (len(hits)==1 and next(iter(hits))[0]==exact[0] and not exact[2]
