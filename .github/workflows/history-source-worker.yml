@@ -64,6 +64,7 @@ jobs:
       - name: Prepare and checkpoint successive groups
         id: drain
         env:
+          RECOMPUTE: ${{ inputs.recompute || false }}
           PYTHONPATH: .
         run: |
           set -euo pipefail
@@ -73,8 +74,11 @@ jobs:
             python3 main_scope.py || {
               rc=$?
               if [[ "$rc" == 3 ]]; then
-                echo "Finance inputs changed. Leave remaining work for the next scheduled cycle."
+                echo "Finance inputs changed. Discard this local slice and retain the last saved checkpoint."
                 echo "preflight=no" >> "$GITHUB_OUTPUT"
+                if [[ "$RECOMPUTE" != true ]]; then
+                  echo "resume=changed" >> "$GITHUB_OUTPUT"
+                fi
                 exit 0
               fi
               exit "$rc"
@@ -143,7 +147,7 @@ jobs:
         run: gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY" -f recompute=true
   continue:
     needs: prepare
-    if: (needs.prepare.outputs.resume == 'yes' || needs.prepare.outputs.preflight == 'yes') && github.ref == 'refs/heads/main'
+    if: (needs.prepare.outputs.resume == 'yes' || needs.prepare.outputs.resume == 'changed' || needs.prepare.outputs.preflight == 'yes') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -156,8 +160,11 @@ jobs:
           if [[ "${{ needs.prepare.outputs.preflight }}" == yes ]]; then
             gh workflow run history-finance-preflight.yml --ref main --repo "$GITHUB_REPOSITORY" -f enqueue=true
           fi
-          if [[ "${{ needs.prepare.outputs.resume }}" == yes ]]; then
+          resume="${{ needs.prepare.outputs.resume }}"
+          if [[ "$resume" == yes || "$resume" == changed ]]; then
             pending=$(gh run list -R "$GITHUB_REPOSITORY" -w history-source-worker.yml -L 10 --json status --jq '[.[]|select(.status=="queued" or .status=="pending")]|length')
             if [[ "$pending" != 0 ]]; then exit 0; fi
-            gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY"
+            args=()
+            if [[ "$resume" == changed ]]; then args=(-f recompute=true); fi
+            gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY" "${args[@]}"
           fi

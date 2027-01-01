@@ -58,3 +58,27 @@ class Automation(unittest.TestCase):
                 self.assertTrue(pipeline.prepare(queue))
             self.assertEqual(fb.outstanding(queue,[dict(files={'institution-fund-lps.json':['a','b']})]),[])
             self.assertIsNone(fb.outstanding(queue,[dict(files={'unknown':['a','b']})]))
+
+
+class SourceResume(unittest.TestCase):
+    def test_dependency_change_restarts_only_once_without_sending_stale_preflight(self):
+        import os
+        from pathlib import Path
+        import subprocess
+        from tempfile import TemporaryDirectory
+        workflow = Path('.github/workflows/history-source-worker.yml').read_text()
+        check = workflow.split('          check_base() {', 1)[1].split('          check_base\n', 1)[0]
+        command = 'set -eu\npython3() { return "$rc_test"; }\ncheck_base() {' + check + 'check_base\necho current\n'
+        with TemporaryDirectory() as folder:
+            report = Path(folder) / 'report'
+            for return_code, retried, expected in [(0,'false',[]), (1,'false',[]),
+                    (3,'false',['preflight=no','resume=changed']), (3,'true',['preflight=no'])]:
+                report.write_text('')
+                run = subprocess.run(['bash','-c',command],capture_output=True,text=True,
+                                     env=dict(os.environ,rc_test=str(return_code),RECOMPUTE=retried,
+                                              GITHUB_OUTPUT=str(report)))
+                self.assertEqual(run.returncode, int(return_code==1), run.stderr)
+                self.assertEqual('current' in run.stdout,return_code==0)
+                self.assertEqual(report.read_text().splitlines(),expected)
+        self.assertIn("needs.prepare.outputs.resume == 'changed'", workflow)
+        self.assertIn('if [[ "$pending" != 0 ]]; then exit 0; fi',workflow)
