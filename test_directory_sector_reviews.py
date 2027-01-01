@@ -39,6 +39,10 @@ class DirectoryReviews(unittest.TestCase):
             ctx = patch.dict(table, {key: value})
             ctx.start()
             self.addCleanup(ctx.stop)
+        # The cached mapping includes OWNER_TITLES. Each fixture needs its
+        # own view even when an earlier test already loaded the live table.
+        paths.reviews.cache_clear()
+        self.addCleanup(paths.reviews.cache_clear)
         self.inventory = {key: dict(name=name, registeredName=legal, rootId='unknown', originalDirection='')}
         self.prior = {key: dict(name=name, legal=legal, proof=deepcopy([self.fact, self.listing]))}
 
