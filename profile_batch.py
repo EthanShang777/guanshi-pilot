@@ -1448,6 +1448,17 @@ class ParallelReview(w.Worker):
         batch,lanes=batch_plan(self.state,self.now(),limit,{**homepages,**leads},coverage,groups,
                                calibration=self.calibrating,headings=headings,published=published,held=held,legal=legal,
                                homepages=homepages.keys()-leads.keys(), routes=routes, directory_sites=linked)
+        if coverage and published and not self.calibrating:
+            # Leave the reserved positions in place. A product check cannot
+            # update a frozen profile or an existing unresolved namesake.
+            # Do not advance its retry date or credit it as an attempt.
+            frozen=set(held)|set(self.state.get('deferredPublication',{}))
+            excluded={k for k in batch if coverage['rows'][k][2]==3 and
+                      published.get(k,{}).get('status')=='queued' and
+                      (k in frozen or self.state['companies'][k]['company'].get('namesakes')
+                       or k in ('d9a3671499c02c370ed519d7','a390da8d7c62a29a709f3717'))}
+            self.report['preservedIntroductions']=len(excluded)
+            batch=[k for k in batch if k not in excluded]
         linked={k:v for k,v in linked.items() if k in lanes}
         homepages={**linked,**homepages}
         self.report['selectedByLane']=dict(Counter(lanes.get(k,'reserved') for k in batch))

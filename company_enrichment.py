@@ -329,6 +329,7 @@ DEFERRED_HEADLINES = {
 # The live queue entry is frozen by a pending history version. Its separately
 # sourced introduction must be read from the accepted site, never the proposal.
 QUEUED_INTROS = {
+    'd8362a6fefe1376a86e9d62b': '422bc10129314133062f43bfd925b4b2f3639d926076b00ff1b791104a93db79',
     '00c2ecf595c2efe8417cbc2f': 'debbbb187f92fee04f950ac38beab8f84e2c639ac2f1a921f1103bf26f4e9876',
 }
 
@@ -1386,7 +1387,17 @@ def pinned_existing_intro(k,row,task,sources,state,prior,recheck):
         url='https://m.pedaily.cn/vc/company/714695.html'
         digest='af0eba713b162b6d0297efcdf572b4159ade1a8f9add1430225b379ca1cd4d4c'
         title='新兴能源技术研发商'
-        if (task.get('status')!='queued' or task.get('result',{}).get('status')!='queued'
+        from history_queue import digest as fingerprint
+        # The product recheck could not distinguish a namesake. Only restore
+        # the prior introduction on the identical queued public record. Never
+        # adopt the conflicted product, another alias or another namesake list.
+        result=task.get('result') or {}
+        unchanged=(task.get('status')==result.get('status')=='queued')
+        held=(task.get('status')==result.get('status')=='identity_conflict'
+              and (row.get('classification') or {}).get('status')=='queued'
+              and fingerprint([k,task.get('company'),result,row['classification'],row.get('namesakes')])
+              =='92f949c263facc38585b4d1496e24ad9a9a848fbea674c57329122b7ce26f073')
+        if (not (unchanged or held)
                 or task.get('lastVerified') or task.get('profileHolds') or row.get('identityWarning')
                 or task.get('company',{}).get('registeredName') not in (None,'',legal)
                 or row.get('primaryId')!='energy-environment'
