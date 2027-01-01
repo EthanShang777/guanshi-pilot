@@ -1,7 +1,7 @@
 """Select a finite review inbox and schedule a full replay only for actionable changes."""
 from pathlib import Path
 from collections import defaultdict
-import os,sys
+import json,os,sys
 import history_queue as q
 from finance_batch import DAILY_LIMIT,candidates,outstanding,pilot_accepted,record
 
@@ -14,7 +14,10 @@ def rank(queue):
     urgent={k for u in gaps for k in state.get('companies',{}).get(u,[])}
     reviews=defaultdict(list)
     actors=defaultdict(set)
+    from coinvestors import CoInvestors
+    network=CoInvestors()
     def observe(f,page):
+        network.observe(f,page)
         for row in page['rows']:
             eid=row['raw']['sourceRow']
             if row['action'] in ('review','cross_reference'):
@@ -24,6 +27,14 @@ def rank(queue):
                 if url.startswith('https://m.pedaily.cn/vc/vc/') and url.endswith('.html'):
                     actors['pedaily:'+url.split('/')[-1][:-5]].add(eid)
     items=candidates(queue,visit=observe,scan_state=state)
+    profile_file=folder/'investor-profiles.json'
+    if profile_file.exists():
+        profiles=q.load(profile_file)
+        remaining,added=network.seed(profiles)
+        if added:
+            profile_file.write_text(json.dumps(profiles,ensure_ascii=False,sort_keys=True,indent=2))
+            urgent.update(added)
+        print('Unvisited co-investor profiles',remaining,'scheduled',len(added),flush=True)
     q.save(folder/'review-inbox.json',dict(events=dict(reviews),
            funds=[k for k,d in state.get('docs',{}).items() if d.get('status') in ('review','manual-pdf')],
            gaps=sorted(gaps),titles=[k for k,d in state.get('matches',{}).items() if d['status']=='check-title']))

@@ -65,3 +65,98 @@ class Continuous(unittest.TestCase):
         self.assertIsNone(label(['甲资本','测试资本']))
         self.assertIsNone(label(['甲资本']))
         self.assertEqual(label(['测试资本','测试资本']),'测试资本')
+
+    def test_listed_portfolio_next_page_is_observation_only(self):
+        from unittest.mock import patch
+        import frontier
+        name='某某资本'
+        base='https://m.pedaily.cn/vc/invest/v123'
+        intro='https://m.pedaily.cn/vc/vc/123.html'
+        def html(links,owner=name):
+            return BeautifulSoup(f'<title>{name}_投资界</title><dl data-id="9"><div class="vc"><a href="{intro}">{owner}</a></div></dl>'+
+                    ''.join(f'<a href="{u}">next</a>' for u in links),'html.parser')
+        self.assertIsNone(frontier.next_observation('123',name,base,html([base+'-p2'],'其他基金')))
+        self.assertIsNone(frontier.next_observation('123',name,base,html([base+'-p3',base+'4-p2',base+'-p2?x',base+'-p2.fake','https://www.qcc.com/investor/123.html'])))
+        pages={intro:html([base]),base:html([base+'-p2']),base+'-p2':html([base,base+'-p2'])}
+        self.state.write_text(json.dumps({'pedaily:123':dict(name=name)}))
+        prepare=Mock(side_effect=AssertionError('no queue writes'))
+        intake=Mock()
+        with patch.multiple(frontier,page=pages.__getitem__,existing=lambda *a:True,discover=lambda *a:{},
+                            legal_names=lambda *a:{name},historical_index=lambda *a:{},pending=lambda *a:[]):
+            def run():
+                frontier.advance(self.queue,self.queue,prepare,lambda *a:{'rows':[]},intake=intake)
+                return json.loads(self.state.read_bytes())['pedaily:123']
+            self.assertEqual(run()['pageUrl'],base+'-p2')
+            self.assertNotIn('pageUrl',run())
+        self.assertEqual([x.args[2] for x in intake.capture.call_args_list],[intro,base,base+'-p2'])
+        prepare.assert_not_called()
+
+class CoInvestorsTest(unittest.TestCase):
+    def observe(self,network,number='12',name='合投基金',event='78',day='2026-10-05',src='https://m.pedaily.cn/vc/invest/v11',owner='示例资本',bad=False):
+        from hashlib import sha256
+        path=Path(sha256(('pedaily:11|'+src).encode()).hexdigest()+'.json')
+        if bad:
+            path=Path('unbound.json')
+        actors=[dict(text='示例资本',url='https://m.pedaily.cn/vc/vc/11.html'),
+                dict(text=name,url=f'https://m.pedaily.cn/vc/vc/{number}.html')]
+        row=dict(company='某某技术有限公司',date=day,round='A轮',amount='1亿元',provider='投资界',
+                 raw=dict(sourceRow=event,text=f'某某技术有限公司 {day} A轮 1亿元 示例资本 {name}'),
+                 sourceActors=actors,source=src)
+        network.observe(path,dict(source=src,profile='pedaily:11',institution=owner,rows=[row]))
+
+    def test_co_investor_replay_not_an_event(self):
+        from coinvestors import CoInvestors
+        network=CoInvestors()
+        for _ in range(2):self.observe(network)
+        self.observe(network,event='99')
+        self.observe(network,number='33',name='另一资本',event='77')
+        state={'pedaily:11':dict(name='示例资本',next='2100-01-01')}
+        self.assertEqual(network.seed(state,limit=1),(2,['pedaily:12']))
+        self.assertEqual(state['pedaily:12']['coInvestment']['events'],2)
+        self.assertEqual(state['pedaily:11']['next'],'2100-01-01')
+        self.assertEqual(network.seed(state,limit=1),(1,[]))
+        state['pedaily:12']['status']='identity-review'
+        self.assertEqual(network.seed(state,limit=1),(1,['pedaily:33']))
+
+    def test_co_investor_collisions_and_untrusted_sources(self):
+        from coinvestors import CoInvestors
+        for edits in (dict(name='不同机构'),dict(number='13'),dict(day='2025-10-08')):
+            net=CoInvestors()
+            self.observe(net)
+            self.observe(net,**edits)
+            self.assertFalse(net.ranked({}))
+        for edits in (dict(owner='不匹配'),dict(bad=True),dict(src='https://www.qcc.com/investor/1.html'),
+                      dict(number='12?x=1'),dict(name='未披露')):
+            net=CoInvestors()
+            self.observe(net,**edits)
+            self.assertFalse(net.ranked({}))
+        net=CoInvestors()
+        self.observe(net)
+        self.assertFalse(net.ranked({'pedaily:22':dict(name='合投基金')}))
+
+    def test_pipeline_rank_seeds_only_missing_profiles(self):
+        from unittest.mock import patch
+        import os
+        with patch.dict(os.environ,{'ACCOUNT':'offline'}):
+            import pipeline
+        with TemporaryDirectory() as tmp:
+            base=Path(tmp)/'preparation'
+            base.mkdir()
+            f=base/'investor-profiles.json'
+            old={'pedaily:11':dict(name='示例资本',next='2100-01-01')}
+            f.write_text(json.dumps(old))
+            def candidates(queue,visit,scan_state):
+                from types import SimpleNamespace
+                def emit(path,page):
+                    page['rows'][0]['action']='match'
+                    visit(path,page)
+                self.observe(SimpleNamespace(observe=emit))
+                return []
+            with patch.object(pipeline,'candidates',candidates):
+                pipeline.rank(Path(tmp))
+                seeded=json.loads(f.read_bytes())
+                self.assertEqual(seeded['pedaily:11'],old['pedaily:11'])
+                self.assertEqual(seeded['pedaily:12']['name'],'合投基金')
+                pipeline.rank(Path(tmp))
+                self.assertEqual(json.loads(f.read_bytes()),seeded)
+            self.assertFalse((Path(tmp)/'ready').exists())

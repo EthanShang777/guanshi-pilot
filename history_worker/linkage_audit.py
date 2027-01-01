@@ -131,5 +131,12 @@ if __name__=='__main__':
         for event, check in report['events'].items():
             print('Public event digest', event, json.dumps(check), flush=True)
         qcc_replay(rows, Path('queue'))
+        from history_worker.coinvestors import audit_existing
+        from qcc_packet import inbox
+        targets=json.loads(Path(__file__).with_name('co-investor-pins.json').read_bytes())
+        check=audit_existing(rows,targets,inbox(Path('queue')))
+        print('Co-investor check',json.dumps(check['counts']),flush=True)
+        for event,count in check['publicDifferences'].items():
+            print('Co-investor review',event,count,flush=True)
     snapshot_readonly.main(inspect_rows=inspect)
     check_indexes(Path('public/records'))

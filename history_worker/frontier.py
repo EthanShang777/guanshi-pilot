@@ -31,6 +31,24 @@ def profile_label(html, url, number):
     return title if title and own=={title} else None
 
 
+def next_observation(number, name, listing, disclosure):
+    """Only follow the next explicit public link of a verified investor.
+    A listing is never evidence of an official product or an investment by itself.
+    """
+    base=f'https://m.pedaily.cn/vc/invest/v{number}'
+    m=re.fullmatch(re.escape(base)+r'(?:-p([1-9][0-9]{0,3}))?/?',listing)
+    if not m or not number.isdigit():
+        return
+    if not any({label for kind,num,label,_ in links(node,listing)
+                if kind=='vc' and num==number}=={name} for node in disclosure.select('dl[data-id] .vc')):
+        return
+    wanted=base+'-p'+str(int(m[1] or '1')+1)
+    for anchor in disclosure.select('a[href]'):
+        target=urljoin(listing,anchor['href'])
+        if target in (wanted,wanted+'/'):
+            return target
+
+
 def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None):
     state_path=queue/"preparation"/"investor-profiles.json"
     state=json.loads(state_path.read_bytes()) if state_path.exists() else {}
@@ -80,28 +98,43 @@ def advance(queue, sources, prepare, live, cohort=None, repeat=None, intake=None
             listing=item.get("pageUrl",profile_url)
             disclosure=html if listing==profile_url else page(listing)
             verified=profile_label(html,profile_url,number)
-            if verified and verified!=name and not item.get("managed") and not repeat:
+            if verified and verified!=name and not item.get("managed") and not item.get("coInvestment") and not repeat:
                 item.setdefault("sourceLabel",name)
                 name=item["name"]=verified
-            # Record only names actually listed in investment rows, never sidebar links.
-            for node in disclosure.select("dl[data-id] .vc"):
-                for kind,num,label,_ in links(node,listing):
-                    if kind=="vc" and label and num!=number:
-                        state.setdefault("pedaily:"+num,{"name":label,"generation":item.get("generation",0)+1})
+            # A secondary mention cannot rename a profile or expand the
+            # frontier from a mismatched investor. Review the owner first.
             if verified!=name:
                 if repeat:
                     raise RuntimeError("Profile identity changed")
                 item.update(status="identity-review",next=(today+timedelta(days=7)).isoformat())
                 continue
+            # Record only names actually listed in investment rows, never sidebar links.
+            for node in disclosure.select("dl[data-id] .vc"):
+                for kind,num,label,_ in links(node,listing):
+                    if kind=="vc" and label and num!=number:
+                        state.setdefault("pedaily:"+num,{"name":label,"generation":item.get("generation",0)+1})
+            observed=None
             if intake and not repeat:
+                observed=(listing,disclosure)
                 intake.capture(key,name,listing,disclosure)
                 target=f'https://m.pedaily.cn/vc/invest/v{number}'
                 if listing==profile_url and any(urljoin(listing,a['href']).rstrip('/')==target for a in disclosure.select('a[href]')):
-                    intake.capture(key,name,target,page(target))
+                    observed=(target,page(target))
+                    intake.capture(key,name,*observed)
             aliases=legal_names(key,name)
             item["next"]=(today+timedelta(days=7)).isoformat()
             if not repeat and not item.get("managed") and existing(name,aliases,entries,queue,directory):
                 item["status"]="already-listed"
+                # An existing institution does not imply its archive is complete.
+                # Keep this branch observation-only, and spend at most one page
+                # per profile per slice. Never construct a request for an unlinked page.
+                if observed:
+                    next_url=next_observation(number,name,*observed)
+                    if next_url:
+                        item.update(pageUrl=next_url,next=today.isoformat())
+                    else:
+                        item.pop('pageUrl',None)
+                    item.pop('visited',None)
                 continue
             if not aliases:
                 item["status"]="legal-name-unresolved"

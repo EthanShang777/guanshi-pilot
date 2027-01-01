@@ -120,3 +120,24 @@ class EventReadbackTest(unittest.TestCase):
         self.assertNotIn('private',str(flags))
         self.assertNotIn('internal',str(flags))
         self.assertTrue(subsector_mismatch('a'*24,decision,{},None,{})['missing'])
+
+class CoInvestorAudit(unittest.TestCase):
+    def test_no_new_event_from_an_actor_difference(self):
+        from history_worker.coinvestors import audit_existing
+        from record_identity import stable_id
+        from portfolio_review import token
+        e=stable_id('event','E')
+        terms=[stable_id('company','C'),'样本有限公司','2025-01-02','A轮','1亿元']
+        row=dict(company_id='C',company_name=terms[1],event_id='E',round='A轮',amount='1亿元',date_key=terms[2],
+                 investors_json=json.dumps([dict(name='甲方资本')]))
+        original=dict(row)
+        pins={e:dict(terms=token(terms),pe=[token([e,'乙方资本']),token([e,'甲方资本'])])}
+        offline=dict(eid='E',cid='C',company=terms[1],day=terms[2],stage=terms[3],amount=terms[4],actors=['甲方资本','乙方资本'])
+        out=audit_existing([row],pins,[offline,offline])
+        self.assertEqual(out['publicDifferences'],{e:1})
+        self.assertEqual(out['counts']['peBackedByDatabase'],1)
+        self.assertEqual(out['counts']['offlineReview'],1)
+        self.assertEqual(row,original)
+        self.assertNotIn('乙方资本',str(out))
+        self.assertFalse(audit_existing([dict(row,amount='2亿元')],pins,[offline])['publicDifferences'])
+        with self.assertRaises(ValueError):audit_existing([row,row],pins,[])
