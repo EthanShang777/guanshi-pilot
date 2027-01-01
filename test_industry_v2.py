@@ -20,11 +20,20 @@ class Unified(unittest.TestCase):
             return classify_population({key:['materials','新材料','物科金硅']},tax,
                                        details=ledger['subsectorDecisions'],exclude=excluded)[key]
         self.assertEqual(result(geo)[:3],('materials','功能材料',proof['direction']))
+        check = dict(officialCheck=dict(event=geo['areaEvent'], day='2026-12-30',
+                                        search='empty', pages=3, providers={}, result='unresolved'))
+        self.assertEqual(result(check),result(geo))
+        self.assertEqual(result(geo|check),result(geo))
+        self.assertEqual(result(check,holds=[key])[1],'待细分')
+        self.assertEqual(result(check,dict(proof,hash='f'*64))[1],'待细分')
+        for other in [dict(result='issuer-card'),dict(pending=True),dict(event='')]:
+            self.assertEqual(result(dict(officialCheck=check['officialCheck']|other))[1],'待细分')
         self.assertEqual(result(geo,holds=[key])[1],'待细分')
         self.assertEqual(result(geo,dict(proof,hash='f'*64))[1],'待细分')
         for fields in [dict(pending='有争议'),dict(code='12.01'),dict(legal='另一家公司'),
                        dict(sources=['https://example.org/']),dict(areaEvent=''),dict(business='另一项业务')]:
             self.assertEqual(result(geo|fields)[1],'待细分')
+            self.assertEqual(result(check|fields)[1],'待细分')
 
     def test_reviewed_products_do_not_classify_adjacent_buyers(self):
         from industry_v2 import term_path

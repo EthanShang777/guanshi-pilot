@@ -919,6 +919,9 @@ def validate(d, key=None):
 # industry. A financing label, customer, enabling technology or investor cannot.
 # The path in the parallel primary index must agree with the existing root.
 _FINANCING_FAMILIES = {
+    '05.02': ('模型工程与运行', r'模型网关', r'连接和管理多种模型服务的网关'),
+    '10.04': ('航天运营与在轨服务', r'在轨光通信中继', r'在轨计算和光通信数据中继网络'),
+    '11.04': ('环境保护', r'生物多样性声学监测', r'声音采集和人工智能分析监测生物多样性'),
     '06.01': ('开发工具与基础设施', r'形式化验证', r'形式化验证工具'),
     '06.02': ('网络与信息安全', r'网络安全', r'网络安全防护'),
     '07.02': ('核心零部件', r'(?:一体化)?伺服执行器', r'机器人.*伺服执行器'),

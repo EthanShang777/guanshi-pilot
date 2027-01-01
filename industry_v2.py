@@ -579,11 +579,22 @@ def refine(current, profile, entry, *, key=None, name=None):
 
 
 def profile_exclusions(profiles,ledger):
-    """A same-issuer location on its own cannot supersede a signed product path."""
+    """A search miss or a same-issuer location cannot supersede a signed product path."""
     excluded=set(ledger.get('publicationScope',{}).get('heldCompanies',[]))
     allowed={'area','areaEvent','basis','city','province','country','legal','sources'}
     for key,profile in profiles.items():
         proof=ledger.get('subsectorDecisions',{}).get(key,{})
+        # A full run can add search diagnostics even when no source was
+        # found. Ignore only that metadata. Any new claim still excludes.
+        check=profile.get('officialCheck')
+        if (isinstance(check,dict) and check.get('result')=='unresolved'
+                and check.keys()<={'event','day','result','search','pages','providers'}
+                and re.fullmatch('[a-f0-9]{24}',check.get('event','') or '')
+                and re.fullmatch(r'\d{4}-\d{2}-\d{2}',check.get('day','') or '')
+                and proof.get('hash') and proof.get('url')):
+            profile={k:v for k,v in profile.items() if k!='officialCheck'}
+            if not profile:
+                continue
         if (profile.keys()<=allowed and profile.get('basis')=='主体名称属地'
                 and profile.get('area') and profile.get('legal')
                 and profile['legal']==proof.get('legal') and profile.get('sources')==[]
