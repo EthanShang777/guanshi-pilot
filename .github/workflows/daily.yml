@@ -200,6 +200,9 @@ jobs:
           # A scoped Pages replay restores a verified artifact and reads the
           # classification checkpoint by explicit fetch. Other jobs need history.
           fetch-depth: ${{ (inputs.classification_queue != '' || inputs.synced_links_scope != '') && inputs.published_run != '' && '1' || '0' }}
+          # Preserve commit ancestry for the ledger and all merges. Hydrate
+          # older file bodies only when a verification actually opens them.
+          filter: blob:none
       - name: Check the read-only company link refresh before any intake
         if: inputs.synced_links_scope != ''
         env:

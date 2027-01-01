@@ -87,3 +87,22 @@ class BusinessReviews(TestCase):
             self.assertEqual(run(saved),saved)
             task['result']['identityWarning']=True
             self.assertIsNone(run(saved))
+
+    def test_explicit_pronoun_link_never_crosses_parties_or_predicates(self):
+        from business_queue import statement
+        url='https://example.org/financing'
+        k='0'*24
+        co=dict(companyId=k,name='星云智能',registeredName='杭州星云智能有限公司',sourceUrls=[url])
+        head='杭州星云智能有限公司（以下简称“星云智能”）宣布完成A轮融资。'
+        def extract(s, company=co):
+            return statement(company,dict(finalUrl=url,text=s,
+                             sourceOwnership=dict(kind='third_party',companyId=k)),url)
+        tail='该公司主要从事光学传感器的研发与生产。'
+        self.assertEqual(extract(head+tail),'主要从事光学传感器的研发与生产')
+        self.assertEqual(extract(head+'星云智能自主研发仓储机器人。'),'自主研发仓储机器人')
+        for text in (head+'甲资本领投。'+tail,head+'该公司主要从事子公司的光学传感器的研发。',
+                     head+'其供应商自主研发仓储机器人。',head+'该公司拟研发仓储机器人。',
+                     head+'该公司自主研发仓储机器人，但未量产。',head+tail[:-1],
+                     head+'该公司主要从事人工智能。',head+head+tail):
+            self.assertIsNone(extract(text),text)
+        self.assertIsNone(extract(head+tail,dict(co,sourceUrls=[])))

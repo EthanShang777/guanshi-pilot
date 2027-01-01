@@ -210,6 +210,51 @@ def named_business(company, page, url, official):
             return sentence
 
 
+def adjacent_activity(company, page, url):
+    """Resolve a local reference without carrying a subject across another party.
+
+    Only an exact legal entity and a matching defined alias can introduce a
+    second sentence. Return the quoted activity, never generated taxonomy text.
+    """
+    legal = company.get('registeredName') or ''
+    name = company.get('name') or ''
+    if (not LEGAL.fullmatch(legal) or not re.fullmatch('[一-龥]{3,14}',name) or name not in legal
+            or name in ('本公司','该公司','发行人','本集团','有限公司')
+            or url not in company.get('sourceUrls',()) or page.get('finalUrl') != url
+            or not url.startswith('https://') or not allowed(url)
+            or any(company.get(k) for k in ('namesakes','identityCandidates','legalCandidates','identityWarning'))
+            or (page.get('sourceOwnership') or {}).get('companyId',company.get('companyId'))!=company.get('companyId')):
+        return
+    text = page.get('text','')[:24000]
+    alias = r'（(?:以下简称|下称|简称)“'+name+'”）'
+    if len(re.findall(alias,text))!=1:
+        return
+    introduction = (r'(?:^|[。\n])\s*(?:近日，)?'+re.escape(legal)+alias+
+                    r'(?:成立于(?:19|20)\d{2}年(?:\d{1,2}月)?|(?:宣布)?完成(?:了)?'
+                    r'(?:数|近|超)?[零一二三四五六七八九十百千万亿0-9.]{0,10}(?:元|美元|人民币)?'
+                    r'(?:天使|种子|Pre-A|[A-F][1-9]?\+?)轮融资)。')
+    m = re.search(introduction,text)
+    if not m:
+        return
+    # Require an uninterrupted, affirmative assertion ending in a complete
+    # sentence. A funding purpose or a change of operator is not an activity.
+    sentence = re.match(r'[ \t]*(?:该公司|'+name+r')([一-龥A-Za-z0-9、]{8,48})。',text[m.end():])
+    if not sentence:
+        return
+    activity = sentence[1]
+    if (not suitable(activity) or re.search(
+            '曾|原为|过去|此前|原有|终止|停止|撤销|转让|仍未|不|无关|否认|没有|尚|剥离|外购|购买|采购|引进|仅|曾经|放弃|改为|除外|专利|授权|失败|中止|'
+            '拟|将|计划|希望|未来|用于|筹备|意向|预计|目标|定位|主要资金|募集|注册|许可|范围|'
+            '客户|供应商|合作|竞争|企业|公司|集团|参股|控股|股东|投资|代理|旗下|关联|他人|第三方|对手|以外',activity)):
+        return
+    # Include a concrete deliverable distinct from the action verb.
+    product = r'[一-龥A-Za-z0-9]{2,24}(?:机器人|传感器|医疗器械|芯片|仪器|软件|电池|设备|机械臂|关节模组|数据库)'
+    actions = r'(?:研发|设计|生产|制造|开发)(?:、(?:研发|生产|制造))?(?:[及与和并](?:生产|制造|销售))?'
+    if (re.fullmatch(r'(?:自主研发|研发并生产|研发生产|开发并销售|生产并销售)'+product,activity)
+            or re.fullmatch(r'(?:主要从事|专业从事|主营业务为)'+product+'的'+actions,activity)):
+        return activity
+
+
 def statement(company,page,url):
     """Accept self-description, or a single fact explicitly naming the legal entity."""
     if not allowed(url) or not allowed(page.get('finalUrl') or url):
@@ -259,7 +304,7 @@ def statement(company,page,url):
                     and not re.search(r'\b(?:other|formerly|partner|client|subsidiary|customer|if|but|investor|except|not|no|example|ignore|only|may|could|would|should|might)\b',tail,re.I)
                     and len(text.split())<=19):
                 return text
-    return named_business(company,page,url,official)
+    return named_business(company,page,url,official) or adjacent_activity(company,page,url)
 
 
 def official_statement(key, row, page, url, digest):

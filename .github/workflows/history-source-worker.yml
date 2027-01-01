@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       resume: ${{ steps.drain.outputs.resume }}
+      portfolio: ${{ steps.portfolio.outputs.portfolio }}
       recompute: ${{ steps.drain.outputs.recompute }}
       preflight: ${{ steps.drain.outputs.preflight }}
     permissions:
@@ -85,6 +86,7 @@ jobs:
             }
           }
           check_base
+          echo "initial=$(git -C queue rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           scratch="$RUNNER_TEMP/capital"
           mkdir -p "$scratch/preparation"
           for name in investor-profiles.json capital-scan.json; do
@@ -144,6 +146,23 @@ jobs:
             if [[ -n "$handoff" || "$(cat "$RUNNER_TEMP/continue-history")" != yes ]]; then exit 0; fi
           done
           echo "resume=yes" >> "$GITHUB_OUTPUT"
+      - name: Verify completed append-only portfolio batches for the daily publisher
+        id: portfolio
+        if: >-
+          github.run_attempt == 1 && steps.drain.outputs.initial != '' &&
+          steps.drain.outputs.preflight == '' && steps.drain.outputs.resume == '' &&
+          steps.drain.outputs.recompute == ''
+        env:
+          INITIAL_QUEUE: ${{ steps.drain.outputs.initial }}
+          PAUSED: ${{ vars.GUANSHI_PAUSE_CONTINUATION }}
+          PYTHONPATH: .
+        run: |
+          set -euo pipefail
+          if [[ "${PAUSED,,}" =~ ^(true|yes|1)$ ]]; then exit 0; fi
+          if [[ ! -f "$RUNNER_TEMP/continue-history" || "$(cat "$RUNNER_TEMP/continue-history")" != no ]]; then exit 0; fi
+          if python3 main_scope.py; then
+            python3 history_worker/portfolio_release.py
+          fi
   recompute:
     needs: prepare
     if: failure() && needs.prepare.outputs.recompute == 'yes' && !inputs.recompute && github.ref == 'refs/heads/main'
@@ -157,7 +176,7 @@ jobs:
         run: gh workflow run history-source-worker.yml --ref main --repo "$GITHUB_REPOSITORY" -f recompute=true
   continue:
     needs: prepare
-    if: (needs.prepare.outputs.resume == 'yes' || needs.prepare.outputs.resume == 'changed' || needs.prepare.outputs.preflight == 'yes') && github.ref == 'refs/heads/main'
+    if: (needs.prepare.outputs.resume == 'yes' || needs.prepare.outputs.resume == 'changed' || needs.prepare.outputs.preflight == 'yes' || needs.prepare.outputs.portfolio != '') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -167,6 +186,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          snapshot="${{ needs.prepare.outputs.portfolio }}"
+          if [[ -n "$snapshot" ]]; then
+            [[ "$snapshot" =~ ^[a-f0-9]{40}$ && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+            for flow in history-source-worker company-classification history-finance-preflight history-recheck daily; do
+              busy=$(gh run list -R "$GITHUB_REPOSITORY" -w "$flow.yml" --branch main -L 30 --json status,databaseId --jq '[.[]|select(.status!="completed" and .databaseId!='"$GITHUB_RUN_ID"')]|length')
+              if [[ "$busy" != 0 ]]; then exit 0; fi
+            done
+            gh workflow run daily.yml -R "$GITHUB_REPOSITORY" --ref main -f history_queue_snapshot="$snapshot"
+            exit 0
+          fi
           if [[ "${{ needs.prepare.outputs.preflight }}" == yes ]]; then
             gh workflow run history-finance-preflight.yml --ref main --repo "$GITHUB_REPOSITORY" -f enqueue=true
           fi
