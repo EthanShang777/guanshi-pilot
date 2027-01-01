@@ -34,11 +34,17 @@ def verify_blocked_daily(meta, jobs, ledger, saved):
     """A complete synchronized build stopped before upload. No write step may replay."""
     # A manually frozen queue can use only the SELECT-only continuation.
     # Its original ledger, exact workflow commit and queue snapshot are pinned.
-    manual=(meta.get('id')==52314997593 and meta.get('event')=='workflow_dispatch'
+    reviewed = {
+        52314997593: ('a1db37a6c6da35ded72b12c8a83e894e961f5e4d',
+                      '36d95a2e3d26e976894187d1abe2fcaee4a7cb5940b050f7085b9b1b287691f0',
+                      '33fffdfd85f2f78d6da8b345ae58682d1becff0e'),
+        53096125990: ('c8ff1f0cc9dca32fa03f03affec954bd000cc9d8',
+                      'f856a6d46ac19cabe62732b036c4af79ad2c6ba2e5b7a1983d36a403045ba022',
+                      '603555d325e33799093a0eeea1d422d6d6dd634a'),
+    }
+    manual=(meta.get('id') in reviewed and meta.get('event')=='workflow_dispatch'
             and meta.get('display_title')=='Daily financing update'
-            and meta.get('head_sha')=='a1db37a6c6da35ded72b12c8a83e894e961f5e4d'
-            and digest_bytes(ledger)=='36d95a2e3d26e976894187d1abe2fcaee4a7cb5940b050f7085b9b1b287691f0'
-            and os.environ.get('EXPECTED_QUEUE')=='33fffdfd85f2f78d6da8b345ae58682d1becff0e'
+            and (meta.get('head_sha'),digest_bytes(ledger),os.environ.get('EXPECTED_QUEUE'))==reviewed[meta['id']]
             and os.environ.get('GITHUB_ACTOR')!='github-actions[bot]')
     require(meta.get('path')=='.github/workflows/daily.yml' and meta.get('head_branch')=='main'
             and meta.get('status')=='completed' and meta.get('conclusion')=='failure'

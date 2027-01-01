@@ -147,3 +147,32 @@ class SynchronizedBoundary(unittest.TestCase):
                 with self.assertRaises(ValueError):check()
         with patch.dict(meta,run_attempt=2):
             with self.assertRaises(ValueError):check()
+
+    def test_manual_pages_recovery_requires_pinned_commit_ledger_and_queue(self):
+        from unittest.mock import patch
+        meta = dict(id=53096125990, event='workflow_dispatch', display_title='Daily financing update',
+                    head_sha='c8ff1f0cc9dca32fa03f03affec954bd000cc9d8', status='completed',
+                    path='.github/workflows/daily.yml', head_branch='main', run_attempt=1, conclusion='failure')
+        success = (resume.FETCH,resume.SYNC,resume.SAVE,'Freeze the scheduled history queue',
+            'Preserve exact ledger before database synchronization','Precheck frozen history and stage reviewed data',
+            'Sync reviewed historical financing batches','Publish full D1 financing snapshot',
+            'Project company introductions and institution brands','Verify and enrich recent financing company links',
+            'Save coverage comparison','Save historical queue verification and recovery evidence')
+        skipped = ('Verify saved ledger and original pending history','Run actions/upload-pages-artifact@v3',
+                   'Deploy published pages','Retry Pages deployment','Acknowledge verified history versions')
+        steps = [dict(name=n,conclusion='success') for n in success]
+        steps.extend(dict(name=n,conclusion='skipped') for n in skipped)
+        steps.append(dict(name='Check company and sector coverage before upload',conclusion='failure'))
+        jobs = [dict(name='automatic',conclusion='skipped'),dict(name='update',conclusion='failure',steps=steps)]
+        def verify():
+            resume.verify_blocked_daily(meta,jobs,b'original',b'original')
+        with patch.dict(resume.os.environ, EXPECTED_QUEUE='603555d325e33799093a0eeea1d422d6d6dd634a',
+                         GITHUB_ACTOR='operator'), patch.object(resume,'digest_bytes') as digest:
+            digest.return_value='f856a6d46ac19cabe62732b036c4af79ad2c6ba2e5b7a1983d36a403045ba022'
+            verify()
+            for env in (dict(EXPECTED_QUEUE='0'*40),dict(GITHUB_ACTOR='github-actions[bot]')):
+                with patch.dict(resume.os.environ,env), self.assertRaises(ValueError):verify()
+            for change in (dict(head_sha='0'*40),dict(id=52314997593),dict(id=53096125991)):
+                with patch.dict(meta,change), self.assertRaises(ValueError):verify()
+            digest.return_value='0'*64
+            with self.assertRaises(ValueError):verify()
