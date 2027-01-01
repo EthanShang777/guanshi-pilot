@@ -58,3 +58,28 @@ class Followup(TestCase):
         self.assertEqual(documented_product('communications-electronics','消费与智能终端','手机产品')[0],'devices')
         self.assertIsNone(documented_product('industrial','生产装备','用于激光干涉仪'))
         self.assertIsNone(documented_product('communications-electronics','通信设备','手机产品'))
+
+    def test_busy_candidate_replayed_once_only_on_identical_baseline(self):
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)
+            def put(f, **obj):
+                (path/(f+'.json')).write_text(json.dumps(obj))
+            put('company-classifications')
+            put('efficiency-before',run='123',sourceHash=c.source_hash(c.read(Path('company-classifications.json'))))
+            def report(reason):
+                put('publication-report',status='checkpointed',reason=reason,expectedSourceHash=c.source_hash({}))
+            with patch.object(c,'blocked',return_value='') as busy,patch.object(c,'subprocess') as sub, \
+                    patch.object(c,'live',return_value=dict(run='123')) as live:
+                report('Not an approved status')
+                self.assertFalse(c.retry_busy('a/b',path,1))
+                report('daily.yml is busy')
+                self.assertTrue(c.retry_busy('a/b',path,1))
+                busy.return_value='daily.yml is busy'
+                self.assertFalse(c.retry_busy('a/b',path,1))
+                busy.return_value=''
+                live.return_value=dict(run='124')
+                self.assertFalse(c.retry_busy('a/b',path,1))
+                live.return_value=dict(run='123')
+                put('company-classifications',changed=True)
+                self.assertFalse(c.retry_busy('a/b',path,1))
+                sub.run.assert_called_once()

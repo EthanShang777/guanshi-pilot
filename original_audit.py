@@ -51,7 +51,16 @@ def check_original(probe, key, item):
         if not parts:
             raise ValueError('missing cited excerpt')
         text.extend(r['context'] for r in parts)
-    name = canonical(item['legal'])
+    printed = item.get('printedLegal', item['legal'])
+    if printed != item['legal']:
+        # A reviewed orthography pair is valid for this exact issuer only.
+        pairs = {
+            '上海挚达科技发展股份有限公司': '上海摯達科技發展股份有限公司',
+            '希迪智驾科技股份有限公司': '希迪智駕科技股份有限公司',
+        }
+        if pairs.get(item['legal']) != printed or not printed:
+            raise ValueError('Unreviewed legal name variant')
+    name = canonical(printed)
     if not name or not any(name in canonical(q) for q in text):
         raise ValueError('legal name absent from cited excerpts')
     return len(item['references'])

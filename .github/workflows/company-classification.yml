@@ -363,6 +363,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
         run: python3 classification_publish.py "$RUNNER_TEMP/company-classification/company-classifications.json"
+      - name: Retry an unchanged busy checkpoint without collecting again
+        if: >-
+          steps.measure.outcome == 'success' && github.run_attempt == 1 &&
+          (github.event_name == 'schedule' || inputs.continuous || github.event_name == 'workflow_run')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLASSIFICATION_STATE_DIR: ${{ runner.temp }}/company-classification-state
+          PAUSED: ${{ vars.GUANSHI_PAUSE_CONTINUATION }}
+        run: python3 -B classification_continue.py retry
       - name: Compare confirmed Pages grades and verified product evidence
         if: steps.measure.outcome == 'success'
         timeout-minutes: 3
@@ -395,7 +404,7 @@ jobs:
       - name: Queue one ordinary batch after verified progress
         if: >-
           success() && github.run_attempt == 1 &&
-          (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.continuous)) &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.continuous)) &&
           !inputs.verify_only && !inputs.business_only && !inputs.review_batch && !inputs.saved_run && !inputs.deferred_only
         timeout-minutes: 3
         env:

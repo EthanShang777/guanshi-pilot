@@ -3,10 +3,11 @@ import os
 from pathlib import Path
 import re
 import sys
+import subprocess
 import time
 
 from classification_lease import FREE
-from classification_publish import api
+from classification_publish import api, source_hash
 from guanshi_efficiency import delta
 from publication_guard import live, read
 from release_order import blocked, gate
@@ -54,7 +55,7 @@ def advance(repo, parent, run, resume):
         prior = api(base+'/actions/runs/'+parent)
         if (prior['path'] != '.github/workflows/'+FLOW or prior['head_branch'] != 'main'
                 or prior['run_attempt'] != 1 or prior['conclusion'] != 'success'
-                or prior['event'] not in ('schedule', 'workflow_dispatch')):
+                or prior['event'] not in ('schedule', 'workflow_dispatch', 'workflow_run')):
             return False
     for attempt in range(13):
         if attempt:
@@ -80,12 +81,46 @@ def advance(repo, parent, run, resume):
     return False
 
 
+def retry_busy(repo, folder, attempts=17):
+    """Retry once after contention, with unchanged input and a brand new full preflight."""
+    path = folder/'publication-report.json'
+    if not path.is_file() or not (folder/'efficiency-before.json').is_file():
+        return False
+    receipt = read(path)
+    busy = {name+'.yml is busy' for name in (
+        'daily','history-recheck','history-finance-preflight','history-source-worker')}
+    if receipt.get('status') != 'checkpointed' or receipt.get('reason') not in busy:
+        return False
+    candidate = folder/'company-classifications.json'
+    before = read(folder/'efficiency-before.json')
+    if receipt['expectedSourceHash'] != source_hash(read(candidate)):
+        return False
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(30)
+        if blocked(repo, api, scoped=True):
+            continue
+        # A different site may have a different set of companies. The existing
+        # automatic daily callback reselects against that version.
+        if live('company-coverage.json', str(time.time_ns()))['run'] != before['run']:
+            return False
+        if source_hash(read(Path('company-classifications.json'))) != before['sourceHash']:
+            return False
+        (folder/'busy-checkpoint.json').write_bytes(path.read_bytes())
+        subprocess.run([sys.executable,'-B','classification_publish.py',str(candidate)], check=True)
+        return True
+    return False
+
+
 def main():
     repo = os.environ['GITHUB_REPOSITORY']
     resume = sys.argv[1] == 'resume'
     ready = False
     if (repo == 'EthanShang777/guanshi-pilot' and os.environ['GITHUB_RUN_ATTEMPT'] == '1'
             and os.getenv('PAUSED','').lower() not in ('true','yes','1')):
+        if sys.argv[1] == 'retry':
+            print('Resumed busy publication:',retry_busy(repo, Path(os.environ['RUNNER_TEMP'])/'company-classification'))
+            return
         if resume:
             ready = advance(repo, os.environ['PARENT_RUN'], os.environ['PARENT_PAGES'], True)
         else:
