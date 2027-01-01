@@ -328,6 +328,11 @@ def heading_hold(key,root,raw,legal,fact):
 # is the complete remaining text, including punctuation. Never split a new
 # title on a suffix alone. These forms still require an exact per-ID review.
 REVIEWED_TITLE_FORMS = frozenset({
+    ('industrial','生产装备','电机','研发制造商'),
+    ('industrial','生产装备','电机','研发生产商'),
+    ('industrial','生产装备','半导体供气设备','等研发商'),
+    ('industrial','生产装备','增材制造设备','研发与技术研发商'),
+    ('materials','基础材料与化工','精细化学品','研发与生产商'),
     ("auto-mobility", "整车与零部件", "汽车底盘系统零部件", "的研发商"),
     ('communications-electronics','通信设备与网络','光电子器件','等研发制造商'),
     ('auto-mobility', '车辆流通与服务', '汽配供应链', '龙头服务商'),

@@ -982,6 +982,8 @@ def batch_plan(state, now, limit, leads, coverage, groups, *, calibration=False,
                 if score<0:
                     queue=queues[lane]
         order[i]=queue.popleft()
+    from focus_batch import promote
+    promote(order,slots,lanes,rows,route,tasks,pending)
     if published:
         pace_quarantined_rechecks(order,lanes,state,published,reserved|set(leads),groups)
     batch=order[:limit]
@@ -2022,7 +2024,14 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
                                   if i<3 and c==b==3 and k not in frozen
                                   and k not in state.get('deferredPublication',{})}
         isolated['recentFinancing']=state.get('recentFinancing',[])
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    import focus_batch
+    focus_links={}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        focused=None
+        if receipt and limit and not worker.calibrating and isinstance(fetcher,business_queue.SharedFetcher):
+            skip=frozen|set(held)|set(prior.get('publicationScope',{}).get('heldCompanies',()))
+            plan,more=focus_batch.plan(state,inventory,receipt,skip,limit=min(limit,400))
+            focused=pool.submit(focus_batch.run,plan,inventory,legal,fetcher,set(fetcher.paused))
         releases=pool.submit(evidence.press_batch,isolated,directory,inventory,roots,fetcher,now,2 if verify else 24)
         issuers=pool.submit(evidence.stocks,isolated,directory['tickers'],legal,roots,fetcher,now,
                             4 if verify else 96 if gate_changed else 288)
@@ -2041,6 +2050,9 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
         facts,checks,attempted_ids=lookup.result()
         stocks,new_stocks,market=issuers.result()
         press,news,press_ids=releases.result()
+        if focused:
+            focus_links=focus_batch.record(state,inventory,receipt,plan,more,focused.result(),
+                                            worker.coverage_sample['attempted'],output)
     state['pressChecks']=isolated['pressChecks']
     state.update(subsectorChecks=isolated['subsectorChecks'],issuerChecks=isolated['issuerChecks'])
     extra,conflicts=evidence.choose(roots,legal,facts,stocks)
@@ -2143,7 +2155,7 @@ def run(folder, statefile, output, verify, limit, fetcher=None):
     if not verify and isinstance(fetcher,business_queue.SharedFetcher):
         # Industry completeness must not exclude a due issuer from business checks.
         # Only use today's unique exchange matches and independently checked aliases.
-        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,projects=projects,business_sites=business_sites,
+        business_queue.run(state,inventory,fetcher,output,now,sources,frozen,coverage=receipt,projects=projects,business_sites=business_sites,focus_links=focus_links,
                            issuer_names=legal if refresh.get('rosterRefreshed') else None,
                            attempted_now=worker.coverage_sample['attempted'])
     if receipt and limit and isinstance(fetcher,business_queue.SharedFetcher):

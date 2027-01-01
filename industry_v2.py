@@ -85,6 +85,8 @@ def product_root(root, group):
 
 def documented_product(root, group, leaf):
     """Translate a single established product into the parallel product index."""
+    if (root,group,leaf)==('industrial','生产装备','电机'):
+        return root,'通用零部件',leaf
     if not re.fullmatch(r'[A-Za-z0-9一-龥-]{3,21}',leaf or ''):
         return
     if leaf.count('芯片')>1 or leaf in ('高性能高速芯片','全国产AI算力芯片'):
@@ -230,6 +232,7 @@ PRODUCT_EQUIVALENTS={
         ('生物技术','13.03',r'(?:生物制药无血清)?细胞培养基'),
     ),
     'industrial':(
+        ('生产装备','08.04',r'(?:模具产品注塑装配)'),
         ('生产装备','08.02',r'(?:嵌入式机器视觉产品)'),
         ('生产装备','08.03',r'(?:3D打印传动元件|压电驱动精密智能机械器件|各类轴承|工厂自动化设备标准件|晶圆制造超纯管路|纳米级精密部件|船用电力驱动系统|高端液压伺服元件|高精密减速机产品|高精度人形机器人编码器)'),
         ('生产装备','08.02',r'(?:光学测量设备|工业视觉检测装备|激光干涉仪|激光超声检测装备|高效液相色谱产品)'),
@@ -385,9 +388,15 @@ def approved_product(key, name, root, raw, paths, decision, approvals):
         expected=expected[:6]
     else:
         header=decision.get('headline') or ''
+    # The conjunction joins two activities on one product. Keep the
+    # full literal sentence, source digest and per-company approval checks.
+    role_title=header
+    if (leaf,header) in {('增材制造设备','增材制造设备研发与技术研发商'),
+                         ('精细化学品','精细化学品研发与生产商')}:
+        role_title=header.replace('与','')
     if ((root,raw,group,leaf)!=(decision.get('root'),decision.get('raw'),decision.get('group'),decision.get('direction'))
             or not decision.get('url') or not leaf or leaf not in header
-            or re.search(r'代工|代理|经销|外包|客户|用于|投资|创投|产业园|方案|配套|服务|与|及|、|和',header)
+            or re.search(r'代工|代理|经销|外包|客户|用于|投资|创投|产业园|方案|配套|服务|与|及|、|和',role_title)
             or not re.search(r'研发|设计|开发|研制|研产|制作|生产|制造',header)):
         return False
     if root=='chips-computing' and group=='半导体' and not re.search(r'设计|研发|开发|研制|研产',header):

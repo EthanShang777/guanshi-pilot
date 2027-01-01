@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DATA = 'company-classifications.json'
-CODE = ('classification_continue.py', '.github/workflows/company-classification.yml', 'classification_repeat.py', 'pages_recheck.py', 'pages-recovery.json', '.github/workflows/pages-recheck.yml', 'main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
+CODE = ('focus_batch.py', 'focus-cohorts.json', 'site_search.py', 'site_references.py', 'classification_continue.py', '.github/workflows/company-classification.yml', 'classification_repeat.py', 'pages_recheck.py', 'pages-recovery.json', '.github/workflows/pages-recheck.yml', 'main_publish.py', 'main_scope.py', '.github/workflows/daily.yml', 'historical-financing/reviewed-identities.json',
         'directory_paths.py', 'directory-path-reviews.json', 'directory-sector-reviews.json', 'reviewed-archive-sectors.json',
         'profile-heading-holds.json', 'offering-reviews.json', 'profile-path-reviews.json', 'profile-industry-reviews.json', 'business_queue.py', 'business-reviewed.json',
         'profile-intro-reviews.json', 'issuer-business-reviews.json', 'website_index.py', 'official_discovery.py',

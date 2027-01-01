@@ -918,7 +918,7 @@ def listed_gaps(state,inventory,manual,issuer_names,targets):
     return result
 
 
-def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=(),projects=None,business_sites=None):
+def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=False,*,coverage=None,issuer_names=None,attempted_now=(),projects=None,business_sites=None,focus_links=None):
     queue=state.setdefault('businessQueue',{})
     base=cohort()
     # Stable baseline independent of later coverage and redirects.
@@ -937,6 +937,12 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
     listed=listed_gaps(state,inventory,manual,issuer_names,target_ids) if coverage else {}
     gap_links=published_profile_gaps(state,inventory,rows,fetcher,now,frozen,coverage,stats,issuers=listed,
                                      attempted_now=attempted_now,projects=projects)
+    # A newly located publisher URL is only a lead. Apply the same identity,
+    # cooldown and original-page checks, with stricter subject binding below.
+    located={k:u for k,u in (focus_links or {}).items() if k in rows and k not in gap_links
+             and k not in frozen and k not in state.get('deferredPublication',{})
+             and k not in state.get('primaryReviewPending',())}
+    gap_links.update(located)
     additional=gap_links.keys()-target_ids
     target_ids=target_ids|additional
     # Reviewed alternatives must not depend on which profiles a product scan
@@ -1162,6 +1168,12 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
         try:
             page=fetcher.page(u,now)
             audit.update(hash=page.get('contentHash',''),length=len(page.get('text','')),reason='project_without_fact')
+            if located.get(k)==u:
+                audit['focus']=True
+                if page.get('finalUrl')!=u or not page.get('contentHash'):
+                    audit['reason']='redirect_or_missing_hash'
+                    history.setdefault(k,{})[stamp]=w.iso(now+timedelta(days=days))
+                    continue
             if k in listed and gap_links.get(k)==u and SINA_LINK.fullmatch(u):
                 # Use the same bound field as an industry read. Never let an
                 # unbound page or a list of keywords fall through to free text.
@@ -1191,7 +1203,7 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
             elif PE.fullmatch(u) or KR.fullmatch(u):
                 if LEGAL.fullmatch(names[k]):
                     fact=direct_page(names[k],u,page)
-                    if (k in additional or k in (projects or {})) and fact:
+                    if (k in additional or k in located or k in (projects or {})) and fact:
                         from company_enrichment import clean
                         title=fact.get('headline') or ''
                         if (fact.get('brand')!=row['name'] or not clean(title,True)
@@ -1215,6 +1227,12 @@ def run(state,inventory,fetcher,output,now,sources=None,protected=(),bootstrap=F
                 audit.update(ownership=kind,reason='no_matching_statement' if (
                     kind=='official' and owner.get('companyId')==k or LEGAL.fullmatch(names[k])) else 'no_bound_subject')
                 line=statement(company,page,u)
+                if located.get(k)==u and line:
+                    # No snippet, brand-only clause or inferred ownership.
+                    parts=re.split(r'[。；\n]',page.get('text',''))
+                    if (not line.startswith(names[k]) or line not in [v.strip() for v in parts[:-1]]
+                            or re.search('旗下|代理商|不再|不涉及|停止|合作方|经销商|昔日|原为',line)):
+                        line=None
                 if line:
                     proofs[k]=archive_fact(row,k,line,u,page['contentHash'],'original',now)
                     stats['newStatements']+=1

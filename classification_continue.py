@@ -1,4 +1,4 @@
-"""Re-enter the same serialized workflow only after measured, accepted progress."""
+"""Re-enter the same serialized workflow only after accepted progress or a measured, rotating discovery pass."""
 import os
 from pathlib import Path
 import re
@@ -15,17 +15,43 @@ from release_order import blocked, gate
 FLOW = 'company-classification.yml'
 
 
+def rotating(folder, before):
+    from focus_batch import DIGEST, STRATEGIES, cohorts
+    path=folder/'focus-batch.json'
+    if not path.is_file():
+        return False
+    item=read(path)
+    queries=item['queries']
+    selected=item['selected']
+    return (item['revision']==DIGEST and item['run']==before['run'] and item['remainingQueries']>0
+            and item['nextStrategy']==STRATEGIES[item['round']%len(STRATEGIES)]
+            and 0<len(queries)<=len(selected)<=400
+            and all(k in cohorts()[group] and method in STRATEGIES and min(before['rows'][k])<3
+                    for k,(group,method) in selected.items())
+            and all(k in selected and q['strategy']==selected[k][1] for k,q in queries.items()))
+
+
 def progress(folder):
-    if not (folder/'efficiency-after.json').is_file():
+    if not all((folder/f).is_file() for f in ('publication-report.json','efficiency-before.json')):
         return ''
     delivery = read(folder/'publication-report.json')
     before = read(folder/'efficiency-before.json')
+    if not (folder/'efficiency-after.json').is_file():
+        if (delivery['status']=='published' and delivery.get('alreadyPublished')
+                and rotating(folder,before) and delivery['expectedSourceHash']==before['sourceHash']):
+            from classification_publish import already_published
+            value=folder/'publication-value.json'
+            data=read(value if value.exists() else folder/'company-classifications.json')
+            if source_hash(data)==before['sourceHash'] and already_published(data):
+                return before['run']
+        return ''
     after = read(folder/'efficiency-after.json')
     report = delta(before, after)
     if (delivery['status'] == 'published' and not delivery.get('alreadyPublished')
             and delivery['snapshotRun'] == before['run']
             and delivery['expectedSourceHash'] == delivery['confirmedSourceHash'] == after['sourceHash']
-            and report['net'] > 0 and not report['degraded'] and report['remaining'] > 0):
+            and (report['net']>0 or (report['net']==0 and rotating(folder,before)))
+            and not report['degraded'] and report['remaining'] > 0):
         return after['run']
     return ''
 
@@ -43,7 +69,25 @@ def accepted(base, pages):
                    and r['created_at'] >= pages['created_at']), None)
     if latest and latest['status'] == 'completed' and latest['conclusion'] != 'success':
         raise ValueError('Independent acceptance did not pass')
-    return bool(latest and latest['conclusion'] == 'success')
+    return None if latest is None else latest['conclusion']=='success'
+
+
+def independent_read(parent,run):
+    # A dispatch chain can lack workflow_run notifications. The eligibility
+    # job has read-only permissions. Audit both exact runs, never a nearby head.
+    from rsi_acceptance import observe, CLASSIFY, DAILY, retry
+    parent_report=retry(lambda:observe(CLASSIFY,parent))['result']
+    pages=retry(lambda:observe(DAILY,run))['result']
+    if pages['scope']!='live' or pages['live']['run']!=run:
+        return False
+    for item in parent_report['batches']:
+        if item.get('status')=='already published':
+            return True
+        m=item.get('measurement')
+        if m and m['run']==run and not m['degraded'] and all(
+                m[key]==pages['live'][key] for key in ('companies','complete')):
+            return True
+    return False
 
 
 def advance(repo, parent, run, resume):
@@ -66,8 +110,16 @@ def advance(repo, parent, run, resume):
         if (pages['conclusion'] != 'success' or pages['path'] != '.github/workflows/daily.yml'
                 or pages['head_branch'] != 'main' or not current(base, parent, pages)):
             return False
-        if resume and not accepted(base, pages):
-            continue
+        if resume:
+            check=accepted(base,pages)
+            if not check:
+                if check is not None or attempt<2:
+                    continue
+                print('Missing acceptance callback. Rechecking classification and Pages', parent,run,flush=True)
+                if not independent_read(parent,run) or not current(base,parent,pages):
+                    return False
+                if accepted(base,pages) is False:
+                    continue
         if blocked(repo, api, scoped=True) or not gate(repo,run,False,api):
             return False
         if not resume:
