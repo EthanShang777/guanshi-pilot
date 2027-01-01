@@ -74,11 +74,13 @@ class CoInvestors:
             result.append((key, name, len({e for e,_ in witnesses}), len({p for _,p in witnesses}), witnesses[0]))
         return sorted(result,key=lambda row:(-row[2],-row[3],row[0]))
 
-    def seed(self, state, limit=48, directory=()):
+    def seed(self, state, limit=48, directory=(), targets=None):
         # Bound outstanding work across repeated calls, even if called before
         # any checkpoint has been drained. Never change an existing retry date.
         queued=sum(1 for v in state.values() if v.get('coInvestment') and not v.get('status'))
         ranked=self.ranked(state)
+        if targets is not None:
+            ranked=[row for row in ranked if targets.get(row[0])==row[1]]
         slots=max(0,limit-queued)
         # Prioritize gaps in the current public directory. Retain part of the
         # slice for high-coverage existing investors whose portfolios are thin.

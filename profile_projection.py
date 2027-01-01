@@ -42,16 +42,43 @@ def validate(key,d):
         raise ValueError('Invalid profile source '+key)
 
 
+def business_sector(key, row, review, detail, profile):
+    """Restore an independently reviewed issuer path, never an event label."""
+    from profile_subsectors import validate as validate_detail
+    if not review or review['decision'] != detail or not detail:
+        return
+    if any(row.get(f) for f in ('redirect','identityWarning','legalCandidates','identityCandidates','namesakes')):
+        return
+    legal = detail['legal']
+    if ((row.get('registeredName') or row.get('name')) != legal
+            or row.get('name') not in (legal,review['name'])
+            or row.get('companyId',key) != key or row.get('id',key) != key
+            or profile.get('legal',legal) != legal or profile.get('name',review['name']) != review['name']
+            or profile.get('root',detail['root']) != detail['root']
+            or profile.get('label',detail['raw']) != detail['raw']):
+        return
+    events = [e[:4] for e in row.get('events',[])]
+    if not review['events'] or any(events.count(e)!=1 for e in review['events']):
+        return
+    validate_detail(detail,key)
+    return classify_sector(detail['root'],detail['raw'])
+
+
 def apply(records, source=Path('company-classifications.json')):
     if not source.exists():
         return
-    decisions=load(source).get('profileDecisions',{})
-    if not decisions:
+    document=load(source)
+    decisions=document.get('profileDecisions',{})
+    details=document.get('subsectorDecisions',{})
+    reviews=load(Path(__file__).with_name('reviewed-company-sectors.json'))
+    if not decisions and not reviews.keys() & details.keys():
         return
     manual=reviewed_names()
     by_prefix=defaultdict(list)
     for key,d in decisions.items():
         validate(key,d)
+        by_prefix[key[:2]].append(key)
+    for key in sorted((reviews.keys() & details.keys()) - decisions.keys()):
         by_prefix[key[:2]].append(key)
     labels={}
     sectors={}
@@ -63,8 +90,11 @@ def apply(records, source=Path('company-classifications.json')):
             row=rows.get(k)
             if not row or row.get('redirect'):
                 continue
-            d=decisions[k]
-            if (row.get('registeredName') or row['name'])!=d['legal']:
+            d=decisions.get(k,{})
+            restored=business_sector(k,row,reviews.get(k),details.get(k),d)
+            if not d and not restored:
+                continue
+            if d and (row.get('registeredName') or row['name'])!=d['legal']:
                 continue
             applied={}
             if d.get('name') and k not in manual and row['name'] in (d['legal'],d['name']):
@@ -72,13 +102,15 @@ def apply(records, source=Path('company-classifications.json')):
                 labels[k]=dict(name=d['name'],registeredName=d['legal'],aliases=row.get('aliases',[]),
                                formerNames=row.get('formerNames',[]),sources=name_strings(row.get('nameSources',[]),urls))
                 applied['name']=d['name']
-            if d.get('root') and (row.get('primaryId','unknown')=='unknown' or
-                    (row.get('profileEvidence',{}).get('root')==row.get('primaryId')==d['root'])):
-                sector=classify_sector(d['root'],d['label'])
+            if restored or (d.get('root') and (row.get('primaryId','unknown')=='unknown' or
+                    (row.get('profileEvidence',{}).get('root')==row.get('primaryId')==d['root']))):
+                sector=restored or classify_sector(d['root'],d['label'])
                 sectors[k]=sector
                 row.update(primary=sector.name,primaryId=sector.id,sub=sector.direction,subId=sector.direction_id,
                            sector=sector.direction or sector.name,hasFineDirection=has_fine_direction(sector.name,sector.direction))
-                applied.update(root=d['root'],label=d['label'])
+                changes=True
+                if d.get('root'):
+                    applied.update(root=d['root'],label=d['label'])
             if applied:
                 row['profileEvidence']=dict(applied,proof=d['proof'])
                 changes=True

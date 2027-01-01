@@ -1810,6 +1810,18 @@ def original_digest(key, entry, public, task):
     return sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
+def original_hold(key,state):
+    """Only the exact product-only change in 2237 can reuse its old public intro.
+    Keep the deferred classification and its historical dependency intact.
+    """
+    from history_queue import digest
+    ledger=state.get('deferredPublication',{})
+    if key not in ledger:
+        return False
+    return not (key=='a75628bc9d6d12bf6e6e3a0e' and
+                digest(ledger[key])=='374053d27e441c65397e17ec71d0103c5c6c0c0f2b01e1bc8e9be2fa630ffe4c')
+
+
 def retained_public_original(key, row, task, state, sources, prior, recheck):
     """Recover only an identical accepted title after product isolation."""
     from business_queue import allowed, issuer_line, issuer_review_current
@@ -1819,7 +1831,7 @@ def retained_public_original(key, row, task, state, sources, prior, recheck):
     result = task.get('result') or {}
     public = row.get('classification') or {}
     flags = ('identityWarning', 'redirect', 'legalCandidates', 'identityCandidates', 'namesakes')
-    if (not entry or key not in _ORIGINAL_REVIEWS or key in state.get('deferredPublication', {})
+    if (not entry or key not in _ORIGINAL_REVIEWS or original_hold(key,state)
             or task.get('active') is not True or task.get('profileHolds') or task.get('quarantinedClassifications')
             or public.get('status') != 'queued' or not public.get('checkedAt')
             or public.get('products') or public.get('evidence') or public.get('usingLastVerified')
@@ -1906,7 +1918,7 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
         statements[k]=entry
         pool.setdefault(k,{})
     for key in (paired_reviews().keys() | original_reviews().keys() | public_statements().keys() | exchange_originals().keys() | _EXCHANGE_PRIOR.keys()) & rows.keys():
-        if key not in pool and key not in state.get('deferredPublication',{}):
+        if key not in pool and not original_hold(key,state):
             pool[key]={}
     pending = set(state['primaryReviewPending'])
     for k, sources in pool.items():

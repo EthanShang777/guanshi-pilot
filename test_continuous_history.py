@@ -174,3 +174,33 @@ class CoInvestorsTest(unittest.TestCase):
                 pipeline.rank(Path(tmp))
                 self.assertEqual(json.loads(f.read_bytes()),seeded)
             self.assertFalse((Path(tmp)/'ready').exists())
+
+    def test_refill_only_verified_unseen_targets_and_stop_at_exhaustion(self):
+        from drain import refill
+        from types import SimpleNamespace
+        with TemporaryDirectory() as tmp:
+            queue=Path(tmp)
+            folder=queue/'preparation'
+            obs=folder/'observations'
+            obs.mkdir(parents=True)
+            state=folder/'investor-profiles.json'
+            state.write_text(json.dumps({'pedaily:11':dict(name='示例资本',next='2100-01-01')}))
+            def emit(path,page):
+                (obs/path.name).write_text(json.dumps(page))
+            self.observe(SimpleNamespace(observe=emit))
+            def run(targets,processed=1):
+                report=dict(more=False,due=0,processed=processed)
+                refill(queue,report,targets)
+                return report
+            targets={'pedaily:12':'合投基金','pedaily:13':'无来源'}
+            self.assertFalse(run(targets,0)['more'])
+            self.assertFalse(run({'pedaily:12':'错误名称'})['more'])
+            self.assertEqual(run(targets)['coInvestorRefill'],1)
+            self.assertFalse(run(targets)['more'])
+            result=json.loads(state.read_bytes())
+            self.assertNotIn('pedaily:13',result)
+            self.assertEqual(result['pedaily:11']['next'],'2100-01-01')
+            result['pedaily:12'].update(status='deferred',next='2100-01-01')
+            state.write_text(json.dumps(result))
+            self.assertFalse(run(targets)['more'])
+            self.assertFalse((queue/'ready').exists())

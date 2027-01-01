@@ -43,8 +43,35 @@ def drain(queue,limit=4,seconds=150,advance_fn=advance,prepare_fn=prepare):
                 observations=intake.count,batches=batches,due=len(due(state)),more=more)
 
 
+def refill(queue, report, targets=None):
+    """Resume only a finite list of public portfolios after a productive slice.
+
+    Reconstruct links from the latest observations. A target list cannot create
+    evidence, alter an existing retry, or reintroduce a conflicting profile.
+    """
+    if report['due'] or report['more'] or not report['processed']:
+        return
+    from coinvestors import CoInvestors
+    if targets is None:
+        targets=json.loads(Path(__file__).with_name('portfolio-targets.json').read_bytes())
+    folder=queue/'preparation'
+    path=folder/'investor-profiles.json'
+    state=json.loads(path.read_bytes())
+    if due(state) or not targets.keys()-state.keys():
+        return
+    graph=CoInvestors()
+    for f in (folder/'observations').glob('*.json'):
+        graph.observe(f,json.loads(f.read_bytes()))
+    available, added=graph.seed(state,targets=targets)
+    if not added:
+        return
+    path.write_text(json.dumps(state,ensure_ascii=False,sort_keys=True,indent=2))
+    report.update(more=True,due=len(added),coInvestorRefill=len(added),remainingEligible=available-len(added))
+
+
 if __name__=='__main__':
     report=drain(Path(sys.argv[1]))
+    refill(Path(sys.argv[1]),report)
     print(json.dumps(report),flush=True)
     if os.getenv('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
