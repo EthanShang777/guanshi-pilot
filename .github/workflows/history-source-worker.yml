@@ -128,10 +128,20 @@ jobs:
               if [[ -d queue/$area ]]; then git -C queue add -- "$area"; fi
             done
             if git -C queue diff --cached --quiet; then exit 0; fi
-            git -C queue commit -q -m "Checkpoint reviewed history and source cursor"
+            # Finish a productive slice before yielding the queue. A long
+            # collection loop otherwise outlives the publisher's retry window.
+            handoff=""
+            if [[ "$(cat "$RUNNER_TEMP/continue-history")" == yes && "$SECONDS" -ge 240 ]]; then
+              git -C queue fetch -q --no-tags --depth=1 origin refs/heads/codex/guanshi-publish-lock
+              lease=$(git -C queue log -1 --format=%s FETCH_HEAD)
+              if [[ "$lease" =~ ^Guanshi\ classification\ acquired\ ([1-9][0-9]{6,15})/1/classify\ \[skip\ ci\]$ ]]; then
+                handoff=" for classifier ${BASH_REMATCH[1]}"
+              fi
+            fi
+            git -C queue commit -q -m "Checkpoint reviewed history and source cursor$handoff"
             check_base
             python3 history_worker/push_checkpoint.py queue
-            if [[ "$(cat "$RUNNER_TEMP/continue-history")" != yes ]]; then exit 0; fi
+            if [[ -n "$handoff" || "$(cat "$RUNNER_TEMP/continue-history")" != yes ]]; then exit 0; fi
           done
           echo "resume=yes" >> "$GITHUB_OUTPUT"
   recompute:

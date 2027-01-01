@@ -169,12 +169,32 @@ def retry_busy(repo, folder, attempts=17):
     return False
 
 
+def resume_sources(repo, owner):
+    """Only the named writer may return a productive slice to the collector."""
+    base = 'repos/' + repo
+    flow = base + '/actions/workflows/history-source-worker.yml'
+    marker = 'Checkpoint reviewed history and source cursor for classifier ' + owner
+    if api(base+'/commits/codex/history-daily-queue')['commit']['message'].strip() != marker:
+        return False
+    if api(base+'/commits/codex/guanshi-publish-lock')['commit']['message'].strip() != (
+            f'{FREE} {owner}/1/classify [skip ci]'):
+        return False
+    runs = api(flow+'/runs?branch=main&per_page=30')['workflow_runs']
+    if not runs or any(run['status'] != 'completed' for run in runs) or runs[0]['conclusion'] != 'success':
+        return False
+    api(flow+'/dispatches', dict(ref='main'))
+    return True
+
+
 def main():
     repo = os.environ['GITHUB_REPOSITORY']
     resume = sys.argv[1] == 'resume'
     ready = False
     if (repo == 'EthanShang777/guanshi-pilot' and os.environ['GITHUB_RUN_ATTEMPT'] == '1'
             and os.getenv('PAUSED','').lower() not in ('true','yes','1')):
+        if sys.argv[1] == 'sources':
+            print('Resumed portfolio collection:', resume_sources(repo, os.environ['GITHUB_RUN_ID']))
+            return
         if sys.argv[1] == 'retry':
             print('Resumed busy publication:',retry_busy(repo, Path(os.environ['RUNNER_TEMP'])/'company-classification'))
             return

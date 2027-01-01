@@ -197,10 +197,12 @@ def independent_heading(key,row,state,sources):
     return reviewed_introduction(key,row,state,sources,independent=True)
 
 
-def reviewed_introduction(key,row,state,sources,*,independent=False):
+def reviewed_introduction(key,row,state,sources,*,independent=False,retention=False):
     """A direct issuer header with its own listing evidence does not resolve a product."""
     from profile_evidence import PE,LISTING
     pin=(independent_heading_reviews() if independent else introduction_reviews()).get(key)
+    if retention:
+        pin = RETAINED_PROFILE_PINS.get(key)
     if not pin or len(sources)!=1 or key in state.get('deferredPublication',{}):
         return
     url,(title,_,fingerprint)=next(iter(sources.items()))
@@ -231,6 +233,47 @@ def reviewed_introduction(key,row,state,sources,*,independent=False):
             return
     if any(checks):
         return dict(title=title,url=url,hash=fingerprint)
+
+
+# Signed against the profile, direct page hash, brand and legal name.
+# These reviews may only preserve the existing public title, never create one.
+RETAINED_PROFILE_PINS = {
+    '1e4096a02254d0a0599854bd': 'eb08e8b95b1596990d3f02a3128e948361d46d9c11de927f39e00e45ceda1dbd',
+    '128c5a4c08d8d16ecd8d9657': '33689f66107f10ab15ca65dbd55e1b9f9a312a0a64fb936fbfc919107d442351',
+}
+
+
+def retained_profile_transition(key, row, task, state, sources, prior, recheck):
+    public = row.get('classification') or {}
+    result = task.get('result') or {}
+    company = task.get('company') or {}
+    if (key not in RETAINED_PROFILE_PINS or not bound_headline(key,row,task,sources)
+            or task.get('status') != result.get('status')
+            or (public.get('status'),task.get('status')) not in {
+                ('queued','evidence_gap'), ('evidence_gap','identity_conflict')}
+            or task.get('lastVerified') or task.get('profileHolds') or task.get('quarantinedClassifications')
+            or key in state.get('issuerChecks',{}) or key in state.get('businessQueue',{}).get('facts',{})
+            or any(x.get('name') != row['name'] or x.get('companyId') != key
+                   or x.get('rootId') != row['primaryId'] for x in (public,company,result))
+            or any(x.get(f) for x in (row,company,task,public,result) for f in
+                   ('products','evidence','sourceConflict','identityConflict','identityCandidates',
+                    'legalCandidates','identityWarning','namesakes','redirect','usingLastVerified'))
+            or (public.get('diagnostics') or {}).get('counts',{}).get('ambiguousMatches')):
+        return
+    checks = result.get('sourceAssessments') or []
+    if task['status']=='identity_conflict':
+        if (not checks or not product_source_gap(task,row)
+                or any(x.get('kind') not in ('third_party','unresolved') or x.get('companyId') != key
+                       for x in checks)):
+            return
+    elif checks:
+        return
+    saved = reviewed_introduction(key,row,state,sources,retention=True)
+    if saved:
+        if recheck is not None:
+            recheck.add(key)
+        if (prior or {}).get(key) == dict(title=saved['title'],url=saved['url']):
+            return saved
 
 
 def unchanged_legal_intro(key,row,state,sources):
@@ -1917,7 +1960,8 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
             continue
         statements[k]=entry
         pool.setdefault(k,{})
-    for key in (paired_reviews().keys() | original_reviews().keys() | public_statements().keys() | exchange_originals().keys() | _EXCHANGE_PRIOR.keys()) & rows.keys():
+    import business_claims
+    for key in (business_claims.reviews().keys() | paired_reviews().keys() | original_reviews().keys() | public_statements().keys() | exchange_originals().keys() | _EXCHANGE_PRIOR.keys()) & rows.keys():
         if key not in pool and not original_hold(key,state):
             pool[key]={}
     pending = set(state['primaryReviewPending'])
@@ -1978,6 +2022,13 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 or task.get('active') is False):
             yield k,'identity',None
             continue
+        if (k in business_claims.reviews() and not sources and k not in statements and k not in pending
+                and k not in state.get('deferredPublication',{})):
+            reviewed_claim = business_claims.statement(k,row,task,state.get('sourceDirectory',{}).get('tickers',{}),
+                                                       business_claims.reviews()[k])
+            if reviewed_claim:
+                yield k,'headline',reviewed_claim
+                continue
         if (k in paired_reviews() and k not in statements and k not in pending
                 and k not in state.get('deferredPublication',{})):
             supported = paired_statement(k,state,row,sources)
@@ -2034,7 +2085,8 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                 sources = {url: sources[url]}
                 same_gap = True
         if k in pending and k not in statements and k not in isolated:
-            saved=retain_directory_title(k,row,task,state,sources,prior,recheck)
+            saved=(retained_profile_transition(k,row,task,state,sources,prior,recheck)
+                   or retain_directory_title(k,row,task,state,sources,prior,recheck))
             if saved:
                 yield k,'retained',saved
                 continue
