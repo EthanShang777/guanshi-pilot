@@ -141,3 +141,16 @@ class CoInvestorAudit(unittest.TestCase):
         self.assertNotIn('乙方资本',str(out))
         self.assertFalse(audit_existing([dict(row,amount='2亿元')],pins,[offline])['publicDifferences'])
         with self.assertRaises(ValueError):audit_existing([row,row],pins,[])
+        combined=dict(row,investors_json=json.dumps(['甲方资本和乙方资本']))
+        held=audit_existing([combined],pins,[])
+        self.assertEqual(held['counts']['combinedReview'],2)
+        self.assertFalse(held['publicDifferences'])
+        # Don't split a name like 和创 or guess an unknown second participant.
+        partial=dict(row,investors_json=json.dumps(['甲方资本和另一机构']))
+        self.assertEqual(audit_existing([partial],pins,[])['publicDifferences'],{e:2})
+        first=token([e,'甲方 资本'])
+        spaced={e:dict(terms=token(terms),pe=[first],spacing={first:token([e,'甲方资本'])})}
+        check=audit_existing([row],spaced,[])
+        self.assertEqual(check['counts']['spacingReview'],1)
+        self.assertEqual(check['counts']['peBackedByDatabase'],0)
+        self.assertFalse(check['publicDifferences'])

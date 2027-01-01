@@ -118,6 +118,20 @@ class CoInvestorsTest(unittest.TestCase):
         state['pedaily:12']['status']='identity-review'
         self.assertEqual(network.seed(state,limit=1),(1,['pedaily:33']))
 
+    def test_directory_prioritizes_gaps_and_keeps_top_existing_portfolio(self):
+        from coinvestors import CoInvestors
+        net=CoInvestors()
+        for i in range(6):
+            self.observe(net,number=str(i+20),name='机构'+str(i),event=str(300+i))
+        state={}
+        directory=[['机构0',None,None,None,['机构 1']]]
+        self.assertEqual(net.seed(state,limit=4,directory=directory),
+                         (6,['pedaily:22','pedaily:23','pedaily:24','pedaily:20']))
+        self.assertEqual(net.seed(state,limit=4,directory=directory),(2,[]))
+        for row in state.values():
+            row.update(status='already-listed',next='2100-01-01')
+        self.assertEqual(net.seed(state,limit=4,directory=directory),(2,['pedaily:25','pedaily:21']))
+
     def test_co_investor_collisions_and_untrusted_sources(self):
         from coinvestors import CoInvestors
         for edits in (dict(name='不同机构'),dict(number='13'),dict(day='2025-10-08')):

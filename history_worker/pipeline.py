@@ -5,7 +5,7 @@ import json,os,sys
 import history_queue as q
 from finance_batch import DAILY_LIMIT,candidates,outstanding,pilot_accepted,record
 
-def rank(queue):
+def rank(queue, directory=()):
     folder=queue/'preparation'
     scan=folder/'capital-scan.json'
     state=q.load(scan) if scan.exists() else {}
@@ -30,7 +30,7 @@ def rank(queue):
     profile_file=folder/'investor-profiles.json'
     if profile_file.exists():
         profiles=q.load(profile_file)
-        remaining,added=network.seed(profiles)
+        remaining,added=network.seed(profiles,directory=directory)
         if added:
             profile_file.write_text(json.dumps(profiles,ensure_ascii=False,sort_keys=True,indent=2))
             urgent.update(added)
@@ -80,5 +80,7 @@ def prepare(queue, ranked=None):
 
 if __name__=='__main__':
     queue=Path(sys.argv[1])
-    if prepare(queue,rank(queue)):
+    from cloud_prepare import live
+    directory=live('records/institution-directory.json')['rows']
+    if prepare(queue,rank(queue,directory)):
         with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('preflight=yes',file=out)

@@ -74,12 +74,29 @@ class CoInvestors:
             result.append((key, name, len({e for e,_ in witnesses}), len({p for _,p in witnesses}), witnesses[0]))
         return sorted(result,key=lambda row:(-row[2],-row[3],row[0]))
 
-    def seed(self, state, limit=48):
+    def seed(self, state, limit=48, directory=()):
         # Bound outstanding work across repeated calls, even if called before
         # any checkpoint has been drained. Never change an existing retry date.
         queued=sum(1 for v in state.values() if v.get('coInvestment') and not v.get('status'))
         ranked=self.ranked(state)
-        batch=ranked[:max(0,limit-queued)]
+        slots=max(0,limit-queued)
+        # Prioritize gaps in the current public directory. Retain part of the
+        # slice for high-coverage existing investors whose portfolios are thin.
+        # This is a read priority only. The full identity check still runs later.
+        if directory and slots:
+            from identity_check import normalized
+            from institution_identity import REVIEWED_ALIASES
+            listed={normalized(n) for row in directory for n in (row[0],*row[4]) if n}
+            for canonical,rule in REVIEWED_ALIASES.items():
+                names={normalized(n) for n in (canonical,*rule['aliases'])}
+                if names & listed:
+                    listed.update(names)
+            gaps=[row for row in ranked if normalized(row[1]) not in listed]
+            first=gaps[:slots-slots//4]
+            selected={row[0] for row in first}
+            ranked=first+[row for row in ranked if row[0] not in selected]
+            print('Unlisted co-investor leads',len(gaps),'prioritized',len(first),flush=True)
+        batch=ranked[:slots]
         for key,name,events,owners,(event,parent) in batch:
             state[key]=dict(name=name, generation=state.get(parent,{}).get('generation',0)+1,
                             coInvestment=dict(parent=parent,sourceRow=event,events=events,owners=owners))
@@ -132,6 +149,22 @@ def audit_existing(rows, pins, offline):
             continue
         diff=set(pins[eid]['pe'])-{token([eid,n]) for n in present}
         counts['peBackedByDatabase']+=len(pins[eid]['pe'])-len(diff)
+        # Never append a second investor when the original field might be a
+        # combined label or a spelling variant. Flag the source for a separate
+        # identity review without making a global alias or splitting a name.
+        compact={token([eid,n.replace(' ','')]) for n in present}
+        variants={h for h in diff if pins[eid].get('spacing',{}).get(h,h) in compact}
+        joined=set()
+        for n in present:
+            parts=re.split(r'和|与|及|、|,',n)
+            tokens={token([eid,p.strip()]) for p in parts}
+            if len(parts)==len(tokens)==2 and tokens<=diff and all(p.strip() for p in parts):
+                joined.update(tokens)
+        if variants or joined:
+            print('Co-investor identity hold',eid,'spacing',len(variants),'combined',len(joined),flush=True)
+        counts['spacingReview']+=len(variants)
+        counts['combinedReview']+=len(joined-variants)
+        diff-=variants|joined
         counts['peReview']+=len(diff)
         if diff:
             held[eid]=len(diff)
