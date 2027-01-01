@@ -1452,10 +1452,16 @@ class ParallelReview(w.Worker):
             # Leave the reserved positions in place. A product check cannot
             # update a frozen profile or an existing unresolved namesake.
             # Do not advance its retry date or credit it as an attempt.
+            from company_enrichment import paired_reviews
+            # A queued issuer with an approved pair has no new product
+            # evidence in an exchange listing alone. Keep new leads eligible.
+            paired=paired_reviews()
             frozen=set(held)|set(self.state.get('deferredPublication',{}))
             excluded={k for k in batch if coverage['rows'][k][2]==3 and
                       published.get(k,{}).get('status')=='queued' and
                       (k in frozen or self.state['companies'][k]['company'].get('namesakes')
+                       or (k in paired and k not in leads and k not in homepages and k not in linked
+                           and not self.state['companies'][k]['company'].get('seedSourceUrls'))
                        or k in ('d9a3671499c02c370ed519d7','a390da8d7c62a29a709f3717'))}
             self.report['preservedIntroductions']=len(excluded)
             batch=[k for k in batch if k not in excluded]

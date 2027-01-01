@@ -26,6 +26,7 @@ def rotating(folder, before):
     return (item['revision']==DIGEST and item['run']==before['run'] and item['remainingQueries']>0
             and item['nextStrategy']==STRATEGIES[item['round']%len(STRATEGIES)]
             and 0<len(queries)<=len(selected)<=400
+            and any(q.get('status') in ('ok','empty') for q in queries.values())
             and all(k in cohorts()[group] and method in STRATEGIES and min(before['rows'][k])<3
                     for k,(group,method) in selected.items())
             and all(k in selected and q['strategy']==selected[k][1] for k,q in queries.items()))

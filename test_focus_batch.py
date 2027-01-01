@@ -68,7 +68,7 @@ class Focus(TestCase):
         row=dict(name='示例企业',registeredName='北京示例企业有限公司',
                  events=[['deal','date','round','amount',[['测试创投','institution.html?id=1']]]])
         self.assertIn('测试创投',f.question(row,'portfolio'))
-        self.assertEqual(len({f.question(row,s) for s in f.STRATEGIES}),4)
+        self.assertEqual(len({f.question(row,s) for s in f.STRATEGIES}),6)
         links=['https://qcc.com/a','https://36kr.com.fake.test/a','https://36kr.com/p/404']
         hits=[['示例企业',u,'',[]] for u in links]
         self.assertEqual(list(f.documents(row,hits)),links[-1:])
@@ -79,3 +79,28 @@ class Focus(TestCase):
         with patch('rsi_acceptance.observe',side_effect=[case,pages,case,pages]):
             self.assertTrue(continuation.independent_read('222','123'))
             self.assertFalse(continuation.independent_read('222','124'))
+
+    def test_project_first_and_throttling_not_counted(self):
+        row=dict(name='示例企业',registeredName='北京示例企业有限公司')
+        urls=['https://36kr.com/p/404','https://pitchhub.36kr.com/project/123']
+        self.assertEqual(list(f.documents(row,[[row['name'],u,'',[]] for u in urls])),urls[::-1])
+        self.assertIn('site:pitchhub.36kr.com',f.question(row,'project'))
+        k=self.ids[0]
+        with tempfile.TemporaryDirectory() as root:
+            queries={k:dict(status='429',urls=[],strategy='portfolio')}
+            f.record(self.state,self.inv,self.cov,{k:['discover','portfolio']},1,
+                     (queries,{k:row}),{},Path(root))
+            self.assertNotIn(k,self.state['focusDiscovery']['checked'])
+            self.assertFalse(continuation.rotating(Path(root),self.cov))
+
+    def test_index_budget_and_subject_priority(self):
+        ids=self.ids[:20]
+        plan={k:['reuse' if i else 'discover','project'] for i,k in enumerate(ids)}
+        rows={k:dict(name='示例企业',registeredName='北京示例企业有限公司') for k in ids}
+        with patch('site_search.fetch',return_value=dict(status='ok',pages=[['其他','https://36kr.com/p/1','',[]]])), patch('focus_batch.time.sleep'):
+            from site_search import ENGINES
+            from urllib.parse import urlsplit
+            paused={urlsplit(u).hostname for i,u in ENGINES.items() if i!='naver'}
+            audit=f.search(plan,rows,paused,float('inf'))
+            self.assertEqual(len(audit),12)
+            self.assertNotIn(ids[0],audit)

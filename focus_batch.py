@@ -12,10 +12,10 @@ import time
 from urllib.parse import quote, urljoin, urlsplit
 
 import classification_worker as w
-from profile_evidence import LEGAL
+from profile_evidence import LEGAL, KR, PE
 from recent_company import safe_lead
 
-STRATEGIES = ('portfolio','financing','product','disclosure')
+STRATEGIES = ('portfolio','financing','product','disclosure','project','pedaily')
 GROUPS = ('discover','reuse','special')
 DIGEST = 'a8864da56ed0365d696872b2045c3ea3885af4036578c036393961446b84cc56'
 
@@ -96,6 +96,9 @@ def question(row,method):
                if len(p)>1 and p[1].startswith('institution.html?id=') and re.search('资本|创投|基金|投资',p[0])]
     brand=clean(name)
     subject='"'+clean(legal)+'"'
+    if method in ('project','pedaily'):
+        host='pitchhub.36kr.com' if method=='project' else 'pedaily.cn'
+        return '"'+(brand if len(brand)>=3 else clean(legal))+'" site:'+host
     if method=='portfolio':
         return '"'+brand+'" '+next(iter(investors),'投资机构')+' 投资案例'
     if method=='financing':
@@ -109,7 +112,8 @@ def documents(row, pages):
     from site_references import PUBLISHERS
     from business_queue import listing_only
     legal=row.get('registeredName') or row['name']
-    for title,url,context,_ in pages:
+    # A subject-bound project page is more useful than a roundup.
+    for title,url,context,_ in sorted(pages,key=lambda p:not (KR.fullmatch(p[1]) or PE.fullmatch(p[1]))):
         if not url.startswith('https://') or safe_lead(url)!=url or '?' in url or listing_only(url):
             continue
         parts=urlsplit(url)
@@ -121,18 +125,23 @@ def documents(row, pages):
 def search(plan, rows, paused, until):
     from site_search import ENGINES,fetch
     engines=('japan','naver','brave','mojeek','yahoo')
-    todo=deque(k for k in plan if k in rows)
+    # Protect scarce productive requests. Secondary indexes work from
+    # the other end and stop early when readable results have no leads.
+    def priority(k):
+        owner=rows[k].get('registeredName') or rows[k]['name']
+        return not LEGAL.fullmatch(owner)
+    todo=deque(sorted((k for k in plan if k in rows),key=priority))
     lock=Lock()
     audit={}
     def lane(engine):
         if urlsplit(ENGINES[engine]).hostname in paused:
             return
-        unreadable=0
+        unreadable=misses=0
         while time.monotonic()<until:
             with lock:
                 if not todo:
                     return
-                k=todo.popleft()
+                k=todo.popleft() if engine=='japan' else todo.pop()
             method=plan[k][1]
             query=question(rows[k],method)
             start=time.monotonic()
@@ -145,6 +154,9 @@ def search(plan, rows, paused, until):
             with lock:
                 audit[k]=dict(index=engine,status=status,strategy=method,urls=urls)
             unreadable=0 if hit['pages'] else unreadable+1
+            misses=0 if urls else misses+1
+            if engine!='japan' and misses>=12:
+                break
             if status in ('403','429','202','302','challenge') or unreadable>=4:
                 break
             time.sleep(max(0,1.6+start-time.monotonic()))
@@ -181,7 +193,9 @@ def record(state, inventory, coverage, batch, more, results, attempted, output):
     progress=state.setdefault('focusDiscovery',dict(round=0,checked={}))
     history=progress['checked']
     for k,item in audit.items():
-        history.setdefault(k,[]).append(item['strategy'])
+        # HTTP failures and challenges are not checks of the company.
+        if item['status'] in ('ok','empty'):
+            history.setdefault(k,[]).append(item['strategy'])
     progress['round']+=1
     # Unavailable shards/owners do not spend a query. Move them behind fresh IDs.
     progress.setdefault('last',{}).update(dict.fromkeys(batch,progress['round']))
