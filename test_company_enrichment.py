@@ -1015,3 +1015,31 @@ class OriginalAfterIsolation(unittest.TestCase):
                         self.assertFalse(restored())
                     with unittest.mock.patch.dict(fact, hash='b'*64):
                         self.assertFalse(restored())
+
+
+class PreviouslyPublishedLegalTitle(unittest.TestCase):
+    def test_empty_product_recheck_needs_exact_prior_and_unanimous_source(self):
+        import company_enrichment as ce
+        name='北京念念分享科技发展有限公司'
+        url='https://m.pedaily.cn/vc/company/43192.html'
+        title='高价值物品同城极速配送'
+        company=dict(name=name,companyId='k',rootId='unknown')
+        result=dict(company,status='evidence_gap',inputFingerprint='a'*64,
+                    diagnostics=dict(counts=dict(ambiguousMatches=0)))
+        row=dict(name=name,primaryId='unknown',classification=dict(result,status='fetch_error'))
+        task=dict(active=True,status='evidence_gap',company=dict(company,id='k'),result=result)
+        fact=dict(brand='念念分享',url=url,source=url,headline=title,row='b'*64,provider='direct')
+        check=dict(id='k',legal=name,fact=fact)
+        state=dict(companies={'k':task},profileChecks={url:check},subsectorChecks={},
+                   issuerChecks={},primaryReviewPending=['k'])
+        def status(label=title):
+            prior={'k':dict(title=label,url=url)} if label else {}
+            return list(ce.evidence(state,{'k':row},prior,isolated=set()))[0][1]
+        self.assertEqual(status(),'retained')
+        self.assertEqual(status(''),'pending')
+        self.assertEqual(status('其他既有介绍'),'pending')
+        state['subsectorChecks'][url]=dict(check,fact=dict(fact,row='c'*64))
+        self.assertEqual(status(),'pending')
+        state['subsectorChecks'].clear()
+        state['deferredPublication']={'k':{}}
+        self.assertEqual(status(),'pending')

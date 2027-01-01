@@ -233,6 +233,30 @@ def reviewed_introduction(key,row,state,sources,*,independent=False):
         return dict(title=title,url=url,hash=fingerprint)
 
 
+def unchanged_legal_intro(key,row,state,sources):
+    """An unchanged legal-name listing can retain only its exact live headline."""
+    from profile_evidence import PE
+    name=row['name']
+    if (row.get('registeredName') or not LEGAL.fullmatch(name) or len(sources)!=1
+            or key in state.get('deferredPublication',{}) or row.get('profileEvidence')
+            or key in state.get('profileDecisions',{}) or key in state.get('issuerChecks',{})):
+        return
+    url,(title,terms,fingerprint)=next(iter(sources.items()))
+    if (not PE.fullmatch(url) or terms or not clean(title,True) or not HASH.fullmatch(fingerprint)):
+        return
+    checks=[state.get(f,{}).get(url) for f in ('profileChecks','subsectorChecks')]
+    if not any(checks):
+        return
+    for check in filter(None,checks):
+        fact=check.get('fact') or {}
+        brand=fact.get('brand') or ''
+        if (check.get('legal')!=name or check.get('id')!=key or fact.get('provider')!='direct'
+                or fact.get('source')!=url or fact.get('url')!=url or fact.get('row')!=fingerprint
+                or len(brand)<4 or brand not in name or fact.get('headline')!=title or fact.get('objects')):
+            return
+    return dict(title=title,url=url,hash=fingerprint)
+
+
 def pending_profile_recheck(key, row, task, sources):
     """A failed product lookup need not erase a separately sourced, accepted headline."""
     legal = row.get('registeredName') or row['name']
@@ -2039,7 +2063,8 @@ def evidence(state, rows, prior=None, *, recheck=None, isolated=None):
                     continue
             if pending_profile_recheck(k, row, task, sources):
                 if task.get('status')=='evidence_gap':
-                    approved=reviewed_introduction(k,row,state,sources)
+                    approved=(reviewed_introduction(k,row,state,sources)
+                              or unchanged_legal_intro(k,row,state,sources))
                     if approved and k not in statements:
                         if recheck is not None:
                             recheck.add(k)
